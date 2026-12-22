@@ -97,6 +97,15 @@ place a mirror down that bullets bounce off. Up to 3 mirrors can be placed at on
 **SPACE \- Shatter**  
 	Instantly shatters every mirror in the arena dealing damage to players who are nearby a mirror.
 
+**CONDUCTOR** (a train conductor; added December 2026)
+
+* LC, Hot Coal: shovel lumps of coal. Coal that touches his own track catches fire (faster, bigger, more damage).
+* RC, Steam Blast: a cone that shoves the enemy, blows shots away and flings objects.
+* C, Lay Track: rails from wall to wall through him and the crosshair.
+* V, All Aboard!: after a short warning, a train runs down the track nearest the crosshair.
+* SPACE, Rail Grind: slide fast along a nearby track, or a short hop without one.
+* The combo: lay a track beside them, call the train, steam-blast them onto the rails.
+
 **UNFINISHED CLASS IDEAS:**
 
 \- Ninja  
@@ -133,7 +142,7 @@ LC: nail gun, low dmg shoots super fast
 * Scope: the three finished classes (Mage, Sheriff, Refractor) plus a basic menu for joining a match. The unfinished classes are not in v1.  
 * Platform: browser game first, downloadable later. Nothing in the build may cost money, so hosting is free static hosting only.  
 * Modes: online 1v1 (host a match or join by room code or link), play against a bot, and a training dummy. LAN testing is enough at first, but joining by shared link is the real target.  
-* Game name: undecided. Candidates: Rebound, Duelbound, Crossfire, Four Corners, Spellslinger, Shatterpoint.
+* Game name: Duelbound.
 
 **SCREENS:**
 

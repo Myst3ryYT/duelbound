@@ -10,7 +10,7 @@ import { rewriteTuningSource } from '../src/dev/tuningFile.ts';
 
 export function devSaveTuningPlugin(): Plugin {
   return {
-    name: 'rebound-dev-save-tuning',
+    name: 'duelbound-dev-save-tuning',
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use('/__dev/save-tuning', (req, res) => {

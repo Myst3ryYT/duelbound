@@ -1,84 +1,137 @@
-﻿/**
- * Sound effects. Each sound in config/assets.ts plays public/sfx/<file> if it
- * exists, otherwise a simple generated placeholder beep (defined below).
+/**
+ * Sound effects. Each sound in config/assets.ts plays public/sfx/<file> if that file exists.
+ * Otherwise it's made on the spot from the recipe below: a few layered tones and bursts of noise.
+ * Every play is pitched slightly differently, so repeated shots don't sound robotic, and comes from the
+ * left or right depending on where in the arena it happened.
  */
 import { SOUNDS, type SoundId } from '../config/assets.ts';
 import { loadSetting, saveSetting } from '../platform/storage.ts';
 
-/** Placeholder beeps: wave shape, start and end pitch (Hz), length (s), loudness 0..1. */
-const BEEPS: Record<SoundId, { wave: OscillatorType; from: number; to: number; dur: number; vol: number }> = {
-  hit: { wave: 'square', from: 320, to: 90, dur: 0.09, vol: 0.35 },
-  reset: { wave: 'triangle', from: 440, to: 880, dur: 0.15, vol: 0.4 },
-  ui_click: { wave: 'square', from: 700, to: 700, dur: 0.04, vol: 0.2 },
-  structure_destroyed: { wave: 'sawtooth', from: 200, to: 40, dur: 0.3, vol: 0.35 },
-  fizzle: { wave: 'sawtooth', from: 150, to: 100, dur: 0.15, vol: 0.25 },
-  reflect: { wave: 'triangle', from: 900, to: 1400, dur: 0.08, vol: 0.35 },
-  staff_fire: { wave: 'triangle', from: 600, to: 300, dur: 0.1, vol: 0.3 },
-  shield_up: { wave: 'sine', from: 300, to: 900, dur: 0.2, vol: 0.4 },
-  tower_build: { wave: 'square', from: 120, to: 240, dur: 0.25, vol: 0.25 },
-  switch: { wave: 'sine', from: 1000, to: 200, dur: 0.4, vol: 0.4 },
-  teleport_start: { wave: 'sine', from: 400, to: 1200, dur: 0.3, vol: 0.3 },
-  teleport: { wave: 'sine', from: 1200, to: 500, dur: 0.15, vol: 0.35 },
-  bounce: { wave: 'square', from: 1500, to: 900, dur: 0.05, vol: 0.2 },
-  gun_fire: { wave: 'sawtooth', from: 900, to: 120, dur: 0.08, vol: 0.3 },
-  lasso_throw: { wave: 'triangle', from: 300, to: 600, dur: 0.15, vol: 0.25 },
-  lasso_hit: { wave: 'square', from: 250, to: 500, dur: 0.12, vol: 0.3 },
-  bramble_spawn: { wave: 'sawtooth', from: 180, to: 260, dur: 0.15, vol: 0.2 },
-  bramble_hit: { wave: 'sawtooth', from: 400, to: 60, dur: 0.25, vol: 0.35 },
-  horse_call: { wave: 'triangle', from: 500, to: 900, dur: 0.3, vol: 0.3 },
-  horse_leave: { wave: 'triangle', from: 600, to: 300, dur: 0.2, vol: 0.25 },
-  frog_tongue: { wave: 'triangle', from: 900, to: 300, dur: 0.1, vol: 0.25 },
-  frog_tongue_hit: { wave: 'square', from: 400, to: 120, dur: 0.15, vol: 0.35 },
-  frog_belch: { wave: 'sawtooth', from: 140, to: 60, dur: 0.3, vol: 0.4 },
-  frog_goop: { wave: 'sine', from: 300, to: 180, dur: 0.15, vol: 0.25 },
-  frog_mouth: { wave: 'sine', from: 250, to: 500, dur: 0.12, vol: 0.25 },
-  frog_swallow: { wave: 'sine', from: 600, to: 150, dur: 0.12, vol: 0.3 },
-  frog_spit: { wave: 'square', from: 200, to: 700, dur: 0.2, vol: 0.35 },
-  frog_hop: { wave: 'sine', from: 300, to: 700, dur: 0.12, vol: 0.25 },
-  frog_splash: { wave: 'sawtooth', from: 300, to: 80, dur: 0.3, vol: 0.35 },
-  roll: { wave: 'triangle', from: 220, to: 160, dur: 0.15, vol: 0.25 },
-  dummy_fire: { wave: 'square', from: 500, to: 300, dur: 0.06, vol: 0.15 },
-  reload_start: { wave: 'square', from: 300, to: 200, dur: 0.08, vol: 0.2 },
-  reload_done: { wave: 'square', from: 600, to: 900, dur: 0.08, vol: 0.25 },
-  shotgun_fire: { wave: 'sawtooth', from: 700, to: 200, dur: 0.12, vol: 0.3 },
-  ray_start: { wave: 'sine', from: 500, to: 1100, dur: 0.15, vol: 0.25 },
-  mirror_place: { wave: 'triangle', from: 1200, to: 1800, dur: 0.12, vol: 0.25 },
-  mirror_bounce: { wave: 'triangle', from: 1800, to: 2400, dur: 0.04, vol: 0.15 },
-  mirror_split: { wave: 'triangle', from: 2000, to: 1000, dur: 0.1, vol: 0.25 },
-  mirror_break: { wave: 'sawtooth', from: 2200, to: 300, dur: 0.25, vol: 0.3 },
-  dash: { wave: 'sine', from: 500, to: 1100, dur: 0.12, vol: 0.25 },
-  shatter: { wave: 'sawtooth', from: 2500, to: 150, dur: 0.45, vol: 0.45 },
-  nail_fire: { wave: 'square', from: 1200, to: 600, dur: 0.03, vol: 0.15 },
-  hammer_swing: { wave: 'triangle', from: 300, to: 150, dur: 0.12, vol: 0.25 },
-  hammer_hit: { wave: 'square', from: 160, to: 50, dur: 0.18, vol: 0.45 },
-  wall_place: { wave: 'square', from: 140, to: 100, dur: 0.15, vol: 0.3 },
-  wall_break: { wave: 'sawtooth', from: 250, to: 60, dur: 0.3, vol: 0.4 },
-  furniture_build: { wave: 'square', from: 200, to: 400, dur: 0.15, vol: 0.25 },
-  furniture_hit: { wave: 'sawtooth', from: 180, to: 40, dur: 0.3, vol: 0.5 },
+/** One layer of a sound. Tone: a wave sliding between two pitches. Noise: hiss through a sliding filter. */
+type Layer = { wave: OscillatorType | 'noise' | 'rumble'; from: number; to: number; dur: number; vol: number; at: number };
+
+const tone = (wave: OscillatorType, from: number, to: number, dur: number, vol: number, at = 0): Layer => ({ wave, from, to, dur, vol, at });
+const noise = (from: number, to: number, dur: number, vol: number, at = 0): Layer => ({ wave: 'noise', from, to, dur, vol, at }); // hiss, crack
+const rumble = (from: number, to: number, dur: number, vol: number, at = 0): Layer => ({ wave: 'rumble', from, to, dur, vol, at }); // low thud, boom
+const tune = (wave: OscillatorType, notes: number[], step: number, vol: number): Layer[] => notes.map((n, i) => tone(wave, n, n, step * 1.6, vol, i * step));
+
+/** Recipes. from/to = pitch in Hz, dur = seconds, vol = 0..1, at = starts this much later. */
+const RECIPES: Record<SoundId, Layer[]> = {
+  // hits
+  hit: [tone('square', 420, 110, 0.07, 0.22), noise(3200, 700, 0.06, 0.28)],
+  big_hit: [rumble(420, 60, 0.26, 0.9), tone('square', 190, 45, 0.18, 0.35), noise(5000, 500, 0.12, 0.4)],
+  ko: [rumble(700, 40, 0.9, 1), tone('sawtooth', 320, 30, 0.7, 0.4), noise(7000, 200, 0.5, 0.5), tone('square', 90, 40, 0.5, 0.4, 0.12)],
+  bounce: [tone('square', 1500, 900, 0.04, 0.12)],
+  reflect: [tone('triangle', 900, 1400, 0.08, 0.35)],
+  structure_destroyed: [rumble(500, 80, 0.25, 0.6), noise(2400, 300, 0.22, 0.4), tone('square', 180, 60, 0.12, 0.2)],
+  fizzle: [tone('sawtooth', 150, 95, 0.12, 0.16), tone('sawtooth', 120, 80, 0.12, 0.16, 0.09)],
+  // rounds and menus
+  reset: tune('triangle', [440, 660, 880], 0.06, 0.25),
+  ui_click: [tone('square', 520, 780, 0.05, 0.14), rumble(500, 200, 0.05, 0.4)],
+  ui_hover: [tone('square', 880, 880, 0.02, 0.05)],
+  countdown: [tone('square', 392, 392, 0.12, 0.22), rumble(300, 80, 0.12, 0.6)],
+  fight_start: [...tune('square', [523, 659, 784], 0.045, 0.2), tone('square', 1046, 1040, 0.32, 0.24, 0.14), rumble(500, 50, 0.4, 0.8, 0.14)],
+  round_win: tune('square', [523, 659, 784, 1046], 0.09, 0.2),
+  round_tie: tune('triangle', [440, 392, 440, 392], 0.13, 0.3),
+  match_win: [...tune('square', [523, 523, 523, 659, 784, 659, 784, 1046], 0.11, 0.18), ...tune('triangle', [262, 262, 262, 330, 392, 330, 392, 523], 0.11, 0.3)],
+  // sheriff
+  gun_fire: [noise(6500, 900, 0.09, 0.6), rumble(700, 70, 0.14, 0.75), tone('square', 520, 70, 0.07, 0.2)],
+  lasso_throw: [noise(900, 2600, 0.18, 0.25), tone('triangle', 260, 520, 0.16, 0.14)],
+  lasso_hit: [noise(4500, 1200, 0.05, 0.5), tone('triangle', 240, 520, 0.14, 0.3)],
+  bramble_spawn: [noise(1600, 900, 0.09, 0.25), noise(2100, 1100, 0.09, 0.22, 0.08)],
+  bramble_hit: [noise(3200, 500, 0.24, 0.5), rumble(400, 80, 0.2, 0.6), tone('sawtooth', 320, 70, 0.16, 0.16)],
+  horse_call: [tone('sawtooth', 700, 1150, 0.13, 0.13), tone('sawtooth', 1150, 520, 0.36, 0.14, 0.12), rumble(260, 90, 0.07, 0.6, 0.1), rumble(260, 90, 0.07, 0.6, 0.22), rumble(260, 90, 0.07, 0.6, 0.31)],
+  horse_leave: [rumble(260, 90, 0.07, 0.5), rumble(240, 90, 0.07, 0.4, 0.1), noise(1200, 500, 0.15, 0.18)],
+  roll: [noise(700, 1500, 0.1, 0.22), rumble(300, 90, 0.12, 0.4, 0.08)],
+  reload_start: [noise(3000, 2000, 0.025, 0.4), tone('square', 420, 300, 0.03, 0.12)],
+  reload_done: [noise(2600, 2600, 0.02, 0.35), tone('square', 700, 700, 0.025, 0.14), noise(4200, 3600, 0.025, 0.4, 0.07), tone('square', 1050, 1050, 0.03, 0.14, 0.07)],
+  // refractor
+  shotgun_fire: [noise(5200, 600, 0.15, 0.55), rumble(600, 60, 0.2, 0.7), tone('triangle', 1900, 500, 0.12, 0.2)],
+  ray_start: [tone('sawtooth', 300, 1300, 0.16, 0.12), tone('sine', 600, 2200, 0.2, 0.2)],
+  mirror_place: [tone('triangle', 1200, 1800, 0.1, 0.22), tone('triangle', 2400, 2600, 0.16, 0.12, 0.06)],
+  mirror_bounce: [tone('triangle', 1800, 2500, 0.05, 0.13)],
+  mirror_split: [tone('triangle', 2100, 1500, 0.08, 0.2), tone('triangle', 2700, 2100, 0.1, 0.14, 0.03)],
+  mirror_break: [noise(8000, 3000, 0.2, 0.4), tone('triangle', 2600, 900, 0.12, 0.2), tone('triangle', 3300, 1700, 0.1, 0.14, 0.06)],
+  shatter: [noise(9000, 1500, 0.45, 0.6), rumble(500, 50, 0.4, 0.8), ...tune('triangle', [3100, 2400, 2800, 1900, 2200], 0.05, 0.16)],
+  dash: [noise(800, 3600, 0.13, 0.32), tone('sine', 300, 760, 0.1, 0.14)],
+  // builder
+  nail_fire: [noise(4600, 1800, 0.035, 0.32), tone('square', 900, 320, 0.03, 0.12)],
+  hammer_swing: [noise(400, 1700, 0.15, 0.38)],
+  hammer_hit: [rumble(600, 45, 0.24, 0.95), tone('square', 210, 60, 0.12, 0.3), tone('triangle', 1250, 1180, 0.16, 0.12)],
+  wall_place: [rumble(420, 120, 0.09, 0.6), rumble(380, 110, 0.09, 0.5, 0.08), noise(1800, 700, 0.08, 0.18)],
+  wall_break: [rumble(700, 60, 0.36, 0.95), noise(2600, 300, 0.34, 0.5), noise(1800, 400, 0.18, 0.3, 0.1)],
+  furniture_build: [rumble(600, 260, 0.05, 0.5), rumble(600, 260, 0.05, 0.5, 0.08), rumble(800, 300, 0.06, 0.6, 0.16)],
+  furniture_hit: [rumble(620, 50, 0.32, 1), noise(2200, 260, 0.24, 0.5), tone('square', 240, 50, 0.16, 0.26)],
+  // conductor
+  coal_fire: [noise(1600, 500, 0.1, 0.35), rumble(360, 120, 0.08, 0.4)],
+  coal_ignite: [noise(900, 3600, 0.18, 0.3), tone('sawtooth', 160, 420, 0.12, 0.08)],
+  steam: [noise(6200, 2200, 0.55, 0.5), noise(2400, 900, 0.35, 0.35), rumble(420, 80, 0.2, 0.5)],
+  track_lay: [tone('square', 660, 640, 0.05, 0.13), rumble(500, 150, 0.08, 0.6), tone('square', 880, 860, 0.05, 0.13, 0.07), rumble(500, 150, 0.08, 0.6, 0.07), tone('square', 990, 970, 0.08, 0.13, 0.14)],
+  train_whistle: [tone('square', 587, 600, 0.55, 0.09), tone('square', 740, 756, 0.55, 0.09), tone('square', 880, 900, 0.55, 0.09), noise(3200, 3000, 0.55, 0.1)],
+  train_pass: [rumble(260, 160, 0.9, 1), ...[0, 0.13, 0.3, 0.43, 0.6, 0.73].map((at) => rumble(700, 200, 0.07, 0.7, at)), noise(1200, 500, 0.8, 0.2)],
+  train_hit: [rumble(900, 35, 0.6, 1), noise(5000, 300, 0.4, 0.6), tone('sawtooth', 260, 35, 0.4, 0.35), tone('triangle', 1500, 1300, 0.3, 0.14)],
+  rail_grind: [noise(5200, 6800, 0.32, 0.26), tone('sawtooth', 1300, 1900, 0.3, 0.06)],
+  // training dummy
+  dummy_fire: [tone('square', 500, 300, 0.06, 0.12)],
+  // parked: mage and frog
+  staff_fire: [tone('triangle', 600, 300, 0.1, 0.3)],
+  shield_up: [tone('sine', 300, 900, 0.2, 0.4)],
+  tower_build: [tone('square', 120, 240, 0.25, 0.25)],
+  switch: [tone('sine', 1000, 200, 0.4, 0.4)],
+  teleport_start: [tone('sine', 400, 1200, 0.3, 0.3)],
+  teleport: [tone('sine', 1200, 500, 0.15, 0.35)],
+  frog_tongue: [tone('triangle', 900, 300, 0.1, 0.25)],
+  frog_tongue_hit: [tone('square', 400, 120, 0.15, 0.35)],
+  frog_belch: [tone('sawtooth', 140, 60, 0.3, 0.4)],
+  frog_goop: [tone('sine', 300, 180, 0.15, 0.25)],
+  frog_mouth: [tone('sine', 250, 500, 0.12, 0.25)],
+  frog_swallow: [tone('sine', 600, 150, 0.12, 0.3)],
+  frog_spit: [tone('square', 200, 700, 0.2, 0.35)],
+  frog_hop: [tone('sine', 300, 700, 0.12, 0.25)],
+  frog_splash: [tone('sawtooth', 300, 80, 0.3, 0.35)],
 };
 
+/** Always exactly on pitch (melodies and menu sounds). */
+const STEADY = new Set<SoundId>(['reset', 'ui_click', 'ui_hover', 'countdown', 'fight_start', 'round_win', 'round_tie', 'match_win']);
+
+export interface PlayOptions {
+  x?: number; // where in the arena (0..1080): panned left / right
+  vol?: number; // times the normal loudness
+  pitch?: number; // times the normal pitch
+}
+
 /** Play a sound by name if it exists (the simulation reports sounds by name). */
-export function playSoundByName(name: string): void {
-  if (name in SOUNDS) playSound(name as SoundId);
+export function playSoundByName(name: string, opt?: PlayOptions): void {
+  if (name in SOUNDS) playSound(name as SoundId, opt);
 }
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let hiss: AudioBuffer | null = null;
 const buffers = new Map<SoundId, AudioBuffer>();
+const lastPlayed = new Map<SoundId, number>();
 let volume = loadSetting('volume', 0.6);
 let muted = loadSetting('muted', false);
 
 /** Browsers only allow sound after the first click/key, so this starts lazily. */
-function audio(): AudioContext {
-  if (!ctx) {
+export function audio(): { ac: AudioContext; out: GainNode } {
+  if (!ctx || !master) {
     ctx = new AudioContext();
     master = ctx.createGain();
-    master.connect(ctx.destination);
+    // Squash the loudest moments, so ten things at once don't crackle.
+    const squash = ctx.createDynamicsCompressor();
+    squash.threshold.value = -14;
+    squash.ratio.value = 6;
+    master.connect(squash).connect(ctx.destination);
+    hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const data = hiss.getChannelData(0);
+    // Held for a few samples at a time: crunchy, like an old console's noise channel.
+    for (let i = 0; i < data.length; i++) data[i] = i % 3 ? data[i - 1] : Math.random() * 2 - 1;
     applyVolume();
     loadFiles(ctx);
   }
   if (ctx.state === 'suspended') void ctx.resume();
-  return ctx;
+  return { ac: ctx, out: master };
 }
 
 function loadFiles(ac: AudioContext): void {
@@ -87,7 +140,7 @@ function loadFiles(ac: AudioContext): void {
       .then((r) => (r.ok && !(r.headers.get('content-type') ?? '').includes('text/html') ? r.arrayBuffer() : Promise.reject()))
       .then((data) => ac.decodeAudioData(data))
       .then((buf) => buffers.set(id, buf))
-      .catch(() => {}); // no custom sound: use the beep
+      .catch(() => {}); // no custom sound: use the recipe
   }
 }
 
@@ -95,29 +148,63 @@ function applyVolume(): void {
   if (master) master.gain.value = muted ? 0 : volume;
 }
 
-export function playSound(id: SoundId): void {
-  const ac = audio();
-  const out = master!;
+export function playSound(id: SoundId, opt: PlayOptions = {}): void {
+  // Nothing has been clicked yet: the browser would refuse (and complain).
+  if (!ctx && navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+  const { ac, out } = audio();
+  const now = ac.currentTime;
+  if (now - (lastPlayed.get(id) ?? -1) < 0.03) return; // the same sound several times at once is just loud
+  lastPlayed.set(id, now);
+
+  const pitch = (opt.pitch ?? 1) * (STEADY.has(id) ? 1 : 0.93 + Math.random() * 0.14);
+  const bus = ac.createGain();
+  bus.gain.value = opt.vol ?? 1;
+  if (opt.x !== undefined) {
+    const pan = ac.createStereoPanner();
+    pan.pan.value = Math.max(-0.6, Math.min(0.6, ((opt.x - 540) / 540) * 0.6));
+    bus.connect(pan).connect(out);
+  } else bus.connect(out);
+
   const buf = buffers.get(id);
   if (buf) {
     const src = ac.createBufferSource();
     src.buffer = buf;
-    src.connect(out);
+    src.playbackRate.value = pitch;
+    src.connect(bus);
     src.start();
     return;
   }
-  const b = BEEPS[id];
-  const osc = ac.createOscillator();
+  for (const l of RECIPES[id]) playLayer(ac, bus, l, now + l.at, pitch);
+}
+
+function playLayer(ac: AudioContext, out: AudioNode, l: Layer, t: number, pitch: number): void {
   const gain = ac.createGain();
-  const t = ac.currentTime;
-  osc.type = b.wave;
-  osc.frequency.setValueAtTime(b.from, t);
-  osc.frequency.exponentialRampToValueAtTime(Math.max(1, b.to), t + b.dur);
-  gain.gain.setValueAtTime(b.vol, t);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + b.dur);
-  osc.connect(gain).connect(out);
-  osc.start(t);
-  osc.stop(t + b.dur + 0.02);
+  gain.gain.setValueAtTime(l.vol, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + l.dur);
+  gain.connect(out);
+  const slide = (p: AudioParam) => {
+    p.setValueAtTime(l.from * pitch, t);
+    p.exponentialRampToValueAtTime(Math.max(1, l.to * pitch), t + l.dur);
+  };
+  if (l.wave === 'noise' || l.wave === 'rumble') {
+    const src = ac.createBufferSource();
+    src.buffer = hiss;
+    src.loop = true;
+    const filter = ac.createBiquadFilter();
+    filter.type = l.wave === 'noise' ? 'bandpass' : 'lowpass';
+    filter.Q.value = l.wave === 'noise' ? 0.7 : 1;
+    slide(filter.frequency);
+    src.connect(filter).connect(gain);
+    src.start(t, Math.random() * 0.9);
+    src.stop(t + l.dur + 0.02);
+  } else {
+    const osc = ac.createOscillator();
+    osc.type = l.wave;
+    slide(osc.frequency);
+    osc.connect(gain);
+    osc.start(t);
+    osc.stop(t + l.dur + 0.02);
+  }
 }
 
 export function getVolume(): number {

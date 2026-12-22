@@ -1,22 +1,21 @@
 ﻿/**
  * ============================================================================
- *  REBOUND - ASSET MAP (art and sounds)
+ *  DUELBOUND - ASSET MAP (art and sounds)
  * ============================================================================
  *  Every sprite and sound in the game is listed here by name.
  *
  *  TO USE YOUR OWN ART:
- *    Put a PNG with the listed file name into the  public/art/  folder.
- *    The game uses it automatically. If the file is missing, it falls back to
- *    the placeholder drawn in code (src/render/placeholders.ts).
- *    Sprites that rotate should face to the RIGHT in your image.
+ *    Save a PNG with the listed file name in the  public/art/  folder (replacing the one there).
+ *    One pixel in your PNG is always 4 world units in the game (ART_PIXEL), whatever the picture's
+ *    size, so everything keeps the same pixel size. Things that rotate should face RIGHT.
+ *    Most of the art there now was drawn by  tools/art/make_art.py  (based on the Sheriff's sheet).
+ *    A missing file falls back to a placeholder drawn in code (src/render/placeholders.ts).
  *
  *  TO USE YOUR OWN SOUNDS:
  *    Put a .wav / .mp3 / .ogg with the listed file name into  public/sfx/ .
  *    Missing files fall back to a simple generated beep.
  *
- *  "size" is how big the sprite is drawn (world units; screen pixels for HUD icons),
- *  whatever the resolution of your image. Projectiles and shields ignore "size":
- *  they are drawn to match their hitbox, which is set in tuning.ts.
+ *  "size" only matters for placeholders (world units): PNGs are always 4 units per pixel.
  * ============================================================================
  */
 
@@ -29,14 +28,17 @@
  */
 export const SHEETS = {
   class_sheriff: { file: 'sheriff_sheet.png', frames: 9 },
+  class_refractor: { file: 'refractor_sheet.png', frames: 9 },
+  class_builder: { file: 'builder_sheet.png', frames: 9 },
+  class_conductor: { file: 'conductor_sheet.png', frames: 9 },
 } as const;
 export const ART_PIXEL = 4; // world units per art pixel (arena art is 270 px wide for the 1080-unit arena)
 
 export const SPRITES = {
-  // ---- Arena ----
-  floor_tile: { file: 'floor_tile.png', size: 64 }, // repeated across the arena floor
-  wall_tile: { file: 'wall_tile.png', size: 16 }, // repeated along the arena border
-  crosshair: { file: 'crosshair.png', size: 36 }, // replaces the mouse cursor (screen pixels)
+  // ---- Arena and HUD ----
+  arena_floor: { file: 'arena_floor.png', size: 1080 }, // the whole arena in one 270 x 270 picture
+  hud_panel: { file: 'hud_panel.png', size: 420 }, // wooden boards behind the HUD, left and right of the arena (105 x 270)
+  crosshair: { file: 'crosshair.png', size: 36 }, // replaces the mouse cursor
 
   // ---- Characters ----
   fighter_default: { file: 'fighter_default.png', size: 60 }, // a player with no class
@@ -50,21 +52,23 @@ export const SPRITES = {
   teleport_marker: { file: 'teleport_marker.png', size: 56 }, // where a teleport will land
 
   // ---- Sheriff ----
-  class_sheriff: { file: 'sheriff.png', size: 64 }, // the Sheriff
+  held_sheriff: { file: 'held_sheriff.png', size: 0 }, // the gun in his hand (points right, held at its left end)
+  horse: { file: 'horse.png', size: 0 }, // 2 gallop frames side by side, facing right
   sheriff_bullet: { file: 'sheriff_bullet.png', size: 0 }, // revolver shot
   sheriff_lasso: { file: 'sheriff_lasso.png', size: 0 }, // lasso loop (the rope is drawn as a line)
   sheriff_bramble: { file: 'sheriff_bramble.png', size: 0 }, // tumbleweed (drawn at its hitbox size)
 
   // ---- Refractor ----
-  class_refractor: { file: 'refractor.png', size: 64 }, // the Refractor
+  held_refractor: { file: 'held_refractor.png', size: 0 },
   refractor_pellet: { file: 'refractor_pellet.png', size: 0 }, // shotgun pellet
-  refractor_mirror: { file: 'refractor_mirror.png', size: 0 }, // mirror (stretched along its length; draw it lying flat, left to right)
+  refractor_mirror: { file: 'refractor_mirror.png', size: 0 }, // mirror (cut to length from the middle; draw it lying flat, left to right)
 
   // ---- Builder ----
-  class_builder: { file: 'builder.png', size: 64 }, // the Builder
+  held_builder: { file: 'held_builder.png', size: 0 },
+  held_hammer: { file: 'held_hammer.png', size: 0 }, // his sledge hammer, while swinging
   builder_nail: { file: 'builder_nail.png', size: 0 }, // nail gun shot
   builder_brick: { file: 'builder_brick.png', size: 0 }, // brick fired from a smashed wall
-  builder_wall: { file: 'builder_wall.png', size: 0 }, // brick wall (stretched along its length; draw it lying flat, left to right)
+  builder_wall: { file: 'builder_wall.png', size: 0 }, // brick wall (cut to length from the middle; draw it lying flat, left to right)
   builder_furniture_chair: { file: 'builder_chair.png', size: 0 }, // furniture (drawn at its hitbox size)
   builder_furniture_table: { file: 'builder_table.png', size: 0 },
   builder_furniture_couch: { file: 'builder_couch.png', size: 0 },
@@ -73,6 +77,14 @@ export const SPRITES = {
   class_frog: { file: 'frog.png', size: 64 }, // the Frog
   frog_belch: { file: 'frog_belch.png', size: 0 }, // belch (drawn at its hitbox size; flies are drawn around it)
   frog_glob: { file: 'frog_glob.png', size: 0 }, // spat glob of swallowed shots
+
+  // ---- Conductor ----
+  held_conductor: { file: 'held_conductor.png', size: 0 }, // his coal shovel
+  conductor_coal: { file: 'conductor_coal.png', size: 0 }, // lump of coal
+  conductor_ember: { file: 'conductor_ember.png', size: 0 }, // coal that caught fire on the rails
+  track: { file: 'track.png', size: 0 }, // one piece of track (repeated along the line, going right)
+  train_engine: { file: 'train_engine.png', size: 0 }, // seen from above, going right
+  train_car: { file: 'train_car.png', size: 0 },
 
   // ---- Training ----
   dummy_shot: { file: 'dummy_shot.png', size: 0 }, // what the dummy shoots
@@ -98,6 +110,12 @@ export const SPRITES = {
   icon_builder_wall: { file: 'icon_builder_wall.png', size: 64 },
   icon_builder_construction: { file: 'icon_builder_construction.png', size: 64 },
   icon_builder_dash: { file: 'icon_builder_dash.png', size: 64 },
+  icon_conductor_coal: { file: 'icon_conductor_coal.png', size: 80 },
+  icon_conductor_steam: { file: 'icon_conductor_steam.png', size: 80 },
+  icon_conductor_track: { file: 'icon_conductor_track.png', size: 80 },
+  icon_conductor_train: { file: 'icon_conductor_train.png', size: 80 },
+  icon_conductor_grind: { file: 'icon_conductor_grind.png', size: 80 },
+  icon_kick: { file: 'icon_kick.png', size: 80 },
   icon_frog_tongue: { file: 'icon_frog_tongue.png', size: 64 },
   icon_frog_belch: { file: 'icon_frog_belch.png', size: 64 },
   icon_frog_goop: { file: 'icon_frog_goop.png', size: 64 },
@@ -154,7 +172,26 @@ export const SOUNDS = {
   wall_break: { file: 'wall_break.wav' }, // Builder smashed their wall into bricks
   furniture_build: { file: 'furniture_build.wav' }, // Builder V
   furniture_hit: { file: 'furniture_hit.wav' }, // flung furniture hit someone
+  coal_fire: { file: 'coal_fire.wav' }, // Conductor LC
+  coal_ignite: { file: 'coal_ignite.wav' }, // Conductor LC: coal catches fire on the rails
+  steam: { file: 'steam.wav' }, // Conductor RC
+  track_lay: { file: 'track_lay.wav' }, // Conductor C
+  train_whistle: { file: 'train_whistle.wav' }, // Conductor V: the warning
+  train_pass: { file: 'train_pass.wav' }, // Conductor V: the train goes through
+  train_hit: { file: 'train_hit.wav' }, // Conductor V: it hit someone
+  rail_grind: { file: 'rail_grind.wav' }, // Conductor SPACE
+  big_hit: { file: 'big_hit.wav' }, // extra thump under a heavy hit
+  ko: { file: 'ko.wav' }, // someone was knocked out
+  countdown: { file: 'countdown.wav' }, // 3, 2, 1
+  fight_start: { file: 'fight_start.wav' }, // the round begins
+  round_win: { file: 'round_win.wav' },
+  round_tie: { file: 'round_tie.wav' },
+  match_win: { file: 'match_win.wav' },
+  ui_hover: { file: 'ui_hover.wav' }, // mouse over a menu button
 };
 
-export type SpriteId = keyof typeof SPRITES;
+export type SpriteId = keyof typeof SPRITES | keyof typeof SHEETS;
 export type SoundId = keyof typeof SOUNDS;
+
+/** Web address of a sprite's picture (for icons in the HTML menus). */
+export const ICON_FILE = (id: string): string => `${import.meta.env.BASE_URL}art/${SPRITES[id as keyof typeof SPRITES]?.file ?? ''}`;

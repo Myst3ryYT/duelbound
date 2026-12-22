@@ -1,9 +1,10 @@
-﻿# Rebound
+﻿# Duelbound
 
 A top-down 1v1 arena fighting game for keyboard and mouse, playable in the browser.
 The full design spec is in [GAME_BRIEF.md](GAME_BRIEF.md).
 
-**Current build: steps 4 and 5 of 6 done.** Main menu, character select, training, best-of-3 vs a bot (Easy / Normal / Hard / Expert / Insane), and online 1v1 by room code or link. Next: a debug menu with fake lag, then putting it online on Cloudflare Pages.
+Pixel art, four classes (Sheriff, Refractor, Builder, Conductor), a training yard, best-of-3 against
+bots that trained themselves (Easy / Normal / Hard / Expert / Insane), and online 1v1 by room code or link.
 
 ## Running the game
 
@@ -20,12 +21,14 @@ Other commands:
 
 - `npm run build` checks the code and builds the finished site into `dist/`
 - `npm run typecheck` only checks the code for mistakes
+- `npm run bots:ladder` plays bots against each other and prints win rates (difficulties, and class against class)
+- `npm run bots:train` trains the bots some more (see [The bots](#round-rules-and-the-bots))
 
 ## Playing online
 
-1. One player clicks **Host Match**. A 5-letter room code and a link appear.
-2. Send the link (or the code) to a friend. They open the link, or click **Join Match** and type the code.
-3. Both pick a class and click **Ready**. The match starts when both are ready.
+1. One player clicks **Host a duel**. A 5-letter room code and a link appear.
+2. Send the link (or the code) to a friend. They open the link, or click **Join a duel** and type the code.
+3. Both pick a class and click **Ready up**. The match starts when both are ready.
 
 Good to know:
 
@@ -48,7 +51,7 @@ Good to know:
 | F | kick: short shove + small damage, every class (cooldown in tuning.kick) |
 | T | training: switch ability cooldowns on / off |
 | ` (the key left of 1) | open the dev panel |
-| Esc | pause menu (volume, mute, leave match). Online games keep running while it's open. |
+| Esc | pause menu (sound, music, mute, leave match). Online games keep running while it's open. |
 
 **Mage** (taken out of the menus for now; the code is still there, set `hidden: true` to false in `mage/index.ts` to bring it back)
 
@@ -67,7 +70,7 @@ Good to know:
 | Left click | Revolver: one shot per click (click as fast as you can), 6 shots then it reloads by itself. Hits harder up close and harder on stunned targets. |
 | Right click | Lasso: catches the enemy and drags them to you (flies through tumbleweeds) |
 | C | Bramble: throws a tumbleweed that stops and stuns the enemy who touches it (not you), and is used up. Shoot it to knock it around. 3 stored uses. |
-| V | Horse: charges off in the direction you were facing for 3 seconds (can't steer), bounces off walls, smashes structures, tramples the enemy. The horse has its own 250 HP that takes hits first. While riding, left click fires a burst of 6 bullets. |
+| V | Horse: charges off in the direction you were facing for 3 seconds (can't steer), bounces off walls, smashes structures, tramples the enemy. The horse has its own 180 HP that takes hits first. While riding, left click fires a burst of 6 bullets. |
 | Space | Roll in the direction you're walking, briefly invincible |
 
 **Refractor**
@@ -90,7 +93,19 @@ Good to know:
 | V | Construction: builds a random piece of furniture in front of you (3 stored uses). It's heavy, movable cover: players can shove it, shots nudge it, it blocks everyone's shots until it's broken. Hit it with the hammer to fling it: 100 damage to the enemy it hits. |
 | Space | Dash in the direction you're walking |
 
-**Frog** (the green bar by the crosshair is his slime pool; it refills after a short rest)
+**Conductor**
+
+| Key | Does |
+| --- | --- |
+| Left click | Hot Coal: hold to shovel coal at them. Coal that touches one of your own tracks catches fire: bigger, faster, 1.5x damage. |
+| Right click | Steam Blast: a cone that shoves the enemy the way you aim, blows enemy shots out of the air and sends loose objects flying. |
+| C | Lay Track: rails from wall to wall, through you and the crosshair. You walk faster on them. 2 stored uses, 2 tracks at once, 14 seconds each. |
+| V | All Aboard!: a train runs down the track nearest the crosshair. The rails flash for a moment first. Huge damage, knocks them off the rails, smashes structures, blocks enemy shots. Never hurts you. |
+| Space | Rail Grind: near a track, slide along it very fast (Space again to hop off). No track nearby: just a short hop. |
+
+The idea: lay a track beside them, call the train, then steam-blast them onto the rails.
+
+**Frog** (parked: hidden from the menus, set `hidden` to false in `frog/index.ts` to bring him back; the green bar by the crosshair is his slime pool; it refills after a short rest)
 
 | Key | Does |
 | --- | --- |
@@ -100,7 +115,7 @@ Good to know:
 | V | Swallow: opens your mouth for 0.8 s and eats enemy shots and objects (brambles, furniture, not walls or beams) in front of you. Press V again to spit them back as one glob (1.5x the damage, capped). |
 | Space | Hop the way you're moving (crosshair if standing still), over structures, objects and slime, and nothing can hit you in the air. Costs a little slime. In goop mode, landing splashes a big puddle. |
 
-Anything that belongs to your **opponent** (shots, walls, mirrors, furniture, beams) is tinted **red**.
+Anything that belongs to your **opponent** (shots, walls, mirrors, furniture, beams, rails) has a **red outline**.
 In any placing mode (watchtower, mirrors, walls) the crosshair turns into green corner brackets.
 
 ---
@@ -126,15 +141,24 @@ has a slider and a box, tucked into folders (click a folder to open it, e.g. bui
 - **Revert to file** throws away slider changes.
 - **Damage dummy / Damage me / Heal all** are test buttons.
 
-### Round rules and the bot
+### Round rules and the bots
 
 Also in `src/config/tuning.ts`: the `match:` group (countdown, round clock, rounds to win) and the
-`bot:` group, with one block per difficulty: `easy:`, `normal:`, `hard:`, `expert:`, `insane:` (reaction time, aim error,
-how often it dodges, how fast it moves, click speed, and its "smarts": `tactics` = how often it plays smart (backs off to
-reload, rushes you when you're stunned or reloading, does combos like bramble + lasso, build + hammer fling, mirror bank
-shots and shatter traps), `lineOfSight` (walks around walls for a clear shot instead of shooting them), `avoidHazards`
-(steers around tumbleweeds, slime, charging horses and the Mind Ray) and `kickChance`).
-Every difficulty beats the one below it about 75-100% of the time in bot-vs-bot tests.
+`bot:` group, with one block per difficulty: `easy:`, `normal:`, `hard:`, `expert:`, `insane:`.
+
+A bot is two things working together:
+
+- **Hand-written skills** (`src/sim/bot.ts`): aiming ahead of you, dodging, walking around walls, and each class's
+  combos (bramble + lasso, build + hammer, mirror bank shots, track + train + steam...).
+- **A small neural network per class** (`src/sim/botNet.ts`, weights in `src/sim/botWeights.ts`) that decides *when*:
+  where to stand, when to rush in, which abilities to save. It learned by playing hundreds of thousands of rounds
+  against the plain bots and against itself.
+
+The difficulties share the same brain, but get human limits: `reactionTime`, `aimJitter`, `dodgeChance` and so on, plus
+`brain` = how much it listens to the network (0 on Easy, 1 on Expert and Insane).
+
+**After a big balance change, train them again:** `npm run bots:train` (8 minutes by default; `npm run bots:train -- 20` for 20).
+It carries on from the current weights and prints how each class does against the plain bot. Then `npm run bots:ladder` to check.
 
 ### Keys
 
@@ -145,23 +169,31 @@ Each action lists the key(s) for it. Key names are explained at the top of the f
 
 ### Art
 
-**File: `src/config/assets.ts`** lists every sprite and its file name.
+**File: `src/config/assets.ts`** lists every picture and its file name in **`public/art/`**. Replace a PNG there and
+it shows up in the game (refresh the page).
 
-To use your own art, put a PNG with that file name into **`public/art/`**
-(create the folder if it isn't there). For example `public/art/dummy.png`
-replaces the training dummy. No code changes needed. Remove the file to go back
-to the built-in placeholder. Characters should face **right** in the image.
-The `size` number in `assets.ts` sets how big it appears in the game.
+Everything is drawn at **4 world units per pixel**, so pixels are always the same size (no mixels). The arena is 270 x 270
+pixels, characters are 16 x 20. A character sheet is 144 x 20: nine frames in a row, 3 facing down, 3 facing right,
+3 facing up (each: standing, step 1, step 2). Held weapons point **right**. The game adds the outlines itself.
 
-### Sounds
+Most of the art was made by a script in the style of the Sheriff's sheet: `python tools/art/make_art.py`
+(needs Python with Pillow and numpy). **It overwrites its PNGs**, so once you've redrawn one by hand, delete its line from the
+script. It never touches `sheriff_sheet.png`. The font comes from `tools/art/make_font.py`.
 
-Same idea: the sound list is also in **`src/config/assets.ts`**. Put a `.wav`
-with the listed file name into **`public/sfx/`** to replace a placeholder beep.
-Volume and mute are in the pause menu.
+### Sounds and music
+
+Sounds are made on the spot from the recipes in `src/audio/sfx.ts`. To use a recording instead, put a `.wav` with the name
+listed in `src/config/assets.ts` into **`public/sfx/`**. The music is written out as notes in `src/audio/music.ts`.
+Volumes are in the pause menu.
+
+### Juice
+
+Screen shake, hit-stop, slow motion, flashes, particles: the numbers are the `visuals:` group in `tuning.ts`, the code is
+`src/render/juice.ts`. None of it changes the rules. Online, the game never freezes or slows down.
 
 ### Abilities and classes
 
-The numbers for every ability are in `src/config/tuning.ts` (look for the `mage:`, `sheriff:`, `refractor:` and `builder:` groups).
+The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` and `conductor:` groups).
 
 How an ability *behaves* is in `src/sim/classes/<class>/`, one file per ability, for example
 `src/sim/classes/mage/staff.ts`. Each file starts with a short description. The class's
@@ -174,9 +206,9 @@ To add a class (checklist):
 2. In the class's `index.ts` set `id`, `name`, `sprite`, `ratings` (the 1-5 stars on the character select), and which ability goes on which key.
 3. Add the class to `CLASSES` in `src/sim/classes/registry.ts` (use `hidden: true` to keep it out of the menus).
 4. Add its numbers as a new group in `src/config/tuning.ts` (comment every line; the dev panel builds itself from this file).
-5. Add its art and sounds to `src/config/assets.ts` (a missing file falls back to a placeholder drawn in `src/render/placeholders.ts`).
+5. Add its art and sounds to `src/config/assets.ts`, and its menu text to `src/ui/classInfo.ts`.
    Characters with a sprite sheet are listed in `SHEETS` (see the comment there).
-6. Optional: teach the bot (`src/sim/bot.ts`) to use it. Run the headless tests in your scratch folder or `npm run build` (typechecks everything).
+6. Teach the bot to use it (a `play...` function in `src/sim/bot.ts`), add it to `CLASSES` in `src/sim/botNet.ts` and `tools/bots/arena.ts`, and retrain. Run the headless tests in your scratch folder or `npm run build` (typechecks everything).
 
 Things every class gets for free: the kick (F), hitstun, knockback (`src/sim/status.ts`), and some shared fighter variables:
 `vars.absorbHp` (a health pool that takes damage first, like the Sheriff's horse), `vars.airT` (airborne: passes over
@@ -204,12 +236,12 @@ the guest draws, and how long to wait for a dropped player.
 | `src/config/` | Tuning numbers, keybinds, asset list. The things you tweak. |
 | `src/sim/` | The game rules. No drawing, sound or browser code (checked by `npm run typecheck`), so it can later run headless on a server or in a desktop build. |
 | `src/input/` | Turns keyboard and mouse into a `PlayerInput` each tick. A controller would be another input source. |
-| `src/render/` | Draws the world and HUD on the canvas. Placeholder art is in `placeholders.ts`. |
-| `src/audio/` | Sound effects. |
+| `src/render/` | Draws the world (`Renderer.ts`), HUD (`hud.ts`), effects (`juice.ts`), trains (`railway.ts`) and the menu background (`scenery.ts`). |
+| `src/audio/` | Sound effects and music. |
 | `src/ui/` | HTML menus and the dev panel. |
-| `src/game/` | Glue: runs a session (input â†’ simulation â†’ visuals/sound). |
+| `src/game/` | Glue: runs a session (input → simulation → visuals/sound). |
 | `src/platform/` | Browser-only services: saved settings, room links, PeerJS connections. Swap these for a desktop build. |
 | `src/net/` | The online message format (snapshots, inputs, lobby). |
-| `src/dev/`, `tools/` | Dev-panel helpers and the dev-server hook that saves `tuning.ts`. |
+| `src/dev/`, `tools/` | Dev-panel helpers, the dev-server hook that saves `tuning.ts`, the art scripts (`tools/art/`) and bot training (`tools/bots/`). |
 
 The simulation runs at a fixed 60 ticks per second, independent of the screen's frame rate.

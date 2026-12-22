@@ -1,6 +1,6 @@
 ﻿/**
  * ============================================================================
- *  REBOUND - KEYBINDINGS
+ *  DUELBOUND - KEYBINDINGS
  * ============================================================================
  *  Each action lists one or more keys. Changes apply live while the game runs.
  *

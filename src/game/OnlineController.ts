@@ -15,6 +15,7 @@ import { DebugLink, NET_STATS } from '../net/netDebug.ts';
 import { HostSession } from './HostSession.ts';
 import { GuestSession } from './GuestSession.ts';
 import type { Session } from './Session.ts';
+import { CLASS_ORDER } from '../sim/classes/registry.ts';
 
 export interface OnlineUi {
   /** Host only: the room is open and waiting for someone to join. */
@@ -45,7 +46,7 @@ export class OnlineHost {
   private room: HostRoom;
   private link: NetLink | null = null;
   private phase: Phase = 'waiting';
-  private lobby: LobbyState = { hostClass: 'mage', hostReady: false, guestClass: 'mage', guestReady: false };
+  private lobby: LobbyState = { hostClass: CLASS_ORDER[0], hostReady: false, guestClass: CLASS_ORDER[0], guestReady: false };
   private session: HostSession | null = null;
   private votes = { host: false, guest: false };
   private deps: Deps;
@@ -214,7 +215,7 @@ export class OnlineGuest {
   private link: NetLink | null = null;
   private phase: Phase = 'lobby';
   private session: GuestSession | null = null;
-  private mine = { classId: 'mage', ready: false };
+  private mine = { classId: CLASS_ORDER[0], ready: false };
   private code: string;
   private deps: Deps;
 

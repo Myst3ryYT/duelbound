@@ -50,9 +50,12 @@ export class BotMatchSession extends Session {
     for (const k of TRAINING_KEYS) this.input.consumeMenu(k);
   }
 
+  /** Tougher bots are worth more. */
+  protected reward(): string {
+    return { easy: '$50', normal: '$500', hard: '$2,500', expert: '$10,000', insane: '$100,000' }[this.difficulty];
+  }
+
   protected helpLines(): string[] {
-    const me = getClass(this.playerClass)?.name ?? '';
-    const them = getClass(this.botClass)?.name ?? '';
-    return [`BOT MATCH (${this.difficulty.toUpperCase()}) - ${me} vs ${them}`, `${this.key('devPanel')}  dev panel   ${this.key('pause')}  pause`];
+    return [`Bot: ${this.difficulty}`, `${this.key('pause')}  pause`];
   }
 }

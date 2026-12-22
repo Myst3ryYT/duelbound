@@ -11,7 +11,6 @@ import type { Keybinds } from '../config/keybinds.ts';
 import type { InputSource } from '../input/InputSource.ts';
 import { emptyInput, type Fighter, type GameEvent, type PlayerInput } from '../sim/types.ts';
 import { createMatchWorld } from '../sim/world.ts';
-import { getClass } from '../sim/classes/registry.ts';
 import type { Renderer } from '../render/Renderer.ts';
 import { makeSnapshot, type HostMsg } from '../net/protocol.ts';
 import { NET_STATS, RateCounter } from '../net/netDebug.ts';
@@ -142,8 +141,6 @@ export class HostSession extends Session {
   }
 
   protected helpLines(): string[] {
-    const me = getClass(this.player.classId)?.name ?? '';
-    const them = getClass(this.opponent.classId)?.name ?? '';
-    return [`ONLINE (HOST) - ${me} vs ${them}`, `${this.key('pause')}  menu (the game keeps running)`];
+    return ['Online (host)', `${this.key('pause')}  menu (no pause)`];
   }
 }

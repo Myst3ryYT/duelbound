@@ -8,12 +8,14 @@ import { SHERIFF } from './sheriff/index.ts';
 import { REFRACTOR } from './refractor/index.ts';
 import { BUILDER } from './builder/index.ts';
 import { FROG } from './frog/index.ts';
+import { CONDUCTOR } from './conductor/index.ts';
 
 export const CLASSES: Record<string, ClassDef> = {
   mage: MAGE,
   sheriff: SHERIFF,
   refractor: REFRACTOR,
   builder: BUILDER,
+  conductor: CONDUCTOR,
   frog: FROG,
 };
 
@@ -48,9 +50,11 @@ export function getZoneKind(kind: string): ZoneKindDef | undefined {
   return undefined;
 }
 
+const ZONE_KINDS = Object.values(CLASSES).flatMap((c) => c.zones ?? []);
+
 /** Every registered zone kind (for their `always` hooks). */
 export function allZoneKinds(): ZoneKindDef[] {
-  return Object.values(CLASSES).flatMap((c) => c.zones ?? []);
+  return ZONE_KINDS;
 }
 
 export function getProjectileHook(behavior: string): ProjectileHook | undefined {

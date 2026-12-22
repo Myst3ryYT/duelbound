@@ -13,9 +13,11 @@ import type { Tuning } from '../config/tuning.ts';
 import type { Keybinds } from '../config/keybinds.ts';
 import type { KeyboardMouseInput } from '../input/KeyboardMouseInput.ts';
 import type { Renderer } from '../render/Renderer.ts';
+import { setSong } from '../audio/music.ts';
 import { CLASS_ORDER } from '../sim/classes/registry.ts';
 import type { BotDifficulty } from '../sim/bot.ts';
 import { PauseMenu } from '../ui/pauseMenu.ts';
+import { setupUiFeel } from '../ui/uiFeel.ts';
 import { DevPanel } from '../ui/devPanel.ts';
 import { NetOverlay } from '../ui/netOverlay.ts';
 import { MatchOverMenu } from '../ui/matchOverMenu.ts';
@@ -29,7 +31,7 @@ import { OnlineGuest, OnlineHost, type OnlineGame, type OnlineUi } from './Onlin
 export class App {
   private session: Session | null = null;
   private online: OnlineGame | null = null;
-  private lastClass = 'mage';
+  private lastClass = CLASS_ORDER[0];
   private lastBot: CharSelection = { classId: CLASS_ORDER[0], botClass: 'random', difficulty: 'normal' };
 
   readonly devPanel: DevPanel;
@@ -48,6 +50,7 @@ export class App {
   private renderer: Renderer;
 
   constructor(uiRoot: HTMLElement, tuning: Tuning, tuningSource: string, keybinds: Keybinds, input: KeyboardMouseInput, renderer: Renderer) {
+    setupUiFeel(uiRoot);
     this.tuning = tuning;
     this.keybinds = keybinds;
     this.input = input;
@@ -262,9 +265,17 @@ export class App {
 
     const paused = this.pauseMenu.isOpen && !s.online; // online games never pause
     if (paused) return;
+    const juice = this.renderer.juice;
+    const v = this.tuning.visuals;
+    if (s.online) juice.hitstop = 0;
+    // Hit-stop: a heavy hit freezes the game for a split second.
+    if (juice.hitstop > 0) {
+      juice.hitstop -= dt;
+      return;
+    }
     s.handleMenuKeys();
     const tickTime = 1 / this.tuning.world.tickRate;
-    this.accumulator += dt;
+    this.accumulator += !s.online && juice.koAge < v.koSlowTime ? dt * v.koSlowSpeed : dt; // a knock-out plays in slow motion
     while (this.accumulator >= tickTime) {
       s.step();
       this.accumulator -= tickTime;
@@ -280,21 +291,22 @@ export class App {
       // Menus: also let the dev panel key work here.
       if (this.input.consumeMenu('devPanel')) this.devPanel.toggle();
       this.input.consumeMenu('pause');
-      this.renderer.clear();
+      this.renderer.drawMenuBackground();
+      setSong('menu');
       return;
     }
     const paused = this.pauseMenu.isOpen && !s.online;
+    setSong(paused ? 'menu' : 'fight');
     const tickTime = 1 / this.tuning.world.tickRate;
     const rs = s.renderState(paused ? 1 : Math.min(1, this.accumulator / tickTime));
     this.renderer.render(rs.world, this.tuning, rs.prev, rs.alpha, paused ? 0 : dt, s.localView(), s.hud(), this.pauseMenu.isOpen || this.matchOverMenu.isOpen ? null : this.input.crosshair());
 
-    // Match finished: show the end screen.
-    if (s.matchOver && !this.matchOverMenu.isOpen) {
+    // Match finished: show the end screen (once the K.O. has sunk in).
+    if (s.matchOver && this.renderer.juice.koAge > 2 && !this.matchOverMenu.isOpen) {
       const m = rs.world.match!;
       const winner = rs.world.fighters.find((f) => f.side === m.matchWinner);
       const reason = (s as { endReason?: string | null }).endReason;
-      const title = winner === s.player ? 'You win!' : `${winner?.name ?? 'Nobody'} wins!`;
-      this.matchOverMenu.show(title, reason ? `${reason}.` : '');
+      this.matchOverMenu.show(winner === s.player, winner?.classId ?? '', this.renderer.juice.stats, reason ? `${reason}.` : '');
     }
   }
 }

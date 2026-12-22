@@ -40,6 +40,11 @@ export abstract class Session {
   /** Text shown bottom-left. */
   protected abstract helpLines(): string[];
 
+  /** Printed on the opponent's WANTED poster. */
+  protected reward(): string {
+    return '$1,000';
+  }
+
   /** Run one fixed simulation tick. */
   step(): void {
     const me = this.player;
@@ -105,6 +110,7 @@ export abstract class Session {
       abilities: this.abilityHud(),
       roundTimeTotal: this.tuning.match.roundTime,
       roundsToWin: this.tuning.match.roundsToWin,
+      reward: this.reward(),
       banner: this.banner(),
     };
   }
@@ -165,9 +171,16 @@ export abstract class Session {
   protected playEvents(events: GameEvent[], world: World): void {
     for (const e of events) {
       this.renderer.onEvent(e, world);
-      if (e.type === 'damage') playSound('hit');
+      if (e.type === 'damage') {
+        const mine = e.targetId !== this.player.id;
+        // Your own hits ring out higher as the combo grows; hits on you sound duller.
+        playSound('hit', { x: e.x, vol: 0.6 + Math.min(0.7, e.amount / 60), pitch: mine ? 1 + Math.min(0.6, this.renderer.juice.combo.hits * 0.03) : 0.75 });
+        if (e.amount >= this.tuning.visuals.shakeMinDamage) playSound('big_hit', { x: e.x });
+        const target = world.fighters.find((f) => f.id === e.targetId);
+        if (target?.kind === 'player' && target.hp <= 0) playSound('ko');
+      }
       if (e.type === 'hpReset') playSound('reset');
-      if (e.type === 'sound') playSoundByName(e.sound);
+      if (e.type === 'sound') playSoundByName(e.sound, e.x || e.y ? { x: e.x } : {}); // (0, 0) = not from anywhere: no left / right
     }
   }
 }

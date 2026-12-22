@@ -18,7 +18,7 @@
  */
 import Peer, { type DataConnection } from 'peerjs';
 
-const ID_PREFIX = 'rebound-room-';
+const ID_PREFIX = 'duelbound-room-';
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L mix-ups
 const CODE_LENGTH = 5;
 
@@ -52,7 +52,7 @@ class PeerLink implements NetLink {
     this.conn = conn;
     conn.on('data', (d) => this.onMessage(d, false));
     try {
-      const ch = conn.peerConnection?.createDataChannel('rebound-fast', { negotiated: true, id: FAST_CHANNEL_ID, ordered: false, maxRetransmits: 0 });
+      const ch = conn.peerConnection?.createDataChannel('duelbound-fast', { negotiated: true, id: FAST_CHANNEL_ID, ordered: false, maxRetransmits: 0 });
       if (ch) {
         ch.onmessage = (e) => {
           netBytes.in += (e.data as string).length;

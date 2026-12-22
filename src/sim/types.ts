@@ -163,7 +163,7 @@ export interface PhysObject extends Switchable {
   armed: number; // 1 while it's been flung and hurts on contact (Builder furniture)
 }
 
-/** A flat patch on the floor (Frog slime): doesn't block anything, affects fighters standing in it (see sim/zones.ts). */
+/** A flat patch on the floor (Frog slime, Conductor track): doesn't block anything, affects fighters standing in it (see sim/zones.ts). */
 export interface Zone {
   id: number;
   ownerId: number;
@@ -173,6 +173,9 @@ export interface Zone {
   radius: number;
   life: number; // seconds left
   maxLife: number; // seconds it lasted in total (for fading out)
+  x2?: number; // line-shaped zones (train tracks): the zone runs from (x, y) to (x2, y2), `radius` thick on each side
+  y2?: number;
+  vars?: Record<string, number>; // free-form numbers the zone's class uses (e.g. where the train is)
 }
 
 /** Things that happened during a tick. The game layer turns these into sounds and effects. */

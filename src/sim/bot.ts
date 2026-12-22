@@ -15,15 +15,24 @@
  * plays safe when it's losing, and does combos (bramble + lasso, build + hammer fling,
  * bank shots and shatter traps with mirrors...).
  *
+ * On top of that sits a small trained neural network per class that decides where to stand, when
+ * to rush and which abilities to save (botNet.ts).
+ *
  * Five difficulties: easy, normal, hard, expert, insane. Their numbers are in
  * tuning.bot.<difficulty>; the bot only notices a shot reactionTime seconds after it appears.
  */
 import type { Tuning } from '../config/tuning.ts';
-import { emptyInput, type Fighter, type Placeable, type PlayerInput, type World } from './types.ts';
+import { ACTIONS, emptyInput, type Fighter, type Placeable, type PlayerInput, type World, type Zone } from './types.ts';
 import { clamp, dist, segmentCircle, segmentIntersect } from './math.ts';
 import { isReady } from './abilities.ts';
 import { canPlaceSegment, distanceTo, pathHits } from './placeables.ts';
 import { traceRay } from './classes/refractor/ray.ts';
+import { grindTrack } from './classes/conductor/grind.ts';
+import { ownTracks } from './classes/conductor/track.ts';
+import { trackLength, trainOn } from './classes/conductor/train.ts';
+import { closestOnSegment } from './math.ts';
+import { distToZone } from './zones.ts';
+import { look, run, trainedNet, type Advice } from './botNet.ts';
 
 /** Small, repeatable random number generator (same seed = same bot decisions). */
 function makeRng(seed: number): () => number {
@@ -98,7 +107,12 @@ export class BotBrain {
   private difficulty: BotDifficulty;
   private fighterId: number;
 
-  constructor(fighterId: number, seed: number, difficulty: BotDifficulty = 'normal') {
+  private net: Float32Array | null | undefined; // undefined = use the trained one for our class
+  private advice: Advice | null = null;
+
+  /** `net`: play with this network instead of the trained one (null = none). Used for training. */
+  constructor(fighterId: number, seed: number, difficulty: BotDifficulty = 'normal', net?: Float32Array | null) {
+    this.net = net;
     this.fighterId = fighterId;
     this.difficulty = difficulty;
     this.rng = makeRng(seed);
@@ -123,7 +137,8 @@ export class BotBrain {
       this.noiseX = (this.rng() * 2 - 1) * skill.aimJitter;
       this.noiseY = (this.rng() * 2 - 1) * skill.aimJitter;
     }
-    const lead = interceptTime(me, enemy, weaponSpeed(me, tuning)) * skill.leadFactor;
+    const ad = this.advice; // the network's latest advice (it thinks 12 times a second)
+    const lead = interceptTime(me, enemy, weaponSpeed(me, tuning)) * skill.leadFactor * (1 + (ad ? ad.lead * 0.5 * skill.brain : 0));
     input.aimX = enemy.x + enemy.vx * lead + this.noiseX;
     input.aimY = enemy.y + enemy.vy * lead + this.noiseY;
 
@@ -136,11 +151,19 @@ export class BotBrain {
     }
     let range = preferredRange(me.classId, tuning);
     if (this.smart) range = this.tacticalRange(tuning, me, enemy, range);
+    if (ad) range = Math.max(60, range + ad.range * 220 * skill.brain);
     const toX = (enemy.x - me.x) / (d || 1);
     const toY = (enemy.y - me.y) / (d || 1);
     const radial = d > range + 60 ? 1 : d < range - 60 ? -1 : 0;
     let mx = toX * radial + -toY * this.strafeDir;
     let my = toY * radial + toX * this.strafeDir;
+
+    if (ad) {
+      const f = ad.forward * 2 * skill.brain;
+      const s = ad.side * 2 * skill.brain;
+      mx += toX * f - toY * s;
+      my += toY * f + toX * s;
+    }
 
     // Something in the way: walk to a spot with a clear shot.
     this.spotT -= dt;
@@ -161,7 +184,7 @@ export class BotBrain {
     if (me.y < b.wallMargin) my += 1.5;
     if (me.y > size - b.wallMargin) my -= 1.5;
     if (skill.avoidHazards >= 1) {
-      const h = hazardPush(world, me);
+      const h = hazardPush(world, me, b.trackFear);
       mx += h.x;
       my += h.y;
     }
@@ -170,7 +193,12 @@ export class BotBrain {
     const threat = this.findThreat(world, tuning, me, enemy, skill);
     let speed = skill.moveSpeed;
     if (this.smart && (enemy.stunT > 0 || enemy.pullById === me.id)) speed = 1; // go get them
-    if (threat && this.decide(this.dodgeDecisions, threat.id, skill.dodgeChance)) {
+    if (skill.brain > 0 && this.seq % 5 === 0) {
+      const net = this.net === undefined ? trainedNet(me.classId) : this.net;
+      this.advice = net && run(net, look(world, tuning, me, enemy, { los, threat, wander: this.strafeDir }));
+    }
+    const brave = ad !== null && ad.ignoreDodge * skill.brain > 0.5;
+    if (threat && !brave && this.decide(this.dodgeDecisions, threat.id, skill.dodgeChance)) {
       mx = threat.sideX;
       my = threat.sideY;
       speed = 1;
@@ -194,10 +222,23 @@ export class BotBrain {
     if (me.classId === 'sheriff') this.playSheriff(c);
     else if (me.classId === 'refractor') this.playRefractor(c);
     else if (me.classId === 'builder') this.playBuilder(c);
+    else if (me.classId === 'conductor') this.playConductor(c);
     else if (me.classId === 'mage') this.playMage(c);
     else if (me.classId === 'frog') this.playFrog(c);
     this.maybeKick(c);
+    if (ad) this.applyGates(ad, input, me, skill.brain);
     return input;
+  }
+
+  /** The network can hold an ability back, or use one right now. */
+  private applyGates(ad: Advice, input: PlayerInput, me: Fighter, brain: number): void {
+    if (me.placing) return;
+    ACTIONS.forEach((slot, i) => {
+      const g = ad.gates[i] * brain;
+      if (g < -0.5) input.buttons[slot] = false;
+      else if (g > 0.5 && slot !== 'primary' && !NOT_INSTANT.has(me.classId + slot) && isReady(me, slot) && !me.prevButtons[slot]) input.buttons[slot] = true;
+    });
+    if (ad.gates[5] * brain < -0.5) input.buttons.kick = false;
   }
 
   // ------------------------------------------------------------- tactics ----
@@ -488,6 +529,69 @@ export class BotBrain {
     this.script = dragPlace('ability1', w.ax, w.ay, w.bx, w.by);
   }
 
+  private playConductor(c: Ctx): void {
+    const { world, me, enemy, d, input, tuning } = c;
+    const t = tuning.conductor;
+    const tracks = ownTracks(world, me);
+    // Coal: keep shovelling.
+    if (d < 720 && this.canShoot(c)) input.buttons.primary = true;
+
+    // Dodge: grind away along a track, or hop.
+    if (c.threat && isReady(me, 'mobility') && !(me.vars.grindT > 0)) {
+      input.moveX = c.threat.sideX;
+      input.moveY = c.threat.sideY;
+      input.buttons.mobility = true;
+      return;
+    }
+
+    if (isReady(me, 'secondary') && !me.prevButtons.secondary) {
+      const reach = me.radius + t.steam.range;
+      // The big one: a train is coming and one push puts them in front of it.
+      const live = tracks.filter(trainOn);
+      const away = norm(enemy.x - me.x, enemy.y - me.y);
+      const pushed = live.some((z) => {
+        const off = distToZone(z, enemy.x, enemy.y);
+        const on = closestOnSegment(enemy.x, enemy.y, z.x, z.y, z.x2 ?? z.x, z.y2 ?? z.y);
+        const towards = ((on.x - enemy.x) * away.x + (on.y - enemy.y) * away.y) / (off || 1);
+        return off > t.train.halfWidth * 0.6 && off < 220 && towards > 0.5;
+      });
+      // Or: blow away shots about to hit us, or someone who's far too close.
+      const shots = world.projectiles.filter((p) => p.ownerId !== me.id && dist(p.x, p.y, me.x, me.y) < reach * 0.8 && (me.x - p.x) * p.vx + (me.y - p.y) * p.vy > 0).length;
+      const peel = d < 150 && !live.length && c.tryAbility();
+      if (enemy.invulnT <= 0 && ((d < reach && pushed) || peel || (this.smart && shots >= 2 && d < reach))) {
+        input.aimX = enemy.x;
+        input.aimY = enemy.y;
+        input.buttons.secondary = true;
+        return;
+      }
+    }
+
+    // Train: when they're standing on (or walking onto) one of our tracks.
+    if (isReady(me, 'ability2') && !me.prevButtons.ability2) {
+      const when = t.train.warning * 0.7;
+      const ex = enemy.x + enemy.vx * when;
+      const ey = enemy.y + enemy.vy * when;
+      const z = tracks.find((k) => !trainOn(k) && distToZone(k, this.smart ? ex : enemy.x, this.smart ? ey : enemy.y) < t.train.halfWidth + 25);
+      if (z && (enemy.stunT > 0 || !this.smart || !isReady(enemy, 'mobility') || c.tryAbility())) {
+        const at = closestOnSegment(enemy.x, enemy.y, z.x, z.y, z.x2 ?? z.x, z.y2 ?? z.y);
+        input.aimX = at.x;
+        input.aimY = at.y;
+        input.buttons.ability2 = true;
+        return;
+      }
+    }
+
+    // Track: straight through them, unless one already is.
+    const covered = tracks.some((z) => distToZone(z, enemy.x, enemy.y) < 70 || trainOn(z));
+    if (isReady(me, 'ability1') && !me.prevButtons.ability1 && !covered && (tracks.length === 0 || c.tryAbility())) input.buttons.ability1 = true;
+    // Ride in for a push when they're open.
+    else if (this.smart && isReady(me, 'mobility') && isReady(me, 'secondary') && tracks.some(trainOn) && d > 260 && d < 600 && grindTrack(world, tuning, me) && c.tryAbility()) {
+      input.moveX = (enemy.x - me.x) / d;
+      input.moveY = (enemy.y - me.y) / d;
+      input.buttons.mobility = true;
+    }
+  }
+
   private playMage(c: Ctx): void {
     const { world, me, enemy, d, input, tuning, threat } = c;
     // Staff: keep firing.
@@ -597,7 +701,7 @@ export class BotBrain {
     }
 
     // Forget things that no longer exist.
-    for (const id of this.firstSeen.keys()) if (!movers.some((m) => m.id === id) && id !== BEAM_ID) this.firstSeen.delete(id);
+    for (const id of this.firstSeen.keys()) if (!movers.some((m) => m.id === id) && id !== BEAM_ID && !world.zones.some((z) => -z.id - 10 === id)) this.firstSeen.delete(id);
 
     let best: Threat | null = null;
     for (const m of movers) {
@@ -625,6 +729,24 @@ export class BotBrain {
       best = { id: m.id, time: t, ...this.safeSide(tuning, me, sx, sy) };
     }
 
+    // A train is coming down rails we're standing on: get off them, whatever else is going on.
+    if (skill.avoidHazards >= 1) {
+      for (const z of world.zones) {
+        const eta = z.ownerId === me.id ? Infinity : trainArrival(z, tuning, me);
+        const id = -z.id - 10;
+        if (eta === Infinity) {
+          this.firstSeen.delete(id);
+          continue;
+        }
+        if (!this.firstSeen.has(id)) this.firstSeen.set(id, world.time);
+        if (world.time - this.firstSeen.get(id)! < skill.reactionTime + 0.1 || (best && best.time < eta - 0.3)) continue;
+        const on = closestOnSegment(me.x, me.y, z.x, z.y, z.x2 ?? z.x, z.y2 ?? z.y);
+        const along = norm((z.x2 ?? z.x) - z.x, (z.y2 ?? z.y) - z.y);
+        const s = (me.x - on.x) * -along.y + (me.y - on.y) * along.x >= 0 ? 1 : -1;
+        best = { id, time: eta, ...this.safeSide(tuning, me, -along.y * s, along.x * s) };
+      }
+    }
+
     // The Mind Ray is a beam, not a projectile: step out of it sideways.
     if (!best && skill.avoidHazards >= 1 && enemy.vars.rayOn && traceRay(world, tuning, enemy, enemy.aimAngle).hitFighterId === me.id) {
       if (!this.firstSeen.has(BEAM_ID)) this.firstSeen.set(BEAM_ID, world.time);
@@ -645,6 +767,20 @@ export class BotBrain {
     if (!inArena(tuning, me.x + sx * 120, me.y + sy * 120, 30)) return { sideX: -sx, sideY: -sy };
     return { sideX: sx, sideY: sy };
   }
+}
+
+/** Abilities that take more than one press, so the network can't just press them. */
+const NOT_INSTANT = new Set(['refractorability1', 'builderability1', 'refractorsecondary', 'mageability1', 'frogsecondary']);
+
+/** Seconds until an enemy train gets to us (Infinity = it won't hit us). */
+function trainArrival(z: Zone, tuning: Tuning, me: Fighter): number {
+  if (z.kind !== 'conductor_track' || !trainOn(z)) return Infinity;
+  const t = tuning.conductor.train;
+  if (distToZone(z, me.x, me.y) > t.halfWidth + me.radius + 14) return Infinity;
+  const len = trackLength(z) || 1;
+  const along = ((me.x - z.x) * ((z.x2 ?? z.x) - z.x) + (me.y - z.y) * ((z.y2 ?? z.y) - z.y)) / len;
+  if (z.vars!.head - t.length > along + me.radius) return Infinity; // gone past
+  return Math.max(0, z.vars!.warnT) + Math.max(0, along - z.vars!.head) / t.speed;
 }
 
 const BEAM_ID = -1_000_000; // threat id used for an enemy Mind Ray
@@ -758,8 +894,8 @@ function onlyEnemyInTheWay(world: World, me: Fighter, enemy: Fighter): boolean {
   return any;
 }
 
-/** A push away from nearby enemy tumbleweeds and enemy slime. */
-function hazardPush(world: World, me: Fighter): { x: number; y: number } {
+/** A push away from nearby enemy tumbleweeds, enemy slime and rails with a train coming. */
+function hazardPush(world: World, me: Fighter, trackFear: number): { x: number; y: number } {
   let x = 0;
   let y = 0;
   const away = (hx: number, hy: number, reach: number, strength: number) => {
@@ -770,7 +906,14 @@ function hazardPush(world: World, me: Fighter): { x: number; y: number } {
     y += ((me.y - hy) / d) * k;
   };
   for (const o of world.objects) if (o.kind === 'sheriff_bramble' && o.ownerId !== me.id) away(o.x, o.y, o.radius + me.radius + 90, 2);
-  for (const z of world.zones) if (z.ownerId !== me.id) away(z.x, z.y, z.radius + me.radius + 20, 1.5);
+  for (const z of world.zones) {
+    if (z.ownerId === me.id) continue;
+    if (z.kind !== 'conductor_track') away(z.x, z.y, z.radius + me.radius + 20, 1.5);
+    else if (trainOn(z)) {
+      const on = closestOnSegment(me.x, me.y, z.x, z.y, z.x2 ?? z.x, z.y2 ?? z.y);
+      away(on.x, on.y, trackFear + me.radius, 3);
+    }
+  }
   return { x, y };
 }
 
@@ -836,6 +979,7 @@ function preferredRange(classId: string, t: Tuning): number {
   if (classId === 'sheriff') return t.bot.rangeSheriff;
   if (classId === 'builder') return t.bot.rangeBuilder;
   if (classId === 'frog') return t.bot.rangeFrog;
+  if (classId === 'conductor') return t.bot.rangeConductor;
   return t.bot.rangeRefractor;
 }
 
@@ -845,6 +989,7 @@ function weaponSpeed(f: Fighter, t: Tuning): number {
   if (f.classId === 'sheriff') return t.sheriff.gun.speed;
   if (f.classId === 'builder') return t.builder.nailgun.speed;
   if (f.classId === 'frog') return (t.frog.belch.minSpeed + t.frog.belch.maxSpeed) / 2;
+  if (f.classId === 'conductor') return t.conductor.coal.speed;
   if (f.vars.rayOn) return Infinity;
   return t.refractor.shotgun.speed;
 }

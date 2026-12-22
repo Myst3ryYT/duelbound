@@ -9,13 +9,18 @@
  */
 import type { Tuning } from '../config/tuning.ts';
 import type { World, Zone } from './types.ts';
-import { dist } from './math.ts';
+import { distToSegment } from './math.ts';
 import { allZoneKinds, getZoneKind } from './classes/registry.ts';
 
 export function spawnZone(world: World, props: Omit<Zone, 'id' | 'maxLife'>): Zone {
   const z: Zone = { id: world.nextId++, maxLife: props.life, ...props };
   world.zones.push(z);
   return z;
+}
+
+/** Distance from a point to the middle of a zone (its centre, or its line for tracks). */
+export function distToZone(z: Zone, x: number, y: number): number {
+  return distToSegment(x, y, z.x, z.y, z.x2 ?? z.x, z.y2 ?? z.y);
 }
 
 /** Remove the oldest zones of this owner and kind so there are at most `max`. */
@@ -30,6 +35,7 @@ export function capZones(world: World, ownerId: number, kind: string, max: numbe
 export function updateZones(world: World, tuning: Tuning, dt: number): void {
   for (const z of world.zones) z.life -= dt;
   world.zones = world.zones.filter((z) => z.life > 0);
+  for (const z of world.zones) getZoneKind(z.kind)?.update?.(world, tuning, z, dt);
 
   for (const f of world.fighters) {
     f.vars.speedMult = 1;
@@ -38,7 +44,7 @@ export function updateZones(world: World, tuning: Tuning, dt: number): void {
     const done = new Set<string>();
     for (const z of world.zones) {
       const key = z.kind + ':' + z.ownerId;
-      if (done.has(key) || dist(f.x, f.y, z.x, z.y) > z.radius) continue;
+      if (done.has(key) || distToZone(z, f.x, f.y) > z.radius) continue;
       done.add(key);
       getZoneKind(z.kind)?.onFighter(world, tuning, z, f, dt);
     }

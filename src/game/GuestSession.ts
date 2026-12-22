@@ -16,7 +16,6 @@ import type { Keybinds } from '../config/keybinds.ts';
 import type { InputSource } from '../input/InputSource.ts';
 import type { Fighter, GameEvent, PlayerInput, World } from '../sim/types.ts';
 import { stepWorld } from '../sim/world.ts';
-import { getClass } from '../sim/classes/registry.ts';
 import type { Renderer } from '../render/Renderer.ts';
 import { worldFromSnapshot, type GuestMsg, type Snapshot } from '../net/protocol.ts';
 import { NET_STATS, RateCounter } from '../net/netDebug.ts';
@@ -248,9 +247,7 @@ export class GuestSession extends Session {
   }
 
   protected helpLines(): string[] {
-    const me = getClass(this.player?.classId ?? '')?.name ?? '';
-    const them = getClass(this.opponent?.classId ?? '')?.name ?? '';
-    return [`ONLINE (GUEST) - ${me} vs ${them}`, `${this.key('pause')}  menu (the game keeps running)`];
+    return ['Online (guest)', `${this.key('pause')}  menu (no pause)`];
   }
 }
 

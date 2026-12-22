@@ -1,12 +1,27 @@
-/* Page and menu styling. The game itself is drawn on the canvas. */
+/*
+ * Page and menu styling. The game itself is drawn on the canvas.
+ * Everything in the menus is measured in interface pixels: var(--u) is the size of one
+ * (set in ui/uiFeel.ts so the menus always fit). Text is only ever 8, 16 or 24 of them tall.
+ */
+@font-face {
+  font-family: Duelbound;
+  src: url('/fonts/duelbound.ttf');
+}
+:root {
+  --u: 2px;
+  --cream: #fff0d0;
+  --dim: #b09a9a;
+  --gold: #ffd34d;
+  --ink: #140c14;
+}
 html,
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #000;
-  color: #e8e8f0;
-  font-family: monospace;
+  background: #0c070c;
+  color: var(--cream);
+  font-family: Duelbound, monospace;
   user-select: none;
 }
 
@@ -15,58 +30,350 @@ body {
   cursor: none; /* the game draws its own crosshair */
 }
 
-/* ---------- Pause menu ---------- */
-.overlay {
+/* ---------- Boxes and buttons ---------- */
+.overlay,
+.screen {
   position: fixed;
   inset: 0;
-  background: rgba(5, 6, 10, 0.72);
   display: flex;
   align-items: center;
   justify-content: center;
+  z-index: 8;
+  font-size: calc(8 * var(--u));
+  line-height: 1.25;
+}
+.overlay {
+  background: rgba(16, 8, 18, 0.7);
   z-index: 10;
 }
-.overlay[hidden] {
+.overlay[hidden],
+.screen[hidden] {
   display: none;
 }
+.overlay-low {
+  align-items: flex-end;
+  padding-bottom: calc(24 * var(--u));
+  box-sizing: border-box;
+  background: rgba(16, 8, 18, 0.35);
+  z-index: 9;
+}
 .menu-box {
-  background: #1b1d26;
-  border: 4px solid #000;
-  box-shadow: 0 0 0 4px #4b4e5e;
-  padding: 28px 36px;
-  min-width: 320px;
+  border: calc(8 * var(--u)) solid;
+  border-image: url('/art/ui_panel.png') 8 fill / calc(8 * var(--u)) stretch;
+  image-rendering: pixelated;
+  padding: calc(6 * var(--u)) calc(10 * var(--u));
+  min-width: calc(170 * var(--u));
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: calc(6 * var(--u));
+  animation: drop 0.22s steps(6);
 }
-.menu-box h1 {
-  margin: 0 0 8px;
+@keyframes drop {
+  from {
+    transform: translateY(calc(-30 * var(--u)));
+    opacity: 0;
+  }
+}
+.menu-box h1,
+.menu-box h2 {
+  margin: 0;
+  font-weight: normal;
   text-align: center;
-  font-size: 32px;
-  letter-spacing: 4px;
+  font-size: calc(16 * var(--u));
+  line-height: 1.1;
+  color: var(--gold);
+  text-shadow: var(--u) var(--u) 0 #7a2a1c, calc(2 * var(--u)) calc(2 * var(--u)) 0 var(--ink);
 }
 .menu-box button,
-.dev-panel button {
+.home button {
   font: inherit;
-  font-size: 18px;
-  padding: 10px;
-  background: #2c2f3a;
-  color: #e8e8f0;
-  border: 3px solid #000;
-  box-shadow: inset 0 -4px 0 #20222b;
+  color: var(--cream);
+  text-shadow: 0 var(--u) 0 var(--ink);
+  padding: calc(3 * var(--u)) calc(8 * var(--u));
+  background: none;
+  border: calc(4 * var(--u)) solid;
+  border-image: url('/art/ui_button.png') 4 fill / calc(4 * var(--u)) stretch;
+  image-rendering: pixelated;
   cursor: pointer;
 }
 .menu-box button:hover,
-.dev-panel button:hover {
-  background: #3a3e4d;
+.home button:hover {
+  border-image-source: url('/art/ui_button_hot.png');
+  transform: translateY(calc(-1 * var(--u)));
+}
+.menu-box button:active,
+.home button:active {
+  transform: translateY(var(--u));
+}
+.menu-box button.primary,
+.menu-box button.selected,
+.home button.primary {
+  border-image-source: url('/art/ui_button_on.png');
+}
+.menu-box button.primary:hover,
+.home button.primary:hover {
+  border-image-source: url('/art/ui_button_hot.png');
+}
+.menu-box button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .menu-box label {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 16px;
+  gap: calc(8 * var(--u));
+}
+.menu-box label span {
+  width: calc(52 * var(--u));
 }
 .menu-box input[type='range'] {
+  appearance: none;
   flex: 1;
+  height: calc(6 * var(--u));
+  background: #4a3440;
+  box-shadow: 0 0 0 var(--u) var(--ink);
+}
+.menu-box input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: calc(6 * var(--u));
+  height: calc(12 * var(--u));
+  background: var(--gold);
+  box-shadow: 0 0 0 var(--u) var(--ink), inset 0 calc(-3 * var(--u)) 0 #c8862c;
+}
+.menu-box input[type='checkbox'] {
+  appearance: none;
+  width: calc(10 * var(--u));
+  height: calc(10 * var(--u));
+  background: #4a3440;
+  box-shadow: 0 0 0 var(--u) var(--ink);
+}
+.menu-box input[type='checkbox']:checked {
+  background: var(--gold);
+}
+.menu-box .label {
+  color: var(--dim);
+}
+.menu-box .status {
+  min-height: 1.25em;
+  color: var(--dim);
+  text-align: center;
+}
+.menu-box .status.error {
+  color: #ff7a6a;
+}
+.menu-box .row {
+  display: flex;
+  gap: calc(4 * var(--u));
+}
+.menu-box .row > button {
+  flex: 1;
+}
+.menu-box.wide {
+  width: calc(220 * var(--u));
+}
+.menu-box.wide > div {
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--u));
+}
+.menu-box.wide > div[hidden] {
+  display: none;
+}
+.menu-box input.link,
+.menu-box input.code-input {
+  font: inherit;
+  padding: calc(4 * var(--u));
+  background: var(--ink);
+  color: var(--cream);
+  border: var(--u) solid #8a5c40;
+  outline: none;
+  user-select: text;
+  min-width: 0;
+}
+.menu-box input.code-input,
+.room-code {
+  font-size: calc(24 * var(--u));
+  letter-spacing: calc(6 * var(--u));
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+/* ---------- Main menu ---------- */
+.home {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  padding-bottom: calc(20 * var(--u));
+}
+.home .logo {
+  width: calc(448 * var(--u));
+  image-rendering: pixelated;
+  animation: sway 4s steps(12) infinite alternate;
+  filter: drop-shadow(0 calc(3 * var(--u)) 0 rgba(20, 12, 20, 0.6));
+}
+@keyframes sway {
+  from {
+    transform: translateY(calc(-3 * var(--u)));
+  }
+  to {
+    transform: translateY(calc(3 * var(--u)));
+  }
+}
+.tagline {
+  color: #ffe0a0;
+  text-shadow: 0 var(--u) 0 var(--ink);
+}
+.home .tagline {
+  margin-bottom: calc(12 * var(--u));
+}
+.home button {
+  width: calc(170 * var(--u));
+}
+
+/* ---------- Pick your fighter ---------- */
+.menu-box.select {
+  width: calc(590 * var(--u));
+  gap: calc(4 * var(--u));
+  padding: calc(1 * var(--u)) calc(4 * var(--u));
+}
+.select-main {
+  display: flex;
+  gap: calc(8 * var(--u));
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, calc(84 * var(--u)));
+  grid-auto-rows: 1fr;
+  gap: calc(4 * var(--u));
+}
+.menu-box .card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(4 * var(--u));
+  padding: calc(2 * var(--u));
+}
+.card canvas {
+  width: calc(48 * var(--u));
+  height: calc(63 * var(--u));
+  image-rendering: pixelated;
+}
+.card:not(.selected):not(:hover) canvas {
+  filter: brightness(0.75);
+}
+.details {
+  flex: 1;
+  background: rgba(20, 12, 20, 0.55);
+  box-shadow: inset 0 calc(2 * var(--u)) 0 var(--theme);
+  padding: calc(7 * var(--u)) calc(8 * var(--u)) calc(4 * var(--u));
+}
+.details h2 {
+  text-align: left;
+  color: var(--theme);
+  text-shadow: calc(1 * var(--u)) calc(1 * var(--u)) 0 var(--ink);
+}
+.ratings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(1 * var(--u)) calc(16 * var(--u));
+  margin: calc(4 * var(--u)) 0;
+}
+.ratings div {
+  display: flex;
+  justify-content: space-between;
+}
+.stars {
+  font-weight: normal;
+  color: var(--gold);
+}
+.stars i {
+  font-style: normal;
+  color: #4a3440;
+}
+.details ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.details li {
+  display: flex;
+  gap: calc(6 * var(--u));
+  align-items: flex-start;
+  margin-bottom: calc(3 * var(--u));
+  min-height: calc(29 * var(--u));
+}
+.details li img {
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+  image-rendering: pixelated;
+  box-shadow: 0 0 0 var(--u) #c8904e, 0 0 0 calc(2 * var(--u)) var(--ink);
+  margin: calc(2 * var(--u));
+}
+.details li b,
+.combo b {
+  font-weight: normal;
+  color: var(--gold);
+}
+.details p {
+  margin: 0;
+  color: #dcc8c0;
+}
+.details kbd {
+  font: inherit;
+  color: var(--ink);
+  background: var(--cream);
+  box-shadow: 0 var(--u) 0 #8a7a70;
+  padding: 0 calc(2 * var(--u));
+}
+.combo {
+  color: #dcc8c0;
+}
+.bot-options {
+  display: grid;
+  grid-template-columns: calc(60 * var(--u)) 1fr;
+  gap: calc(2 * var(--u));
+  align-items: center;
+}
+.bot-options[hidden] {
+  display: none;
+}
+.menu-box .chip {
+  padding: 0 calc(2 * var(--u));
+}
+.row.bottom .status {
+  flex: 1.5;
+  align-self: center;
+}
+
+/* ---------- After a match ---------- */
+.results {
+  width: calc(210 * var(--u));
+}
+.winner {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+}
+.winner canvas {
+  width: calc(32 * var(--u));
+  height: calc(40 * var(--u));
+  image-rendering: pixelated;
+}
+.winner h2 {
+  text-align: left;
+  font-size: calc(8 * var(--u));
+}
+.stats div {
+  display: flex;
+  justify-content: space-between;
+  animation: drop 0.2s steps(4) backwards;
+}
+.stats b {
+  font-weight: normal;
+  color: var(--gold);
 }
 
 /* ---------- Dev panel ---------- */
@@ -81,7 +388,8 @@ body {
   overflow-y: auto;
   padding: 10px 12px 40px;
   z-index: 5;
-  font-size: 13px;
+  font: 13px monospace;
+  color: #e8e8f0;
   user-select: text;
 }
 .dev-panel[hidden] {
@@ -144,137 +452,15 @@ body {
   color: #e0b030;
 }
 
-/* End-of-match screen: sits low so the winner text on the canvas stays visible. */
-.overlay-low {
-  align-items: flex-end;
-  padding-bottom: 14vh;
-  background: rgba(5, 6, 10, 0.3);
-  z-index: 9;
-}
-
-/* ---------- Menu screens ---------- */
-.screen {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: radial-gradient(ellipse at center, rgba(30, 33, 46, 0.92), rgba(5, 6, 10, 0.97));
-  z-index: 8;
-  overflow-y: auto;
-}
-.screen[hidden] {
-  display: none;
-}
-.menu-box.wide {
-  min-width: 420px;
-  max-width: 520px;
-}
-.menu-box.xwide {
-  width: min(960px, 94vw);
-}
-.menu-box .title {
-  font-size: 64px;
-  letter-spacing: 10px;
-  color: #ffd34d;
-  text-shadow: 4px 4px 0 #000;
-  margin-bottom: 18px;
-}
-.menu-box .label {
-  color: #8a8fa3;
-  font-size: 14px;
-  text-transform: uppercase;
-  margin-top: 4px;
-}
-.menu-box .status {
-  min-height: 1.3em;
-  color: #c9cddb;
-  text-align: center;
-}
-.menu-box .status.error {
-  color: #ff7a6a;
-}
-.menu-box .row {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.menu-box .row > button {
-  flex: 1;
-}
-.menu-box button.primary {
-  background: #3d6b3a;
-}
-.menu-box button.selected,
-.menu-box .chip.selected {
-  background: #6b5a1f;
-  box-shadow: inset 0 -4px 0 #4a3e12, 0 0 0 3px #ffd34d;
-}
-.menu-box button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.room-code {
-  font-size: 56px;
-  letter-spacing: 12px;
-  text-align: center;
-  color: #ffd34d;
-  text-shadow: 3px 3px 0 #000;
-}
-.menu-box input.link,
-.menu-box input.code-input {
+.dev-panel button {
   font: inherit;
-  font-size: 16px;
-  padding: 8px;
-  background: #0c0d12;
-  color: #fff;
-  border: 3px solid #000;
-  box-shadow: 0 0 0 2px #4b4e5e;
-  user-select: text;
+  background: #2c2f3a;
+  color: #e8e8f0;
+  border: 2px solid #000;
+  cursor: pointer;
 }
-.menu-box input.code-input {
-  font-size: 40px;
-  letter-spacing: 12px;
-  text-align: center;
-  text-transform: uppercase;
-}
-.cards {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-}
-.card {
-  display: flex !important;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 14px !important;
-}
-.card canvas {
-  image-rendering: pixelated;
-  background: #14151b;
-  border: 3px solid #000;
-}
-.card-name {
-  font-size: 22px;
-  font-weight: bold;
-}
-.card ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  font-size: 13px;
-  text-align: left;
-  width: 100%;
-}
-.card li b {
-  display: inline-block;
-  min-width: 52px;
-  color: #ffd34d;
-}
-.chip {
-  font-size: 15px !important;
-  padding: 6px 10px !important;
+.dev-panel button:hover {
+  background: #3a3e4d;
 }
 
 /* Network overlay (dev panel > Network test) */
@@ -330,23 +516,3 @@ body {
   border-left: 2px solid #2a2c36;
 }
 
-/* Character select: star ratings */
-.card li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 15px;
-}
-.card li b {
-  min-width: 0;
-  color: #c9cddb;
-}
-.card .stars {
-  color: #ffd34d;
-  letter-spacing: 2px;
-  font-size: 18px;
-}
-.card .stars i {
-  font-style: normal;
-  color: #3a3d4a;
-}

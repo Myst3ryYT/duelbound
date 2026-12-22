@@ -22,10 +22,14 @@ const canvas = document.getElementById('game') as HTMLCanvasElement;
 const uiRoot = document.getElementById('ui-root')!;
 
 loadSprites();
+// The canvas can only use the pixel font once it has loaded (carry on without it after a second).
+await Promise.race([document.fonts.load('8px Duelbound'), new Promise((r) => setTimeout(r, 1000))]).catch(() => {});
 const view = new View(canvas);
 const renderer = new Renderer(canvas, view);
 const input = new KeyboardMouseInput(keybinds, canvas, view.clientToScreen);
 const app = new App(uiRoot, tuning, tuningSource, keybinds, input, renderer);
+
+if (import.meta.env.DEV) Object.assign(window, { app }); // for poking around in the browser console
 
 // ---- Hot reload: editing the config files applies instantly, without restarting ----
 if (import.meta.hot) {

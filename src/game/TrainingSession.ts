@@ -8,7 +8,7 @@ import type { Keybinds } from '../config/keybinds.ts';
 import type { InputSource } from '../input/InputSource.ts';
 import { ACTIONS, type Fighter, type PlayerInput, type World } from '../sim/types.ts';
 import { createTrainingWorld, resetHp } from '../sim/world.ts';
-import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
+import { CLASS_ORDER } from '../sim/classes/registry.ts';
 import type { Renderer } from '../render/Renderer.ts';
 import { playSound } from '../audio/sfx.ts';
 import { Session } from './Session.ts';
@@ -71,15 +71,19 @@ export class TrainingSession extends Session {
     }
   }
 
+  protected reward(): string {
+    return '3 cents';
+  }
+
   protected helpLines(): string[] {
     const onOff = (b: boolean) => (b ? 'ON' : 'OFF');
     return [
-      `TRAINING - ${getClass(this.classId)?.name ?? 'no class'}`,
+      'TRAINING',
       `${this.key('nextClass')}  switch class`,
       `${this.key('resetDummy')}  reset dummy`,
       `${this.key('toggleDummyFire')}  dummy shoots: ${onOff(this.world.options.dummyFires)}`,
       `${this.key('toggleCooldowns')}  cooldowns: ${onOff(!this.world.options.cooldownsDisabled)}`,
-      `${this.key('devPanel')}  dev panel   ${this.key('pause')}  pause`,
+      `${this.key('devPanel')}  dev panel`,
     ];
   }
 }
