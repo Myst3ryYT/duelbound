@@ -1,9 +1,10 @@
 /**
  * CONDUCTOR - SPACE - Rail Grind (instant, misc)
- * Near one of your tracks: hop onto the rail and grind along it, very fast, invincible for
- * a moment at the start. You go whichever way along the rail you're walking (or aiming, if
- * standing still). Keep shooting while you grind; press SPACE again to jump off early.
- * With no track nearby it's just a short hop with a longer cooldown.
+ * Near one of your tracks: hop onto the rail and grind along it, very fast, as often as you like (no
+ * cooldown). You go whichever way along the rail you're walking, and pressing the other way turns you
+ * around on the spot. Keep shooting while you grind; press SPACE again to jump off. Any solid hit
+ * knocks you off, and you get off by yourself at the end of the line.
+ * With no track nearby it's a plain hop, with a normal dash cooldown.
  * Numbers: tuning.conductor.grind
  */
 import type { Tuning } from '../../../config/tuning.ts';
@@ -35,34 +36,41 @@ export const grind: AbilityDef = {
   type: 'misc',
   activation: 'instant',
   icon: 'icon_conductor_grind',
-  cooldown: (t) => t.conductor.grind.cooldown,
+  cooldown: (t) => t.conductor.grind.hopCooldown,
 
   update({ world, tuning, fighter: f, input, slot, pressed, dt }) {
     const g = tuning.conductor.grind;
+    const v = f.vars;
+    const helpless = f.stunT > 0 || f.hitstunT > 0 || !!f.pullById;
 
     // Grinding: slide along the rail.
-    if (f.vars.grindT > 0) {
-      f.vars.grindT -= dt;
-      if (pressed || f.stunT > 0 || f.hitstunT > 0 || f.pullById) f.vars.grindT = 0;
-      if (f.vars.grindT <= 0) f.rootedT = 0; // off the rail: walk again right away
-      else {
-        f.x += f.vars.dashDX * g.speed * dt;
-        f.y += f.vars.dashDY * g.speed * dt;
-        f.rootedT = dt * 1.5; // normal walking is off while grinding
-        if (world.tick % 3 === 0) emitFx(world, 'burst', f.x, f.y + f.radius, '#ffd34d', 16, 0.18); // sparks
+    if (v.grindT > 0) {
+      if (pressed || helpless || !world.zones.some((z) => z.id === v.grindZone)) return getOff(f);
+      // Pressing the other way turns you around.
+      if (input.moveX * v.dashDX + input.moveY * v.dashDY < -0.3) {
+        v.dashDX = -v.dashDX;
+        v.dashDY = -v.dashDY;
+        emitFx(world, 'burst', f.x, f.y + f.radius, '#ffd34d', 40, 0.25);
+        emitSound(world, 'rail_grind', f.x, f.y);
       }
+      f.x += v.dashDX * g.speed * dt;
+      f.y += v.dashDY * g.speed * dt;
+      f.rootedT = dt * 1.5; // normal walking is off while grinding
+      if (world.tick % 3 === 0) emitFx(world, 'burst', f.x, f.y + f.radius, '#ffd34d', 16, 0.18); // sparks
+      const end = tuning.world.arenaSize - f.radius;
+      if (f.x < f.radius || f.y < f.radius || f.x > end || f.y > end) getOff(f); // end of the line
       return;
     }
     // The plain hop.
-    if (f.vars.dashT > 0) {
-      const step = Math.min(dt, f.vars.dashT);
-      f.x += f.vars.dashDX * (g.hopDistance / g.hopDuration) * step;
-      f.y += f.vars.dashDY * (g.hopDistance / g.hopDuration) * step;
-      f.vars.dashT -= dt;
+    if (v.dashT > 0) {
+      const step = Math.min(dt, v.dashT);
+      f.x += v.dashDX * (g.hopDistance / g.hopDuration) * step;
+      f.y += v.dashDY * (g.hopDistance / g.hopDuration) * step;
+      v.dashT -= dt;
       return;
     }
 
-    if (!pressed || !isReady(f, slot) || f.stunT > 0 || f.hitstunT > 0 || f.pullById) return;
+    if (!pressed || helpless) return;
     let dx = input.moveX;
     let dy = input.moveY;
     if (Math.hypot(dx, dy) < 0.01) {
@@ -78,21 +86,27 @@ export const grind: AbilityDef = {
       const on = closestOnSegment(f.x, f.y, z.x, z.y, z.x + ex, z.y + ey);
       f.x = on.x; // snap onto the rail
       f.y = on.y;
-      f.vars.dashDX = (ex / len) * sign;
-      f.vars.dashDY = (ey / len) * sign;
-      f.vars.grindT = g.duration;
+      v.dashDX = (ex / len) * sign;
+      v.dashDY = (ey / len) * sign;
+      v.grindT = 1; // (just on or off: it lasts as long as you like)
+      v.grindZone = z.id;
       f.rootedT = dt * 1.5;
-      f.invulnT = Math.max(f.invulnT, g.invincible);
-      startCooldown(world, f, slot, g.duration + g.cooldown);
       emitSound(world, 'rail_grind', f.x, f.y);
-    } else {
+    } else if (isReady(f, slot)) {
       const len = Math.hypot(dx, dy);
-      f.vars.dashDX = dx / len;
-      f.vars.dashDY = dy / len;
-      f.vars.dashT = g.hopDuration;
+      v.dashDX = dx / len;
+      v.dashDY = dy / len;
+      v.dashT = g.hopDuration;
+      v.lockT = g.hopDuration + tuning.player.dashAttackDelay;
       f.rootedT = g.hopDuration;
       startCooldown(world, f, slot, g.hopCooldown);
       emitSound(world, 'dash', f.x, f.y);
     }
   },
 };
+
+/** Off the rail: walk again right away. */
+function getOff(f: Fighter): void {
+  f.vars.grindT = 0;
+  f.rootedT = 0;
+}

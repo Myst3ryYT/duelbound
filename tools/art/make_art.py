@@ -132,17 +132,6 @@ character('refractor_sheet', pick(**SKIN, coat='#4c2362', coat2='#6e3488', line=
     ['.....PPvqP......', '....PpqvvqPP....', '...PpqqvqqqqP...', '...PpppqXXXXX...', '...PpppXCccCC...', '...PpppXeCCCe...', '...PpppXXXXXX...', '....PppHSSSS....'],
     ['......PvqP......', '....PPqvvqPP....', '...PpqqvvqqpP...', '...PppqvvqppP...', '..PpppqvvqpppP..', '..PppppqqppppP..', '..PppppppppppP..', '...PPppppppPP...']])
 
-# DJ: pink hair, lime visor, headphones bigger than their ears.
-D_HEAD = {'P': '#a81560', 'p': '#ff3d9a', 'q': '#ffa0d0', 'K': '#0b0b0e', 'L': '#c8ff00', 'V': '#c8ff00', 'v': '#ffffff', 'S': '#d9a066', 'H': '#c37f52', 'm': '#7a3a2c'}
-def dj_stripe(px, f, facing):
-    for x in range(16):
-        if px.get(f * 16 + x, 10) in (rgb('#22222a'), rgb('#363642')): px.p(f * 16 + x, 10, '#ff3d9a')
-character('dj_sheet', pick(**SKIN, coat='#22222a', coat2='#363642', line='#0b0b0e', shirt='#e9e7df', shirt2='#b8b6ae', belt='#0b0b0e', buckle='#c8ff00',
-          pants0='#3a3a48', pants1='#565668', pants2='#74748a', tie0='#8fb800', tie='#c8ff00', back='#22222a', shoe0='#a81560', shoe1='#ff3d9a', shoe2='#ffffff', head=D_HEAD), [
-    ['....PPPPPPPP....', '...PppppppppP...', '..KPpqppppqpPK..', '.KLKHHHHHHHHKLK.', '.KLKVVVVVVvVKLK.', '.KLKVVVVVvVVKLK.', '..K.SSSSSSSS.K..', '....HSSmmSSH....'],
-    ['.....PPPPPPP....', '....PppppqqpP...', '....PpKKppppPP..', '....pKLLKHHHH...', '....pKLLKVVVvV..', '....PKLLKVVvVV..', '.....HKKSSSSS...', '.....HHSSSSS....'],
-    ['....PPPPPPPP....', '...PppqppqppP...', '..KPppppppppPK..', '.KLKPppppppPKLK.', '.KLKPppppppPKLK.', '.KLKPppppppPKLK.', '..K.PPppppPP.K..', '.....PPPPPP.....']], dj_stripe)
-
 # Training dummy: a crash-test dummy on a stand.
 def dummy():
     d = Px(18, 20); Y, y, k, W = '#ffd800', '#c8a000', '#0b0b0e', '#ffffff'
@@ -162,11 +151,7 @@ Px(15, 7).art(0, 0, ['.........KKKK..', '.KKKKKKKKgabbK.', 'KwWwWwWwWgabbbK', 'K
 
 Px(13, 9).art(0, 0, ['........KKKK.', '.......KbbbaK', '.......KbaaaK', 'KKKKKKKKbaaaK', 'KwWWwWWwbaaaK', 'KKKKKKKKbaaaK', '.......KbaaaK', '.......KaaaaK', '........KKKK.'], {'K': K, 'w': WM, 'W': WL, 'a': K2, 'b': K3}).save('held_hammer')
 
-r = Px(8, 8); r.disc(4, 4, 4, '#0b0b0e'); r.ring(4, 4, 3, .8, '#4a4a58'); r.rect(3, 3, 2, 2, '#ff3d9a'); r.save('held_dj')
-
 # ----------------------------------------------------------------- shots ----
-r = Px(7, 7); r.disc(3.5, 3.5, 3.6, '#0b0b0e'); r.p(1, 2, '#8a8aa0'); r.p(2, 1, '#8a8aa0'); r.p(5, 4, '#8a8aa0'); r.p(4, 5, '#8a8aa0'); r.rect(3, 3, 1, 1, '#ffffff'); [r.p(x, y, '#ff3d9a') for x, y in ((2, 3), (4, 3), (3, 2), (3, 4))]; r.save('dj_record')
-r = Px(9, 9); r.disc(4.5, 4.5, 4.6, '#0b0b0e'); r.disc(4.5, 4.5, 3.7, '#ff3d9a'); r.disc(4.5, 4.5, 2.2, '#0b0b0e'); r.rect(4, 4, 1, 1, '#c8ff00'); r.p(2, 3, '#ffffff'); r.p(3, 2, '#ffffff'); r.save('dj_amped')
 Px(8, 5).art(0, 0, ['..KKKKK.', 'oOOyyyyK', 'OyyywwwK', 'oOOyyyyK', '..KKKKK.'], {'K': '#5a2c10', 'o': '#ff8a2a80', 'O': '#ffb347', 'y': '#ffd34d', 'w': '#fffbe0'}).save('sheriff_bullet')
 Px(5, 3).art(0, 0, ['.vCC.', 'vCccC', '.vCC.'], {'v': '#8a44a8', 'C': '#5ae0e8', 'c': '#ffffff'}).save('refractor_pellet')
 Px(7, 3).art(0, 0, ['K......', 'KabbbcC', 'K......'], {'K': K2, 'a': K2, 'b': K3, 'c': '#e8ecf5', 'C': '#ffffff'}).save('builder_nail')
@@ -175,6 +160,7 @@ Px(6, 6).art(0, 0, ['.KKKK.', 'KaabaK', 'KabbrK', 'KarRaK', 'KaaraK', '.KKKK.'],
 Px(12, 8).art(0, 0, ['....rrrrr...', '.r.rOOOOOr..', 'r.rOOyyyyOr.', '.rOOyywwwyOr', 'r.OOyywwwyOr', '.rrOOyyyyOr.', 'r..rOOOOOr..', '....rrrrr...'], {'r': '#c83a1a', 'O': '#ff8a2a', 'y': '#ffd34d', 'w': '#fffbe0'}).save('conductor_ember')
 Px(6, 6).art(0, 0, ['.KKKK.', 'KrrrrK', 'KrwwrK', 'KrwrrK', 'KrrrrK', '.KKKK.'], {'K': '#5a1418', 'r': '#e05050', 'w': '#ffe0d0'}).save('dummy_shot')
 l = Px(9, 9); l.ring(4.5, 4.5, 4.5, 1.7, '#7a5224'); l.ring(4.5, 4.5, 4.1, 1, '#e8cc90'); l.save('sheriff_lasso')
+l = Px(9, 9); l.ring(4.5, 4.5, 4.5, 1.7, '#2c3448'); l.ring(4.5, 4.5, 4.1, 1, '#a8b4cc'); [l.p(x, y, '#ffffff') for x, y in ((4, 0), (8, 4), (4, 8), (0, 4), (1, 1), (7, 7))]; l.save('conductor_tie')
 
 # Tumbleweed: a tangle of twigs (21 px = its 42-unit radius)
 def bramble():
@@ -212,11 +198,6 @@ m = Px(55, 5)                                                # mirror (220 units
 m.rect(0, 0, 55, 5, '#3a2450'); m.rect(1, 1, 53, 3, '#4fb0d0'); m.rect(1, 1, 53, 1, '#c8f4ff')
 for x in range(4, 52, 9): m.rect(x, 1, 3, 1, '#ffffff'); m.p(x + 1, 2, '#e8fcff'); m.p(x - 1, 3, '#8a5ad0'); m.p(x + 3, 3, '#2a7fa0')
 m.rect(0, 0, 2, 5, '#c57ae0'); m.rect(53, 0, 2, 5, '#c57ae0'); m.save('refractor_mirror')
-
-s = Px(16, 19, '#0b0b0e'); s.rect(1, 1, 14, 17, '#2c2c36'); s.rect(1, 1, 14, 1, '#565668'); s.rect(1, 17, 14, 1, '#17171d')   # speaker
-s.disc(8, 4.5, 2.6, '#0b0b0e'); s.disc(8, 4.5, 1.3, '#c8ff00'); s.disc(8, 12, 5.2, '#0b0b0e'); s.disc(8, 12, 4.2, '#ff3d9a'); s.disc(8, 12, 2.9, '#a81560'); s.disc(8, 12, 1.3, '#0b0b0e')
-for x, y in ((2, 2), (13, 2), (2, 16), (13, 16)): s.p(x, y, '#8a8aa0')
-s.save('dj_speaker')
 
 def furniture():
     o = '#2e1a0c'
@@ -329,7 +310,7 @@ for name, dark, mid, light in (('easy', '#565668', '#8a8aa0', '#d0d0dc'), ('norm
 # ----------------------------------------------------------------- ability icons (20 x 20) ----
 def icons():
     # Flat two-colour blocks: the class colour with a darker slab cut across the corner.
-    THEME = {'sheriff': ('#ff8a00', '#d86a00'), 'refractor': ('#a34dff', '#7a2ad0'), 'builder': ('#ffd000', '#e0a800'), 'conductor': ('#3d6bff', '#2446cc'), 'dj': ('#ff3d9a', '#cc1c72'), 'all': ('#d0cec6', '#a8a69e')}
+    THEME = {'sheriff': ('#ff8a00', '#d86a00'), 'refractor': ('#a34dff', '#7a2ad0'), 'builder': ('#ffd000', '#e0a800'), 'conductor': ('#3d6bff', '#2446cc'), 'all': ('#d0cec6', '#a8a69e')}
     def base(cls):
         a, b = THEME[cls]; p = Px(20, 20, a)
         for y in range(20):
@@ -369,7 +350,7 @@ def icons():
         for y in range(20): o.im.putpixel((0, y), (0, 0, 0, 0)); o.im.putpixel((19, y), (0, 0, 0, 0)); o.im.putpixel((18, y), (0, 0, 0, 0))
     def build(o): o.rect(4, 3, 3, 13, WL); o.rect(4, 9, 11, 3, WM); o.rect(4, 9, 11, 1, '#c8904e'); o.rect(12, 11, 3, 6, WL); o.rect(4, 15, 3, 2, WD); o.rect(13, 2, 1, 5, '#ffe27a'); o.rect(11, 4, 5, 1, '#ffe27a')
     def coal(o): scaled(o, 'conductor_coal', 2, 6, 5); o.p(4, 8, '#ff7a2a'); o.p(3, 11, '#ffb347'); o.p(5, 14, '#ff7a2a'); o.p(2, 14, '#ff7a2a')
-    def steam(o): o.rect(1, 8, 5, 4, '#d8962c'); o.rect(1, 8, 5, 1, '#ffe27a'); o.ball(9, 10, 3, '#a8b0c4', '#dfe6ee', '#ffffff'); o.ball(13, 7, 3.6, '#a8b0c4', '#dfe6ee', '#ffffff'); o.ball(14, 13, 3.6, '#a8b0c4', '#dfe6ee', '#ffffff')
+    def tie(o): o.ring(13, 6.5, 5.6, 1.6, '#c8d0e0'); [o.rect(x, y, 3, 2, c) for x, y, c in ((8, 11, '#8a94a8'), (6, 13, '#e8ecf5'), (3, 14, '#8a94a8'), (1, 16, '#e8ecf5'))]; o.line(9, 17, 18, 13, '#ffd34d')
     def trk(o):
         for i in range(5): o.line(5 - i * .6, 3 + i * 3.4, 14 + i * .6, 3 + i * 3.4, '#8a5a2c', 2)
         o.line(7, 1, 4, 18, '#c8d0e0', 1); o.line(12, 1, 15, 18, '#c8d0e0', 1)
@@ -378,15 +359,10 @@ def icons():
         for i in range(4): o.line(3 + i, 17, 6 + i, 14, '#c04a3a'); o.line(16 - i, 17, 13 - i, 14, '#e0705a')
     def grind(o): o.line(1, 16, 18, 12, '#c8d0e0', 2); o.art(4, 3, ['.....KK...', '....bbbb..', '.....SS...', '...bbbb...', '..b.bb.b..', '....bbb...', '...b...b..', '..b....b..'], {'K': '#0d0c18', 'b': '#5a7ad0', 'S': '#d9a066'}); [o.p(x, y, '#ffd34d') for x, y in ((3, 13), (2, 11), (5, 12), (1, 13))]
     def kick(o): o.art(3, 3, ['.bbb.........', '.bBb.........', '.bBb.........', '.bBBb........', '.bBBBbbb.....', '.wBBBBBBbb...', '.wwwwwwwwww..', '.kk....kkkk..'], {'b': WL, 'B': WM, 'w': WD, 'k': '#17131f'}); [o.p(x, y, '#ffe27a') for x, y in ((16, 5), (17, 8), (16, 12), (15, 3), (18, 10))]
-    def vin(o): o.disc(10, 10, 7.6, '#0b0b0e'); o.ring(10, 10, 6, .8, '#565668'); o.ring(10, 10, 4.4, .8, '#565668'); o.disc(10, 10, 2.6, '#ffffff'); o.rect(9, 9, 2, 2, '#0b0b0e')
-    def bas(o): o.disc(10, 10, 3, '#ffffff'); o.ring(10, 10, 5.6, 1.4, '#ffffff'); o.ring(10, 10, 8.6, 1.4, '#c8ff00')
-    def spk(o): blit(o, 'dj_speaker', 2, 0)
-    def play(o): o.art(2, 5, ['....W....W', '...WW...WW', '..WWW..WWW', '.WWWW.WWWW', 'WWWWWWWWWW', '.WWWW.WWWW', '..WWW..WWW', '...WW...WW', '....W....W'], {'W': '#ffffff'}); o.rect(14, 5, 3, 9, '#c8ff00')
-    def xf(o): o.art(3, 3, ['.........W...', '.........WW..', 'WWWWWWWWWWWW.', 'WWWWWWWWWWWW.', '.........WW..', '.........W...'], {'W': '#ffffff'}); o.art(3, 11, ['...L.........', '..LL.........', '.LLLLLLLLLLLL', '.LLLLLLLLLLLL', '..LL.........', '...L.........'], {'L': '#c8ff00'})
-    for n, c, f in (('dj_vinyl', 'dj', vin), ('dj_bass', 'dj', bas), ('dj_speaker', 'dj', spk), ('dj_playback', 'dj', play), ('dj_crossfade', 'dj', xf), ('sheriff_gun', 'sheriff', gun), ('sheriff_lasso', 'sheriff', lasso), ('sheriff_bramble', 'sheriff', bram), ('sheriff_horse', 'sheriff', horse), ('sheriff_roll', 'sheriff', roll),
+    for n, c, f in (('sheriff_gun', 'sheriff', gun), ('sheriff_lasso', 'sheriff', lasso), ('sheriff_bramble', 'sheriff', bram), ('sheriff_horse', 'sheriff', horse), ('sheriff_roll', 'sheriff', roll),
                     ('refractor_shotgun', 'refractor', shotgun), ('refractor_ray', 'refractor', ray), ('refractor_mirror', 'refractor', mirror), ('refractor_dash', 'refractor', dash('#8a44a8', '#e0a8f4')), ('refractor_shatter', 'refractor', shatter),
                     ('builder_nailgun', 'builder', nail), ('builder_hammer', 'builder', hammer), ('builder_wall', 'builder', wall), ('builder_construction', 'builder', build), ('builder_dash', 'builder', dash('#a85a12', '#ffc04d')),
-                    ('conductor_coal', 'conductor', coal), ('conductor_steam', 'conductor', steam), ('conductor_track', 'conductor', trk), ('conductor_train', 'conductor', trn), ('conductor_grind', 'conductor', grind), ('kick', 'all', kick)):
+                    ('conductor_coal', 'conductor', coal), ('conductor_tie', 'conductor', tie), ('conductor_track', 'conductor', trk), ('conductor_train', 'conductor', trn), ('conductor_grind', 'conductor', grind), ('kick', 'all', kick)):
         put(n, c, f)
 icons()
 

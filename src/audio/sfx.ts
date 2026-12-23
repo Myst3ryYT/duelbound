@@ -34,6 +34,8 @@ const RECIPES: Record<SoundId, Layer[]> = {
   round_win: tune('square', [523, 659, 784, 1046], 0.09, 0.2),
   round_tie: tune('triangle', [440, 392, 440, 392], 0.13, 0.3),
   match_win: [...tune('square', [523, 523, 523, 659, 784, 659, 784, 1046], 0.11, 0.18), ...tune('triangle', [262, 262, 262, 330, 392, 330, 392, 523], 0.11, 0.3)],
+  // parry: a crack, a bell that rings on, and a little fanfare
+  parry: [noise(9000, 2500, 0.1, 0.7), rumble(900, 40, 0.4, 1), tone('triangle', 2640, 2600, 0.7, 0.34), tone('triangle', 3960, 3900, 0.5, 0.16), tone('square', 1320, 1310, 0.12, 0.2), ...tune('square', [784, 1175, 1568], 0.045, 0.16)],
   // sheriff
   gun_fire: [noise(6500, 900, 0.09, 0.6), rumble(700, 70, 0.14, 0.75), tone('square', 520, 70, 0.07, 0.2)],
   lasso_throw: [noise(900, 2600, 0.18, 0.25), tone('triangle', 260, 520, 0.16, 0.14)],
@@ -56,6 +58,8 @@ const RECIPES: Record<SoundId, Layer[]> = {
   dash: [noise(800, 3600, 0.13, 0.32), tone('sine', 300, 760, 0.1, 0.14)],
   // builder
   nail_fire: [noise(4600, 1800, 0.035, 0.32), tone('square', 900, 320, 0.03, 0.12)],
+  hammer_charge: [tone('sawtooth', 70, 210, 0.26, 0.16), noise(300, 1500, 0.26, 0.2)],
+  hammer_ready: [tone('triangle', 1700, 1690, 0.14, 0.24), tone('square', 850, 850, 0.04, 0.1)],
   hammer_swing: [noise(400, 1700, 0.15, 0.38)],
   hammer_hit: [rumble(600, 45, 0.24, 0.95), tone('square', 210, 60, 0.12, 0.3), tone('triangle', 1250, 1180, 0.16, 0.12)],
   wall_place: [rumble(420, 120, 0.09, 0.6), rumble(380, 110, 0.09, 0.5, 0.08), noise(1800, 700, 0.08, 0.18)],
@@ -65,20 +69,13 @@ const RECIPES: Record<SoundId, Layer[]> = {
   // conductor
   coal_fire: [noise(1600, 500, 0.1, 0.35), rumble(360, 120, 0.08, 0.4)],
   coal_ignite: [noise(900, 3600, 0.18, 0.3), tone('sawtooth', 160, 420, 0.12, 0.08)],
-  steam: [noise(6200, 2200, 0.55, 0.5), noise(2400, 900, 0.35, 0.35), rumble(420, 80, 0.2, 0.5)],
+  tie_throw: [noise(2600, 5200, 0.16, 0.25), tone('square', 420, 700, 0.12, 0.1), tone('square', 520, 860, 0.1, 0.08, 0.06)],
+  tie_hit: [noise(6000, 1500, 0.07, 0.5), ...tune('square', [880, 740, 990, 660], 0.035, 0.14), rumble(400, 90, 0.16, 0.6)],
   track_lay: [tone('square', 660, 640, 0.05, 0.13), rumble(500, 150, 0.08, 0.6), tone('square', 880, 860, 0.05, 0.13, 0.07), rumble(500, 150, 0.08, 0.6, 0.07), tone('square', 990, 970, 0.08, 0.13, 0.14)],
   train_whistle: [tone('square', 587, 600, 0.55, 0.09), tone('square', 740, 756, 0.55, 0.09), tone('square', 880, 900, 0.55, 0.09), noise(3200, 3000, 0.55, 0.1)],
   train_pass: [rumble(260, 160, 0.9, 1), ...[0, 0.13, 0.3, 0.43, 0.6, 0.73].map((at) => rumble(700, 200, 0.07, 0.7, at)), noise(1200, 500, 0.8, 0.2)],
   train_hit: [rumble(900, 35, 0.6, 1), noise(5000, 300, 0.4, 0.6), tone('sawtooth', 260, 35, 0.4, 0.35), tone('triangle', 1500, 1300, 0.3, 0.14)],
   rail_grind: [noise(5200, 6800, 0.32, 0.26), tone('sawtooth', 1300, 1900, 0.3, 0.06)],
-  // dj
-  record_throw: [noise(1400, 4200, 0.07, 0.3), tone('square', 700, 980, 0.05, 0.08)],
-  record_amp: [tone('sawtooth', 180, 720, 0.09, 0.2), rumble(500, 90, 0.12, 0.6)],
-  speaker_place: [rumble(420, 90, 0.12, 0.8), tone('square', 330, 330, 0.05, 0.12, 0.1), tone('square', 495, 495, 0.08, 0.12, 0.16)],
-  bass_charge: [tone('sawtooth', 60, 340, 0.3, 0.16), noise(600, 5000, 0.3, 0.14)],
-  bass_drop: [tone('sine', 150, 32, 0.6, 1), rumble(600, 40, 0.5, 1), noise(4000, 300, 0.12, 0.4)],
-  playback: [tone('sawtooth', 1400, 200, 0.12, 0.12), tone('sawtooth', 240, 1600, 0.14, 0.12, 0.12), noise(3000, 1200, 0.25, 0.2)],
-  crossfade: [tone('sine', 1200, 260, 0.16, 0.25), tone('sine', 260, 1200, 0.16, 0.25, 0.04)],
   // training dummy
   dummy_fire: [tone('square', 500, 300, 0.06, 0.12)],
   // parked: mage and frog
@@ -183,6 +180,30 @@ export function playSound(id: SoundId, opt: PlayOptions = {}): void {
     return;
   }
   for (const l of RECIPES[id]) playLayer(ac, bus, l, now + l.at, pitch);
+}
+
+/** The "get ready to parry" sound: a tone that climbs for `seconds` and peaks exactly when you should kick. */
+export function playRise(seconds: number, x: number): void {
+  if (!ctx) return; // (nothing has made a sound yet)
+  const { ac, out } = audio();
+  const t = ac.currentTime;
+  const s = Math.max(0.06, seconds);
+  const pan = ac.createStereoPanner();
+  pan.pan.value = Math.max(-0.6, Math.min(0.6, ((x - 540) / 540) * 0.6));
+  pan.connect(out);
+  for (const [wave, from, to, vol] of [['triangle', 330, 1320, 0.3], ['square', 165, 660, 0.07]] as const) {
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(to, t + s);
+    gain.gain.setValueAtTime(vol * 0.15, t);
+    gain.gain.exponentialRampToValueAtTime(vol, t + s); // louder and louder...
+    gain.gain.exponentialRampToValueAtTime(0.001, t + s + 0.06); // ...then gone
+    osc.connect(gain).connect(pan);
+    osc.start(t);
+    osc.stop(t + s + 0.08);
+  }
 }
 
 function playLayer(ac: AudioContext, out: AudioNode, l: Layer, t: number, pitch: number): void {

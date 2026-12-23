@@ -1,7 +1,8 @@
 /**
  * A plain dash, shared by several classes (Refractor and Builder use it on SPACE).
  * A quick burst in the direction you're walking (or towards the crosshair if
- * standing still). Walls and structures still stop you. No invincibility.
+ * standing still). Walls and structures still stop you. No invincibility,
+ * and you can't attack until just after it (tuning.player.dashAttackDelay).
  * Each class has its own numbers in tuning.ts (e.g. tuning.refractor.dash).
  */
 import type { Tuning } from '../../../config/tuning.ts';
@@ -49,6 +50,7 @@ export function makeDash(id: string, icon: string, numbers: (t: Tuning) => DashN
       f.vars.dashDY = dy / len;
       f.vars.dashT = d.duration;
       f.rootedT = d.duration; // normal walking is off during the dash
+      f.vars.lockT = d.duration + tuning.player.dashAttackDelay; // dashing in costs you a moment; dashing away doesn't
       startCooldown(world, f, slot, d.cooldown);
       emitSound(world, 'dash', f.x, f.y);
     },

@@ -24,6 +24,12 @@ export const BUILDER: ClassDef = {
   objects: furnitureObjects,
   crosshairCharges: 'ability1', // walls left, shown above the crosshair
 
+  // The hammer going up. Lime = let go to swing.
+  crosshairBar(f, t) {
+    const k = f.vars.hamT / t.builder.hammer.windup;
+    return k > 0 ? { fill: k, rate: 1 / t.builder.hammer.windup, color: k >= 1 ? '#c8ff00' : '#ffffff' } : null;
+  },
+
   // Nails left.
   ammo(f, t) {
     return { current: f.vars.ammo ?? t.builder.nailgun.ammo, max: t.builder.nailgun.ammo, reloading: !!f.vars.reloading };

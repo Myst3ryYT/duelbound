@@ -20,7 +20,7 @@ import { WEIGHTS } from './botWeights.ts';
 declare function atob(s: string): string; // (built into both browsers and Node)
 declare function btoa(s: string): string;
 
-const CLASSES = ['sheriff', 'refractor', 'builder', 'conductor', 'dj'];
+const CLASSES = ['sheriff', 'refractor', 'builder', 'conductor'];
 const HIDDEN = 20;
 export const INPUTS = 58;
 export const OUTPUTS = 11;
@@ -85,6 +85,7 @@ export function look(world: World, tuning: Tuning, me: Fighter, enemy: Fighter, 
     put(Math.sin(off));
   }
   for (const c of CLASSES) put(enemy.classId === c ? 1 : 0);
+  put((me.vars.hamT > 0 ? 1 : 0) - (enemy.vars.hamT > 0 ? 1 : 0)); // whose hammer is up
   put(seen.threat ? 1 - Math.min(1, seen.threat.time) : 0);
   put(seen.threat ? side(seen.threat.sideX, seen.threat.sideY) : 0);
   // Rails: how close each of us is to the nearest one, and whether a train is on it

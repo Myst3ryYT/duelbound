@@ -28,7 +28,7 @@ export const nailgun: AbilityDef = {
       emitSound(world, 'reload_done', f.x, f.y);
     }
 
-    if (!held || !isReady(f, slot) || f.vars.reloading) return;
+    if (!held || !isReady(f, slot) || f.vars.reloading || f.vars.hamT > 0 || f.vars.strikeT > 0) return; // (hands full with the hammer)
     // A little random-looking spread, worked out from the tick so it's the same on every computer.
     const wobble = (((world.tick * 37) % 11) / 10 - 0.5) * ((n.spread * Math.PI) / 180);
     const angle = f.aimAngle + wobble;

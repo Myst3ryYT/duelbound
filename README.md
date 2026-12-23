@@ -3,7 +3,7 @@
 A top-down 1v1 arena fighting game for keyboard and mouse, playable in the browser.
 The full design spec is in [GAME_BRIEF.md](GAME_BRIEF.md).
 
-Pixel art with a brutalist Y2K look, five classes (Sheriff, Refractor, Builder, Conductor, DJ), a training yard, best-of-3 against
+Pixel art with a brutalist Y2K look, four classes (Sheriff, Refractor, Builder, Conductor), a training yard, best-of-3 against
 bots that trained themselves (Easy / Normal / Hard / Expert / Insane), a gauntlet with trophies, and online 1v1
 by room code or link.
 
@@ -44,7 +44,7 @@ Good to know:
 
 Pick a class and a difficulty, then beat every class one after another (your own last). Clearing it wins that class's
 trophy for that difficulty; do it without losing a single match and the trophy gets a star. Lose and you just retry that
-fight. Five classes x five difficulties = 25 trophies. Your run and trophies are saved in this browser.
+fight. Four classes x five difficulties = 20 trophies. Your run and trophies are saved in this browser.
 The code is in `src/game/gauntlet.ts`, the trophy board in `src/ui/gauntletScreen.ts`.
 
 ## Controls
@@ -56,10 +56,19 @@ The code is in `src/game/gauntlet.ts`, the trophy board in `src/ui/gauntletScree
 | Tab | training: switch class |
 | R | training: put the dummy back and refill its HP |
 | G | training: make the dummy shoot at you (on / off) |
-| F | kick: short shove + small damage, every class (cooldown in tuning.kick) |
+| F | kick, and **parry** (every class, see below) |
 | T | training: switch ability cooldowns on / off |
 | ` (the key left of 1) | open the dev panel |
 | Esc | pause menu (sound, music, mute, leave match). Online games keep running while it's open. |
+
+**Kick and parry.** F shoves whoever is right in front of you and interrupts a hammer being wound up. Press it just before
+something thrown hits you (flung furniture, bricks, tumbleweeds) and you send it back where you're aiming, faster and harder.
+Parry a hammer swing and the Builder is staggered. A ring closes in on you and a tone rises while something is coming: when the ring
+turns lime, kick. A parry gives you the kick straight back, so you can volley. Kick enemy furniture that's just standing there and
+it becomes yours. (To practise: training, G makes the dummy shoot, and those shots can be parried.) Code: `src/sim/kick.ts`.
+
+**Dashes.** Everyone's Space dash is back after about 2 seconds, but you can't attack until a moment after it: good for getting away,
+risky for going in.
 
 **Mage** (taken out of the menus for now; the code is still there, set `hidden: true` to false in `mage/index.ts` to bring it back)
 
@@ -75,7 +84,7 @@ The code is in `src/game/gauntlet.ts`, the trophy board in `src/ui/gauntletScree
 
 | Key | Does |
 | --- | --- |
-| Left click | Revolver: one shot per click (click as fast as you can), 6 shots then it reloads by itself. Hits harder up close and harder on stunned targets. |
+| Left click | Revolver: one shot per click (click as fast as you can), 6 shots then it reloads by itself. Hits hardest at medium range, and harder on stunned targets. |
 | Right click | Lasso: catches the enemy and drags them to you (flies through tumbleweeds) |
 | C | Bramble: throws a tumbleweed that stops and stuns the enemy who touches it (not you), and is used up. Shoot it to knock it around. 3 stored uses. |
 | V | Horse: charges off in the direction you were facing for 3 seconds (can't steer), bounces off walls, smashes structures, tramples the enemy. The horse has its own 180 HP that takes hits first. While riding, left click fires a burst of 6 bullets. |
@@ -96,9 +105,9 @@ The code is in `src/game/gauntlet.ts`, the trophy board in `src/ui/gauntletScree
 | Key | Does |
 | --- | --- |
 | Left click | Nail Gun: hold to spray fast, weak nails. 30 nails, then it reloads by itself. Nails barely push tumbleweeds and furniture. |
-| Right click | Sledge Hammer: a swing in front of you. Hurts the enemy and knocks them back, wrecks enemy structures, smashes your own brick walls into a volley of bricks (they fly straight out of the wall on the crosshair's side, slowing to a stop), and flings your own furniture. |
+| Right click | Sledge Hammer: **hold** to raise it (0.25 s, you walk slower), **let go** to swing. Letting go too early does nothing. The floor shows what it will hit. Hurts the enemy and knocks them back, wrecks enemy structures, smashes your own brick walls into a volley of bricks (they fly straight out of the wall on the crosshair's side, slowing to a stop), and flings your own furniture. Missing everything leaves you open for a moment. |
 | C | Brick wall: placed like a mirror (press C, then drag with left click). Lots of health, blocks everyone's shots (yours too). 2 stored uses. |
-| V | Construction: hold V to see where it goes, let go to build a random piece of furniture in front of you (3 stored uses). It's heavy, movable cover: players can shove it, shots nudge it, it blocks everyone's shots until it's broken. Hit it with the hammer to fling it: 100 damage to the enemy it hits. |
+| V | Construction: hold V to see where it goes, let go to build a random piece of furniture in front of you (3 stored uses). It's heavy, movable cover: players can shove it, shots nudge it, it blocks everyone's shots until it's broken. Hit it with the hammer to fling it: 45 damage point blank, up to 100 from further away. |
 | Space | Dash in the direction you're walking |
 
 **Conductor**
@@ -106,24 +115,12 @@ The code is in `src/game/gauntlet.ts`, the trophy board in `src/ui/gauntletScree
 | Key | Does |
 | --- | --- |
 | Left click | Hot Coal: hold to shovel coal at them. Coal that touches one of your own tracks catches fire: bigger, faster, 1.5x damage. |
-| Right click | Steam Blast: a cone that shoves the enemy the way you aim, blows enemy shots out of the air and sends loose objects flying. |
+| Right click | Tie Down: throw a chain. Whoever it catches is yanked onto your nearest track and tied to the rails for a moment. No track: tied up on the spot, for a shorter time. |
 | C | Lay Track: rails from wall to wall. Tap C: through you and the crosshair. Or hold C, drag the mouse and let go: exactly along the line you drew (the train runs the way you dragged). You see a preview while holding. You walk faster on them. 2 stored uses, 2 tracks at once, 14 seconds each. |
-| V | All Aboard!: a train runs down the track nearest the crosshair. The rails flash for a moment first. Huge damage, knocks them off the rails, smashes structures, blocks enemy shots. Never hurts you. |
-| Space | Rail Grind: near a track, slide along it very fast (Space again to hop off). No track nearby: just a short hop. |
+| V | All Aboard!: a train runs down the track nearest the crosshair. The rails flash for a split second first. Huge damage, knocks them off the rails, smashes structures, blocks enemy shots. Never hurts you. |
+| Space | Rail Grind: near a track, slide along it very fast, as often as you like (no cooldown). Walk the other way to turn around on the spot, Space again to hop off. A hit knocks you off. No track nearby: a normal dash. |
 
-The idea: lay a track beside them, call the train, then steam-blast them onto the rails.
-
-**DJ**
-
-| Key | Does |
-| --- | --- |
-| Left click | Vinyl: hold to throw records. They bounce off the arena wall once. A record that flies into one of your own speakers is **amped**: blasted straight at the enemy, faster and harder. |
-| Right click | Bass Drop: after a beat, a shockwave bursts out of you **and** every speaker at once. |
-| C | Speaker: hold C to see where it goes, let go to put it down. Solid cover with its own health. 3 at once, stored uses. |
-| V | Playback: every speaker replays your last 5 throws, in the exact rhythm you threw them, aimed at your crosshair. Needs a speaker. |
-| Space | Crossfade: swap places with the speaker nearest the crosshair. No speaker: a plain dash. |
-
-The idea: surround them with speakers, get a rhythm going, then play it back from every side and drop the bass.
+The idea: lay a track, chain them to it, call the train.
 
 **Frog** (parked: hidden from the menus, set `hidden` to false in `frog/index.ts` to bring him back; the green bar by the crosshair is his slime pool; it refills after a short rest)
 
@@ -171,7 +168,7 @@ Also in `src/config/tuning.ts`: the `match:` group (countdown, round clock, roun
 A bot is two things working together:
 
 - **Hand-written skills** (`src/sim/bot.ts`): aiming ahead of you, dodging, walking around walls, and each class's
-  combos (bramble + lasso, build + hammer, mirror bank shots, track + train + steam...).
+  combos (bramble + lasso, build + hammer, mirror bank shots, track + chain + train...) and parries.
 - **A small neural network per class** (`src/sim/botNet.ts`, weights in `src/sim/botWeights.ts`) that decides *when*:
   where to stand, when to rush in, which abilities to save. It learned by playing hundreds of thousands of rounds
   against the plain bots and against itself.
@@ -184,7 +181,7 @@ And they all have human hands, never perfect ones:
 - they shoot in bursts and use the breaks to set things up (`restTime`), and a big hit can rattle them (`nerves`)
 - they press movement keys in 8 directions, and sometimes dodge the wrong way
 
-**After a big balance change, train them again:** `npm run bots:train` (8 minutes by default; `npm run bots:train -- 20` for 20).
+**After a big balance change, train them again:** `npm run bots:train` (8 minutes by default; `npm run bots:train -- 20` for 20). Add class names to train only those (`npm run bots:train -- 8 builder`).
 It carries on from the current weights and prints how each class does against the plain bot. Then `npm run bots:ladder` to check.
 
 ### Keys
@@ -220,7 +217,7 @@ Screen shake, hit-stop, slow motion, flashes, particles: the numbers are the `vi
 
 ### Abilities and classes
 
-The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:`, `conductor:` and `dj:` groups).
+The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` and `conductor:` groups; the kick and parry are `kick:`).
 
 How an ability *behaves* is in `src/sim/classes/<class>/`, one file per ability, for example
 `src/sim/classes/mage/staff.ts`. Each file starts with a short description. The class's

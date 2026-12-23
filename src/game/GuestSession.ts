@@ -65,6 +65,10 @@ export class GuestSession extends Session {
     return new Map(); // never used: the guest doesn't step the real game
   }
 
+  protected parryWorld(): World {
+    return this.pred ?? this.world;
+  }
+
   private predictedMe(): Fighter | undefined {
     return this.pred?.fighters.find((f) => f.id === this.myId);
   }

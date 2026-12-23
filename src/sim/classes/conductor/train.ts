@@ -1,7 +1,7 @@
 /**
  * CONDUCTOR - V - All Aboard (instant, misc)
- * Calls a train on your track closest to the crosshair. The rails flash and a whistle blows,
- * then the train thunders through the whole arena: it hits the enemy very hard and throws
+ * Calls a train on your track closest to the crosshair. The rails flash, and a blink later
+ * the train thunders through the whole arena: it hits the enemy very hard and throws
  * them off the rails, smashes structures, sends objects flying and blocks enemy shots.
  * It never hurts you. The train belongs to its track: its state lives in the zone's `vars`
  *   warnT = seconds of warning left,  head = how far along the track its nose is (-1 = no train)

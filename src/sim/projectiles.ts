@@ -30,6 +30,9 @@ export interface ProjectileSpawn {
   damage: number;
   // Optional extras (defaults in brackets):
   damageFar?: number; // damage at long range [same as damage]
+  damageClose?: number; // damage at point blank [same as damage]
+  bestFrom?: number; // distance flown where it reaches full damage [0]
+  bestTo?: number; // distance flown where damage starts to fall off [0]
   falloffRange?: number; // distance to reach damageFar [0 = no falloff]
   bounces?: number; // bounces off walls / structures [0]
   behavior?: string; // special on-hit behaviour ['']
@@ -61,6 +64,9 @@ export function spawnProjectile(world: World, tuning: Tuning, s: ProjectileSpawn
     radius: s.radius,
     damage: s.damage,
     damageFar: s.damageFar ?? s.damage,
+    damageClose: s.damageClose ?? s.damage,
+    bestFrom: s.bestFrom ?? 0,
+    bestTo: s.bestTo ?? 0,
     stunnedMultiplier: s.stunnedMultiplier ?? 1,
     falloffRange: s.falloffRange ?? 0,
     traveled: 0,
@@ -101,11 +107,11 @@ function startAtFirstObstacle(world: World, tuning: Tuning, p: Projectile, fromX
   p.y = fromY + (p.y - fromY) * best;
 }
 
-/** Damage after falloff (e.g. Sheriff's gun hits harder up close). */
-/** How much damage this projectile would do right now (after falloff). */
+/** How much damage this projectile would do right now: some shots (the Sheriff's) are best at medium range. */
 export function damageOf(p: Projectile): number {
-  if (p.falloffRange <= 0) return p.damage;
-  return lerp(p.damage, p.damageFar, clamp(p.traveled / p.falloffRange, 0, 1));
+  if (p.traveled < p.bestFrom) return lerp(p.damageClose, p.damage, p.traveled / p.bestFrom);
+  if (p.falloffRange <= p.bestTo) return p.damage;
+  return lerp(p.damage, p.damageFar, clamp((p.traveled - p.bestTo) / (p.falloffRange - p.bestTo), 0, 1));
 }
 
 /**
@@ -204,7 +210,7 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
 
       // ---- Physics objects: knock them away (or, for solid ones like furniture, hit them) ----
       for (const o of world.objects) {
-        if (p.behavior === 'lasso') continue; // the lasso flies straight through tumbleweeds
+        if (p.behavior === 'lasso' || p.behavior === 'tie') continue; // ropes fly straight through objects
         const solid = getObjectKind(o.kind)?.solid;
         if (segmentCircle(ox, oy, nx, ny, o.x, o.y, o.radius + hitR) < 0) continue;
         if (solid) {

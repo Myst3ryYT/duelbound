@@ -13,7 +13,8 @@ import { getClass } from '../sim/classes/registry.ts';
 import { buildPreview, isReady } from '../sim/abilities.ts';
 import type { LocalView, Renderer } from '../render/Renderer.ts';
 import type { HudAbility, HudInfo } from '../render/hud.ts';
-import { playSound, playSoundByName } from '../audio/sfx.ts';
+import { playRise, playSound, playSoundByName } from '../audio/sfx.ts';
+import { nextParry } from '../sim/kick.ts';
 
 export abstract class Session {
   world!: World;
@@ -23,6 +24,7 @@ export abstract class Session {
   protected keybinds: Keybinds;
   protected input: InputSource;
   protected renderer: Renderer;
+  private risingFor = 0; // id of the thing the rising parry sound was last played for
 
   constructor(tuning: Tuning, keybinds: Keybinds, input: InputSource, renderer: Renderer) {
     this.tuning = tuning;
@@ -100,7 +102,30 @@ export abstract class Session {
     const preview = buildPreview(this.world, this.tuning, me, getClass(me.classId), at.x, at.y);
     // No uses left (e.g. all mirrors recharging): show it as blocked.
     if (preview && me.placing && !isReady(me, me.placing) && !me.vars.placeDrag) preview.valid = false;
-    return { playerId: me.id, aim, preview };
+    return { playerId: me.id, aim, preview, parry: this.parryWarning() };
+  }
+
+  /** The world the parry warning looks at (the online guest uses its guess of "now"). */
+  protected parryWorld(): World {
+    return this.world;
+  }
+
+  /** Something to parry is coming: when to kick, and which key. Plays the rising sound once for each thing. */
+  private parryWarning(): LocalView['parry'] {
+    const world = this.parryWorld();
+    const me = world.fighters.find((f) => f.id === this.player.id);
+    const { warning, parryWindow } = this.tuning.kick;
+    const fighting = !world.match || world.match.phase === 'fight';
+    const cue = me && fighting && me.stunT <= 0 && me.kickCd < warning / 2 ? nextParry(world, this.tuning, me, warning) : null;
+    if (!cue) {
+      this.risingFor = 0;
+      return null;
+    }
+    if (this.risingFor !== cue.id) {
+      this.risingFor = cue.id;
+      playRise(cue.t, me!.x);
+    }
+    return { t: cue.t, total: warning, now: cue.t < parryWindow * 0.6, key: this.key('kick') };
   }
 
   hud(): HudInfo {
@@ -137,7 +162,7 @@ export abstract class Session {
       key: keyLabel(this.keybinds[slot][0]),
       cooldown: me.cooldowns[slot],
       total: me.cooldownTotals[slot],
-      active: me.placing === slot || ACTIONS[me.vars.holding - 1] === slot,
+      active: me.placing === slot || (slot === 'secondary' && me.vars.hamT > 0) || ACTIONS[me.vars.holding - 1] === slot,
       count: slot === 'primary' ? cls.ammo?.(me, this.tuning)?.current : undefined,
       charges: me.chargeMax[slot] > 0 ? me.charges[slot] : undefined,
       chargeMax: me.chargeMax[slot] > 0 ? me.chargeMax[slot] : undefined,
@@ -178,6 +203,7 @@ export abstract class Session {
         const target = world.fighters.find((f) => f.id === e.targetId);
         if (target?.kind === 'player' && target.hp <= 0) playSound('ko');
       }
+      if (e.type === 'parry') playSound('parry', { x: e.x, pitch: 0.7 + e.power * 0.3 }); // higher with every parry in a rally
       if (e.type === 'hpReset') playSound('reset');
       if (e.type === 'sound') playSoundByName(e.sound, e.x || e.y ? { x: e.x } : {}); // (0, 0) = not from anywhere: no left / right
     }

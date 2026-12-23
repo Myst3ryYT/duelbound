@@ -27,7 +27,7 @@ export class MainMenu extends Screen {
       parent,
       `<div class="home">
         <img class="logo" src="${import.meta.env.BASE_URL}art/logo.png" alt="Duelbound" draggable="false">
-        <div class="tagline">One on one. Five fighters. Best of three.</div>
+        <div class="tagline">One on one. Four fighters. Best of three.</div>
         <button data-id="bot"><i>01</i>Fight a bot</button>
         <button data-id="gauntlet"><i>02</i>Gauntlet</button>
         <button data-id="host"><i>03</i>Host a duel</button>

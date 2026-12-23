@@ -17,7 +17,7 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
     color: '#ff8a00',
     combo: 'Roll a tumbleweed at them, lasso them through it, unload.',
     moves: {
-      primary: 'One shot per click, six shots, then a reload. Hits harder up close.',
+      primary: 'One shot per click, six shots, then a reload. Hits hardest at medium range.',
       secondary: 'Catch them and drag them all the way to you.',
       ability1: 'A tumbleweed that stuns whoever it touches. Shoot it to steer it.',
       ability2: 'Charge in a straight line, trample them, fire in bursts.',
@@ -42,7 +42,7 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
     combo: 'Build a couch. Hit the couch with a hammer. Repeat.',
     moves: {
       primary: 'Hold to spray thirty nails, then reload.',
-      secondary: 'A huge swing. Flings furniture and smashes walls into bricks.',
+      secondary: 'Hold to wind up, let go to swing. Flings furniture and smashes walls into bricks.',
       ability1: 'Click and drag to build a brick wall.',
       ability2: 'Build a random piece of furniture as cover, or as ammo. Hold to aim it.',
       mobility: 'A quick dash the way you are walking.',
@@ -51,25 +51,13 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
   conductor: {
     tagline: 'Please mind the gap.',
     color: '#3d6bff',
-    combo: 'Lay track, call the train, then steam-blast them onto the rails.',
+    combo: 'Lay track, chain them to it, and call the train.',
     moves: {
       primary: 'Hold to shovel hot coal. It catches fire crossing your tracks.',
-      secondary: 'Blow them away, along with their shots and loose objects.',
+      secondary: 'Throw a chain. Whoever it catches is yanked onto your nearest track and tied there.',
       ability1: 'Tap: rails through you and your crosshair. Hold and drag: rails exactly where you draw them.',
       ability2: 'A train runs down the track nearest your crosshair.',
-      mobility: 'Grind along a nearby track, or a short hop without one.',
-    },
-  },
-  dj: {
-    tagline: 'Everything here is a speaker problem.',
-    color: '#ff3d9a',
-    combo: 'Speakers either side of them, throw a rhythm, drop the bass, hit playback.',
-    moves: {
-      primary: 'Hold to throw records. Into your own speaker, they get blasted at the enemy, amped.',
-      secondary: 'A beat later, a shockwave hits around you and every speaker you own.',
-      ability1: 'Put a speaker down at the crosshair. Hold to aim it. You can have three.',
-      ability2: 'Every speaker replays your last five throws, in the rhythm you threw them.',
-      mobility: 'Swap places with the speaker nearest your crosshair, or dash if you have none.',
+      mobility: 'Grind along a nearby track whenever you like. Walk the other way to turn around. No track: a dash.',
     },
   },
 };

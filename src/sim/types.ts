@@ -101,7 +101,10 @@ export interface Projectile extends Switchable {
   x: number;
   y: number;
   radius: number; // visual radius; the hitbox is bigger (tuning.projectiles.hitboxScale)
-  damage: number; // damage at point blank
+  damage: number; // damage at its best distance (from the start, for most shots)
+  damageClose: number; // damage at point blank, growing to `damage` at bestFrom (same as damage = no difference)
+  bestFrom: number; // distance flown where it reaches `damage`...
+  bestTo: number; // ...and where that starts dropping off to damageFar
   damageFar: number; // damage after travelling falloffRange (same as damage = no falloff)
   stunnedMultiplier: number; // damage is multiplied by this against a stunned target (1 = normal)
   falloffRange: number; // 0 = no falloff
@@ -161,6 +164,8 @@ export interface PhysObject extends Switchable {
   hp: number; // health, for objects that can be shot to pieces (0 = can't be)
   maxHp: number;
   armed: number; // 1 while it's been flung and hurts on contact (Builder furniture)
+  traveled: number; // distance flown since it was flung (furniture hits harder from further away)
+  power: number; // its damage is multiplied by this (goes up with every parry)
 }
 
 /** A flat patch on the floor (Frog slime, Conductor track): doesn't block anything, affects fighters standing in it (see sim/zones.ts). */
@@ -184,6 +189,7 @@ export type GameEvent =
   | { type: 'hpReset'; targetId: number }
   | { type: 'sound'; sound: string; x: number; y: number }
   | { type: 'bounce'; projectileId: number; x: number; y: number } // so trails can show the exact corner
+  | { type: 'parry'; fighterId: number; x: number; y: number; angle: number; power: number } // a kick sent something back
   | { type: 'fx'; fx: 'ring' | 'burst'; x: number; y: number; color: string; radius: number; duration: number };
 
 /** Match modes. */

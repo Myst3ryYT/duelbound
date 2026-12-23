@@ -15,10 +15,10 @@ import { emitFx, emitSound } from './events.ts';
 
 const STEP = 12; // world units per collision sub-step
 
-type Defaults = 'id' | 'switchT' | 'switchTotal' | 'switchVx' | 'switchVy' | 'spin' | 'hp' | 'maxHp' | 'armed';
+type Defaults = 'id' | 'switchT' | 'switchTotal' | 'switchVx' | 'switchVy' | 'spin' | 'hp' | 'maxHp' | 'armed' | 'traveled' | 'power';
 
 export function spawnObject(world: World, props: Omit<PhysObject, Defaults> & Partial<Pick<PhysObject, 'hp' | 'maxHp'>>): PhysObject {
-  const o: PhysObject = { id: world.nextId++, switchT: 0, switchTotal: 0, switchVx: 0, switchVy: 0, spin: 0, hp: 0, maxHp: 0, armed: 0, ...props };
+  const o: PhysObject = { id: world.nextId++, switchT: 0, switchTotal: 0, switchVx: 0, switchVy: 0, spin: 0, hp: 0, maxHp: 0, armed: 0, traveled: 0, power: 1, ...props };
   world.objects.push(o);
   return o;
 }
@@ -47,6 +47,7 @@ export function updateObjects(world: World, tuning: Tuning, dt: number): void {
     for (let s = 0; s < steps && alive; s++) {
       o.x += o.vx * sdt;
       o.y += o.vy * sdt;
+      o.traveled += speed * sdt;
 
       // Arena walls
       if (o.x < o.radius) {

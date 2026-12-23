@@ -65,11 +65,10 @@ const SMOKE = ['#4a4a52', '#66676c', '#86888a'] as const;
 const GLASS = ['#ffffff', '#5ae0e8', '#1aa8d0', '#7a2ad0'] as const;
 const BRICK = ['#d8704a', '#b04a32', '#6e2a1c'] as const;
 const WOOD = ['#c8904e', '#8a5a2c', '#4a2c12'] as const;
-const SOUND = ['#ffffff', '#ff3d9a', '#0b0b0e'] as const;
 const TWIG = ['#e8c880', '#a8803e', '#5a3c18'] as const;
 
 /** Sounds that shake the screen: how hard. */
-const SHAKES: Record<string, number> = { hammer_hit: 5, wall_break: 7, shatter: 9, furniture_hit: 8, train_hit: 14, structure_destroyed: 4, shotgun_fire: 2.5, gun_fire: 1.6, steam: 4, horse_call: 3, bramble_hit: 4, track_lay: 1.5, bass_drop: 9, record_amp: 1.5 };
+const SHAKES: Record<string, number> = { hammer_hit: 5, wall_break: 7, shatter: 9, furniture_hit: 8, tie_hit: 5, train_hit: 14, structure_destroyed: 4, shotgun_fire: 2.5, gun_fire: 1.6, horse_call: 3, bramble_hit: 4, track_lay: 1.5 };
 
 export class Juice {
   /** Seconds the whole game should freeze for (offline only; the App counts it down). */
@@ -85,6 +84,9 @@ export class Juice {
   /** Seconds since the last K.O. (large = none), and where. */
   koAge = 99;
   koAt = { x: 540, y: 540 };
+  /** Seconds since the last parry, where it was, which way the thing went and how strong the rally is. */
+  parryAge = 99;
+  parry = { x: 0, y: 0, angle: 0, power: 1, mine: true };
   /** The local player's running combo. */
   combo = { hits: 0, damage: 0, age: 99, pop: 0 };
 
@@ -115,7 +117,7 @@ export class Juice {
     this.recoil.clear();
     this.flash.clear();
     this.shakeAmp = this.hurt = this.hitMarker = this.hitstop = this.kickX = this.kickY = 0;
-    this.koAge = 99;
+    this.koAge = this.parryAge = 99;
     this.combo = { hits: 0, damage: 0, age: 99, pop: 0 };
     this.stats = { dealt: 0, taken: 0, hits: 0, bestCombo: 0, bestHit: 0 };
     this.clearFloor();
@@ -131,6 +133,7 @@ export class Juice {
     this.vis = v;
     this.localId = localId;
     if (e.type === 'damage') this.hit(e, world, localId, v);
+    else if (e.type === 'parry') this.parried(e, v);
     else if (e.type === 'fx') {
       if (e.fx === 'ring') this.waves.push({ x: e.x, y: e.y, color: e.color, radius: e.radius, duration: e.duration, age: 0, thick: 1 });
       this.spray(e.x, e.y, e.fx === 'burst' ? 6 : 4, [e.color, '#ffffff', e.color], e.radius * 4 + 60, 0.35);
@@ -192,6 +195,21 @@ export class Juice {
     if (target && target.hp <= 0 && target.kind === 'player' && this.koAge > 1) this.knockout(target, a);
   }
 
+  /** PARRY! Freeze, flash, a burst of lines, a shower of sparks the way it went. */
+  private parried(e: Extract<GameEvent, { type: 'parry' }>, v: Tuning['visuals']): void {
+    const mine = e.fighterId === this.localId;
+    const color = mine ? '#c8ff00' : '#ff2a1a';
+    this.parryAge = 0;
+    this.parry = { x: e.x, y: e.y, angle: e.angle, power: e.power, mine };
+    this.hitstop = Math.max(this.hitstop, v.parryStop);
+    this.shake(9 + e.power * 3, Math.cos(e.angle), Math.sin(e.angle));
+    this.flash.set(e.fighterId, 0.16);
+    for (const [r, t, c] of [[90, 0.2, '#ffffff'], [170, 0.32, color], [260, 0.45, '#0b0b0e']] as const) this.waves.push({ x: e.x, y: e.y, color: c, radius: r, duration: t, age: 0, thick: 2 });
+    this.spray(e.x, e.y, 34, ['#ffffff', color, '#ffd800'], 1300, 0.5, e.angle, 1.1); // forwards
+    this.spray(e.x, e.y, 14, ['#ffffff', color], 520, 0.35); // all round
+    this.puffs(e.x, e.y + 20, 8, DUST, 200, 0.5);
+  }
+
   /** Someone's HP hit zero: the biggest moment in the game. */
   private knockout(f: Fighter, a: number): void {
     this.koAge = 0;
@@ -240,22 +258,10 @@ export class Juice {
       case 'nail_fire': fired(['#ffffff', '#ffd34d'], 2, 0.3, 0.8, 48); break;
       case 'coal_fire': fired(EMBER, 5, 0.6, 1.5, 58); break;
       case 'coal_ignite': this.spray(x, y, 10, EMBER, 240, 0.4); break;
-      case 'record_throw': fired(['#0b0b0e', '#ff3d9a'], 3, 0.5, 1.2, 48); break;
-      case 'record_amp': this.spray(x, y, 6, SOUND, 300, 0.25); break;
-      case 'bass_drop': this.puffs(x, y, 10, DUST, 240, 0.4); break;
-      case 'speaker_place': this.puffs(x, y + 20, 7, DUST, 110, 0.4); break;
-      case 'crossfade': this.spray(x, y, 12, SOUND, 320, 0.3); break;
       case 'staff_fire': fired(['#ffffff', '#7fb0ff', '#ffd34d'], 6, 0.8, 1.5); break;
-      case 'steam':
-        if (who) {
-          this.recoil.set(who.id, 1);
-          for (let i = 0; i < 30; i++) {
-            const a = who.aimAngle + rand(-0.6, 0.6);
-            const s = rand(250, 1050);
-            this.add({ x: x + Math.cos(a) * 34, y: y + Math.sin(a) * 34, z: 10, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(0, 50), drag: 4.2, life: rand(0.35, 0.85), size: rand(2, 4), grow: 5, colors: STEAM });
-          }
-        }
-        break;
+      case 'hammer_ready': this.spray(x, y - 30, 8, ['#ffffff', '#c8ff00'], 260, 0.25); break;
+      case 'tie_throw': if (who) this.recoil.set(who.id, 1); break;
+      case 'tie_hit': this.spray(x, y, 14, ['#ffffff', '#a8b4cc', '#3d6bff'], 380, 0.35); break;
       case 'hammer_hit': this.puffs(x, y, 8, DUST, 150, 0.45); break;
       case 'wall_break': this.debris(x, y, 26, BRICK, 420); this.puffs(x, y, 10, DUST, 120, 0.7); break;
       case 'structure_destroyed': this.debris(x, y, 16, WOOD, 320); this.puffs(x, y, 6, DUST, 90, 0.5); break;
@@ -360,6 +366,7 @@ export class Juice {
       if (p.kind === 'conductor_ember' && often(60)) this.add({ x: p.x + rand(-8, 8), y: p.y + rand(-8, 8), vx: rand(-20, 20), vy: rand(-20, 20), life: rand(0.2, 0.45), size: pick([1, 2]), colors: EMBER });
       if (p.kind === 'conductor_coal' && often(18)) this.add({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.35, size: 1, grow: 2, colors: SMOKE });
     }
+    for (const o of world.objects) if (o.power > 1 && o.armed && often(90)) this.spray(o.x, o.y, 1, ['#ffffff', o.ownerId === this.localId ? '#c8ff00' : '#ff2a1a'], 160, 0.4); // a parried thing leaves sparks
     for (const o of world.objects) if (Math.hypot(o.vx, o.vy) > 240 && often(30)) this.puffs(o.x, o.y + o.radius * 0.7, 1, DUST, 30, 0.45);
   }
 
@@ -380,6 +387,7 @@ export class Juice {
     this.hurt = Math.max(0, this.hurt - dt * 2.2);
     this.hitMarker = Math.max(0, this.hitMarker - dt * 6);
     this.koAge += dt;
+    this.parryAge += dt;
     this.combo.age += dt;
     this.combo.pop = Math.max(0, this.combo.pop - dt * 7);
     this.shakeAmp = Math.max(0, this.shakeAmp - (this.shakeAmp * 7 + 6) * dt);
@@ -435,6 +443,31 @@ export class Juice {
     }
     ctx.globalAlpha = 1;
     this.waves = this.waves.filter((w) => w.age < w.duration);
+  }
+
+  /** The burst of lines behind a parry (drawn under the fighters). */
+  drawParryBurst(ctx: Ctx): void {
+    const k = this.parryAge / 0.28;
+    if (k >= 1) return;
+    const { x, y, mine } = this.parry;
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * TAU + (i % 3) * 0.09;
+      const from = 46 + k * 190 + (i % 2) * 24;
+      const to = from + (90 + (i % 3) * 60) * (1 - k);
+      ctx.fillStyle = i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? (mine ? '#c8ff00' : '#ff2a1a') : '#0b0b0e';
+      for (let r = from; r < to; r += P) ctx.fillRect(snap(x + Math.cos(a) * r), snap(y + Math.sin(a) * r), P * (r < from + 30 ? 2 : 1), P * (r < from + 30 ? 2 : 1));
+    }
+  }
+
+  /** "PARRY!" over the spot, with a count when it's a rally. */
+  drawParryText(ctx: Ctx): void {
+    const t = this.parryAge;
+    if (t > 0.75 || (t > 0.6 && Math.floor(t * 30) % 2)) return;
+    const { x, y, mine, power } = this.parry;
+    const size = t < 0.05 ? 56 : t < 0.1 ? 48 : 40;
+    const cx = Math.max(150, Math.min(930, x));
+    const top = Math.max(20, y - 130 - Math.min(1, t * 5) * 14);
+    title(ctx, power > 1.9 ? 'RALLY!!' : power > 1.3 ? 'PARRY!!' : 'PARRY!', cx, top, size, t < 0.05 ? '#ffffff' : mine ? '#c8ff00' : '#ff2a1a', 'center', '#0b0b0e');
   }
 
   drawNumbers(ctx: Ctx, dt: number, v: Tuning['visuals']): void {

@@ -100,20 +100,13 @@ place a mirror down that bullets bounce off. Up to 3 mirrors can be placed at on
 **CONDUCTOR** (a train conductor; added December 2026)
 
 * LC, Hot Coal: shovel lumps of coal. Coal that touches his own track catches fire (faster, bigger, more damage).
-* RC, Steam Blast: a cone that shoves the enemy, blows shots away and flings objects.
+* RC, Tie Down: a chain that yanks the enemy onto his nearest track and ties them there for a moment.
 * C, Lay Track: rails from wall to wall through him and the crosshair.
-* V, All Aboard!: after a short warning, a train runs down the track nearest the crosshair.
-* SPACE, Rail Grind: slide fast along a nearby track, or a short hop without one.
-* The combo: lay a track beside them, call the train, steam-blast them onto the rails.
+* V, All Aboard!: after a very short warning, a train runs down the track nearest the crosshair.
+* SPACE, Rail Grind: slide fast along a nearby track, no cooldown, turn around any time. A normal dash without a track.
+* The combo: lay a track beside them, call the train, or tie them to it first.
 
-**DJ** (sets up a sound system; added December 2026)
-
-* LC, Vinyl: throw records. They bounce off the arena wall once; one that hits his own speaker is amped and blasted at the enemy.
-* RC, Bass Drop: a short warning, then a shockwave out of him and every speaker at once.
-* C, Speaker: solid cover that every other ability works through. Up to 3.
-* V, Playback: every speaker replays his last throws in the rhythm he threw them.
-* SPACE, Crossfade: swap places with a speaker (a plain dash without one).
-* The combo: surround them with speakers, get a rhythm going, play it back from every side and drop the bass.
+**MELEE AND PARRY** (December 2026): melee is a commitment, range is the default. The hammer is held to wind up and released to swing, shown on the floor, and a miss leaves the Builder open. Flung furniture hurts more from further away. Every class can parry thrown things and hammers with a well-timed kick (F), and send them back. Dashes are frequent (2 s) but you can't attack right after one.
 
 **GAUNTLET** (added December 2026): beat every class in a row on one difficulty to win your class's trophy for it.
 

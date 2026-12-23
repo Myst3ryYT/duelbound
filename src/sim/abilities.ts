@@ -278,6 +278,17 @@ export function runAbilities(world: World, tuning: Tuning, f: Fighter, input: Pl
     if (slot === cancelledSlot) e = { ...e, pressed: false };
     if (slot === 'primary' && f.vars.blockPrimary) e = { pressed: false, held: false, released: false };
 
+    // Commitment: no attacking just after a dash, and nothing at all just after missing with the hammer.
+    // A button pressed a little too soon counts as pressed once that's over, so no click gets lost.
+    const attack = slot === 'primary' || slot === 'secondary';
+    if (f.vars.recoverT > 0 || (attack && f.vars.lockT > 0)) {
+      if (e.pressed) f.vars['early_' + slot] = world.time;
+      e = { pressed: false, held: false, released: e.released };
+    } else if (f.vars['early_' + slot]) {
+      if (world.time - f.vars['early_' + slot] < 0.4) e = { ...e, pressed: true };
+      f.vars['early_' + slot] = 0;
+    }
+
     if (def.activation === 'variable' && e.pressed && !f.placing && isReady(f, slot)) {
       f.placing = slot;
       f.vars.placeDrag = 0;

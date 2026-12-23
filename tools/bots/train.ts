@@ -1,6 +1,7 @@
 /**
  * Trains the bots' neural networks (src/sim/botNet.ts) by letting them fight:
- *   node --experimental-strip-types tools/bots/train.ts [minutes]
+ *   node --experimental-strip-types tools/bots/train.ts [minutes] [class ...]
+ * Name classes to train only those (faster, when one has fallen behind); the others stay as they are.
  *
  * It's an "evolution strategy". For each class, over and over:
  *   1. make a crowd of slightly different copies of the network
@@ -15,6 +16,7 @@ import { CLASSES, type Side } from './arena.ts';
 import { Pool, type Job } from './pool.ts';
 
 const MINUTES = Number(process.argv[2] ?? 8);
+const LEARNING = process.argv.length > 3 ? CLASSES.filter((c) => process.argv.slice(3).includes(c)) : CLASSES;
 const PAIRS = 24; // copies per class: twice this (each random change is tried forwards and backwards)
 const ROUNDS = 6; // rounds each copy plays
 const SPREAD = 0.06; // how different the copies are
@@ -67,7 +69,7 @@ while (Date.now() - start < MINUTES * 60000) {
   gen++;
   const jobs: Job[] = [];
   const noise = new Map<string, Float32Array[]>();
-  for (const c of CLASSES) {
+  for (const c of LEARNING) {
     const base = nets.get(c)!;
     const rounds = Array.from({ length: ROUNDS }, (_, k) => {
       const classId = CLASSES[(gen + k) % CLASSES.length];
@@ -84,7 +86,7 @@ while (Date.now() - start < MINUTES * 60000) {
   }
   const results = await pool.play(jobs);
   let at = 0;
-  for (const c of CLASSES) {
+  for (const c of LEARNING) {
     // Score: win, win by a lot, do damage (not just hide), and don't take all day.
     const scores = Array.from({ length: PAIRS * 2 }, () => {
       let s = 0;
@@ -116,7 +118,7 @@ while (Date.now() - start < MINUTES * 60000) {
     }
     nets.set(c, next);
   }
-  if (gen % 25 === 0) for (const c of CLASSES) {
+  if (gen % 25 === 0) for (const c of LEARNING) {
     const past = old.get(c)!;
     past.push(Float32Array.from(nets.get(c)!));
     if (past.length > 6) past.splice(1 + Math.floor(Math.random() * 3), 1);

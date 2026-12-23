@@ -22,7 +22,8 @@ import { findSprite, getFacings, getSprite, outlineOf, washed, type Facings, typ
 import { SCREEN_H, View } from './view.ts';
 import { drawBigText, drawHud, type HudInfo } from './hud.ts';
 import { drawRails, drawTrack, drawTrain, trainNose } from './railway.ts';
-import { pixelBar, pixelDisc, pixelRing, snap } from './pixels.ts';
+import { pixelBar, pixelDisc, pixelRing, snap, text, textWidth } from './pixels.ts';
+import { flingable } from '../sim/classes/builder/hammer.ts';
 import { Juice } from './juice.ts';
 import { Backdrop } from './backdrop.ts';
 
@@ -45,6 +46,7 @@ export interface LocalView {
   playerId: number;
   aim: { x: number; y: number } | null; // crosshair position in world units, this frame
   preview: PlacementPreview | null; // ghost of a structure being placed
+  parry: { t: number; total: number; now: boolean; key: string } | null; // something to parry arrives in t seconds; now = kick!
 }
 
 type Pos = { x: number; y: number };
@@ -58,8 +60,6 @@ const STREAK: Record<string, string> = {
   sheriff_bullet: '#ff8a00',
   refractor_pellet: '#1aa8d0',
   conductor_ember: '#ff5a1f',
-  dj_record: '#0b0b0e',
-  dj_amped: '#ff3d9a',
   mage_bolt: '#7fb0ff',
   frog_belch: '#a8d05a',
   frog_glob: '#7ad05a',
@@ -173,6 +173,8 @@ export class Renderer {
       if (pv?.sprite) this.drawPreview(pv, true);
     }
     this.drawRopes(world, at, pos);
+    juice.drawParryBurst(ctx);
+    for (const f of world.fighters) if (f.vars.hamT > 0 || f.vars.strikeT > 0) this.drawHammerArea(world, f, at.get(f.id)!, f.id === local.playerId && local.aim ? local.aim : null, tuning);
     // Whoever stands lower on the screen is in front.
     for (const f of [...world.fighters].sort((a, b) => a.y - b.y)) {
       const fp = at.get(f.id)!;
@@ -193,11 +195,12 @@ export class Renderer {
       const nose = trainNose(z, tuning);
       if (nose) juice.trainFx(nose.x, nose.y, nose.angle, dt);
     }
-    this.drawBassWarning(world, at, tuning);
     if (local.preview) this.drawPreview(local.preview);
+    if (local.parry) this.drawParryCue(at.get(local.playerId)!, local.parry);
     juice.drawParticles(ctx, dt);
     this.drawHurtEdge(size);
     juice.drawNumbers(ctx, dt, tuning.visuals);
+    juice.drawParryText(ctx);
     ctx.restore();
 
     // ---- Screen space (HUD) ----
@@ -277,6 +280,9 @@ export class Renderer {
 
     if (f.classId === 'frog') this.drawFrogExtras(f, x, y, angle, tuning);
     if (v.swingT > 0) this.drawSwing(f, x, y, tuning, enemy);
+    else if (v.hamT > 0) this.drawRaisedHammer(x, y, angle, v.hamT / tuning.builder.hammer.windup);
+    if (v.parryT > 0) pixelRing(ctx, x, y, f.radius + 16, '#ffffff', 1); // braced: thrown things bounce off now
+    if (v.tiedT > 0) this.drawChains(x, y);
     if (tuning.kick.cooldown - f.kickCd < 0.14 && f.kickCd > 0) this.drawArc(x, y, f.radius + tuning.kick.range, f.aimAngle, (tuning.kick.arcDegrees * Math.PI) / 360, (tuning.kick.cooldown - f.kickCd) / 0.14, enemy ? ENEMY : INK);
 
     // Stunned: little stars circling over the head.
@@ -316,7 +322,7 @@ export class Renderer {
 
     const weapon = () => {
       const s = findSprite('held_' + f.classId);
-      if (!s || !tuning || down || f.vars.swingT > 0 || f.vars.rollT > 0) return;
+      if (!s || !tuning || down || f.vars.swingT > 0 || f.vars.hamT > 0 || f.vars.rollT > 0) return;
       // Recoil: guns jump back, the shovel jabs forward.
       const rc = this.juice.recoil.get(f.id) ?? 0;
       const reach = 6 + (f.classId === 'conductor' ? rc * 18 - 6 : -rc * 12);
@@ -399,6 +405,74 @@ export class Renderer {
     ctx.restore();
   }
 
+  /** The hammer held up behind the shoulder: it shakes, and flashes once it's ready. */
+  private drawRaisedHammer(x: number, y: number, angle: number, k: number): void {
+    const { ctx } = this;
+    const s = getSprite('held_hammer');
+    const ready = k >= 1;
+    const back = angle - 1.1 - Math.min(1, k) * 0.9 + (ready ? Math.sin(this.clock * 50) * 0.05 : 0);
+    const h = s.size * s.aspect;
+    ctx.save();
+    ctx.translate(x, y + 4);
+    ctx.rotate(back);
+    ctx.drawImage(outlineOf(s.image, ready ? '#c8ff00' : INK), 20 - P, -h / 2 - P, s.size + P * 2, h + P * 2);
+    ctx.drawImage(ready && Math.floor(this.clock * 16) % 2 ? washed(s.image, '#ffffff') : s.image, 20, -h / 2, s.size, h);
+    ctx.restore();
+  }
+
+  /** What a raised hammer will hit: a patch on the floor that fills up, and where our furniture would fly. */
+  private drawHammerArea(world: World, f: Fighter, at: Pos, aim: Pos | null, tuning: Tuning): void {
+    const { ctx } = this;
+    const h = tuning.builder.hammer;
+    const v = f.vars;
+    const angle = v.strikeT > 0 ? v.swingAngle : aim ? Math.atan2(aim.y - at.y, aim.x - at.x) : f.aimAngle;
+    const half = (h.arcDegrees * Math.PI) / 360;
+    const reach = f.radius + h.range;
+    const k = v.strikeT > 0 ? 1 : Math.min(1, v.hamT / h.windup);
+    ctx.fillStyle = this.isEnemy(f.id) ? ENEMY : INK;
+    ctx.globalAlpha = v.strikeT > 0 ? 0.8 : k >= 1 ? 0.45 + 0.2 * (Math.floor(this.clock * 12) % 2) : 0.35;
+    for (let r = f.radius + P; r <= reach; r += P * 2) {
+      const steps = Math.ceil((2 * half * r) / (P * 2));
+      const filled = r <= f.radius + h.range * k;
+      for (let i = 0; i <= steps; i++) {
+        if (!filled && i > 0 && i < steps && r < reach - P * 2) continue; // not charged that far yet: just the edge
+        const a = angle - half + (2 * half * i) / steps;
+        ctx.fillRect(snap(at.x + Math.cos(a) * r), snap(at.y + Math.sin(a) * r), P, P);
+      }
+    }
+    for (const o of flingable(world, tuning, f, angle, true))
+      for (let r = o.radius + 12; r < 460; r += P * 5) ctx.fillRect(snap(o.x + Math.cos(angle) * r) - P, snap(o.y + Math.sin(angle) * r) - P, P * 2, P * 2);
+    ctx.globalAlpha = 1;
+  }
+
+  /** Wrapped in the Conductor's chain. */
+  private drawChains(x: number, y: number): void {
+    const { ctx } = this;
+    for (let row = 0; row < 3; row++)
+      for (let i = -5; i <= 5; i++) {
+        ctx.fillStyle = INK;
+        ctx.fillRect(snap(x + i * P * 1.5) - 2, snap(y - 4 + row * 14 + i) - 2, P * 2, P * 2);
+        ctx.fillStyle = (i + row) % 2 ? '#a8b4cc' : '#ffffff';
+        ctx.fillRect(snap(x + i * P * 1.5), snap(y - 4 + row * 14 + i), P, P);
+      }
+  }
+
+  /** Something you can parry is coming: a ring closes in on you. When it reaches you and turns lime: kick! */
+  private drawParryCue(at: Pos, cue: NonNullable<LocalView['parry']>): void {
+    const { ctx } = this;
+    const r = 34 + Math.max(0, cue.t / cue.total) * 110;
+    const color = cue.now ? '#c8ff00' : '#ffffff';
+    pixelRing(ctx, at.x, at.y, r + P, INK, cue.now ? 4 : 2);
+    pixelRing(ctx, at.x, at.y, r, color, cue.now ? 3 : 1);
+    const w = textWidth(ctx, cue.key, 24) + 20;
+    const y = at.y - 104 - (cue.now ? 6 : 0);
+    ctx.fillStyle = INK;
+    ctx.fillRect(at.x - w / 2 - 4, y - 4, w + 8, 40);
+    ctx.fillStyle = color;
+    ctx.fillRect(at.x - w / 2, y, w, 32);
+    text(ctx, cue.key, at.x + 1, y + 5, 24, INK, 'center');
+  }
+
   /** A chunky slash that sweeps round, for melee hits. `k` = 0..1 through the swing. */
   private drawArc(x: number, y: number, reach: number, angle: number, half: number, k: number, color: string): void {
     const { ctx } = this;
@@ -417,26 +491,26 @@ export class Renderer {
     }
   }
 
-  /** Lasso ropes: from the Sheriff to a flying lasso, or to whoever is being dragged. */
+  /** Lasso ropes and chains: from the thrower to the flying loop, or to whoever is being dragged. */
   private drawRopes(world: World, at: Map<number, Pos>, pos: (id: number, x: number, y: number) => Pos): void {
     const { ctx } = this;
-    const rope = (a: Pos, b: Pos, slack: number) => {
+    const rope = (a: Pos, b: Pos, slack: number, chain: boolean) => {
       const n = Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / P));
       for (let i = 0; i <= n; i++) {
         const t = i / n;
         const sag = Math.sin(t * Math.PI) * slack * Math.sin(this.clock * 26 + t * 9);
-        ctx.fillStyle = Math.floor(i / 2) % 2 ? '#e8cc90' : '#a87c40';
+        ctx.fillStyle = Math.floor(i / 2) % 2 ? (chain ? '#ffffff' : '#e8cc90') : chain ? '#4a5470' : '#a87c40';
         ctx.fillRect(snap(a.x + (b.x - a.x) * t), snap(a.y + 10 + (b.y - a.y - 10) * t + sag), P, P);
       }
     };
     for (const p of world.projectiles) {
-      if (p.behavior !== 'lasso') continue;
+      if (p.behavior !== 'lasso' && p.behavior !== 'tie') continue;
       const owner = at.get(p.ownerId);
-      if (owner) rope(owner, pos(p.id, p.x, p.y), 10);
+      if (owner) rope(owner, pos(p.id, p.x, p.y), 10, p.behavior === 'tie');
     }
     for (const f of world.fighters) {
       const a = f.pullById ? at.get(f.pullById) : undefined;
-      if (a) rope(a, at.get(f.id)!, 0);
+      if (a) rope(a, at.get(f.id)!, 0, f.vars.pullHold > 0);
     }
   }
 
@@ -448,7 +522,8 @@ export class Renderer {
     const speed = Math.hypot(p.vx, p.vy) || 1;
 
     // A short streak behind fast shots.
-    if (p.behavior !== 'lasso' && speed > 300) {
+    const loop = p.behavior === 'lasso' || p.behavior === 'tie';
+    if (!loop && speed > 300) {
       const trail = Math.min(p.traveled, speed * 0.045);
       ctx.fillStyle = enemy ? ENEMY : (STREAK[p.kind] ?? INK);
       for (let i = 1; i <= 5; i++) {
@@ -463,7 +538,7 @@ export class Renderer {
     const sprite = findSprite(p.kind);
     // Code-drawn placeholders are scaled to the hitbox; real art keeps its own size.
     const scale = sprite && sprite.size === 0 ? p.radius * 2.5 : undefined;
-    const turn = p.behavior === 'lasso' ? this.clock * 14 : p.kind === 'builder_brick' || p.kind === 'conductor_coal' || p.kind.startsWith('dj_') ? this.clock * 16 + p.id : Math.atan2(p.vy, p.vx);
+    const turn = loop ? this.clock * 14 : p.kind === 'builder_brick' || p.kind === 'conductor_coal' ? this.clock * 16 + p.id : Math.atan2(p.vy, p.vx);
     if (sprite) this.drawSprite(sprite, x, y, turn, 1, enemy, false, scale, INK);
 
     // Frog belch: a few flies buzzing around it.
@@ -493,7 +568,8 @@ export class Renderer {
     }
     // Flung furniture: after-images behind it.
     if (o.armed && speed > 200) {
-      for (let i = 3; i >= 1; i--) this.drawSprite(sprite, x - (o.vx / speed) * i * 26, y - (o.vy / speed) * i * 26, o.spin - i * 0.4, 0.3 / i, enemy, false, scale);
+      const hot = o.power > 1 ? (enemy ? ENEMY : '#c8ff00') : ''; // parried: a bright comet tail
+      for (let i = hot ? 5 : 3; i >= 1; i--) this.drawSprite(sprite, x - (o.vx / speed) * i * 26, y - (o.vy / speed) * i * 26, o.spin - i * 0.4, (hot ? 0.75 : 0.3) / i, enemy, !!hot, scale, hot);
     }
     const blink = o.life < 1.5 && Math.floor(o.life * 10) % 2; // about to fall apart
     // Rolling things turn; standing furniture stays square to the arena.
@@ -526,22 +602,6 @@ export class Renderer {
     ctx.restore();
     ctx.fillStyle = enemy ? ENEMY : '#c8ff00';
     ctx.fillRect(x - w / 2 - P * 2, line, w + P * 4, P);
-  }
-
-  /** DJ winding up a bass drop: rings show everywhere it is about to hit. */
-  private drawBassWarning(world: World, at: Map<number, Pos>, tuning: Tuning): void {
-    const b = tuning.dj.bass;
-    for (const f of world.fighters) {
-      if (!(f.vars.bassT > 0)) continue;
-      const color = this.isEnemy(f.id) ? ENEMY : '#ff3d9a';
-      const k = 1 - f.vars.bassT / b.windup;
-      const ring = (p: Pos, r: number) => {
-        pixelRing(this.ctx, p.x, p.y, r + b.range, color, 1, 3);
-        pixelRing(this.ctx, p.x, p.y, r + b.range * k, color, 1);
-      };
-      ring(at.get(f.id)!, f.radius);
-      for (const s of world.placeables) if (s.kind === 'dj_speaker' && s.ownerId === f.id && s.age >= tuning.build.time) ring(s, s.radius);
-    }
   }
 
   /** A wall or mirror: its picture cut to length (both ends kept, the middle taken out). */
@@ -617,7 +677,6 @@ export class Renderer {
     }
     if (sprite && built < 1 && p.kind !== 'mage_watchtower') this.drawUnbuilt(sprite, p.x, p.y, built, enemy);
     else if (sprite) this.drawSprite(sprite, p.x, p.y, p.angle, p.breakT >= 0 && p.breakT < 1.5 && Math.floor(p.breakT * 10) % 2 ? 0.45 : alpha, enemy);
-    if (p.kind === 'dj_speaker' && p.timer > 0) pixelRing(ctx, p.x, p.y, p.radius + 10 + (0.3 - p.timer) * 90, enemy ? ENEMY : '#ff3d9a', 1); // thump
     if (p.hp < p.maxHp) pixelBar(ctx, p.x, p.y - p.radius - 16, 56, p.hp / p.maxHp, enemy ? ENEMY : '#c8ff00');
   }
 

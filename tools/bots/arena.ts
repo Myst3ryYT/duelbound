@@ -3,7 +3,7 @@ import { TUNING } from '../../src/config/tuning.ts';
 import { BotBrain, type BotDifficulty } from '../../src/sim/bot.ts';
 import { createMatchWorld, stepWorld } from '../../src/sim/world.ts';
 
-export const CLASSES = ['sheriff', 'refractor', 'builder', 'conductor', 'dj'];
+export const CLASSES = ['sheriff', 'refractor', 'builder', 'conductor'];
 
 export interface Side {
   classId: string;

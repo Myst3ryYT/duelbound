@@ -28,6 +28,7 @@ export const TUNING = {
     knockFriction: 7, // how quickly a knockback shove slows down (higher = shorter shove; distance is about speed / this)
     moveSpeed: 300, // top walking speed
     accelFrames: 0, // simulation frames to go from standing still to full speed (stopping is always instant)
+    dashAttackDelay: 0.15, // seconds after a dash before you can attack again (so dashing away is safer than dashing in)
     bodyRadius: 22, // size of the body for bumping into walls and other players
     projectileHitRadius: 26, // size of the body when checking if a projectile hits it
     placementCheckRadius: 40, // bigger safety circle used when placing structures near a player
@@ -39,8 +40,8 @@ export const TUNING = {
     maxLife: 6, // seconds before any projectile disappears on its own
   },
 
-  // Building: walls, mirrors, furniture and speakers take a moment to put together. They block shots right
-  // away, but can't be shattered, smashed, flung or played through until they're finished.
+  // Building: walls, mirrors and furniture take a moment to put together. They block shots right
+  // away, but can't be shattered, smashed or flung until they're finished.
   build: {
     time: 0.3, // seconds it takes to build something
   },
@@ -55,9 +56,8 @@ export const TUNING = {
     tongue: 4, // Frog LC: tongue lash
     glob: 6, // Frog V: spat glob
     shatter: 5, // Refractor V: shatter hit
-    steam: 4, // Conductor RC: steam blast
+    tie: 4, // Conductor RC: caught by the chain
     train: 14, // Conductor V: hit by a train
-    bass: 5, // DJ RC: bass drop
   },
 
   // The kick (F), the same for every class.
@@ -66,7 +66,21 @@ export const TUNING = {
     knockback: 1400, // how hard they're shoved away (starting speed; see player.knockFriction for how far that goes)
     range: 45, // reach of the kick, from the edge of your body
     arcDegrees: 100, // how wide the kick is (degrees)
+    windup: 0.08, // seconds before the kick lands (the parry works from the moment you press)
     cooldown: 1.2, // seconds between kicks
+    shoveSpeed: 520, // speed of furniture and tumbleweeds you kick while they're just standing there
+    shovePower: 0.5, // ...how much of its normal damage such a piece of enemy furniture does to its old owner
+    parryWindow: 0.2, // PARRY: seconds after pressing during which thrown things and hammers bounce off you
+    parryReach: 55, // PARRY: how far from your body it catches things
+    parrySpeedup: 1.2, // PARRY: speed of the returned thing, times how fast it came in
+    parryMinSpeed: 1100, // PARRY: ...but at least this fast
+    parryMaxSpeed: 1900, // PARRY: ...and at most this fast
+    parryDamage: 1.2, // PARRY: it does this many times its damage (again for every parry in a rally)
+    parryMaxPower: 2, // PARRY: most that can add up to
+    parryCooldown: 0.25, // PARRY: seconds before you can kick again after a parry (so you can rally)
+    parrySafe: 0.2, // PARRY: seconds nothing can hit you after one
+    stagger: 0.7, // PARRY: seconds a Builder is stunned when his hammer is parried
+    warning: 0.55, // PARRY: the ring and the rising sound start this many seconds before the moment to kick
   },
 
   training: {
@@ -108,6 +122,7 @@ export const TUNING = {
       lineOfSight: 0, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 0, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 0.1, // chance it kicks (F) when you get right up close
+      parryChance: 0.03, // chance it parries each thing thrown (or hammer swung) at it
       brain: 0, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.32, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
       handSpeed: 6, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
@@ -130,6 +145,7 @@ export const TUNING = {
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 0, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 0.35, // chance it kicks (F) when you get right up close
+      parryChance: 0.12, // chance it parries each thing thrown (or hammer swung) at it
       brain: 0.3, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.24, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
       handSpeed: 8, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
@@ -152,6 +168,7 @@ export const TUNING = {
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 1, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 0.7, // chance it kicks (F) when you get right up close
+      parryChance: 0.25, // chance it parries each thing thrown (or hammer swung) at it
       brain: 0.7, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.17, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
       handSpeed: 10.5, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
@@ -174,11 +191,12 @@ export const TUNING = {
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 1, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 0.9, // chance it kicks (F) when you get right up close
+      parryChance: 0.35, // chance it parries each thing thrown (or hammer swung) at it
       brain: 1, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.13, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
       handSpeed: 13, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
-      bankTime: 0.75, // seconds it needs to line up a ricochet off a mirror (0 = never tries)
-      bankError: 7, // how many degrees off its ricochets usually are, and the mirrors it places for them
+      bankTime: 0.9, // seconds it needs to line up a ricochet off a mirror (0 = never tries)
+      bankError: 9, // how many degrees off its ricochets usually are, and the mirrors it places for them
       restTime: 0.4, // breaks between bursts of shooting (1 = about a second)
       nerves: 0.25, // 0..1: how often a big hit rattles it, which ruins its aim for a moment
     },
@@ -196,11 +214,12 @@ export const TUNING = {
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 1, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 1, // chance it kicks (F) when you get right up close
+      parryChance: 0.5, // chance it parries each thing thrown (or hammer swung) at it
       brain: 1, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.1, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
       handSpeed: 16, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
-      bankTime: 0.5, // seconds it needs to line up a ricochet off a mirror (0 = never tries)
-      bankError: 5, // how many degrees off its ricochets usually are, and the mirrors it places for them
+      bankTime: 0.7, // seconds it needs to line up a ricochet off a mirror (0 = never tries)
+      bankError: 7, // how many degrees off its ricochets usually are, and the mirrors it places for them
       restTime: 0.25, // breaks between bursts of shooting (1 = about a second)
       nerves: 0.1, // 0..1: how often a big hit rattles it, which ruins its aim for a moment
     },
@@ -214,10 +233,9 @@ export const TUNING = {
     rangeMage: 460, // all difficulties: distance it likes to keep as a Mage
     rangeSheriff: 380, // all difficulties: distance it likes to keep as a Sheriff
     rangeRefractor: 320, // all difficulties: distance it likes to keep as a Refractor
-    rangeBuilder: 260, // all difficulties: distance it likes to keep as a Builder
+    rangeBuilder: 340, // all difficulties: distance it likes to keep as a Builder
     rangeFrog: 130, // all difficulties: distance it likes to keep as a Frog
     rangeConductor: 340, // all difficulties: distance it likes to keep as a Conductor
-    rangeDj: 360, // all difficulties: distance it likes to keep as a DJ
     campRange: 520, // all difficulties: further away than this it never backs off, so it can't hide in a corner
     trackFear: 90, // when avoiding hazards: how far it stays from your rails while a train is coming
     wallMargin: 140, // all difficulties: how close to a wall it gets before steering back to the middle
@@ -272,11 +290,14 @@ export const TUNING = {
       ammo: 6, // LC: shots before the Sheriff has to reload
       reloadTime: 1.8, // LC: seconds to reload (starts by itself when the gun is empty)
       speed: 1100, // LC: bullet speed
-      damageNear: 24, // LC: damage at point blank (six shots in a row at point blank = 144)
+      damageBest: 21, // LC: damage at his favourite distance, medium range (six hits in a row = 126)
+      damageClose: 15, // LC: damage at point blank
+      bestFrom: 200, // LC: distance flown where it reaches full damage
+      bestTo: 450, // LC: ...and where that starts to drop
       stunnedMultiplier: 1.2, // LC: damage is multiplied by this if the target is stunned (a bramble catch)
       physics: 1, // LC: how hard bullets shove physics objects like tumbleweeds and furniture (1 = normal)
-      damageFar: 12, // LC: damage at long range
-      falloffRange: 700, // LC: distance travelled at which damage has dropped to damageFar
+      damageFar: 11, // LC: damage at long range
+      falloffRange: 800, // LC: distance travelled at which damage has dropped to damageFar
       size: 10.5, // LC: bullet radius
     },
     lasso: {
@@ -320,7 +341,7 @@ export const TUNING = {
       duration: 0.35, // SPACE: seconds the roll lasts
       invincible: 0.2, // SPACE: seconds of invincibility at the start of the roll
       distance: 300, // SPACE: how far the roll goes
-      cooldown: 2.5, // SPACE: seconds before rolling again
+      cooldown: 2, // SPACE: seconds before rolling again
     },
   },
 
@@ -342,7 +363,7 @@ export const TUNING = {
       drain: 40, // RC: pool used per second while firing
       refill: 18, // RC: pool regained per second when not firing
       refillDelay: 1, // RC: seconds of not firing before the pool starts refilling
-      dps: 90, // RC: damage per second (same after bouncing off mirrors)
+      dps: 80, // RC: damage per second (same after bouncing off mirrors)
       maxReflections: 3, // RC: how many mirrors the beam can bounce off
       tickInterval: 0.1, // RC: seconds between damage ticks
       range: 2500, // RC: total beam length, including bounces
@@ -361,7 +382,7 @@ export const TUNING = {
     dash: {
       distance: 240, // SPACE: how far the dash goes
       duration: 0.15, // SPACE: seconds the dash takes
-      cooldown: 3.5, // SPACE: seconds before dashing again
+      cooldown: 2, // SPACE: seconds before dashing again
     },
     shatter: {
       radius: 250, // V: distance from a mirror that gets hurt
@@ -374,23 +395,27 @@ export const TUNING = {
   builder: {
     nailgun: {
       fireInterval: 0.08, // LC: seconds between nails (hold to keep firing)
-      speed: 1050, // LC: nail speed
-      damage: 9, // LC: damage per nail
+      speed: 1500, // LC: nail speed
+      damage: 12, // LC: damage per nail
       physics: 0.03, // LC: how hard nails shove physics objects like tumbleweeds and furniture (1 = normal; low because he fires so fast)
       ammo: 30, // LC: nails before the Builder has to reload
-      reloadTime: 1.7, // LC: seconds to reload (starts by itself when the gun is empty)
+      reloadTime: 1.4, // LC: seconds to reload (starts by itself when the gun is empty)
       size: 8.08, // LC: nail radius
       spread: 0, // LC: random spread of the nails, in degrees
     },
     hammer: {
-      damage: 60, // RC: damage to an enemy player hit by the swing
+      windup: 0.25, // RC: seconds to hold before it can swing (let go earlier and nothing happens)
+      strikeTime: 0.07, // RC: seconds from letting go to the hit
+      slow: 0.7, // RC: walking speed while it's up, or after a miss (1 = normal)
+      missRecovery: 0.3, // RC: seconds you can only walk after hitting nothing at all
+      damage: 80, // RC: damage to an enemy player hit by the swing
       knockback: 2200, // RC: how hard an enemy player is shoved away (starting speed; see player.knockFriction for how far that goes)
       structureDamage: 150, // RC: damage to enemy structures and furniture hit by the swing
       range: 80, // RC: reach of the swing, from the edge of the Builder's body
       arcDegrees: 120, // RC: how wide the swing is (degrees)
-      flingSpeed: 1000, // RC: speed your furniture flies at when you hit it
+      flingSpeed: 1150, // RC: speed your furniture flies at when you hit it
       swingTime: 0.2, // RC: length of the swing animation (looks only)
-      cooldown: 0.9, // RC: seconds between swings
+      cooldown: 0.6, // RC: seconds after a swing before winding up the next
     },
     wall: {
       maxWalls: 2, // C: walls you can have at once (placing another removes your oldest)
@@ -419,7 +444,9 @@ export const TUNING = {
       size: 40, // V: radius of the furniture
       spawnDistance: 75, // V: how far in front of the Builder it appears
       life: 30, // V: seconds before it falls apart by itself
-      flingDamage: 100, // V: damage when flung furniture hits the enemy
+      flingDamage: 100, // V: damage when furniture flung from far enough away hits the enemy
+      flingDamageClose: 45, // V: damage when it hits them straight away
+      flingFullRange: 300, // V: distance it has to fly for full damage
       friction: 3, // V: how quickly it stops sliding when standing around
       flungFriction: 0.6, // V: how quickly it slows down after being flung (lower = flies further)
       minFlingSpeed: 200, // V: below this speed, flung furniture stops being dangerous
@@ -428,7 +455,7 @@ export const TUNING = {
     dash: {
       distance: 220, // SPACE: how far the dash goes
       duration: 0.15, // SPACE: seconds the dash takes
-      cooldown: 2.5, // SPACE: seconds before dashing again
+      cooldown: 2, // SPACE: seconds before dashing again
     },
   },
 
@@ -518,15 +545,15 @@ export const TUNING = {
       stokedSpeed: 1.45, // LC: ...and speed times this
       stokedSize: 13, // LC: ...and this radius
     },
-    steam: {
-      damage: 20, // RC: damage to an enemy caught in the steam
-      range: 210, // RC: reach of the steam cone, from the edge of the Conductor's body
-      coneDegrees: 70, // RC: how wide the cone is (degrees)
-      knockback: 1900, // RC: how hard an enemy is shoved away (use it to put them on the rails)
-      deflect: 1, // RC: 1 = also blows enemy shots away (they fly off as harmless puffs), 0 = off
-      objectFling: 800, // RC: speed it blows physics objects away at
-      showTime: 0.3, // RC: how long the steam is drawn (looks only)
-      cooldown: 3.5, // RC: seconds before using it again
+    tie: {
+      range: 640, // RC: how far the chain flies
+      speed: 950, // RC: how fast it flies
+      size: 9, // RC: radius of the loop
+      damage: 15, // RC: damage when it catches someone
+      pullSpeed: 1300, // RC: how fast they're yanked onto the track
+      hold: 0.8, // RC: seconds they're tied to the rails
+      holdNoTrack: 0.4, // RC: seconds they're tied up where they stand if you have no track
+      cooldown: 10, // RC: seconds before using it again
     },
     track: {
       life: 14, // C: seconds a track lasts
@@ -538,8 +565,8 @@ export const TUNING = {
       ownSpeedMult: 1.2, // C: your walking speed on your own track (1 = normal)
     },
     train: {
-      warning: 0.7, // V: seconds of whistle and flashing rails before the train arrives
-      speed: 1500, // V: how fast the train goes
+      warning: 0.3, // V: seconds of whistle and flashing rails before the train arrives
+      speed: 2100, // V: how fast the train goes
       length: 330, // V: length of the train
       halfWidth: 46, // V: how far to each side of the rails it hits
       damage: 110, // V: damage to an enemy it hits
@@ -549,60 +576,10 @@ export const TUNING = {
     },
     grind: {
       snapRange: 90, // SPACE: how close to your track you have to be to hop onto it
-      speed: 1000, // SPACE: how fast you grind along the track
-      duration: 0.55, // SPACE: longest grind (press SPACE again to hop off early)
-      invincible: 0.18, // SPACE: seconds of invincibility at the start of a grind
-      cooldown: 1.6, // SPACE: seconds after a grind before the next one
+      speed: 900, // SPACE: how fast you grind along the track
       hopDistance: 190, // SPACE: away from a track it's a plain hop this far
       hopDuration: 0.16, // SPACE: seconds that hop takes
-      hopCooldown: 4, // SPACE: seconds after a plain hop
-    },
-  },
-
-  // ------------------------------------------------------------------ DJ ----
-  dj: {
-    vinyl: {
-      damage: 17, // LC: damage per record
-      speed: 900, // LC: record speed
-      size: 10, // LC: record radius
-      fireInterval: 0.4, // LC: seconds between throws (hold to keep throwing)
-      bounces: 1, // LC: times a record bounces off the arena walls
-      physics: 0.6, // LC: how hard records shove physics objects (1 = normal)
-      ampDamage: 1.35, // LC: a record thrown into your speaker does this much more damage
-      ampSpeed: 1.2, // LC: ...and flies this much faster
-    },
-    speaker: {
-      charges: 2, // C: speakers stored up
-      chargeTime: 6, // C: seconds for one stored speaker to come back
-      maxSpeakers: 3, // C: speakers you can have at once (placing another removes your oldest)
-      range: 420, // C: how far away you can place one
-      radius: 28, // C: size of a speaker
-      hp: 90, // C: speaker health
-      life: 20, // C: seconds a speaker lasts
-    },
-    bass: {
-      windup: 0.3, // RC: seconds of warning before the drop
-      damage: 24, // RC: damage from each source (you, and every speaker) that reaches the enemy
-      range: 130, // RC: reach of each shockwave, from the edge of you or the speaker
-      knockback: 1300, // RC: how hard each one shoves the enemy away from it
-      objectFling: 800, // RC: speed it throws physics objects at
-      cooldown: 5, // RC: seconds before using it again
-    },
-    playback: {
-      records: 5, // V: how many of your last throws are remembered
-      delay: 0.35, // V: seconds before the first record plays
-      maxGap: 0.5, // V: pauses in your rhythm longer than this are cut short
-      damageMult: 0.7, // V: damage of each played-back record, times a normal record
-      cooldown: 10, // V: seconds before using it again
-    },
-    crossfade: {
-      invincible: 0.2, // SPACE: seconds of invincibility after swapping places with a speaker
-      cooldown: 6, // SPACE: seconds before using it again
-    },
-    dash: {
-      distance: 200, // SPACE: with no speaker down it's a plain dash this far
-      duration: 0.15, // SPACE: seconds the dash takes
-      cooldown: 4, // SPACE: seconds after a plain dash
+      hopCooldown: 2, // SPACE: seconds after a plain hop
     },
   },
 
@@ -623,6 +600,9 @@ export const TUNING = {
     hitstopMax: 0.13, // hit-stop: longest freeze (0 = off)
     koSlowTime: 0.8, // seconds of slow motion after a knock-out (not online)
     koSlowSpeed: 0.25, // how fast the game runs during it (1 = normal)
+    parryStop: 0.13, // seconds the game freezes on a parry (not online)
+    parrySlowTime: 0.3, // then: seconds of slow motion (not online)
+    parrySlowSpeed: 0.35, // how fast the game runs during it (1 = normal)
     comboWindow: 1.6, // seconds between hits before your combo counter starts again
     particles: 1, // amount of spark particles (1 = normal, 0 = none, 2 = double)
   },

@@ -144,7 +144,7 @@ export function stepWorld(world: World, inputs: Map<number, PlayerInput>, tuning
 
     const cls = getClass(f.classId);
     if (cls) runAbilities(world, tuning, f, input, cls, dt);
-    runKick(world, tuning, f, input);
+    runKick(world, tuning, f, input, dt);
     for (const a of BUTTONS) f.prevButtons[a] = input.buttons[a];
   }
 

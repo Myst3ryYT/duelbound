@@ -10,6 +10,9 @@ export function tickStatusTimers(f: Fighter, dt: number): void {
   f.stunT = Math.max(0, f.stunT - dt);
   f.invulnT = Math.max(0, f.invulnT - dt);
   f.kickCd = Math.max(0, f.kickCd - dt);
+  f.vars.lockT = Math.max(0, (f.vars.lockT ?? 0) - dt); // can't attack (just after a dash)
+  f.vars.recoverT = Math.max(0, (f.vars.recoverT ?? 0) - dt); // can't do anything but walk (just after missing with the hammer)
+  f.vars.tiedT = Math.max(0, (f.vars.tiedT ?? 0) - dt); // tied up in chains (looks; the stun does the work)
 }
 
 /** Shove a fighter: they slide away at `speed` (units/second), slowing down by themselves. */
@@ -46,13 +49,35 @@ export function applyHitstun(f: Fighter, frames: number, tickRate: number): void
 export function startPull(target: Fighter, puller: Fighter, speed: number, maxTime: number): void {
   target.pullById = puller.id;
   target.pullT = maxTime;
+  target.vars.pullHold = 0;
   target.vars.pullSpeed = speed;
   target.vars.pullLastX = NaN; // no "stuck" check until the first drag step
   target.vars.pullLastY = NaN;
 }
 
+/** Yank `target` to a spot (onto a train track), then tie them up there for `hold` seconds. */
+export function startPullTo(target: Fighter, puller: Fighter, x: number, y: number, speed: number, hold: number): void {
+  startPull(target, puller, speed, dist(target.x, target.y, x, y) / Math.max(1, speed) + 0.2);
+  target.vars.pullHold = hold;
+  target.vars.pullX = x;
+  target.vars.pullY = y;
+}
+
+/** Tied up: stunned, wrapped in chains. */
+export function tieUp(f: Fighter, seconds: number): void {
+  f.stunT = Math.max(f.stunT, seconds);
+  f.vars.tiedT = seconds;
+}
+
+/** The drag is over. Someone yanked to a spot is tied up wherever they ended up. */
+function endPull(f: Fighter): void {
+  f.pullById = 0;
+  if (f.vars.pullHold > 0) tieUp(f, f.vars.pullHold);
+  f.vars.pullHold = 0;
+}
+
 /**
- * Move a dragged fighter towards whoever is pulling it. The pull ends when it
+ * Move a dragged fighter towards whoever is pulling it (or to its spot). The pull ends when it
  * arrives, when time runs out, or when it gets stuck on a structure.
  */
 export function updatePull(world: World, f: Fighter, dt: number): void {
@@ -60,30 +85,28 @@ export function updatePull(world: World, f: Fighter, dt: number): void {
   const puller = world.fighters.find((p) => p.id === f.pullById);
   f.pullT -= dt;
   // The drag ends if time runs out, or either fighter gets stunned (a bramble, for example).
-  if (!puller || f.pullT <= 0 || f.stunT > 0 || puller.stunT > 0) {
-    f.pullById = 0;
-    return;
-  }
-  const d = dist(f.x, f.y, puller.x, puller.y);
-  const stopAt = f.radius + puller.radius + 6;
-  if (d <= stopAt) {
-    f.pullById = 0;
-    return;
-  }
+  if (puller && puller.stunT > 0) f.vars.pullHold = 0; // stunning whoever threw it breaks the rope or chain
+  const toSpot = f.vars.pullHold > 0;
+  if (!puller || f.pullT <= 0 || (f.stunT > 0 && !toSpot) || puller.stunT > 0) return endPull(f);
+  const toX = toSpot ? f.vars.pullX : puller.x;
+  const toY = toSpot ? f.vars.pullY : puller.y;
+  const d = dist(f.x, f.y, toX, toY);
+  const stopAt = toSpot ? 0 : f.radius + puller.radius + 6;
+  if (d <= stopAt) return endPull(f);
   const step = Math.min(f.vars.pullSpeed * dt, d - stopAt);
   const beforeX = f.x;
   const beforeY = f.y;
-  f.x += ((puller.x - f.x) / d) * step;
-  f.y += ((puller.y - f.y) / d) * step;
+  f.x += ((toX - f.x) / d) * step;
+  f.y += ((toY - f.y) / d) * step;
   f.vars.pullLastX = beforeX;
   f.vars.pullLastY = beforeY;
   // Arrived: let go right away (no being walked around on the rope).
-  if (dist(f.x, f.y, puller.x, puller.y) <= stopAt + 2) f.pullById = 0;
+  if (dist(f.x, f.y, toX, toY) <= stopAt + 2) endPull(f);
 }
 
 /** After collisions: if a structure stopped the drag, let go. */
 export function checkPullStuck(f: Fighter, dt: number): void {
   if (!f.pullById) return;
   const moved = dist(f.x, f.y, f.vars.pullLastX, f.vars.pullLastY);
-  if (moved < f.vars.pullSpeed * dt * 0.2) f.pullById = 0;
+  if (moved < f.vars.pullSpeed * dt * 0.2) endPull(f);
 }

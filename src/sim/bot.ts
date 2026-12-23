@@ -13,12 +13,12 @@
  *  - aims where you'll be when the shot arrives (with some random error)
  *  - dodges shots, flung furniture, rolling tumbleweeds, charging horses and the Mind Ray
  *  - fires its weapon and uses its other abilities, including class combos
- *  - kicks you when you get right up close
+ *  - kicks you when you get right up close, and sometimes parries what you throw at it
  *
  * Playing smart ("tactics", re-rolled every time it changes strafing direction):
  * backs off while its gun reloads, rushes in when you're stunned, lassoed or reloading,
  * plays safe when it's losing, and does combos (bramble + lasso, build + hammer fling,
- * bank shots and shatter traps with mirrors...).
+ * tie down + train, bank shots and shatter traps with mirrors...).
  *
  * On top of that sits a small trained neural network per class that decides where to stand, when
  * to rush and which abilities to save (botNet.ts).
@@ -30,9 +30,10 @@ import type { Tuning } from '../config/tuning.ts';
 import { ACTIONS, emptyInput, type ActionName, type Fighter, type Placeable, type PlayerInput, type World, type Zone } from './types.ts';
 import { clamp, dist, segmentCircle, segmentIntersect } from './math.ts';
 import { isReady } from './abilities.ts';
-import { canPlaceAt, canPlaceSegment, distanceTo, isBuilt, pathHits } from './placeables.ts';
+import { canPlaceSegment, distanceTo, isBuilt, pathHits } from './placeables.ts';
 import { traceRay } from './classes/refractor/ray.ts';
-import { ownSpeakers } from './classes/dj/speaker.ts';
+import { hammerDanger } from './classes/builder/hammer.ts';
+import { nextParry } from './kick.ts';
 import { grindTrack } from './classes/conductor/grind.ts';
 import { ownTracks } from './classes/conductor/track.ts';
 import { trackLength, trainOn } from './classes/conductor/train.ts';
@@ -116,7 +117,9 @@ export class BotBrain {
   private bankT = 0; // seconds spent lining up the current ricochet
   private bankErr = 0; // how far off its angle is (radians)
   private bankErrT = 0;
-  private viaSpeaker = false; // DJ: throwing records through a speaker for now?
+  private grindFor = 0; // Conductor: seconds left before it jumps off the rail
+  private parryDecisions = new Map<number, boolean>(); // thing thrown at us -> parry it?
+  private parrySeen = new Map<number, number>(); // -> when the bot first saw it coming
   private keyX = 0; // movement keys held right now
   private keyY = 0;
   private keyT = 0;
@@ -233,7 +236,6 @@ export class BotBrain {
       this.strafeT = b.strafeMin + this.rng() * (b.strafeMax - b.strafeMin);
       this.strafeDir = this.rng() < skill.pauseChance ? 0 : this.rng() < 0.5 ? -1 : 1;
       this.smart = this.rng() < skill.tactics;
-      this.viaSpeaker = this.rng() < 0.55;
     }
     let range = preferredRange(me.classId, tuning);
     if (this.smart) range = this.tacticalRange(tuning, me, enemy, range);
@@ -304,6 +306,14 @@ export class BotBrain {
     input.moveX = this.keyX;
     input.moveY = this.keyY;
 
+    // ---- Parry what's coming, if it sees it in time and has the nerve ----
+    if (this.wantsParry(world, tuning, me, skill)) {
+      input.buttons.kick = true;
+      input.aimX = seen.x;
+      input.aimY = seen.y;
+      if (!me.placing) return input;
+    }
+
     // ---- A planned multi-tick move (placing a structure, a combo) takes over ----
     const step = this.script[0];
     if (step && me.stunT <= 0) {
@@ -327,7 +337,6 @@ export class BotBrain {
     else if (me.classId === 'refractor') this.playRefractor(c);
     else if (me.classId === 'builder') this.playBuilder(c);
     else if (me.classId === 'conductor') this.playConductor(c);
-    else if (me.classId === 'dj') this.playDj(c);
     else if (me.classId === 'mage') this.playMage(c);
     else if (me.classId === 'frog') this.playFrog(c);
     this.maybeKick(c);
@@ -339,6 +348,22 @@ export class BotBrain {
       else this.pressedAt[slot] = world.time;
     }
     return input;
+  }
+
+  /** Kick now to send something back? It has to have seen it coming, and only tries some of the time. */
+  private wantsParry(world: World, tuning: Tuning, me: Fighter, skill: Skill): boolean {
+    if (me.kickCd > 0 || me.prevButtons.kick || me.stunT > 0) return false;
+    const cue = nextParry(world, tuning, me, tuning.kick.warning);
+    if (!cue) {
+      if (this.parrySeen.size) {
+        this.parrySeen.clear(); // (a hammer is a new decision each time it goes up)
+        this.parryDecisions.clear();
+      }
+      return false;
+    }
+    if (!this.parrySeen.has(cue.id)) this.parrySeen.set(cue.id, world.time);
+    if (world.time - this.parrySeen.get(cue.id)! < skill.reactionTime * 0.8 || cue.t > tuning.kick.parryWindow * 0.5) return false;
+    return this.decide(this.parryDecisions, cue.id, skill.parryChance);
   }
 
   /** The network can hold an ability back, or use one right now. */
@@ -434,7 +459,7 @@ export class BotBrain {
     }
 
     // Roll out of the way of a shot, or away from a Builder about to swing.
-    const hammerNear = enemy.classId === 'builder' && isReady(enemy, 'secondary') && d < 150;
+    const hammerNear = d < 220 && hammerDanger(c.world, tuning, enemy, me) !== null && this.rng() < 0.15; // (it takes a moment to react)
     if ((c.threat || (this.smart && hammerNear)) && isReady(me, 'mobility')) {
       if (c.threat) {
         input.moveX = c.threat.sideX;
@@ -489,15 +514,15 @@ export class BotBrain {
     const reach = me.radius + bd.hammer.range;
     const halfArc = (bd.hammer.arcDegrees * Math.PI) / 360;
 
-    // Nail gun. Smart: only from close enough to hit (nails are slow), and straight
+    // Nail gun. Smart: only from close enough to hit (they are easy to sidestep from afar), and straight
     // through enemy structures in the way (nails break them).
-    const nailRange = this.smart ? 480 : 700;
+    const nailRange = this.smart ? 560 : 700;
     const throughEnemyStuff = !c.los && onlyEnemyInTheWay(world, me, enemy);
     if (d < nailRange && !(me.vars.reloading > 0) && (this.canShoot(c) || (this.smart && throughEnemyStuff && this.trigger(c)))) input.buttons.primary = true;
     // Dash out of the way.
     if (c.threat && isReady(me, 'mobility')) input.buttons.mobility = true;
 
-    // Hammer: the enemy is in the swing, or our furniture is (fling it at them),
+    // Hammer: the enemy is (nearly) in the swing, or our furniture is (fling it at them),
     // or (smart) our wall is, with the enemy on the far side (smash it: bricks fly at them).
     if (isReady(me, 'secondary')) {
       const enemyAngle = Math.atan2(enemy.y - me.y, enemy.x - me.x);
@@ -514,22 +539,18 @@ export class BotBrain {
         this.smart &&
         !c.los &&
         world.placeables.some((p) => p.ownerId !== me.id && distanceTo(p, me.x, me.y) < reach + p.radius && pathHits(p, me.x, me.y, enemy.x, enemy.y, 6) >= 0);
-      if (d < reach + enemy.radius || fling || smash || wreck) {
-        input.aimX = c.seen.x;
-        input.aimY = c.seen.y;
-        input.buttons.secondary = !me.prevButtons.secondary;
+      const near = d < reach + enemy.radius + 10;
+      if ((near || fling || smash || wreck) && !me.prevButtons.secondary) {
+        this.script = this.swing(tuning, near && !fling && !smash, c.skill.leadFactor);
         return;
       }
     }
 
     // Combo (smart): build a piece of furniture and hammer it straight at them.
-    if (this.smart && isReady(me, 'ability2') && isReady(me, 'secondary') && c.los && d > 180 && d < 600 && c.tryAbility()) {
+    if (isReady(me, 'ability2') && isReady(me, 'secondary') && c.los && d > 180 && d < 650 && (c.tryAbility() || (this.smart && c.tryAbility()))) {
       this.script = [
         ...hold('ability2', 0.2),
-        ...wait(Math.ceil((tuning.build.time + 0.1) / c.dt)), // (it has to be built first)
-        (i) => {
-          i.buttons.secondary = true;
-        },
+        ...this.swing(tuning, false, c.skill.leadFactor, tuning.build.time + 0.1), // (it has to be built before the hammer comes down)
       ];
       return;
     }
@@ -554,6 +575,34 @@ export class BotBrain {
     }
     // Furniture: build some cover towards the enemy.
     if (isReady(me, 'ability2') && d < 600) this.script = hold('ability2', 0.2);
+  }
+
+  /** Raise the hammer, wait for the moment, let go. `chase`: walk at them and only swing once they're in reach. */
+  private swing(tuning: Tuning, chase: boolean, lead: number, atLeast = 0): ScriptStep[] {
+    const h = tuning.builder.hammer;
+    const until = Math.max(atLeast, h.windup + 0.03 + this.rng() * 0.12); // nobody lets go on the exact frame
+    let t = 0;
+    const aim = (i: PlayerInput, me: Fighter, enemy: Fighter) => {
+      const old = this.memory[0] ?? enemy;
+      const d = dist(me.x, me.y, enemy.x, enemy.y) || 1;
+      // Flinging something: aim at where they'll be when it gets there.
+      const time = chase ? 0 : (h.strikeTime + d / h.flingSpeed) * lead;
+      i.aimX = old.x + old.vx * time;
+      i.aimY = old.y + old.vy * time;
+      if (!chase) return;
+      i.moveX = (enemy.x - me.x) / d;
+      i.moveY = (enemy.y - me.y) / d;
+    };
+    return [
+      (i, me, enemy) => {
+        aim(i, me, enemy);
+        i.buttons.secondary = true;
+        t += 1 / 60;
+        return t >= until && (!chase || dist(me.x, me.y, enemy.x, enemy.y) < me.radius + h.range + enemy.radius * 0.6);
+      },
+      aim,
+      ...wait(Math.ceil(h.strikeTime * 60) + 2),
+    ];
   }
 
   private playRefractor(c: Ctx): void {
@@ -590,7 +639,7 @@ export class BotBrain {
 
     // Dash out of the way, or (smart) away from a Builder about to swing.
     if (c.threat && isReady(me, 'mobility')) input.buttons.mobility = true;
-    else if (this.smart && enemy.classId === 'builder' && d < 160 && isReady(me, 'mobility')) {
+    else if (this.smart && d < 220 && isReady(me, 'mobility') && hammerDanger(world, tuning, enemy, me) !== null && this.rng() < 0.15) {
       input.moveX = (me.x - enemy.x) / (d || 1);
       input.moveY = (me.y - enemy.y) / (d || 1);
       input.buttons.mobility = true;
@@ -639,115 +688,67 @@ export class BotBrain {
     // Coal: keep shovelling.
     if (d < 720 && this.canShoot(c)) input.buttons.primary = true;
 
-    // Dodge: grind away along a track, or hop.
-    if (c.threat && isReady(me, 'mobility') && !(me.vars.grindT > 0)) {
+    // On the rails: ride for a bit, turn around if that gets us out of trouble, then jump off.
+    if (me.vars.grindT > 0) {
+      this.grindFor -= c.dt;
+      input.moveX = input.moveY = 0;
+      if (this.grindFor <= 0 && !me.prevButtons.mobility) input.buttons.mobility = true;
+      else if (c.threat && this.rng() < 0.2) {
+        input.moveX = -me.vars.dashDX;
+        input.moveY = -me.vars.dashDY;
+      }
+    }
+    // Dodge: grind away along a track (always possible near one), or hop.
+    const canRide = !(me.vars.grindT > 0) && !me.prevButtons.mobility && (grindTrack(world, tuning, me) !== null || isReady(me, 'mobility'));
+    if (c.threat && canRide) {
       input.moveX = c.threat.sideX;
       input.moveY = c.threat.sideY;
       input.buttons.mobility = true;
+      this.grindFor = 0.25 + this.rng() * 0.5;
       return;
     }
 
-    if (isReady(me, 'secondary') && !me.prevButtons.secondary) {
-      const reach = me.radius + t.steam.range;
-      // The big one: a train is coming and one push puts them in front of it.
-      const live = tracks.filter(trainOn);
-      const away = norm(enemy.x - me.x, enemy.y - me.y);
-      const pushed = live.some((z) => {
-        const off = distToZone(z, enemy.x, enemy.y);
-        const on = closestOnSegment(enemy.x, enemy.y, z.x, z.y, z.x2 ?? z.x, z.y2 ?? z.y);
-        const towards = ((on.x - enemy.x) * away.x + (on.y - enemy.y) * away.y) / (off || 1);
-        return off > t.train.halfWidth * 0.6 && off < 220 && towards > 0.5;
-      });
-      // Or: blow away shots about to hit us, or someone who's far too close.
-      const shots = world.projectiles.filter((p) => p.ownerId !== me.id && dist(p.x, p.y, me.x, me.y) < reach * 0.8 && (me.x - p.x) * p.vx + (me.y - p.y) * p.vy > 0).length;
-      const peel = d < 150 && !live.length && c.tryAbility();
-      if (enemy.invulnT <= 0 && ((d < reach && pushed) || peel || (this.smart && shots >= 2 && d < reach))) {
-        input.aimX = c.seen.x;
-        input.aimY = c.seen.y;
+    // Caught them: get the train going while they're tied up.
+    const caught = enemy.pullById === me.id || enemy.vars.tiedT > 0;
+    const trainReady = isReady(me, 'ability2') && !me.prevButtons.ability2;
+    const callOn = (z: Zone) => {
+      const at = closestOnSegment(enemy.x, enemy.y, z.x, z.y, z.x2 ?? z.x, z.y2 ?? z.y);
+      this.script = [point(at, tracks.length > 1 ? 60 : 400), (i) => { i.aimX = at.x; i.aimY = at.y; i.buttons.ability2 = true; }];
+    };
+    if (caught && trainReady && tracks.length && (this.smart || this.rng() < 0.05)) {
+      const z = tracks.reduce((a, b) => (distToZone(b, enemy.x, enemy.y) < distToZone(a, enemy.x, enemy.y) ? b : a));
+      if (!trainOn(z)) return callOn(z);
+    }
+
+    // Tie Down: best with a track down and the train ready. Smart: once their dodge is gone.
+    const chain = t.tie;
+    if (isReady(me, 'secondary') && !me.prevButtons.secondary && c.los && !caught && enemy.invulnT <= 0 && enemy.stunT <= 0 && d < chain.range * 0.8 && c.tryAbility()) {
+      const set = tracks.length > 0 && isReady(me, 'ability2');
+      if (!this.smart || (set && (!isReady(enemy, 'mobility') || d < 280 || this.rng() < 0.4))) {
+        input.aimX = c.seen.x + enemy.vx * (d / chain.speed) * c.skill.leadFactor;
+        input.aimY = c.seen.y + enemy.vy * (d / chain.speed) * c.skill.leadFactor;
         input.buttons.secondary = true;
         return;
       }
     }
 
     // Train: when they're standing on (or walking onto) one of our tracks.
-    if (isReady(me, 'ability2') && !me.prevButtons.ability2) {
-      const when = t.train.warning * 0.7;
+    if (trainReady && !caught) {
+      const when = t.train.warning + 0.1;
       const ex = enemy.x + enemy.vx * when;
       const ey = enemy.y + enemy.vy * when;
       const z = tracks.find((k) => !trainOn(k) && distToZone(k, this.smart ? ex : enemy.x, this.smart ? ey : enemy.y) < t.train.halfWidth + 25);
-      if (z && (enemy.stunT > 0 || !this.smart || !isReady(enemy, 'mobility') || c.tryAbility())) {
-        const at = closestOnSegment(enemy.x, enemy.y, z.x, z.y, z.x2 ?? z.x, z.y2 ?? z.y);
-        this.script = [point(at, 45), (i) => { i.aimX = at.x; i.aimY = at.y; i.buttons.ability2 = true; }];
-        return;
-      }
+      // (Smart: rather save it for the chain if that's ready.)
+      if (z && (!this.smart || !isReady(me, 'secondary') || enemy.stunT > 0) && (!this.smart || !isReady(enemy, 'mobility') || c.tryAbility())) return callOn(z);
     }
 
     // Track: straight through them, unless one already is.
     const covered = tracks.some((z) => distToZone(z, enemy.x, enemy.y) < 70 || trainOn(z));
     if (isReady(me, 'ability1') && !me.prevButtons.ability1 && !covered && c.tryAbility()) this.script = hold('ability1', 0.25);
-    // Ride in for a push when they're open.
-    else if (this.smart && isReady(me, 'mobility') && isReady(me, 'secondary') && tracks.some(trainOn) && d > 260 && d < 600 && grindTrack(world, tuning, me) && c.tryAbility()) {
-      input.moveX = (enemy.x - me.x) / d;
-      input.moveY = (enemy.y - me.y) / d;
+    // Ride around for the fun of it (and to be hard to hit).
+    else if (canRide && grindTrack(world, tuning, me) && this.rng() < 0.5 * c.skill.tactics * c.dt) {
       input.buttons.mobility = true;
-    }
-  }
-
-  private playDj(c: Ctx): void {
-    const { world, me, enemy, d, input, tuning } = c;
-    const dj = tuning.dj;
-    const speakers = ownSpeakers(world, me.id);
-    const ready = speakers.filter((s) => isBuilt(s, tuning));
-    const playing = me.vars.playUntil > world.time;
-
-    // Records: straight at them, or through a speaker (which blasts them on, amped).
-    // While Playback runs, the crosshair has to stay on the enemy.
-    const amp = playing ? undefined : ready.find((s) => dist(s.x, s.y, me.x, me.y) < 420 && !lineBlocked(world, s.x, s.y, enemy.x, enemy.y, 6, s) && !lineBlocked(world, me.x, me.y, s.x, s.y, 6, s));
-    if (amp && (this.viaSpeaker || !c.los) && c.skill.tactics > 0) {
-      input.aimX = amp.x;
-      input.aimY = amp.y;
-      if (this.trigger(c)) input.buttons.primary = true;
-    } else if (d < 720 && this.canShoot(c)) input.buttons.primary = true;
-
-    // Dodge: swap places with the speaker furthest from the enemy (or dash if there is none).
-    if (c.threat && isReady(me, 'mobility')) {
-      if (speakers.length) {
-        const s = speakers.reduce((a, b) => (dist(b.x, b.y, enemy.x, enemy.y) > dist(a.x, a.y, enemy.x, enemy.y) ? b : a));
-        this.script = [point(s, 60), (i) => { i.aimX = s.x; i.aimY = s.y; i.buttons.mobility = true; }];
-      } else {
-        input.moveX = c.threat.sideX;
-        input.moveY = c.threat.sideY;
-        input.buttons.mobility = true;
-      }
-      return;
-    }
-
-    // Bass Drop: when it will reach them, from us or from a speaker (best: from several at once).
-    if (isReady(me, 'secondary') && !me.prevButtons.secondary && enemy.invulnT <= 0) {
-      const inRange = (x: number, y: number, r: number) => dist(x, y, c.seen.x, c.seen.y) < r + dj.bass.range * 0.85;
-      const hits = ready.filter((s) => inRange(s.x, s.y, s.radius)).length + (inRange(me.x, me.y, me.radius) ? 1 : 0);
-      if (hits >= 2 || (hits === 1 && (enemy.stunT > 0 || d < 160 || c.tryAbility()))) {
-        input.buttons.secondary = true;
-        return;
-      }
-    }
-
-    // Playback: with a speaker or two that can see them, and a good few throws recorded.
-    const throws = Array.from({ length: dj.playback.records }, (_, i) => me.vars['rec' + i]).filter((t) => t > world.time - 6).length;
-    const sees = ready.filter((s) => !lineBlocked(world, s.x, s.y, enemy.x, enemy.y, 6, s)).length;
-    if (isReady(me, 'ability2') && !me.prevButtons.ability2 && !playing && sees > 0 && throws >= 3 && (sees >= 2 || c.tryAbility())) {
-      input.buttons.ability2 = true;
-      return;
-    }
-
-    // Speakers: the first one soon, then a second and third around the enemy.
-    if (isReady(me, 'ability1') && speakers.length < dj.speaker.maxSpeakers && (c.tryAbility() || (speakers.length === 0 && c.tryAbility()))) {
-      const ahead = Math.min(d * (0.45 + this.rng() * 0.35), dj.speaker.range);
-      const side = (this.rng() < 0.5 ? -1 : 1) * (70 + this.rng() * 110);
-      const fx = (enemy.x - me.x) / (d || 1);
-      const fy = (enemy.y - me.y) / (d || 1);
-      const at = { x: me.x + fx * ahead - fy * side, y: me.y + fy * ahead + fx * side };
-      if (canPlaceAt(world, tuning, at.x, at.y, dj.speaker.radius)) this.script = hold('ability1', 0.2, at);
+      this.grindFor = 0.3 + this.rng() * 0.7;
     }
   }
 
@@ -940,7 +941,7 @@ export class BotBrain {
 }
 
 /** Abilities that take more than one press, so the network can't just press them. */
-const NOT_INSTANT = new Set(['refractorability1', 'builderability1', 'refractorsecondary', 'mageability1', 'frogsecondary', 'conductorability1', 'builderability2', 'djability1']);
+const NOT_INSTANT = new Set(['buildersecondary', 'refractorability1', 'builderability1', 'refractorsecondary', 'mageability1', 'frogsecondary', 'conductorability1', 'builderability2']);
 
 /** Seconds until an enemy train gets to us (Infinity = it won't hit us). */
 function trainArrival(z: Zone, tuning: Tuning, me: Fighter): number {
@@ -970,19 +971,16 @@ function point(p: Point, close = 25): ScriptStep {
   };
 }
 
-/** Hold an ability's button for a bit (so the other player sees the preview), then let go. `at`: aim there. */
-function hold(slot: 'ability1' | 'ability2', seconds: number, at?: Point): ScriptStep[] {
+/** Hold an ability's button for a bit (so the other player sees the preview), then let go. */
+function hold(slot: 'ability1' | 'ability2', seconds: number): ScriptStep[] {
   let t = 0;
   return [
-    (i, _m, _e, hand) => {
-      i.buttons[slot] = true;
-      if (at) [i.aimX, i.aimY] = [at.x, at.y];
-      t += 1 / 60;
-      return t >= seconds && (!at || dist(hand.x, hand.y, at.x, at.y) < 40);
-    },
     (i) => {
-      if (at) [i.aimX, i.aimY] = [at.x, at.y];
+      i.buttons[slot] = true;
+      t += 1 / 60;
+      return t >= seconds;
     },
+    () => {},
   ];
 }
 
@@ -1177,7 +1175,6 @@ function preferredRange(classId: string, t: Tuning): number {
   if (classId === 'builder') return t.bot.rangeBuilder;
   if (classId === 'frog') return t.bot.rangeFrog;
   if (classId === 'conductor') return t.bot.rangeConductor;
-  if (classId === 'dj') return t.bot.rangeDj;
   return t.bot.rangeRefractor;
 }
 
@@ -1188,7 +1185,6 @@ function weaponSpeed(f: Fighter, t: Tuning): number {
   if (f.classId === 'builder') return t.builder.nailgun.speed;
   if (f.classId === 'frog') return (t.frog.belch.minSpeed + t.frog.belch.maxSpeed) / 2;
   if (f.classId === 'conductor') return t.conductor.coal.speed;
-  if (f.classId === 'dj') return t.dj.vinyl.speed;
   if (f.vars.rayOn) return Infinity;
   return t.refractor.shotgun.speed;
 }

@@ -1,15 +1,20 @@
 /**
- * BUILDER - RC - Sledge Hammer (instant, melee)
- * A big swing in front of the Builder. Everything in the swing:
+ * BUILDER - RC - Sledge Hammer (hold to wind up, let go to swing, melee)
+ * Hold the button to raise the hammer (you walk slower and can't shoot). Let go once it's fully up and it
+ * comes down on whatever is in front; let go too early and nothing happens. Both players see the area
+ * it will hit. Once it's swinging you can't turn it, and missing everything leaves you open for a moment.
+ * Being kicked, stunned or dashing interrupts it, and it can be parried (see sim/kick.ts).
+ * Everything in the swing:
  *  - enemy players take damage
  *  - your own brick walls break instantly and fire their bricks straight out of the wall (on the crosshair's side)
- *  - your own furniture gets flung the way you're facing (it hurts the enemy it hits)
+ *  - your own furniture gets flung the way you're facing (it hurts the enemy it hits, more from further away)
  *  - enemy structures and furniture take heavy damage
+ * Fighter variables: hamT = seconds wound up so far (0 = not), strikeT = seconds until the swing lands.
  * Numbers: tuning.builder.hammer (bricks: tuning.builder.wall)
  */
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef } from '../../abilities.ts';
-import type { Fighter, Placeable, World } from '../../types.ts';
+import type { Fighter, PhysObject, Placeable, World } from '../../types.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { applyDamage } from '../../damage.ts';
 import { applyHitstun, applyKnockback } from '../../status.ts';
@@ -18,6 +23,7 @@ import { damageObject } from '../../objects.ts';
 import { spawnProjectile } from '../../projectiles.ts';
 import { emitFx, emitSound } from '../../events.ts';
 import { dist } from '../../math.ts';
+import { parryHammer } from '../../kick.ts';
 
 export const hammer: AbilityDef = {
   id: 'builder_hammer',
@@ -27,61 +33,100 @@ export const hammer: AbilityDef = {
   icon: 'icon_builder_hammer',
   cooldown: (t) => t.builder.hammer.cooldown,
 
-  update({ world, tuning, fighter: f, slot, pressed, dt }) {
-    if (f.vars.swingT > 0) f.vars.swingT = Math.max(0, f.vars.swingT - dt); // swing animation
-    if (!pressed || !isReady(f, slot)) return;
+  update({ world, tuning, fighter: f, input, slot, pressed, dt }) {
     const h = tuning.builder.hammer;
-    f.vars.swingT = h.swingTime;
-    f.vars.swingAngle = f.aimAngle;
+    const v = f.vars;
+    if (v.swingT > 0) v.swingT = Math.max(0, v.swingT - dt); // swing animation
+    if (f.stunT > 0 || f.pullById || v.dashT > 0 || f.placing) v.hamT = v.strikeT = 0; // interrupted
 
-    /** Is the point (x, y), with some extra size, inside the swing? */
-    const inSwing = (x: number, y: number, size: number) => {
-      const d = dist(f.x, f.y, x, y);
-      if (d > f.radius + h.range + size) return false;
-      if (d < f.radius + size) return true; // right on top of us
-      let diff = Math.atan2(y - f.y, x - f.x) - f.aimAngle;
-      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-      return Math.abs(diff) <= (h.arcDegrees * Math.PI) / 360;
-    };
-
-    let hitSomething = false;
-    for (const target of world.fighters) {
-      if (target.id === f.id || target.invulnT > 0 || !inSwing(target.x, target.y, target.radius)) continue;
-      applyDamage(world, target, h.damage, f.id);
-      applyHitstun(target, tuning.hitstun.hammer, tuning.world.tickRate);
-      applyKnockback(target, Math.atan2(target.y - f.y, target.x - f.x), h.knockback);
-      hitSomething = true;
-    }
-    for (const p of [...world.placeables]) {
-      const c = closestPoint(p, f.x, f.y);
-      if (!inSwing(c.x, c.y, p.radius)) continue;
-      hitSomething = true;
-      if (p.ownerId === f.id && p.kind === 'builder_wall') {
-        if (isBuilt(p, tuning)) breakWall(world, tuning, f, p);
+    if (v.strikeT > 0) {
+      v.strikeT -= dt;
+      if (v.strikeT <= 0) swing(world, tuning, f);
+    } else if (v.hamT > 0) {
+      if (input.buttons[slot]) {
+        const before = v.hamT;
+        v.hamT += dt;
+        if (before < h.windup && v.hamT >= h.windup) emitSound(world, 'hammer_ready', f.x, f.y);
+      } else {
+        // Let go: swing if it was all the way up, otherwise just put it down again.
+        if (v.hamT >= h.windup) {
+          v.strikeT = h.strikeTime;
+          v.swingAngle = f.aimAngle; // no turning it from here on
+          v.swingT = h.swingTime;
+          emitSound(world, 'hammer_swing', f.x, f.y);
+        }
+        v.hamT = 0;
       }
-      else if (p.ownerId !== f.id) damagePlaceable(world, p, h.structureDamage);
+    } else if (pressed && isReady(f, slot)) {
+      v.hamT = dt;
+      emitSound(world, 'hammer_charge', f.x, f.y);
     }
-    for (const o of world.objects) {
-      if (!inSwing(o.x, o.y, o.radius)) continue;
-      hitSomething = true;
-      if (o.ownerId === f.id && o.kind.startsWith('builder_furniture')) {
-        if (tuning.builder.furniture.life - o.life < tuning.build.time) continue; // still being put together
-        // Fling it!
-        o.vx = Math.cos(f.aimAngle) * h.flingSpeed;
-        o.vy = Math.sin(f.aimAngle) * h.flingSpeed;
-        o.armed = 1;
-      } else if (o.maxHp <= 0) {
-        // Not breakable (a tumbleweed): knock it away.
-        const a = Math.atan2(o.y - f.y, o.x - f.x);
-        o.vx = Math.cos(a) * h.flingSpeed;
-        o.vy = Math.sin(a) * h.flingSpeed;
-      } else if (o.ownerId !== f.id) damageObject(world, o, h.structureDamage);
-    }
-
-    startCooldown(world, f, slot, h.cooldown);
-    emitSound(world, hitSomething ? 'hammer_hit' : 'hammer_swing', f.x, f.y);
+    v.selfSlow = v.hamT > 0 || v.strikeT > 0 || v.recoverT > 0 ? h.slow : 1;
   },
 };
+
+/** Is the point (x, y), with some extra size, inside a swing in the direction `angle`? */
+function inSwing(tuning: Tuning, f: Fighter, angle: number, x: number, y: number, size: number): boolean {
+  const h = tuning.builder.hammer;
+  const d = dist(f.x, f.y, x, y);
+  if (d > f.radius + h.range + size) return false;
+  if (d < f.radius + size) return true; // right on top of us
+  const diff = Math.atan2(y - f.y, x - f.x) - angle;
+  return Math.abs(Math.atan2(Math.sin(diff), Math.cos(diff))) <= (h.arcDegrees * Math.PI) / 360;
+}
+
+/** Our furniture that a swing in this direction would fling (finished pieces only, unless `soon`). */
+export function flingable(world: World, tuning: Tuning, f: Fighter, angle: number, soon = false): PhysObject[] {
+  return world.objects.filter((o) => o.ownerId === f.id && o.kind.startsWith('builder_furniture') && (soon || tuning.builder.furniture.life - o.life >= tuning.build.time) && inSwing(tuning, f, angle, o.x, o.y, o.radius));
+}
+
+/** The hammer lands. */
+function swing(world: World, tuning: Tuning, f: Fighter): void {
+  const h = tuning.builder.hammer;
+  const angle = f.vars.swingAngle;
+  startCooldown(world, f, 'secondary', h.cooldown);
+
+  let hitSomething = false;
+  for (const target of world.fighters) {
+    if (target.id === f.id || target.invulnT > 0 || !inSwing(tuning, f, angle, target.x, target.y, target.radius)) continue;
+    if (parryHammer(world, tuning, target, f)) return; // stopped cold
+    applyDamage(world, target, h.damage, f.id);
+    applyHitstun(target, tuning.hitstun.hammer, tuning.world.tickRate);
+    applyKnockback(target, Math.atan2(target.y - f.y, target.x - f.x), h.knockback);
+    hitSomething = true;
+  }
+  for (const p of [...world.placeables]) {
+    const c = closestPoint(p, f.x, f.y);
+    if (!inSwing(tuning, f, angle, c.x, c.y, p.radius)) continue;
+    hitSomething = true;
+    if (p.ownerId === f.id && p.kind === 'builder_wall') {
+      if (isBuilt(p, tuning)) breakWall(world, tuning, f, p);
+    } else if (p.ownerId !== f.id) damagePlaceable(world, p, h.structureDamage);
+  }
+  for (const o of flingable(world, tuning, f, angle)) {
+    o.vx = Math.cos(angle) * h.flingSpeed;
+    o.vy = Math.sin(angle) * h.flingSpeed;
+    o.armed = 1;
+    o.power = 1;
+    o.traveled = 0;
+    hitSomething = true;
+  }
+  for (const o of world.objects) {
+    if (o.ownerId === f.id && o.maxHp > 0) continue; // (our own furniture: done above)
+    if (!inSwing(tuning, f, angle, o.x, o.y, o.radius)) continue;
+    hitSomething = true;
+    if (o.maxHp > 0) damageObject(world, o, h.structureDamage);
+    else {
+      // Not breakable (a tumbleweed): knock it away.
+      const a = Math.atan2(o.y - f.y, o.x - f.x);
+      o.vx = Math.cos(a) * h.flingSpeed;
+      o.vy = Math.sin(a) * h.flingSpeed;
+    }
+  }
+
+  if (hitSomething) emitSound(world, 'hammer_hit', f.x, f.y);
+  else f.vars.recoverT = h.missRecovery; // whiffed: wide open
+}
 
 /** Smash one of your own walls: it's gone, and its bricks fly the way you're facing. */
 function breakWall(world: World, tuning: Tuning, f: Fighter, p: Placeable): void {
@@ -111,4 +156,23 @@ function breakWall(world: World, tuning: Tuning, f: Fighter, p: Placeable): void
   removePlaceable(world, p);
   emitFx(world, 'burst', p.x, p.y, '#c0583a', 50, 0.35);
   emitSound(world, 'wall_break', p.x, p.y);
+}
+
+/**
+ * Seconds until a hammer `b` is winding up could hit `f`, directly or with a piece of furniture
+ * lined up with them. Null if it can't. (He can also hold it up for longer than that.)
+ */
+export function hammerDanger(world: World, tuning: Tuning, b: Fighter, f: Fighter): number | null {
+  const h = tuning.builder.hammer;
+  const { hamT = 0, strikeT = 0, swingAngle } = b.vars;
+  if (hamT <= 0 && strikeT <= 0) return null;
+  const left = strikeT > 0 ? strikeT : Math.max(0, h.windup - hamT) + h.strikeTime;
+  const angle = strikeT > 0 ? swingAngle : b.aimAngle;
+  if (inSwing(tuning, b, angle, f.x, f.y, f.radius)) return left;
+  for (const o of flingable(world, tuning, b, angle, true)) {
+    const along = (f.x - o.x) * Math.cos(angle) + (f.y - o.y) * Math.sin(angle);
+    const miss = Math.abs((f.x - o.x) * Math.sin(angle) - (f.y - o.y) * Math.cos(angle));
+    if (along > 0 && miss < f.radius + o.radius + 12) return left + Math.max(0, along - f.radius - tuning.kick.parryReach - o.radius) / h.flingSpeed;
+  }
+  return null;
 }

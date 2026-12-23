@@ -29,7 +29,7 @@ export function trophyFor(classId: string, difficulty: BotDifficulty): Trophy | 
   return trophies[`${classId}.${difficulty}`];
 }
 export function trophyCount(): number {
-  return Object.keys(trophies).length;
+  return Object.keys(trophies).filter((k) => CLASS_ORDER.includes(k.split('.')[0])).length; // (not those of fighters who left the game)
 }
 
 /** A half-finished run with this pick, if there is one. */

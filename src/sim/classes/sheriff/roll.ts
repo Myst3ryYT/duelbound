@@ -41,6 +41,7 @@ export const roll: AbilityDef = {
     f.vars.rollDY = dy / len;
     f.vars.rollT = r.duration;
     f.rootedT = r.duration; // normal walking is off during the roll
+    f.vars.lockT = r.duration + tuning.player.dashAttackDelay; // no shooting until just after it
     f.invulnT = r.invincible;
     startCooldown(world, f, slot, r.cooldown);
     emitSound(world, 'roll', f.x, f.y);

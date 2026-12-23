@@ -301,7 +301,8 @@ export class App {
     }
     s.handleMenuKeys();
     const tickTime = 1 / this.tuning.world.tickRate;
-    this.accumulator += !s.online && juice.koAge < v.koSlowTime ? dt * v.koSlowSpeed : dt; // a knock-out plays in slow motion
+    const slow = s.online ? 1 : juice.koAge < v.koSlowTime ? v.koSlowSpeed : juice.parryAge < v.parrySlowTime ? v.parrySlowSpeed : 1; // a knock-out or a parry plays in slow motion
+    this.accumulator += dt * slow;
     while (this.accumulator >= tickTime) {
       s.step();
       this.accumulator -= tickTime;
