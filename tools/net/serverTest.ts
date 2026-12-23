@@ -1,10 +1,14 @@
 /**
  * Tries out the server with made-up players: accounts, the queue, Duel Points, quitting and cheating.
- * Only for the local one: start `npm run server` first, then `npm run server:test`.
+ * `npm run server:test` starts its own copy of the server with an empty database, and stops it again.
+ * (Needs `npm run build` once, for the website files.)
  */
+import { execSync, spawn } from 'node:child_process';
+import { rmSync } from 'node:fs';
 import type { FromServer, MatchReport, ToServer } from '../../src/net/serverProtocol.ts';
 
-const BASE = 'http://localhost:8787';
+const PORT = 8799;
+const BASE = `http://localhost:${PORT}`;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const tag = Date.now().toString(36).slice(-6);
 let bad = 0;
@@ -27,7 +31,9 @@ class Fake {
     this.name = name;
   }
   async signup() {
-    this.token = (await call('POST', '/api/signup', { name: this.name, key: key('a') })).token;
+    const r = await call('POST', '/api/signup', { name: this.name, key: key('a') });
+    if (!r.token) throw new Error(`Couldn't make a test account: ${r.error}`);
+    this.token = r.token;
     return this.connect();
   }
   async connect() {
@@ -52,6 +58,24 @@ class Fake {
   }
 }
 const report = (winner: -1 | 0 | 1, more: Partial<MatchReport> = {}): MatchReport => ({ winner, sum: 'same', clean: true, left: false, ...more });
+
+// The server, with a database of its own that starts out empty.
+const folder = '.wrangler/test';
+rmSync(folder, { recursive: true, force: true });
+const server = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '--port', String(PORT), '--inspector-port', '0', '--persist-to', folder], { stdio: 'ignore' });
+process.on('exit', () => {
+  try {
+    if (process.platform === 'win32') execSync(`taskkill /pid ${server.pid} /t /f`, { stdio: 'ignore' }); // (with everything it started)
+    else server.kill();
+  } catch {
+    /* already gone */
+  }
+});
+for (let i = 0; ; i++) {
+  if (await fetch(BASE + '/api/leaderboard').then((r) => r.ok, () => false)) break;
+  if (i > 60) throw new Error("The test server didn't start");
+  await wait(500);
+}
 
 const A = await new Fake('A_' + tag).signup();
 const B = await new Fake('B_' + tag).signup();

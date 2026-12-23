@@ -52,7 +52,7 @@ Good to know:
 - **Fair play:** both computers run the whole match and compare it twice a second. The server only gives points if both report the same result, or if the loser goes silent. If they disagree, nobody gets any, and someone it keeps happening to starts taking the losses.
 
 The server is one small Cloudflare Worker with a database (`server/`, set up by `wrangler.jsonc`); it's deployed together with the website and fits in the free plan.
-To run it on your own computer: `npm run build` once, then `npm run server` next to `npm run dev`. `npm run server:test` tries everything out with made-up players. Local accounts are separate from the real ones.
+To run it on your own computer: `npm run build` once, then `npm run server` next to `npm run dev`. `npm run server:test` tries everything out with made-up players, on a server and database of its own. Local accounts are separate from the real ones.
 
 **Ads, later:** the one natural break is after a match, when someone leaves the results screen. That spot is `src/platform/breaks.ts`; nothing else would need to change.
 
