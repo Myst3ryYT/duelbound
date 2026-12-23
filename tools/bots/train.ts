@@ -54,7 +54,7 @@ function save(): void {
 /** Win rate of each network against the plain expert bot (over all classes). */
 async function report(gen: number): Promise<void> {
   const n = 160;
-  const jobs = CLASSES.flatMap((c) => Array.from({ length: n }, (_, k): Job => [{ classId: c, difficulty: 'expert', net: nets.get(c)! }, { classId: CLASSES[k % 4], difficulty: 'expert', net: null }, 5000 + k, 60]));
+  const jobs = CLASSES.flatMap((c) => Array.from({ length: n }, (_, k): Job => [{ classId: c, difficulty: 'expert', net: nets.get(c)! }, { classId: CLASSES[k % CLASSES.length], difficulty: 'expert', net: null }, 5000 + k, 60]));
   const r = await pool.play(jobs);
   const rates = CLASSES.map((c, i) => `${c} ${Math.round((r.slice(i * n, (i + 1) * n).reduce((s, x) => s + (x.result + 1) / 2, 0) / n) * 100)}%`);
   console.log(`${((Date.now() - start) / 60000).toFixed(1)} min, step ${gen}: against the plain bot: ${rates.join('  ')}`);
@@ -70,7 +70,7 @@ while (Date.now() - start < MINUTES * 60000) {
   for (const c of CLASSES) {
     const base = nets.get(c)!;
     const rounds = Array.from({ length: ROUNDS }, (_, k) => {
-      const classId = CLASSES[(gen + k) % 4];
+      const classId = CLASSES[(gen + k) % CLASSES.length];
       const net = k % 3 === 0 ? null : k % 3 === 1 ? nets.get(classId)! : pick(old.get(classId)!);
       return { them: { classId, difficulty: 'expert', net } satisfies Side, seed: Math.floor(Math.random() * 1e6) };
     });

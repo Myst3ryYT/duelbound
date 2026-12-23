@@ -16,7 +16,7 @@ export class PauseMenu {
     this.root.hidden = true;
     this.root.innerHTML = `
       <div class="menu-box">
-        <h1>PAUSED</h1>
+        <h1>Paused</h1>
         <button class="primary" data-id="resume">Resume</button>
         <label><span>Sound</span><input data-id="volume" type="range" min="0" max="1" step="0.05"></label>
         <label><span>Music</span><input data-id="music" type="range" min="0" max="1" step="0.05"></label>

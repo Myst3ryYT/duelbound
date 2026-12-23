@@ -1,6 +1,6 @@
 /**
  * Menu screens (plain HTML on top of the game canvas):
- *  - MainMenu        fight a bot / host / join / training
+ *  - MainMenu        fight a bot / gauntlet / host / join / training
  *  - HostScreen      shows the room code and share link while waiting for a friend
  *  - JoinScreen      type a room code
  *  - CharacterSelect pick a class (and, vs the bot, its class and difficulty)
@@ -15,58 +15,31 @@ import { ACTIONS } from '../sim/types.ts';
 import { keyLabel } from '../input/keyLabels.ts';
 import { classInfo } from './classInfo.ts';
 import { drawPortrait } from './uiFeel.ts';
+import { Screen } from './screen.ts';
 import { ICON_FILE } from '../config/assets.ts';
 import { BOT_DIFFICULTIES, type BotDifficulty } from '../sim/bot.ts';
-
-/** Base for a full-screen menu layer. */
-class Screen {
-  protected root: HTMLDivElement;
-  constructor(parent: HTMLElement, html: string, extraClass = '') {
-    this.root = document.createElement('div');
-    this.root.className = `screen ${extraClass}`;
-    this.root.hidden = true;
-    this.root.innerHTML = html;
-    parent.appendChild(this.root);
-  }
-  protected el<T extends HTMLElement = HTMLElement>(id: string): T {
-    return this.root.querySelector(`[data-id="${id}"]`) as T;
-  }
-  protected onClick(id: string, fn: () => void): void {
-    this.el(id).addEventListener('click', () => {
-      playSound('ui_click');
-      fn();
-    });
-  }
-  show(): void {
-    this.root.hidden = false;
-  }
-  hide(): void {
-    this.root.hidden = true;
-  }
-  get isOpen(): boolean {
-    return !this.root.hidden;
-  }
-}
 
 // ------------------------------------------------------------------ main ----
 
 export class MainMenu extends Screen {
-  constructor(parent: HTMLElement, actions: { host: () => void; join: () => void; bot: () => void; training: () => void }) {
+  constructor(parent: HTMLElement, actions: { host: () => void; join: () => void; bot: () => void; gauntlet: () => void; training: () => void }) {
     super(
       parent,
       `<div class="home">
         <img class="logo" src="${import.meta.env.BASE_URL}art/logo.png" alt="Duelbound" draggable="false">
-        <div class="tagline">This town ain't big enough for the both of you</div>
-        <button class="primary" data-id="bot">Fight a bot</button>
-        <button data-id="host">Host a duel</button>
-        <button data-id="join">Join a duel</button>
-        <button data-id="training">Training yard</button>
+        <div class="tagline">One on one. Five fighters. Best of three.</div>
+        <button data-id="bot"><i>01</i>Fight a bot</button>
+        <button data-id="gauntlet"><i>02</i>Gauntlet</button>
+        <button data-id="host"><i>03</i>Host a duel</button>
+        <button data-id="join"><i>04</i>Join a duel</button>
+        <button data-id="training"><i>05</i>Training</button>
       </div>`,
       'home-screen',
     );
     this.onClick('host', actions.host);
     this.onClick('join', actions.join);
     this.onClick('bot', actions.bot);
+    this.onClick('gauntlet', actions.gauntlet);
     this.onClick('training', actions.training);
   }
 }
@@ -236,7 +209,7 @@ export class CharacterSelect extends Screen {
     this.sel = { ...this.sel, ...initial };
     this.ready = false;
     this.handlers = { confirm: handlers.confirm ?? (() => {}), change: handlers.change ?? (() => {}), back: handlers.back };
-    this.el('title').textContent = 'Pick your fighter';
+    this.el('title').textContent = 'Choose';
     this.el('botOptions').hidden = mode !== 'bot';
     this.el('opponent').textContent = mode === 'online' ? 'Opponent is choosing...' : '';
     this.buildCards();
@@ -322,9 +295,9 @@ export class CharacterSelect extends Screen {
     const cls = getClass(this.sel.classId);
     if (!cls) return;
     const info = classInfo(cls.id);
-    const stars = (label: string, value: number) => {
+    const blocks = (label: string, value: number) => {
       const n = Math.max(0, Math.min(5, Math.round(value)));
-      return `<div><span>${label}</span><b class="stars">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></b></div>`;
+      return `<div><span>${label}</span><b class="blocks">${'<u></u>'.repeat(n)}${'<i></i>'.repeat(5 - n)}</b></div>`;
     };
     const moves = ACTIONS.map((slot) => {
       const a = cls.abilities[slot];
@@ -332,8 +305,8 @@ export class CharacterSelect extends Screen {
     }).join('');
     const box = this.el('details');
     box.style.setProperty('--theme', info.color);
-    box.innerHTML = `<h2>The ${cls.name}</h2><div class="tagline">${info.tagline}</div>
-      <div class="ratings">${stars('Damage', cls.ratings.damage)}${stars('Mobility', cls.ratings.mobility)}${stars('Defense', cls.ratings.defense)}${stars('Difficulty', cls.ratings.difficulty)}</div>
+    box.innerHTML = `<h2>${cls.name}</h2><div class="tagline">${info.tagline}</div>
+      <div class="ratings">${blocks('Damage', cls.ratings.damage)}${blocks('Mobility', cls.ratings.mobility)}${blocks('Defense', cls.ratings.defense)}${blocks('Difficulty', cls.ratings.difficulty)}</div>
       <ul>${moves}</ul>
       <div class="combo"><b>Try this:</b> ${info.combo}</div>`;
   }

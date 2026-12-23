@@ -8,9 +8,10 @@ import type { InputSource, MenuAction } from '../input/InputSource.ts';
 import type { Fighter, PlayerInput } from '../sim/types.ts';
 import { createMatchWorld } from '../sim/world.ts';
 import { getClass } from '../sim/classes/registry.ts';
-import { BotBrain, type BotDifficulty } from '../sim/bot.ts';
+import { BOT_DIFFICULTIES, BotBrain, type BotDifficulty } from '../sim/bot.ts';
 import type { Renderer } from '../render/Renderer.ts';
 import { Session } from './Session.ts';
+import { gauntletOrder, type GauntletRun } from './gauntlet.ts';
 
 /** Training-only keys: ignored (and cleared) during a match. */
 const TRAINING_KEYS: MenuAction[] = ['resetDummy', 'toggleCooldowns', 'toggleDummyFire', 'nextClass'];
@@ -19,13 +20,16 @@ export class BotMatchSession extends Session {
   readonly playerClass: string;
   readonly botClass: string;
   readonly difficulty: BotDifficulty;
+  /** Playing the gauntlet: which run this match belongs to. */
+  readonly run: GauntletRun | null;
   private brain: BotBrain;
 
-  constructor(tuning: Tuning, keybinds: Keybinds, input: InputSource, renderer: Renderer, playerClass: string, botClass: string, difficulty: BotDifficulty) {
+  constructor(tuning: Tuning, keybinds: Keybinds, input: InputSource, renderer: Renderer, playerClass: string, botClass: string, difficulty: BotDifficulty, run: GauntletRun | null = null) {
     super(tuning, keybinds, input, renderer);
     this.playerClass = playerClass;
     this.botClass = botClass;
     this.difficulty = difficulty;
+    this.run = run;
     const botName = `Bot (${getClass(botClass)?.name ?? botClass})`;
     this.world = createMatchWorld(tuning, 'bot', [playerClass, botClass], ['You', botName]);
     this.brain = new BotBrain(this.opponent.id, Math.floor(Math.random() * 1e9), difficulty);
@@ -50,12 +54,11 @@ export class BotMatchSession extends Session {
     for (const k of TRAINING_KEYS) this.input.consumeMenu(k);
   }
 
-  /** Tougher bots are worth more. */
-  protected reward(): string {
-    return { easy: '$50', normal: '$500', hard: '$2,500', expert: '$10,000', insane: '$100,000' }[this.difficulty];
+  protected threat() {
+    return { label: `${this.difficulty} bot`, level: 1 + BOT_DIFFICULTIES.findIndex((d) => d.id === this.difficulty) };
   }
 
   protected helpLines(): string[] {
-    return [`Bot: ${this.difficulty}`, `${this.key('pause')}  pause`];
+    return [this.run ? `GAUNTLET  FIGHT ${Math.min(this.run.stage + 1, gauntletOrder(this.run.classId).length)} / ${gauntletOrder(this.run.classId).length}` : 'BOT MATCH', `${this.key('pause')}  pause`];
   }
 }

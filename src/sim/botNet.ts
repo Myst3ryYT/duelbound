@@ -20,9 +20,9 @@ import { WEIGHTS } from './botWeights.ts';
 declare function atob(s: string): string; // (built into both browsers and Node)
 declare function btoa(s: string): string;
 
-const CLASSES = ['sheriff', 'refractor', 'builder', 'conductor'];
+const CLASSES = ['sheriff', 'refractor', 'builder', 'conductor', 'dj'];
 const HIDDEN = 20;
-export const INPUTS = 57;
+export const INPUTS = 58;
 export const OUTPUTS = 11;
 export const NET_SIZE = (INPUTS + 1) * HIDDEN + (HIDDEN + 1) * OUTPUTS;
 export const HIDDEN_START = (INPUTS + 1) * HIDDEN; // where the output layer's weights begin
@@ -137,7 +137,7 @@ export function look(world: World, tuning: Tuning, me: Fighter, enemy: Fighter, 
   return v;
 }
 
-/** Run the network: 57 numbers in, 20 in the middle, 11 out. */
+/** Run the network: 58 numbers in, 20 in the middle, 11 out. */
 export function run(net: Float32Array, input: Float32Array): Advice {
   const hidden = new Float32Array(HIDDEN);
   let k = 0;

@@ -1,7 +1,8 @@
 /**
- * The music: a little western chiptune, written out as notes below and played live.
- *   'menu'  slow and sparse
- *   'fight' the full band: galloping bass, drums and a whistled lead
+ * The music, written out as notes below and played live. Fast broken beats, a growling bass and
+ * cold synth stabs, like a racing game from 1999.
+ *   'menu'  the same tune at half speed, mostly pads
+ *   'fight' everything
  * Its volume is separate from the sound effects (pause menu).
  */
 import { audio } from './sfx.ts';
@@ -10,32 +11,31 @@ import { loadSetting, saveSetting } from '../platform/storage.ts';
 export type Song = 'menu' | 'fight' | null;
 
 const STEPS = 128; // 8 bars of 16 sixteenth-notes
-const BPM = { menu: 84, fight: 138 };
+const BPM = { menu: 86, fight: 172 };
 
 /** One chord per bar: bass note + the chord's notes (as piano-key numbers, 57 = A below middle C). */
 const CHORDS: [number, number[]][] = [
-  [33, [57, 60, 64]], // Am
-  [33, [57, 60, 64]],
-  [31, [55, 59, 62]], // G
-  [31, [55, 59, 62]],
-  [29, [53, 57, 60]], // F
-  [36, [55, 60, 64]], // C
-  [28, [56, 59, 64]], // E
-  [28, [56, 59, 62]], // E7
+  [29, [56, 60, 63, 67]], // Fm9
+  [29, [56, 60, 63, 67]],
+  [25, [56, 60, 61, 65]], // Dbmaj7
+  [25, [56, 60, 61, 65]],
+  [32, [55, 60, 63, 68]], // Ab
+  [27, [55, 58, 62, 65]], // Eb
+  [24, [55, 58, 60, 64]], // C7
+  [24, [55, 58, 60, 64]],
 ];
 
-/** The tune: [step it starts on, note, length in steps]. Two verses so it doesn't wear out. */
-const LEAD_A: [number, number, number][] = [
-  [0, 69, 3], [3, 72, 1], [4, 76, 8], [14, 74, 1], [15, 72, 1], [16, 74, 3], [19, 72, 1], [20, 69, 10],
-  [32, 71, 3], [35, 74, 1], [36, 79, 8], [46, 78, 1], [47, 76, 1], [48, 74, 6], [54, 71, 2], [56, 67, 7],
-  [64, 69, 3], [67, 72, 1], [68, 77, 6], [74, 76, 2], [76, 74, 3], [80, 76, 4], [84, 72, 4], [88, 67, 6],
-  [96, 68, 3], [99, 71, 1], [100, 76, 6], [106, 74, 2], [108, 71, 4], [112, 68, 4], [116, 71, 4], [120, 76, 7],
-];
-const LEAD_B: [number, number, number][] = [
-  [0, 81, 2], [2, 79, 2], [4, 76, 4], [10, 76, 1], [11, 79, 1], [12, 76, 3], [16, 72, 2], [18, 74, 2], [20, 76, 10],
-  [32, 79, 2], [34, 78, 2], [36, 74, 4], [42, 74, 1], [43, 78, 1], [44, 74, 3], [48, 71, 2], [50, 72, 2], [52, 74, 10],
-  [64, 72, 2], [66, 74, 2], [68, 77, 6], [76, 77, 1], [77, 76, 1], [78, 74, 2], [80, 76, 6], [86, 74, 2], [88, 72, 6],
-  [96, 71, 4], [100, 74, 4], [104, 71, 4], [108, 68, 4], [112, 76, 12],
+/** Drums, one letter per sixteenth, two bars: K = kick, S = snare, s = soft snare. */
+const BREAK_A = 'K.K.S..s.sK.S..s' + 'K.K.S..s.sKKS.s.';
+const BREAK_B = 'K..KS..s.KK.S.s.' + 'K.K.S.sK..KsS.SS';
+/** When the bass moves, and where to (steps above the bar's note). */
+const BASS: [number, number, number][] = [[0, 0, 3], [3, 0, 2], [6, 12, 1], [8, 0, 3], [11, 7, 2], [14, 10, 2]];
+/** The hook: [step, note, length]. Comes in every other time round. */
+const LEAD: [number, number, number][] = [
+  [0, 72, 2], [3, 75, 2], [6, 79, 4], [12, 77, 2], [14, 75, 2], [16, 72, 6], [24, 70, 2], [27, 72, 4],
+  [32, 72, 2], [35, 75, 2], [38, 80, 4], [44, 79, 2], [46, 75, 2], [48, 77, 8],
+  [64, 72, 2], [67, 75, 2], [70, 79, 4], [76, 82, 2], [78, 79, 2], [80, 77, 6], [88, 75, 2], [91, 74, 4],
+  [96, 76, 3], [99, 79, 3], [102, 82, 4], [108, 79, 3], [112, 76, 2], [114, 79, 2], [116, 82, 2], [118, 84, 8],
 ];
 
 let song: Song = null;
@@ -70,7 +70,7 @@ function schedule(): void {
   if (nextTime < ac.currentTime - 0.5) nextTime = ac.currentTime + 0.05; // the tab was asleep
   const len = 60 / BPM[song] / 4;
   while (nextTime < ac.currentTime + 0.25) {
-    playStep(ac, song, step, nextTime + (step % 2 ? len * 0.12 : 0), len); // a touch of swing
+    playStep(ac, song, step, nextTime, len);
     nextTime += len;
     step++;
   }
@@ -82,20 +82,49 @@ function playStep(ac: AudioContext, s: 'menu' | 'fight', n: number, t: number, l
   const [bass, chord] = CHORDS[Math.floor(i / 16)];
   const round = Math.floor(n / STEPS) % 4;
   if (s === 'fight') {
-    // galloping bass: dum, da-da dum, da-da
-    if (beat % 4 === 0) note(ac, 'triangle', bass, len * 2.4, 0.5, t);
-    if (beat % 4 >= 2) note(ac, 'triangle', bass + (beat % 8 === 7 ? 7 : 12), len * 0.9, 0.36, t);
-    if (beat % 8 === 0) drum(ac, 150, 42, 0.13, 0.75, t);
-    if (beat % 8 === 4) crack(ac, 1900, 0.11, 0.34, t);
-    if (beat % 2 === 0) crack(ac, 7500, 0.03, beat % 4 === 2 ? 0.16 : 0.08, t);
-    if (beat % 4 === 2) for (const c of chord) note(ac, 'square', c, len * 0.7, 0.05, t); // off-beat strum
-    if (i >= 124 && round % 2) crack(ac, 1900, 0.06, 0.24, t); // drum fill
-    if (round > 0) for (const [at, key, l] of round % 2 ? LEAD_A : LEAD_B) if (at === i) note(ac, 'square', key, l * len, 0.13, t, true);
+    const hit = (Math.floor(i / 32) % 4 === 3 ? BREAK_B : BREAK_A)[i % 32];
+    if (hit === 'K') drum(ac, 170, 44, 0.12, 0.85, t);
+    if (hit === 'S') crack(ac, 1700, 0.13, 0.5, t);
+    if (hit === 's') crack(ac, 2300, 0.05, 0.16, t);
+    if (beat % 2 === 0) crack(ac, 8500, 0.025, beat % 4 === 2 ? 0.16 : 0.09, t);
+    for (const [at, up, l] of BASS) if (at === beat) growl(ac, bass + up, l * len * 0.95, 0.34, t);
+    if (beat === 3 || beat === 10) for (const c of chord) note(ac, 'square', c, len * 0.8, 0.035, t); // stabs
+    if (round > 0 && beat === 0) for (const c of chord) note(ac, 'triangle', c, len * 15, 0.05, t);
+    if (round % 2) for (const [at, key, l] of LEAD) if (at === i) note(ac, 'square', key, l * len, 0.085, t, true);
   } else {
-    if (beat === 0) note(ac, 'triangle', bass, len * 10, 0.42, t);
-    if (beat === 10) note(ac, 'triangle', bass + 7, len * 4, 0.26, t);
-    if (beat % 4 === 0) note(ac, 'triangle', chord[(beat / 4) % 3] + 12, len * 5, 0.13, t); // picked guitar
-    if (round % 2) for (const [at, key, l] of LEAD_A) if (at === i) note(ac, 'sine', key, l * len, 0.2, t, true);
+    if (beat === 0) {
+      note(ac, 'triangle', bass + 12, len * 15, 0.32, t);
+      for (const c of chord) note(ac, 'triangle', c, len * 15, 0.09, t);
+    }
+    note(ac, 'sine', chord[(i * 3) % 4] + (beat % 4 === 3 ? 24 : 12), len * 1.6, 0.05, t); // arpeggio
+    if (round > 0 && beat === 0) drum(ac, 130, 44, 0.16, 0.5, t);
+    if (round > 0 && beat === 8) crack(ac, 1700, 0.1, 0.18, t);
+    if (round > 0 && beat % 4 === 2) crack(ac, 8500, 0.025, 0.07, t);
+    if (round === 3) for (const [at, key, l] of LEAD) if (at === i) note(ac, 'sine', key, l * len, 0.13, t, true);
+  }
+}
+
+/** The bass: two slightly out-of-tune saws through a filter that opens and shuts. */
+function growl(ac: AudioContext, key: number, dur: number, vol: number, t: number): void {
+  const filter = ac.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.Q.value = 6;
+  filter.frequency.setValueAtTime(180, t);
+  filter.frequency.linearRampToValueAtTime(900, t + dur * 0.35);
+  filter.frequency.linearRampToValueAtTime(220, t + dur);
+  const gain = ac.createGain();
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.setValueAtTime(vol, t + dur * 0.85);
+  gain.gain.linearRampToValueAtTime(0.0001, t + dur);
+  filter.connect(gain).connect(bus!);
+  for (const off of [-9, 9]) {
+    const osc = ac.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = hz(key);
+    osc.detune.value = off;
+    osc.connect(filter);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
   }
 }
 

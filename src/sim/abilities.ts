@@ -52,7 +52,7 @@ export interface AbilityDef {
   cooldown(t: Tuning): number;
   /** Runs every tick for the fighter that has this ability. */
   update?(ctx: AbilityContext): void;
-  /** Variable abilities: what to show if placed at (x, y). */
+  /** What to show if placed at (x, y): while placing (variable abilities) or while the button is held (holdToPlace). */
   preview?(world: World, tuning: Tuning, fighter: Fighter, x: number, y: number): PlacementPreview;
   /** Variable abilities: the player clicked. Return true if it was placed (starts the cooldown). */
   confirm?(ctx: AbilityContext): boolean;
@@ -62,8 +62,6 @@ export interface AbilityDef {
    * Return 'placed' when done (starts the cooldown), or null to keep going.
    */
   placingUpdate?(ctx: AbilityContext): 'placed' | null;
-  /** Variable abilities: stay in placing mode after placing (press the key again to leave). */
-  stayPlacing?: boolean;
   /** Abilities with stored uses: how many can be stored. `cooldown` is then the time for one use to come back. */
   charges?(t: Tuning): number;
 }
@@ -136,6 +134,31 @@ export interface ClassDef {
 }
 
 // ---------------------------------------------------------------- helpers ----
+
+/**
+ * For instant abilities that put something down: hold the button to see a preview, let go to place it
+ * (a quick tap places it straight away). Call every tick; true on the tick it should be placed.
+ * Remembers where the crosshair was when the button went down (vars.holdX, holdY).
+ */
+export function holdToPlace({ fighter: f, slot, pressed, released, stunned }: AbilityContext): boolean {
+  const mine = ACTIONS.indexOf(slot) + 1;
+  if (pressed && isReady(f, slot)) {
+    f.vars.holding = mine;
+    f.vars.holdX = f.aimX;
+    f.vars.holdY = f.aimY;
+  }
+  if (f.vars.holding !== mine) return false;
+  if (stunned) f.vars.holding = 0; // a stun cancels it
+  if (stunned || !released) return false;
+  f.vars.holding = 0;
+  return true;
+}
+
+/** What this fighter is about to build, aiming at (x, y). Null if nothing. Both players get to see it. */
+export function buildPreview(world: World, tuning: Tuning, f: Fighter, cls: ClassDef | undefined, x: number, y: number): PlacementPreview | null {
+  const slot = f.placing ?? (f.vars.holding > 0 ? ACTIONS[f.vars.holding - 1] : null);
+  return (slot && cls?.abilities[slot].preview?.(world, tuning, f, x, y)) || null;
+}
 
 export function isReady(f: Fighter, slot: ActionName): boolean {
   return f.chargeMax[slot] > 0 ? f.charges[slot] >= 1 : f.cooldowns[slot] <= 0;
@@ -233,11 +256,11 @@ export function runAbilities(world: World, tuning: Tuning, f: Fighter, input: Pl
       const canStart = isReady(f, slot) || !!f.vars.placeDrag;
       if (def.placingUpdate(ctx(slot, canStart ? lc : { ...lc, pressed: false })) === 'placed') {
         startCooldown(world, f, slot, def.cooldown(tuning));
-        if (!def.stayPlacing) f.placing = null;
+        f.placing = null; // one press, one structure
       }
     } else if (edges('primary').pressed && def.confirm?.(ctx(slot, edges(slot)))) {
       startCooldown(world, f, slot, def.cooldown(tuning));
-      if (!def.stayPlacing) f.placing = null;
+      f.placing = null;
     }
     if (!f.placing) {
       f.vars.placeDrag = 0; // forget any half-finished drag

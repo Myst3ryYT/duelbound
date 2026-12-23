@@ -10,7 +10,7 @@ import { keyLabel } from '../input/keyLabels.ts';
 import { ACTIONS, type Fighter, type GameEvent, type PlayerInput, type World } from '../sim/types.ts';
 import { applyDamage, resetHp, stepWorld } from '../sim/world.ts';
 import { getClass } from '../sim/classes/registry.ts';
-import { isReady } from '../sim/abilities.ts';
+import { buildPreview, isReady } from '../sim/abilities.ts';
 import type { LocalView, Renderer } from '../render/Renderer.ts';
 import type { HudAbility, HudInfo } from '../render/hud.ts';
 import { playSound, playSoundByName } from '../audio/sfx.ts';
@@ -40,9 +40,9 @@ export abstract class Session {
   /** Text shown bottom-left. */
   protected abstract helpLines(): string[];
 
-  /** Printed on the opponent's WANTED poster. */
-  protected reward(): string {
-    return '$1,000';
+  /** Shown on the opponent's file card: words, and 0 to 5 red blocks. */
+  protected threat(): HudInfo['threat'] {
+    return { label: 'Human', level: 3 };
   }
 
   /** Run one fixed simulation tick. */
@@ -96,9 +96,8 @@ export abstract class Session {
     const me = this.player;
     const cross = this.input.crosshair();
     const aim = cross ? this.renderer.view.screenToWorld(cross.x, cross.y) : null;
-    const def = me.placing ? getClass(me.classId)?.abilities[me.placing] : undefined;
     const at = aim ?? { x: me.aimX, y: me.aimY };
-    const preview = def?.preview?.(this.world, this.tuning, me, at.x, at.y) ?? null;
+    const preview = buildPreview(this.world, this.tuning, me, getClass(me.classId), at.x, at.y);
     // No uses left (e.g. all mirrors recharging): show it as blocked.
     if (preview && me.placing && !isReady(me, me.placing) && !me.vars.placeDrag) preview.valid = false;
     return { playerId: me.id, aim, preview };
@@ -110,7 +109,7 @@ export abstract class Session {
       abilities: this.abilityHud(),
       roundTimeTotal: this.tuning.match.roundTime,
       roundsToWin: this.tuning.match.roundsToWin,
-      reward: this.reward(),
+      threat: this.threat(),
       banner: this.banner(),
     };
   }
@@ -138,7 +137,7 @@ export abstract class Session {
       key: keyLabel(this.keybinds[slot][0]),
       cooldown: me.cooldowns[slot],
       total: me.cooldownTotals[slot],
-      active: me.placing === slot,
+      active: me.placing === slot || ACTIONS[me.vars.holding - 1] === slot,
       count: slot === 'primary' ? cls.ammo?.(me, this.tuning)?.current : undefined,
       charges: me.chargeMax[slot] > 0 ? me.charges[slot] : undefined,
       chargeMax: me.chargeMax[slot] > 0 ? me.chargeMax[slot] : undefined,

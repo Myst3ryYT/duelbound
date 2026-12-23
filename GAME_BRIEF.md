@@ -106,6 +106,21 @@ place a mirror down that bullets bounce off. Up to 3 mirrors can be placed at on
 * SPACE, Rail Grind: slide fast along a nearby track, or a short hop without one.
 * The combo: lay a track beside them, call the train, steam-blast them onto the rails.
 
+**DJ** (sets up a sound system; added December 2026)
+
+* LC, Vinyl: throw records. They bounce off the arena wall once; one that hits his own speaker is amped and blasted at the enemy.
+* RC, Bass Drop: a short warning, then a shockwave out of him and every speaker at once.
+* C, Speaker: solid cover that every other ability works through. Up to 3.
+* V, Playback: every speaker replays his last throws in the rhythm he threw them.
+* SPACE, Crossfade: swap places with a speaker (a plain dash without one).
+* The combo: surround them with speakers, get a rhythm going, play it back from every side and drop the bass.
+
+**GAUNTLET** (added December 2026): beat every class in a row on one difficulty to win your class's trophy for it.
+
+**LOOK** (since December 2026): brutalist Y2K graphic design in pixel art. Flat black, off-white and acid lime, red for danger, one loud colour per class. No glow.
+
+**BUILDING**: while you aim something you're about to build, the other player sees a live preview of it, and everything takes a moment to go up.
+
 **UNFINISHED CLASS IDEAS:**
 
 \- Ninja  

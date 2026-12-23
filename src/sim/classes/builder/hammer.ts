@@ -13,7 +13,7 @@ import type { Fighter, Placeable, World } from '../../types.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { applyDamage } from '../../damage.ts';
 import { applyHitstun, applyKnockback } from '../../status.ts';
-import { closestPoint, damagePlaceable, removePlaceable } from '../../placeables.ts';
+import { closestPoint, damagePlaceable, removePlaceable, isBuilt } from '../../placeables.ts';
 import { damageObject } from '../../objects.ts';
 import { spawnProjectile } from '../../projectiles.ts';
 import { emitFx, emitSound } from '../../events.ts';
@@ -56,13 +56,16 @@ export const hammer: AbilityDef = {
       const c = closestPoint(p, f.x, f.y);
       if (!inSwing(c.x, c.y, p.radius)) continue;
       hitSomething = true;
-      if (p.ownerId === f.id && p.kind === 'builder_wall') breakWall(world, tuning, f, p);
+      if (p.ownerId === f.id && p.kind === 'builder_wall') {
+        if (isBuilt(p, tuning)) breakWall(world, tuning, f, p);
+      }
       else if (p.ownerId !== f.id) damagePlaceable(world, p, h.structureDamage);
     }
     for (const o of world.objects) {
       if (!inSwing(o.x, o.y, o.radius)) continue;
       hitSomething = true;
       if (o.ownerId === f.id && o.kind.startsWith('builder_furniture')) {
+        if (tuning.builder.furniture.life - o.life < tuning.build.time) continue; // still being put together
         // Fling it!
         o.vx = Math.cos(f.aimAngle) * h.flingSpeed;
         o.vy = Math.sin(f.aimAngle) * h.flingSpeed;

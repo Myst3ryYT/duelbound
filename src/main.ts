@@ -23,7 +23,7 @@ const uiRoot = document.getElementById('ui-root')!;
 
 loadSprites();
 // The canvas can only use the pixel font once it has loaded (carry on without it after a second).
-await Promise.race([document.fonts.load('8px Duelbound'), new Promise((r) => setTimeout(r, 1000))]).catch(() => {});
+await Promise.race([Promise.all([document.fonts.load('8px Duelbound'), document.fonts.load('8px "Duelbound Wide"')]), new Promise((r) => setTimeout(r, 1000))]).catch(() => {});
 const view = new View(canvas);
 const renderer = new Renderer(canvas, view);
 const input = new KeyboardMouseInput(keybinds, canvas, view.clientToScreen);

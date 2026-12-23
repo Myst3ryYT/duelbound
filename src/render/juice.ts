@@ -11,7 +11,7 @@ import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, GameEvent, World } from '../sim/types.ts';
 import { findSprite } from './sprites.ts';
 import { getClass } from '../sim/classes/registry.ts';
-import { glow, pixelRing, snap, text } from './pixels.ts';
+import { pixelRing, snap, title } from './pixels.ts';
 
 type Ctx = CanvasRenderingContext2D;
 const P = ART_PIXEL;
@@ -33,7 +33,6 @@ interface Particle {
   size: number; // art pixels
   grow: number; // art pixels per second (smoke puffs up)
   colors: readonly string[]; // changes through these over its life
-  lit: boolean; // glows
   image?: { sprite: CanvasImageSource; w: number; h: number; spin: number }; // a flying hat
 }
 
@@ -58,18 +57,19 @@ interface Wave {
   thick: number;
 }
 
-const SPARK = ['#ffffff', '#fff0a0', '#ffc04d', '#d8641c'] as const;
-const EMBER = ['#fff0a0', '#ff9a3a', '#c83a1a', '#4a1a1a'] as const;
-const DUST = ['#a08c8c', '#85737a', '#6a5a64'] as const;
+const SPARK = ['#ffffff', '#ffd800', '#ff5a1f', '#0b0b0e'] as const;
+const EMBER = ['#ffd800', '#ff7a1f', '#d8281a', '#0b0b0e'] as const;
+const DUST = ['#d6d7d4', '#c4c6c3', '#98999a'] as const;
 const STEAM = ['#ffffff', '#dfe6ee', '#a8b0c4', '#7a8098'] as const;
-const SMOKE = ['#5a5262', '#443c4c', '#34303c'] as const;
-const GLASS = ['#ffffff', '#c8f4ff', '#5ae0e8', '#8a5ad0'] as const;
+const SMOKE = ['#4a4a52', '#66676c', '#86888a'] as const;
+const GLASS = ['#ffffff', '#5ae0e8', '#1aa8d0', '#7a2ad0'] as const;
 const BRICK = ['#d8704a', '#b04a32', '#6e2a1c'] as const;
 const WOOD = ['#c8904e', '#8a5a2c', '#4a2c12'] as const;
+const SOUND = ['#ffffff', '#ff3d9a', '#0b0b0e'] as const;
 const TWIG = ['#e8c880', '#a8803e', '#5a3c18'] as const;
 
 /** Sounds that shake the screen: how hard. */
-const SHAKES: Record<string, number> = { hammer_hit: 5, wall_break: 7, shatter: 9, furniture_hit: 8, train_hit: 14, structure_destroyed: 4, shotgun_fire: 2.5, gun_fire: 1.6, steam: 4, horse_call: 3, bramble_hit: 4, track_lay: 2.5 };
+const SHAKES: Record<string, number> = { hammer_hit: 5, wall_break: 7, shatter: 9, furniture_hit: 8, train_hit: 14, structure_destroyed: 4, shotgun_fire: 2.5, gun_fire: 1.6, steam: 4, horse_call: 3, bramble_hit: 4, track_lay: 1.5, bass_drop: 9, record_amp: 1.5 };
 
 export class Juice {
   /** Seconds the whole game should freeze for (offline only; the App counts it down). */
@@ -99,7 +99,6 @@ export class Juice {
   private shakeAmp = 0;
   private kickX = 0; // directional camera kick
   private kickY = 0;
-  private motes = Array.from({ length: 26 }, () => ({ x: Math.random() * 1080, y: Math.random() * 1080, s: rand(8, 26), p: Math.random() * 6 }));
   private decals: HTMLCanvasElement;
   private dg: CanvasRenderingContext2D;
 
@@ -170,7 +169,7 @@ export class Juice {
     } else this.spray(e.x, e.y, 2, SPARK, 180, 0.25, a, 1.2);
     if (big) {
       this.shake(v.shakeBase + e.amount * v.shakePerDamage, dx, dy);
-      this.waves.push({ x: e.x, y: e.y, color: '#ffffff', radius: 40 + e.amount * 0.5, duration: 0.22, age: 0, thick: 2 });
+      this.waves.push({ x: e.x, y: e.y, color: '#0b0b0e', radius: 40 + e.amount * 0.5, duration: 0.22, age: 0, thick: 2 });
       this.hitstop = Math.max(this.hitstop, Math.min(v.hitstopMax, e.amount * v.hitstopPerDamage));
       this.blot(e.x, e.y, 5, 'rgba(40,20,34,0.5)');
     }
@@ -198,7 +197,7 @@ export class Juice {
     this.koAge = 0;
     this.koAt = { x: f.x, y: f.y };
     this.shake(18, Math.cos(a), Math.sin(a));
-    for (const [r, t] of [[130, 0.35], [260, 0.55], [420, 0.8]]) this.waves.push({ x: f.x, y: f.y, color: t < 0.5 ? '#ffffff' : '#ffd34d', radius: r, duration: t, age: 0, thick: 2 });
+    for (const [r, t] of [[130, 0.35], [260, 0.55], [420, 0.8]]) this.waves.push({ x: f.x, y: f.y, color: t < 0.5 ? '#0b0b0e' : '#ff2a1a', radius: r, duration: t, age: 0, thick: 2 });
     this.spray(f.x, f.y, 46, SPARK, 620, 0.9);
     this.puffs(f.x, f.y, 18, DUST, 200, 0.9);
     this.blot(f.x, f.y, 16, 'rgba(30,14,28,0.5)');
@@ -241,11 +240,16 @@ export class Juice {
       case 'nail_fire': fired(['#ffffff', '#ffd34d'], 2, 0.3, 0.8, 48); break;
       case 'coal_fire': fired(EMBER, 5, 0.6, 1.5, 58); break;
       case 'coal_ignite': this.spray(x, y, 10, EMBER, 240, 0.4); break;
+      case 'record_throw': fired(['#0b0b0e', '#ff3d9a'], 3, 0.5, 1.2, 48); break;
+      case 'record_amp': this.spray(x, y, 6, SOUND, 300, 0.25); break;
+      case 'bass_drop': this.puffs(x, y, 10, DUST, 240, 0.4); break;
+      case 'speaker_place': this.puffs(x, y + 20, 7, DUST, 110, 0.4); break;
+      case 'crossfade': this.spray(x, y, 12, SOUND, 320, 0.3); break;
       case 'staff_fire': fired(['#ffffff', '#7fb0ff', '#ffd34d'], 6, 0.8, 1.5); break;
       case 'steam':
         if (who) {
           this.recoil.set(who.id, 1);
-          for (let i = 0; i < 46; i++) {
+          for (let i = 0; i < 30; i++) {
             const a = who.aimAngle + rand(-0.6, 0.6);
             const s = rand(250, 1050);
             this.add({ x: x + Math.cos(a) * 34, y: y + Math.sin(a) * 34, z: 10, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(0, 50), drag: 4.2, life: rand(0.35, 0.85), size: rand(2, 4), grow: 5, colors: STEAM });
@@ -280,7 +284,7 @@ export class Juice {
   }
 
   private add(p: Partial<Particle> & Pick<Particle, 'x' | 'y' | 'vx' | 'vy' | 'life'>): void {
-    this.particles.push({ z: 0, vz: 0, gravity: 0, drag: 2, age: 0, size: 1, grow: 0, colors: SPARK, lit: false, ...p });
+    this.particles.push({ z: 0, vz: 0, gravity: 0, drag: 2, age: 0, size: 1, grow: 0, colors: SPARK, ...p });
     if (this.particles.length > 700) this.particles.splice(0, this.particles.length - 700);
   }
 
@@ -293,7 +297,7 @@ export class Juice {
     for (let i = 0; i < this.many(n); i++) {
       const a = angle === undefined ? Math.random() * TAU : angle + rand(-spread, spread) * 0.5;
       const s = speed * rand(0.25, 1);
-      this.add({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag: 5, life: life * rand(0.5, 1.2), size: Math.random() < 0.3 ? 2 : 1, colors, lit: true });
+      this.add({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag: 5, life: life * rand(0.5, 1.2), size: Math.random() < 0.3 ? 2 : 1, colors });
     }
   }
 
@@ -321,7 +325,7 @@ export class Juice {
   private confetti(): void {
     for (let i = 0; i < 160; i++) {
       const left = i % 2 === 0;
-      this.add({ x: left ? 20 : 1060, y: 1060, vx: rand(80, 900) * (left ? 1 : -1), vy: rand(-1500, -300), z: 0, vz: rand(200, 500), gravity: 260, drag: 1.5, life: rand(2, 4), size: pick([1, 2, 2]), colors: [pick(['#ffd34d', '#d8483e', '#5cb84c', '#8ad8f0', '#c57ae0', '#ffffff'])] });
+      this.add({ x: left ? 20 : 1060, y: 1060, vx: rand(80, 900) * (left ? 1 : -1), vy: rand(-1500, -300), z: 0, vz: rand(200, 500), gravity: 260, drag: 1.5, life: rand(2, 4), size: pick([1, 2, 2]), colors: [pick(['#c8ff00', '#ff2a1a', '#0b0b0e', '#3d6bff', '#ff3d9a', '#ffffff'])] });
     }
   }
 
@@ -353,7 +357,7 @@ export class Juice {
       if (f.hp > 0 && f.hp < f.maxHp * 0.25 && often(5)) this.puffs(f.x, f.y - 20, 1, SMOKE, 20, 0.6);
     }
     for (const p of world.projectiles) {
-      if (p.kind === 'conductor_ember' && often(60)) this.add({ x: p.x + rand(-8, 8), y: p.y + rand(-8, 8), vx: rand(-20, 20), vy: rand(-20, 20), life: rand(0.2, 0.45), size: pick([1, 2]), colors: EMBER, lit: true });
+      if (p.kind === 'conductor_ember' && often(60)) this.add({ x: p.x + rand(-8, 8), y: p.y + rand(-8, 8), vx: rand(-20, 20), vy: rand(-20, 20), life: rand(0.2, 0.45), size: pick([1, 2]), colors: EMBER });
       if (p.kind === 'conductor_coal' && often(18)) this.add({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.35, size: 1, grow: 2, colors: SMOKE });
     }
     for (const o of world.objects) if (Math.hypot(o.vx, o.vy) > 240 && often(30)) this.puffs(o.x, o.y + o.radius * 0.7, 1, DUST, 30, 0.45);
@@ -391,17 +395,6 @@ export class Juice {
   }
 
   drawParticles(ctx: Ctx, dt: number): void {
-    // Dust drifting through the evening light.
-    ctx.fillStyle = '#e8c8a0';
-    for (const m of this.motes) {
-      m.p += dt;
-      m.x = (m.x + m.s * dt) % 1080;
-      m.y = (m.y + Math.sin(m.p) * 6 * dt + 1080) % 1080;
-      ctx.globalAlpha = 0.1 + 0.1 * Math.sin(m.p * 1.7);
-      ctx.fillRect(snap(m.x), snap(m.y), P, P);
-    }
-    ctx.globalAlpha = 1;
-
     for (const p of this.particles) {
       p.age += dt;
       const drag = Math.exp(-p.drag * dt);
@@ -444,25 +437,16 @@ export class Juice {
     this.waves = this.waves.filter((w) => w.age < w.duration);
   }
 
-  /** Lights over shots and sparks (additive, so it goes on top). */
-  drawLights(ctx: Ctx, world: World): void {
-    for (const p of this.particles) if (p.lit && p.size > 1 && p.age < p.life * 0.5) glow(ctx, p.x, p.y - p.z, 16, '#ffb050', 0.25);
-    for (const [id, t] of this.recoil) {
-      const f = world.fighters.find((q) => q.id === id);
-      if (f && t > 0.45) glow(ctx, f.x + Math.cos(f.aimAngle) * 54, f.y + 8 + Math.sin(f.aimAngle) * 54, 60, '#ffb050', t * 0.7);
-    }
-  }
-
   drawNumbers(ctx: Ctx, dt: number, v: Tuning['visuals']): void {
     for (const n of this.numbers) {
       n.age += dt;
       n.pop = Math.max(0, n.pop - dt * 8);
       const t = Math.min(1, n.age / v.damageNumberLife);
       const rise = v.damageNumberRise * (1 - (1 - t) ** 3);
-      const size = (n.amount >= 100 ? 40 : n.amount >= 40 ? 32 : 24) + (n.pop > 0.55 ? 8 : 0);
-      const color = n.pop > 0.7 ? '#ffffff' : !n.mine ? '#ff6a5a' : n.amount >= 100 ? '#ff9a3a' : n.amount >= 40 ? '#ffd34d' : '#fff6dc';
+      const size = (n.amount >= 100 ? 32 : n.amount >= 40 ? 24 : 16) + (n.pop > 0.55 ? 8 : 0);
+      const color = n.pop > 0.7 ? '#ffffff' : !n.mine ? '#ff4a3a' : n.amount >= 100 ? '#ff8a00' : n.amount >= 40 ? '#c8ff00' : '#ffffff';
       if (t > 0.8 && Math.floor(n.age * 24) % 2) continue; // blinks out instead of fading
-      text(ctx, String(Math.round(n.amount)), n.x + n.vx * t, n.y - rise - size / 2, size, color, 'center');
+      title(ctx, String(Math.round(n.amount)), n.x + n.vx * t, n.y - rise - size / 2, size, color, 'center', '#0b0b0e');
     }
     this.numbers = this.numbers.filter((n) => n.age < v.damageNumberLife);
   }

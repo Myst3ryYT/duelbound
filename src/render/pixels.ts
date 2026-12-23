@@ -1,6 +1,6 @@
 /**
- * Small drawing helpers that keep everything on the pixel-art grid: chunky circles, glows, bars and
- * text in the game's own pixel font (public/fonts/duelbound.ttf, made by tools/art/make_font.py).
+ * Small drawing helpers that keep everything on the pixel-art grid: chunky circles, bars,
+ * barcodes and text in the game's own pixel fonts (made by tools/art/make_font.py).
  */
 import { ART_PIXEL } from '../config/assets.ts';
 
@@ -30,54 +30,30 @@ export function pixelDisc(ctx: Ctx, x: number, y: number, rx: number, ry: number
   }
 }
 
-const glows = new Map<string, HTMLCanvasElement>();
-/** A soft, dithered light (additive). `r` = radius in world units. */
-export function glow(ctx: Ctx, x: number, y: number, r: number, color: string, alpha = 0.5): void {
-  const n = Math.max(3, Math.round(r / P));
-  const key = color + n;
-  let c = glows.get(key);
-  if (!c) {
-    c = document.createElement('canvas');
-    c.width = c.height = n * 2;
-    const g = c.getContext('2d')!;
-    g.fillStyle = color;
-    for (let j = 0; j < n * 2; j++)
-      for (let i = 0; i < n * 2; i++) {
-        const k = 1 - Math.hypot(i + 0.5 - n, j + 0.5 - n) / n;
-        if (k <= 0) continue;
-        g.globalAlpha = Math.min(1, Math.ceil(k * 5 - ((i + j) % 2) * 0.5) / 6); // a few flat steps, with a checker between them
-        g.fillRect(i, j, 1, 1);
-      }
-    glows.set(key, c);
-  }
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = alpha;
-  ctx.drawImage(c, snap(x) - n * P, snap(y) - n * P, n * 2 * P, n * 2 * P);
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'source-over';
-}
-
 /** A little framed bar (health, charge...), centred on x. */
 export function pixelBar(ctx: Ctx, x: number, y: number, w: number, fill: number, color: string, h: number = P): void {
   const left = snap(x - w / 2);
   const top = snap(y);
-  ctx.fillStyle = '#140c14';
+  ctx.fillStyle = '#0b0b0e';
   ctx.fillRect(left - P, top - P, w + P * 2, h + P * 2);
-  ctx.fillStyle = '#3a2630';
+  ctx.fillStyle = '#4a4a55';
   ctx.fillRect(left, top, w, h);
   ctx.fillStyle = color;
   ctx.fillRect(left, top, Math.ceil((w * Math.max(0, Math.min(1, fill))) / 2) * 2, h);
 }
 
-export const FONT = 'Duelbound';
+/** The game's two fonts (tools/art/make_font.py): plain, and wide + heavy for titles and numbers. */
+const FONT = 'Duelbound';
+const WIDE = '"Duelbound Wide", Duelbound';
+const font = (size: number, wide: boolean) => `${size}px ${wide ? WIDE : FONT}, monospace`;
 
 /**
- * Pixel text. `y` is the top of the letters. Sizes should be a multiple of 8 (8 = one unit per pixel).
- * `edge` draws a dark outline; every line also gets a hard shadow below it.
+ * Pixel text, flat. `y` is the top of the letters. Sizes should be a multiple of 8 (8 = one unit per pixel).
+ * `edge` draws an outline in that colour, for text over the arena.
  */
-export function text(ctx: Ctx, str: string, x: number, y: number, size: number, color: string, align: 'left' | 'center' | 'right' = 'left', edge = '#140c14'): void {
+export function text(ctx: Ctx, str: string, x: number, y: number, size: number, color: string, align: 'left' | 'center' | 'right' = 'left', edge = '', wide = false): void {
   const u = size / 8;
-  ctx.font = `${size}px ${FONT}, monospace`;
+  ctx.font = font(size, wide);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   const w = ctx.measureText(str).width - u;
@@ -85,13 +61,30 @@ export function text(ctx: Ctx, str: string, x: number, y: number, size: number, 
   const base = Math.round(y) + size - u;
   if (edge) {
     ctx.fillStyle = edge;
-    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [-1, 1], [0, 2], [1, 2]]) ctx.fillText(str, left + dx * u, base + dy * u);
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) ctx.fillText(str, left + dx * u, base + dy * u);
   }
   ctx.fillStyle = color;
   ctx.fillText(str, left, base);
 }
 
-export function textWidth(ctx: Ctx, str: string, size: number): number {
-  ctx.font = `${size}px ${FONT}, monospace`;
+/** The same, in the wide font (capitals only). */
+export function title(ctx: Ctx, str: string, x: number, y: number, size: number, color: string, align: 'left' | 'center' | 'right' = 'left', edge = ''): void {
+  text(ctx, str.toUpperCase(), x, y, size, color, align, edge, true);
+}
+
+/** A strip of barcode: always the same for the same `seed`. `u` = width of the thinnest bar. */
+export function barcode(ctx: Ctx, x: number, y: number, w: number, h: number, color: string, seed = 1, u = 4): void {
+  ctx.fillStyle = color;
+  let r = seed * 7919 + 13;
+  for (let i = 0; i < w; ) {
+    r = (r * 16807) % 2147483647;
+    const bar = (1 + (r % 3)) * u;
+    ctx.fillRect(x + i, y, Math.min(bar, w - i), h);
+    i += bar + (1 + ((r >> 5) % 2)) * u;
+  }
+}
+
+export function textWidth(ctx: Ctx, str: string, size: number, wide = false): number {
+  ctx.font = font(size, wide);
   return ctx.measureText(str).width;
 }

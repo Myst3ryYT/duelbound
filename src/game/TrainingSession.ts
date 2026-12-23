@@ -71,8 +71,8 @@ export class TrainingSession extends Session {
     }
   }
 
-  protected reward(): string {
-    return '3 cents';
+  protected threat() {
+    return { label: 'Harmless', level: 0 };
   }
 
   protected helpLines(): string[] {

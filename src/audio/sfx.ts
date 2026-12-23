@@ -71,6 +71,14 @@ const RECIPES: Record<SoundId, Layer[]> = {
   train_pass: [rumble(260, 160, 0.9, 1), ...[0, 0.13, 0.3, 0.43, 0.6, 0.73].map((at) => rumble(700, 200, 0.07, 0.7, at)), noise(1200, 500, 0.8, 0.2)],
   train_hit: [rumble(900, 35, 0.6, 1), noise(5000, 300, 0.4, 0.6), tone('sawtooth', 260, 35, 0.4, 0.35), tone('triangle', 1500, 1300, 0.3, 0.14)],
   rail_grind: [noise(5200, 6800, 0.32, 0.26), tone('sawtooth', 1300, 1900, 0.3, 0.06)],
+  // dj
+  record_throw: [noise(1400, 4200, 0.07, 0.3), tone('square', 700, 980, 0.05, 0.08)],
+  record_amp: [tone('sawtooth', 180, 720, 0.09, 0.2), rumble(500, 90, 0.12, 0.6)],
+  speaker_place: [rumble(420, 90, 0.12, 0.8), tone('square', 330, 330, 0.05, 0.12, 0.1), tone('square', 495, 495, 0.08, 0.12, 0.16)],
+  bass_charge: [tone('sawtooth', 60, 340, 0.3, 0.16), noise(600, 5000, 0.3, 0.14)],
+  bass_drop: [tone('sine', 150, 32, 0.6, 1), rumble(600, 40, 0.5, 1), noise(4000, 300, 0.12, 0.4)],
+  playback: [tone('sawtooth', 1400, 200, 0.12, 0.12), tone('sawtooth', 240, 1600, 0.14, 0.12, 0.12), noise(3000, 1200, 0.25, 0.2)],
+  crossfade: [tone('sine', 1200, 260, 0.16, 0.25), tone('sine', 260, 1200, 0.16, 0.25, 0.04)],
   // training dummy
   dummy_fire: [tone('square', 500, 300, 0.06, 0.12)],
   // parked: mage and frog

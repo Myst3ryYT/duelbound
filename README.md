@@ -3,8 +3,9 @@
 A top-down 1v1 arena fighting game for keyboard and mouse, playable in the browser.
 The full design spec is in [GAME_BRIEF.md](GAME_BRIEF.md).
 
-Pixel art, four classes (Sheriff, Refractor, Builder, Conductor), a training yard, best-of-3 against
-bots that trained themselves (Easy / Normal / Hard / Expert / Insane), and online 1v1 by room code or link.
+Pixel art with a brutalist Y2K look, five classes (Sheriff, Refractor, Builder, Conductor, DJ), a training yard, best-of-3 against
+bots that trained themselves (Easy / Normal / Hard / Expert / Insane), a gauntlet with trophies, and online 1v1
+by room code or link.
 
 ## Running the game
 
@@ -38,6 +39,13 @@ Good to know:
 - If someone drops out, the game freezes and waits 10 seconds for them to come back, then the other player wins.
 - **Testing alone:** open the game in two separate browser *windows* side by side (not two tabs: a tab you aren't looking at stops drawing). Host in one, join with the code in the other.
 - **Testing a bad connection:** open the dev panel (`) in one window. The **Network test** section at the top adds fake latency (0 to 200 ms), jitter and packet loss to that window, and can show a **network overlay** (ping, snapshots per second, data use) during online matches.
+
+## The gauntlet
+
+Pick a class and a difficulty, then beat every class one after another (your own last). Clearing it wins that class's
+trophy for that difficulty; do it without losing a single match and the trophy gets a star. Lose and you just retry that
+fight. Five classes x five difficulties = 25 trophies. Your run and trophies are saved in this browser.
+The code is in `src/game/gauntlet.ts`, the trophy board in `src/ui/gauntletScreen.ts`.
 
 ## Controls
 
@@ -79,7 +87,7 @@ Good to know:
 | --- | --- |
 | Left click | Mind Shotgun: 4 pellets. Pellets that bounce off your own mirror double (up to 3 mirrors: 4 → 8 → 16 → 32). |
 | Right click | Mind Ray: hold for a strong beam (bounces off mirrors). Uses the purple bar by the crosshair, which refills slowly. |
-| C | Mirror mode on / off. In mirror mode, hold left click where a mirror starts, drag, release where it ends; place as many as you have uses (3 stored, shown as diamonds above the crosshair). Mirrors break after 8 seconds. |
+| C | Mirror: press C, then hold left click where the mirror starts, drag, and release where it ends. Then you're straight back to shooting. C again or right click cancels. (3 stored uses, shown as diamonds above the crosshair). Mirrors break after 8 seconds. |
 | V | Shatter: breaks every mirror; enemies near a mirror take damage for each one |
 | Space | Dash in the direction you're walking |
 
@@ -89,8 +97,8 @@ Good to know:
 | --- | --- |
 | Left click | Nail Gun: hold to spray fast, weak nails. 30 nails, then it reloads by itself. Nails barely push tumbleweeds and furniture. |
 | Right click | Sledge Hammer: a swing in front of you. Hurts the enemy and knocks them back, wrecks enemy structures, smashes your own brick walls into a volley of bricks (they fly straight out of the wall on the crosshair's side, slowing to a stop), and flings your own furniture. |
-| C | Brick wall mode on / off. Placed like mirrors (drag with left click). Lots of health, blocks everyone's shots (yours too). 2 stored uses. |
-| V | Construction: builds a random piece of furniture in front of you (3 stored uses). It's heavy, movable cover: players can shove it, shots nudge it, it blocks everyone's shots until it's broken. Hit it with the hammer to fling it: 100 damage to the enemy it hits. |
+| C | Brick wall: placed like a mirror (press C, then drag with left click). Lots of health, blocks everyone's shots (yours too). 2 stored uses. |
+| V | Construction: hold V to see where it goes, let go to build a random piece of furniture in front of you (3 stored uses). It's heavy, movable cover: players can shove it, shots nudge it, it blocks everyone's shots until it's broken. Hit it with the hammer to fling it: 100 damage to the enemy it hits. |
 | Space | Dash in the direction you're walking |
 
 **Conductor**
@@ -99,11 +107,23 @@ Good to know:
 | --- | --- |
 | Left click | Hot Coal: hold to shovel coal at them. Coal that touches one of your own tracks catches fire: bigger, faster, 1.5x damage. |
 | Right click | Steam Blast: a cone that shoves the enemy the way you aim, blows enemy shots out of the air and sends loose objects flying. |
-| C | Lay Track: rails from wall to wall, through you and the crosshair. You walk faster on them. 2 stored uses, 2 tracks at once, 14 seconds each. |
+| C | Lay Track: rails from wall to wall. Tap C: through you and the crosshair. Or hold C, drag the mouse and let go: exactly along the line you drew (the train runs the way you dragged). You see a preview while holding. You walk faster on them. 2 stored uses, 2 tracks at once, 14 seconds each. |
 | V | All Aboard!: a train runs down the track nearest the crosshair. The rails flash for a moment first. Huge damage, knocks them off the rails, smashes structures, blocks enemy shots. Never hurts you. |
 | Space | Rail Grind: near a track, slide along it very fast (Space again to hop off). No track nearby: just a short hop. |
 
 The idea: lay a track beside them, call the train, then steam-blast them onto the rails.
+
+**DJ**
+
+| Key | Does |
+| --- | --- |
+| Left click | Vinyl: hold to throw records. They bounce off the arena wall once. A record that flies into one of your own speakers is **amped**: blasted straight at the enemy, faster and harder. |
+| Right click | Bass Drop: after a beat, a shockwave bursts out of you **and** every speaker at once. |
+| C | Speaker: hold C to see where it goes, let go to put it down. Solid cover with its own health. 3 at once, stored uses. |
+| V | Playback: every speaker replays your last 5 throws, in the exact rhythm you threw them, aimed at your crosshair. Needs a speaker. |
+| Space | Crossfade: swap places with the speaker nearest the crosshair. No speaker: a plain dash. |
+
+The idea: surround them with speakers, get a rhythm going, then play it back from every side and drop the bass.
 
 **Frog** (parked: hidden from the menus, set `hidden` to false in `frog/index.ts` to bring him back; the green bar by the crosshair is his slime pool; it refills after a short rest)
 
@@ -117,6 +137,8 @@ The idea: lay a track beside them, call the train, then steam-blast them onto th
 
 Anything that belongs to your **opponent** (shots, walls, mirrors, furniture, beams, rails) has a **red outline**.
 In any placing mode (watchtower, mirrors, walls) the crosshair turns into green corner brackets.
+While your opponent is aiming something they're about to build, you see it as a blinking red outline. Everything built
+takes a moment to go up (`build.time` in tuning.ts), and does nothing special until it's finished.
 
 ---
 
@@ -154,8 +176,13 @@ A bot is two things working together:
   where to stand, when to rush in, which abilities to save. It learned by playing hundreds of thousands of rounds
   against the plain bots and against itself.
 
-The difficulties share the same brain, but get human limits: `reactionTime`, `aimJitter`, `dodgeChance` and so on, plus
-`brain` = how much it listens to the network (0 on Easy, 1 on Expert and Insane).
+The difficulties share the same brain, plus `brain` = how much it listens to the network (0 on Easy, 1 on Expert and Insane).
+And they all have human hands, never perfect ones:
+
+- their eyes are a moment behind (`aimDelay`), and their crosshair lags, overshoots and wobbles (`handSpeed`, `aimJitter`)
+- ricochets take time to line up (`bankTime`) and are a few degrees off (`bankError`); a shot that bounces has to be noticed all over again
+- they shoot in bursts and use the breaks to set things up (`restTime`), and a big hit can rattle them (`nerves`)
+- they press movement keys in 8 directions, and sometimes dodge the wrong way
 
 **After a big balance change, train them again:** `npm run bots:train` (8 minutes by default; `npm run bots:train -- 20` for 20).
 It carries on from the current weights and prints how each class does against the plain bot. Then `npm run bots:ladder` to check.
@@ -178,7 +205,7 @@ pixels, characters are 16 x 20. A character sheet is 144 x 20: nine frames in a 
 
 Most of the art was made by a script in the style of the Sheriff's sheet: `python tools/art/make_art.py`
 (needs Python with Pillow and numpy). **It overwrites its PNGs**, so once you've redrawn one by hand, delete its line from the
-script. It never touches `sheriff_sheet.png`. The font comes from `tools/art/make_font.py`.
+script. It never touches `sheriff_sheet.png`. The two fonts (normal and wide) come from `tools/art/make_font.py`.
 
 ### Sounds and music
 
@@ -193,7 +220,7 @@ Screen shake, hit-stop, slow motion, flashes, particles: the numbers are the `vi
 
 ### Abilities and classes
 
-The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` and `conductor:` groups).
+The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:`, `conductor:` and `dj:` groups).
 
 How an ability *behaves* is in `src/sim/classes/<class>/`, one file per ability, for example
 `src/sim/classes/mage/staff.ts`. Each file starts with a short description. The class's
@@ -219,7 +246,7 @@ its own resource, like the Frog's slime.
 ### Menus
 
 All menu screens (main menu, host, join, character select) are in `src/ui/menus.ts`: button
-text and titles are near the top of each screen. The pause menu is `src/ui/pauseMenu.ts` and the
+text and titles are near the top of each screen. The gauntlet board is `src/ui/gauntletScreen.ts`. The pause menu is `src/ui/pauseMenu.ts` and the
 end-of-match screen is `src/ui/matchOverMenu.ts`. Their look is in `src/style.css`.
 
 ### Online settings
@@ -236,7 +263,7 @@ the guest draws, and how long to wait for a dropped player.
 | `src/config/` | Tuning numbers, keybinds, asset list. The things you tweak. |
 | `src/sim/` | The game rules. No drawing, sound or browser code (checked by `npm run typecheck`), so it can later run headless on a server or in a desktop build. |
 | `src/input/` | Turns keyboard and mouse into a `PlayerInput` each tick. A controller would be another input source. |
-| `src/render/` | Draws the world (`Renderer.ts`), HUD (`hud.ts`), effects (`juice.ts`), trains (`railway.ts`) and the menu background (`scenery.ts`). |
+| `src/render/` | Draws the world (`Renderer.ts`), HUD (`hud.ts`), effects (`juice.ts`), trains (`railway.ts`) and the menu background (`backdrop.ts`). |
 | `src/audio/` | Sound effects and music. |
 | `src/ui/` | HTML menus and the dev panel. |
 | `src/game/` | Glue: runs a session (input → simulation → visuals/sound). |

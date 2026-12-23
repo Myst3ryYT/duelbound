@@ -39,6 +39,12 @@ export const TUNING = {
     maxLife: 6, // seconds before any projectile disappears on its own
   },
 
+  // Building: walls, mirrors, furniture and speakers take a moment to put together. They block shots right
+  // away, but can't be shattered, smashed, flung or played through until they're finished.
+  build: {
+    time: 0.3, // seconds it takes to build something
+  },
+
   // Hitstun: a short freeze (no moving, no abilities) for whoever takes a big hit. In frames (60 per second).
   hitstun: {
     hammer: 6, // Builder RC: sledge hammer hit
@@ -51,6 +57,7 @@ export const TUNING = {
     shatter: 5, // Refractor V: shatter hit
     steam: 4, // Conductor RC: steam blast
     train: 14, // Conductor V: hit by a train
+    bass: 5, // DJ RC: bass drop
   },
 
   // The kick (F), the same for every class.
@@ -89,75 +96,99 @@ export const TUNING = {
   bot: {
     easy: { // for learning the game
       reactionTime: 0.5, // seconds after a shot is fired before the bot notices it
-      aimJitter: 110, // random aim error, in world units (0 = perfect aim)
+      aimJitter: 80, // how much its crosshair wobbles, in world units at medium range (0 = perfect aim)
       leadFactor: 0.2, // how well it predicts where you're moving (1 = perfectly, 0 = shoots where you are)
       dodgeChance: 0.1, // chance it tries to dodge each shot it notices (0..1)
       defendChance: 0.1, // chance it uses a defensive ability (roll, dash...) against a close shot
-      abilityRate: 0.25, // how often per second it considers using a cooldown ability
-      moveSpeed: 0.5, // share of full walking speed it uses (dodging always uses full speed)
-      pauseChance: 0.5, // chance it stands still instead of strafing, each time it changes direction
+      abilityRate: 0.35, // how often per second it considers using a cooldown ability
+      moveSpeed: 0.75, // share of full walking speed it uses (dodging always uses full speed)
+      pauseChance: 0.45, // chance it stands still instead of strafing, each time it changes direction
       clickRate: 3, // clicks per second on click-to-fire weapons (the Sheriff's revolver)
-      tactics: 0, // 0..1: how often it plays smart: backs off to reload, pushes when you're stunned or reloading, uses combos
+      tactics: 0.1, // 0..1: how often it plays smart: backs off to reload, pushes when you're stunned or reloading, uses combos
       lineOfSight: 0, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 0, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
-      kickChance: 0, // chance it kicks (F) when you get right up close
+      kickChance: 0.1, // chance it kicks (F) when you get right up close
       brain: 0, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
+      aimDelay: 0.32, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
+      handSpeed: 6, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
+      bankTime: 0, // seconds it needs to line up a ricochet off a mirror (0 = never tries)
+      bankError: 20, // how many degrees off its ricochets usually are, and the mirrors it places for them
+      restTime: 1.6, // breaks between bursts of shooting (1 = about a second)
+      nerves: 0.9, // 0..1: how often a big hit rattles it, which ruins its aim for a moment
     },
     normal: { // a fair fight for new players
-      reactionTime: 0.35, // seconds after a shot is fired before the bot notices it
-      aimJitter: 70, // random aim error, in world units (0 = perfect aim)
-      leadFactor: 0.5, // how well it predicts where you're moving (1 = perfectly, 0 = shoots where you are)
+      reactionTime: 0.36, // seconds after a shot is fired before the bot notices it
+      aimJitter: 58, // how much its crosshair wobbles, in world units at medium range (0 = perfect aim)
+      leadFactor: 0.45, // how well it predicts where you're moving (1 = perfectly, 0 = shoots where you are)
       dodgeChance: 0.25, // chance it tries to dodge each shot it notices (0..1)
-      defendChance: 0.2, // chance it uses a defensive ability (roll, dash...) against a close shot
-      abilityRate: 0.4, // how often per second it considers using a cooldown ability
-      moveSpeed: 0.6, // share of full walking speed it uses (dodging always uses full speed)
-      pauseChance: 0.35, // chance it stands still instead of strafing, each time it changes direction
-      clickRate: 6.5, // clicks per second on click-to-fire weapons (the Sheriff's revolver)
-      tactics: 0.3, // 0..1: how often it plays smart: backs off to reload, pushes when you're stunned or reloading, uses combos
-      lineOfSight: 0, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
+      defendChance: 0.25, // chance it uses a defensive ability (roll, dash...) against a close shot
+      abilityRate: 0.6, // how often per second it considers using a cooldown ability
+      moveSpeed: 0.9, // share of full walking speed it uses (dodging always uses full speed)
+      pauseChance: 0.25, // chance it stands still instead of strafing, each time it changes direction
+      clickRate: 5, // clicks per second on click-to-fire weapons (the Sheriff's revolver)
+      tactics: 0.45, // 0..1: how often it plays smart: backs off to reload, pushes when you're stunned or reloading, uses combos
+      lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 0, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
-      kickChance: 0.3, // chance it kicks (F) when you get right up close
+      kickChance: 0.35, // chance it kicks (F) when you get right up close
       brain: 0.3, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
+      aimDelay: 0.24, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
+      handSpeed: 8, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
+      bankTime: 1.8, // seconds it needs to line up a ricochet off a mirror (0 = never tries)
+      bankError: 15, // how many degrees off its ricochets usually are, and the mirrors it places for them
+      restTime: 1, // breaks between bursts of shooting (1 = about a second)
+      nerves: 0.7, // 0..1: how often a big hit rattles it, which ruins its aim for a moment
     },
     hard: { // knows the game
-      reactionTime: 0.15, // seconds after a shot is fired before the bot notices it
-      aimJitter: 40, // random aim error, in world units (0 = perfect aim)
-      leadFactor: 0.8, // how well it predicts where you're moving (1 = perfectly, 0 = shoots where you are)
-      dodgeChance: 0.5, // chance it tries to dodge each shot it notices (0..1)
+      reactionTime: 0.25, // seconds after a shot is fired before the bot notices it
+      aimJitter: 42, // how much its crosshair wobbles, in world units at medium range (0 = perfect aim)
+      leadFactor: 0.7, // how well it predicts where you're moving (1 = perfectly, 0 = shoots where you are)
+      dodgeChance: 0.45, // chance it tries to dodge each shot it notices (0..1)
       defendChance: 0.45, // chance it uses a defensive ability (roll, dash...) against a close shot
-      abilityRate: 0.7, // how often per second it considers using a cooldown ability
+      abilityRate: 1, // how often per second it considers using a cooldown ability
       moveSpeed: 1, // share of full walking speed it uses (dodging always uses full speed)
-      pauseChance: 0, // chance it stands still instead of strafing, each time it changes direction
+      pauseChance: 0.06, // chance it stands still instead of strafing, each time it changes direction
       clickRate: 6.5, // clicks per second on click-to-fire weapons (the Sheriff's revolver)
-      tactics: 0.7, // 0..1: how often it plays smart: backs off to reload, pushes when you're stunned or reloading, uses combos
+      tactics: 0.8, // 0..1: how often it plays smart: backs off to reload, pushes when you're stunned or reloading, uses combos
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 1, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 0.7, // chance it kicks (F) when you get right up close
       brain: 0.7, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
+      aimDelay: 0.17, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
+      handSpeed: 10.5, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
+      bankTime: 1.1, // seconds it needs to line up a ricochet off a mirror (0 = never tries)
+      bankError: 10, // how many degrees off its ricochets usually are, and the mirrors it places for them
+      restTime: 0.6, // breaks between bursts of shooting (1 = about a second)
+      nerves: 0.45, // 0..1: how often a big hit rattles it, which ruins its aim for a moment
     },
-    expert: { // plays like a good player
-      reactionTime: 0.08, // seconds after a shot is fired before the bot notices it
-      aimJitter: 22, // random aim error, in world units (0 = perfect aim)
-      leadFactor: 0.95, // how well it predicts where you're moving (1 = perfectly, 0 = shoots where you are)
-      dodgeChance: 0.7, // chance it tries to dodge each shot it notices (0..1)
-      defendChance: 0.7, // chance it uses a defensive ability (roll, dash...) against a close shot
-      abilityRate: 1, // how often per second it considers using a cooldown ability
+    expert: { // plays like a very good player
+      reactionTime: 0.19, // seconds after a shot is fired before the bot notices it
+      aimJitter: 31, // how much its crosshair wobbles, in world units at medium range (0 = perfect aim)
+      leadFactor: 0.85, // how well it predicts where you're moving (1 = perfectly, 0 = shoots where you are)
+      dodgeChance: 0.6, // chance it tries to dodge each shot it notices (0..1)
+      defendChance: 0.65, // chance it uses a defensive ability (roll, dash...) against a close shot
+      abilityRate: 1.3, // how often per second it considers using a cooldown ability
       moveSpeed: 1, // share of full walking speed it uses (dodging always uses full speed)
       pauseChance: 0, // chance it stands still instead of strafing, each time it changes direction
       clickRate: 8, // clicks per second on click-to-fire weapons (the Sheriff's revolver)
       tactics: 1, // 0..1: how often it plays smart: backs off to reload, pushes when you're stunned or reloading, uses combos
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 1, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
-      kickChance: 1, // chance it kicks (F) when you get right up close
+      kickChance: 0.9, // chance it kicks (F) when you get right up close
       brain: 1, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
+      aimDelay: 0.13, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
+      handSpeed: 13, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
+      bankTime: 0.75, // seconds it needs to line up a ricochet off a mirror (0 = never tries)
+      bankError: 7, // how many degrees off its ricochets usually are, and the mirrors it places for them
+      restTime: 0.4, // breaks between bursts of shooting (1 = about a second)
+      nerves: 0.25, // 0..1: how often a big hit rattles it, which ruins its aim for a moment
     },
-    insane: { // near-perfect reactions and aim
-      reactionTime: 0.04, // seconds after a shot is fired before the bot notices it
-      aimJitter: 8, // random aim error, in world units (0 = perfect aim)
-      leadFactor: 1, // how well it predicts where you're moving (1 = perfectly, 0 = shoots where you are)
-      dodgeChance: 0.9, // chance it tries to dodge each shot it notices (0..1)
-      defendChance: 0.9, // chance it uses a defensive ability (roll, dash...) against a close shot
-      abilityRate: 1.5, // how often per second it considers using a cooldown ability
+    insane: { // a top player on a good day, still human
+      reactionTime: 0.14, // seconds after a shot is fired before the bot notices it
+      aimJitter: 22, // how much its crosshair wobbles, in world units at medium range (0 = perfect aim)
+      leadFactor: 0.95, // how well it predicts where you're moving (1 = perfectly, 0 = shoots where you are)
+      dodgeChance: 0.78, // chance it tries to dodge each shot it notices (0..1)
+      defendChance: 0.85, // chance it uses a defensive ability (roll, dash...) against a close shot
+      abilityRate: 1.7, // how often per second it considers using a cooldown ability
       moveSpeed: 1, // share of full walking speed it uses (dodging always uses full speed)
       pauseChance: 0, // chance it stands still instead of strafing, each time it changes direction
       clickRate: 9, // clicks per second on click-to-fire weapons (the Sheriff's revolver)
@@ -166,7 +197,18 @@ export const TUNING = {
       avoidHazards: 1, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 1, // chance it kicks (F) when you get right up close
       brain: 1, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
+      aimDelay: 0.1, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
+      handSpeed: 16, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
+      bankTime: 0.5, // seconds it needs to line up a ricochet off a mirror (0 = never tries)
+      bankError: 5, // how many degrees off its ricochets usually are, and the mirrors it places for them
+      restTime: 0.25, // breaks between bursts of shooting (1 = about a second)
+      nerves: 0.1, // 0..1: how often a big hit rattles it, which ruins its aim for a moment
     },
+    wobbleTime: 0.35, // all difficulties: how slowly the aim wobble drifts (s)
+    keyTime: 0.12, // all difficulties: about how long it holds each movement key (s)
+    burstMin: 0.7, // all difficulties: shortest burst of shooting (s)
+    burstMax: 2, // all difficulties: longest burst of shooting (s)
+    panicDamage: 70, // all difficulties: losing this much HP within about a second can rattle it (see nerves)
     strafeMin: 0.8, // all difficulties: shortest time (s) before it changes strafing direction
     strafeMax: 2.2, // all difficulties: longest time (s) before it changes strafing direction
     rangeMage: 460, // all difficulties: distance it likes to keep as a Mage
@@ -175,6 +217,8 @@ export const TUNING = {
     rangeBuilder: 260, // all difficulties: distance it likes to keep as a Builder
     rangeFrog: 130, // all difficulties: distance it likes to keep as a Frog
     rangeConductor: 340, // all difficulties: distance it likes to keep as a Conductor
+    rangeDj: 360, // all difficulties: distance it likes to keep as a DJ
+    campRange: 520, // all difficulties: further away than this it never backs off, so it can't hide in a corner
     trackFear: 90, // when avoiding hazards: how far it stays from your rails while a train is coming
     wallMargin: 140, // all difficulties: how close to a wall it gets before steering back to the middle
     reloadRetreat: 200, // when playing smart: extra distance it keeps while its gun is reloading
@@ -226,12 +270,12 @@ export const TUNING = {
     gun: {
       fireInterval: 0.1, // LC: shortest time between shots (one shot per click; this just stops auto-clickers)
       ammo: 6, // LC: shots before the Sheriff has to reload
-      reloadTime: 1.6, // LC: seconds to reload (starts by itself when the gun is empty)
+      reloadTime: 1.8, // LC: seconds to reload (starts by itself when the gun is empty)
       speed: 1100, // LC: bullet speed
-      damageNear: 28, // LC: damage at point blank (six shots in a row at point blank = 168)
-      stunnedMultiplier: 1.35, // LC: damage is multiplied by this if the target is stunned (a bramble catch)
+      damageNear: 24, // LC: damage at point blank (six shots in a row at point blank = 144)
+      stunnedMultiplier: 1.2, // LC: damage is multiplied by this if the target is stunned (a bramble catch)
       physics: 1, // LC: how hard bullets shove physics objects like tumbleweeds and furniture (1 = normal)
-      damageFar: 14, // LC: damage at long range
+      damageFar: 12, // LC: damage at long range
       falloffRange: 700, // LC: distance travelled at which damage has dropped to damageFar
       size: 10.5, // LC: bullet radius
     },
@@ -248,14 +292,14 @@ export const TUNING = {
       tossSpeed: 380, // C: speed it starts rolling at, in the direction you're aiming
       life: 8, // C: seconds before it crumbles on its own
       damage: 30, // C: damage to whoever it touches (the Sheriff too)
-      stun: 1.2, // C: seconds the touched player can't move or use abilities
+      stun: 1, // C: seconds the touched player can't move or use abilities
       restitution: 0.9, // C: bounciness off walls and structures (1 = no speed lost)
       shotImpulse: 700, // C: how much speed a projectile hit adds to it
       weight: 0.3, // C: how heavy it is when objects bump into each other (1 = like furniture; lower = gets knocked around more)
       friction: 0.6, // C: how quickly it slows down by itself (0 = rolls forever)
       size: 42, // C: radius of the tumbleweed
       charges: 3, // C: tumbleweeds stored up (like mirrors)
-      chargeTime: 10, // C: seconds for one stored tumbleweed to come back
+      chargeTime: 12, // C: seconds for one stored tumbleweed to come back
     },
     horse: {
       duration: 3, // V: seconds the ride lasts
@@ -285,20 +329,20 @@ export const TUNING = {
     shotgun: {
       pellets: 4, // LC: pellets per shot
       spread: 6, // LC: total spread of the pellets, in degrees
-      damage: 12, // LC: damage per pellet (a full 32-pellet volley is a lot, so this stays low)
+      damage: 14, // LC: damage per pellet (a full 32-pellet volley is a lot, so this stays low)
       physics: 0.4, // LC: how hard pellets shove physics objects (1 = normal)
-      speed: 1000, // LC: pellet speed
-      size: 5, // LC: pellet radius
-      fireInterval: 0.5, // LC: seconds between shots
+      speed: 1200, // LC: pellet speed
+      size: 7, // LC: pellet radius
+      fireInterval: 0.45, // LC: seconds between shots
       splitAngle: 5, // LC: degrees between the two halves when a pellet doubles off your mirror
       maxDoublings: 3, // LC: how many of your mirrors a pellet can double off (3: 4 pellets -> 8 -> 16 -> 32)
     },
     ray: {
       pool: 100, // RC: size of the resource pool (bar next to the crosshair)
       drain: 40, // RC: pool used per second while firing
-      refill: 12, // RC: pool regained per second when not firing
+      refill: 18, // RC: pool regained per second when not firing
       refillDelay: 1, // RC: seconds of not firing before the pool starts refilling
-      dps: 82, // RC: damage per second (same after bouncing off mirrors)
+      dps: 90, // RC: damage per second (same after bouncing off mirrors)
       maxReflections: 3, // RC: how many mirrors the beam can bounce off
       tickInterval: 0.1, // RC: seconds between damage ticks
       range: 2500, // RC: total beam length, including bounces
@@ -317,7 +361,7 @@ export const TUNING = {
     dash: {
       distance: 240, // SPACE: how far the dash goes
       duration: 0.15, // SPACE: seconds the dash takes
-      cooldown: 5, // SPACE: seconds before dashing again
+      cooldown: 3.5, // SPACE: seconds before dashing again
     },
     shatter: {
       radius: 250, // V: distance from a mirror that gets hurt
@@ -330,8 +374,8 @@ export const TUNING = {
   builder: {
     nailgun: {
       fireInterval: 0.08, // LC: seconds between nails (hold to keep firing)
-      speed: 880, // LC: nail speed
-      damage: 7, // LC: damage per nail
+      speed: 1050, // LC: nail speed
+      damage: 9, // LC: damage per nail
       physics: 0.03, // LC: how hard nails shove physics objects like tumbleweeds and furniture (1 = normal; low because he fires so fast)
       ammo: 30, // LC: nails before the Builder has to reload
       reloadTime: 1.7, // LC: seconds to reload (starts by itself when the gun is empty)
@@ -342,7 +386,7 @@ export const TUNING = {
       damage: 60, // RC: damage to an enemy player hit by the swing
       knockback: 2200, // RC: how hard an enemy player is shoved away (starting speed; see player.knockFriction for how far that goes)
       structureDamage: 150, // RC: damage to enemy structures and furniture hit by the swing
-      range: 70, // RC: reach of the swing, from the edge of the Builder's body
+      range: 80, // RC: reach of the swing, from the edge of the Builder's body
       arcDegrees: 120, // RC: how wide the swing is (degrees)
       flingSpeed: 1000, // RC: speed your furniture flies at when you hit it
       swingTime: 0.2, // RC: length of the swing animation (looks only)
@@ -371,7 +415,7 @@ export const TUNING = {
       maxFurniture: 6, // V: furniture you can have at once (building more removes your oldest)
       pushShare: 0.7, // V: when a player shoves it, this share of the movement goes to the furniture (1 = slides like nothing, 0 = immovable)
       shotImpulse: 1.5, // V: speed added to it per point of damage of a shot that hits it (gunfire nudges it)
-      hp: 150, // V: damage it takes from the enemy before it breaks
+      hp: 200, // V: damage it takes from the enemy before it breaks
       size: 40, // V: radius of the furniture
       spawnDistance: 75, // V: how far in front of the Builder it appears
       life: 30, // V: seconds before it falls apart by itself
@@ -384,7 +428,7 @@ export const TUNING = {
     dash: {
       distance: 220, // SPACE: how far the dash goes
       duration: 0.15, // SPACE: seconds the dash takes
-      cooldown: 3, // SPACE: seconds before dashing again
+      cooldown: 2.5, // SPACE: seconds before dashing again
     },
   },
 
@@ -490,6 +534,7 @@ export const TUNING = {
       charges: 2, // C: tracks stored up
       chargeTime: 6, // C: seconds for one stored track to come back
       width: 30, // C: how close to the middle of the track counts as "on it" (each side)
+      dragMin: 60, // C: drag at least this far (while holding C) to aim the track with two points; less counts as a tap
       ownSpeedMult: 1.2, // C: your walking speed on your own track (1 = normal)
     },
     train: {
@@ -511,6 +556,53 @@ export const TUNING = {
       hopDistance: 190, // SPACE: away from a track it's a plain hop this far
       hopDuration: 0.16, // SPACE: seconds that hop takes
       hopCooldown: 4, // SPACE: seconds after a plain hop
+    },
+  },
+
+  // ------------------------------------------------------------------ DJ ----
+  dj: {
+    vinyl: {
+      damage: 17, // LC: damage per record
+      speed: 900, // LC: record speed
+      size: 10, // LC: record radius
+      fireInterval: 0.4, // LC: seconds between throws (hold to keep throwing)
+      bounces: 1, // LC: times a record bounces off the arena walls
+      physics: 0.6, // LC: how hard records shove physics objects (1 = normal)
+      ampDamage: 1.35, // LC: a record thrown into your speaker does this much more damage
+      ampSpeed: 1.2, // LC: ...and flies this much faster
+    },
+    speaker: {
+      charges: 2, // C: speakers stored up
+      chargeTime: 6, // C: seconds for one stored speaker to come back
+      maxSpeakers: 3, // C: speakers you can have at once (placing another removes your oldest)
+      range: 420, // C: how far away you can place one
+      radius: 28, // C: size of a speaker
+      hp: 90, // C: speaker health
+      life: 20, // C: seconds a speaker lasts
+    },
+    bass: {
+      windup: 0.3, // RC: seconds of warning before the drop
+      damage: 24, // RC: damage from each source (you, and every speaker) that reaches the enemy
+      range: 130, // RC: reach of each shockwave, from the edge of you or the speaker
+      knockback: 1300, // RC: how hard each one shoves the enemy away from it
+      objectFling: 800, // RC: speed it throws physics objects at
+      cooldown: 5, // RC: seconds before using it again
+    },
+    playback: {
+      records: 5, // V: how many of your last throws are remembered
+      delay: 0.35, // V: seconds before the first record plays
+      maxGap: 0.5, // V: pauses in your rhythm longer than this are cut short
+      damageMult: 0.7, // V: damage of each played-back record, times a normal record
+      cooldown: 10, // V: seconds before using it again
+    },
+    crossfade: {
+      invincible: 0.2, // SPACE: seconds of invincibility after swapping places with a speaker
+      cooldown: 6, // SPACE: seconds before using it again
+    },
+    dash: {
+      distance: 200, // SPACE: with no speaker down it's a plain dash this far
+      duration: 0.15, // SPACE: seconds the dash takes
+      cooldown: 4, // SPACE: seconds after a plain dash
     },
   },
 

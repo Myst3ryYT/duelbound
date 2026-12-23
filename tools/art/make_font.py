@@ -1,12 +1,14 @@
 """
-Builds Duelbound's own pixel font: public/fonts/duelbound.ttf
+Builds Duelbound's two pixel fonts:
+  public/fonts/duelbound.ttf       normal text
+  public/fonts/duelbound-wide.ttf  wide and heavy, for titles and numbers
 Run:  python tools/art/make_font.py
 
-Each letter is drawn below as 7 rows of 5 (or fewer) pixels, '#' = filled. Lowercase letters use
+Each letter is drawn below as 7 rows of pixels, '#' = filled. Lowercase letters use
 the capitals. The script writes a real TrueType file by hand, so no font tools are needed.
 Use it at sizes that are a multiple of 8 px (8, 16, 24, 32...) to keep the pixels crisp.
 """
-import struct, os
+import math, os, struct
 
 G = {}
 def g(ch, art): G[ch] = art.split('/')
@@ -82,6 +84,55 @@ g('\u2019', '#/#/./././././.'[:13])
 g('\u2026', '...../...../...../...../...../...../#.#.#')
 G['\u2013'] = G['\u2014'] = G['-']
 
+# ---- The wide font: capitals, numbers and a few signs (anything else falls back to the normal font) ----
+W = {}
+def w(ch, art): W[ch] = art.split('/')
+F, S2 = '########', '##....##'
+w('A', f'.#######/{F}/{S2}/{F}/{F}/{S2}/{S2}')
+w('B', f'#######./{F}/{S2}/#######./{S2}/{F}/#######.')
+w('C', f'.#######/{F}/##....../##....../##....../{F}/.#######')
+w('D', f'#######./{F}/{S2}/{S2}/{S2}/{F}/#######.')
+w('E', f'{F}/{F}/##....../######../##....../{F}/{F}')
+w('F', f'{F}/{F}/##....../######../######../##....../##......')
+w('G', f'.#######/{F}/##....../##..####/{S2}/{F}/.#######')
+w('H', f'{S2}/{S2}/{F}/{F}/{S2}/{S2}/{S2}')
+w('I', '##/##/##/##/##/##/##')
+w('J', f'......##/......##/......##/......##/{S2}/{F}/.######.')
+w('K', '##...###/##..###./#####.../####..../#####.../##..###./##...###')
+w('L', f'##....../##....../##....../##....../##....../{F}/{F}')
+w('M', '#########./##########/##..##..##/##..##..##/##..##..##/##..##..##/##..##..##')
+w('N', f'###...##/####..##/##.##.##/##.##.##/##..####/##...###/{S2}')
+w('O', f'.######./{F}/{S2}/{S2}/{S2}/{F}/.######.')
+w('P', f'#######./{F}/{S2}/{F}/#######./##....../##......')
+w('Q', f'.######./{F}/{S2}/{S2}/##..####/{F}/.####.##')
+w('R', f'#######./{F}/{S2}/#######./##.###../##..###./##...###')
+w('S', f'.#######/{F}/##....../.######./......##/{F}/#######.')
+w('T', f'{F}/{F}/...##.../...##.../...##.../...##.../...##...')
+w('U', f'{S2}/{S2}/{S2}/{S2}/{S2}/{F}/.######.')
+w('V', f'{S2}/{S2}/{S2}/{S2}/.##..##./..####../...##...')
+w('W', '##..##..##/##..##..##/##..##..##/##..##..##/##..##..##/##########/.########.')
+w('X', f'{S2}/.##..##./..####../...##.../..####../.##..##./{S2}')
+w('Y', f'{S2}/{S2}/.##..##./..####../...##.../...##.../...##...')
+w('Z', f'{F}/{F}/....###./...##.../.###..../{F}/{F}')
+w('0', f'.######./{F}/##...###/##.##.##/###...##/{F}/.######.')
+w('1', '.###/####/..##/..##/..##/..##/..##')
+w('2', f'#######./{F}/......##/.######./##....../{F}/{F}')
+w('3', f'#######./{F}/......##/..#####./......##/{F}/#######.')
+w('4', f'{S2}/{S2}/{S2}/{F}/{F}/......##/......##')
+w('5', f'{F}/{F}/##....../#######./......##/{F}/#######.')
+w('6', f'.#######/{F}/##....../#######./{S2}/{F}/.######.')
+w('7', f'{F}/{F}/.....###/....###./...###../...##.../...##...')
+w('8', f'.######./{F}/{S2}/.######./{S2}/{F}/.######.')
+w('9', f'.######./{F}/{S2}/.#######/......##/{F}/#######.')
+w(' ', '..../..../..../..../..../..../....')
+w('.', '../../../../../##/##')
+w('!', '##/##/##/##/../##/##')
+w(':', '../##/##/../##/##/..')
+w('-', '....../....../######/######/....../....../......')
+w('/', '....##/....##/...##./..##../.##.../##..../##....')
+w('+', '....../..##../..##../######/######/..##../..##..')
+w('?', '######./#######/.....##/..####./..##.../......./..##...')
+
 PX = 128           # font units per pixel
 EM = 8 * PX        # 8 pixels = 1 em
 ASC, DESC = 7 * PX, -1 * PX
@@ -109,60 +160,63 @@ def glyph(rows):
         for v in vals: d += struct.pack('>h', v - prev); prev = v
     return d + b'\0' * (-len(d) % 4), (w + 1) * PX
 
-chars = dict(G)
-for c in 'abcdefghijklmnopqrstuvwxyz': chars[c] = G[c.upper()]
-for c, r in chars.items(): assert len(r) == 7, (c, r)
-order = sorted(chars)
-glyphs = [glyph(['#####', '#...#', '#...#', '#...#', '#...#', '#...#', '#####'])] + [glyph(chars[c]) for c in order]
-gid = {c: i + 1 for i, c in enumerate(order)}
+def build(G, family, file):
+    chars = dict(G)
+    for c in 'abcdefghijklmnopqrstuvwxyz': chars[c] = G[c.upper()]
+    for c, r in chars.items(): assert len(r) == 7, (c, r)
+    order = sorted(chars)
+    glyphs = [glyph(['#####', '#...#', '#...#', '#...#', '#...#', '#...#', '#####'])] + [glyph(chars[c]) for c in order]
+    gid = {c: i + 1 for i, c in enumerate(order)}
 
-glyf, loca = b'', [0]
-for d, _ in glyphs: glyf += d; loca.append(len(glyf))
-hmtx = b''.join(struct.pack('>Hh', adv, 0) for _, adv in glyphs)
-n = len(glyphs)
+    glyf, loca = b'', [0]
+    for d, _ in glyphs: glyf += d; loca.append(len(glyf))
+    hmtx = b''.join(struct.pack('>Hh', adv, 0) for _, adv in glyphs)
+    n = len(glyphs)
 
-codes = [ord(c) for c in order]
-segs = [(c, c, (gid[chr(c)] - c) & 0xFFFF) for c in codes] + [(0xFFFF, 0xFFFF, 1)]
-sc = len(segs); p2 = 1
-while p2 * 2 <= sc: p2 *= 2
-import math
-sub = struct.pack('>HHHH', sc * 2, p2 * 2, int(math.log2(p2)), sc * 2 - p2 * 2)
-sub += b''.join(struct.pack('>H', s[1]) for s in segs) + b'\0\0' + b''.join(struct.pack('>H', s[0]) for s in segs)
-sub += b''.join(struct.pack('>H', s[2]) for s in segs) + b'\0\0' * sc
-cmap = struct.pack('>HHHHI', 0, 1, 3, 1, 12) + struct.pack('>HHH', 4, len(sub) + 6, 0) + sub
+    codes = [ord(c) for c in order]
+    segs = [(c, c, (gid[chr(c)] - c) & 0xFFFF) for c in codes] + [(0xFFFF, 0xFFFF, 1)]
+    sc = len(segs); p2 = 1
+    while p2 * 2 <= sc: p2 *= 2
+    sub = struct.pack('>HHHH', sc * 2, p2 * 2, int(math.log2(p2)), sc * 2 - p2 * 2)
+    sub += b''.join(struct.pack('>H', s[1]) for s in segs) + b'\0\0' + b''.join(struct.pack('>H', s[0]) for s in segs)
+    sub += b''.join(struct.pack('>H', s[2]) for s in segs) + b'\0\0' * sc
+    cmap = struct.pack('>HHHHI', 0, 1, 3, 1, 12) + struct.pack('>HHH', 4, len(sub) + 6, 0) + sub
 
-names = {1: 'Duelbound', 2: 'Regular', 3: 'Duelbound Regular', 4: 'Duelbound', 5: 'Version 1.0', 6: 'Duelbound-Regular'}
-recs, store = b'', b''
-for i, s in names.items():
-    e = s.encode('utf-16-be'); recs += struct.pack('>HHHHHH', 3, 1, 0x409, i, len(e), len(store)); store += e
-name = struct.pack('>HHH', 0, len(names), 6 + len(recs)) + recs + store
+    names = {1: family, 2: 'Regular', 3: family + ' Regular', 4: family, 5: 'Version 1.0', 6: family.replace(' ', '') + '-Regular'}
+    recs, store = b'', b''
+    for i, s in names.items():
+        e = s.encode('utf-16-be'); recs += struct.pack('>HHHHHH', 3, 1, 0x409, i, len(e), len(store)); store += e
+    name = struct.pack('>HHH', 0, len(names), 6 + len(recs)) + recs + store
 
-maxw = max(a for _, a in glyphs)
-os2 = struct.pack('>HhHHH', 4, 5 * PX, 400, 5, 0) + struct.pack('>10h', *([PX * 4] * 10)) + struct.pack('>h', 0) + b'\0' * 10 + b'\0' * 16
-os2 += b'DUEL' + struct.pack('>HHH', 0x40, min(codes), max(codes)) + struct.pack('>hhhHH', ASC, DESC, 0, ASC, -DESC)
-os2 += struct.pack('>II', 1, 0) + struct.pack('>hhHHH', 5 * PX, 7 * PX, 0, 32, 1)
-tables = {
-    'OS/2': os2, 'cmap': cmap, 'glyf': glyf,
-    'head': struct.pack('>IIIIHHQQhhhhHHhhh', 0x10000, 0x10000, 0, 0x5F0F3CF5, 3, EM, 0, 0, 0, DESC, maxw, ASC, 0, 8, 2, 1, 0),
-    'hhea': struct.pack('>IhhhHhhhhhhhhhhhH', 0x10000, ASC, DESC, 0, maxw, 0, 0, maxw, 1, 0, 0, 0, 0, 0, 0, 0, n),
-    'hmtx': hmtx, 'loca': b''.join(struct.pack('>I', o) for o in loca),
-    'maxp': struct.pack('>IHHHHHHHHHHHHHH', 0x10000, n, 140, 35, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0),
-    'name': name, 'post': struct.pack('>IIhhIIIII', 0x30000, 0, -PX, PX // 2, 0, 0, 0, 0, 0),
-}
-def csum(b):
-    b += b'\0' * (-len(b) % 4)
-    return sum(struct.unpack('>%dI' % (len(b) // 4), b)) & 0xFFFFFFFF
-nt = len(tables); p2 = 1
-while p2 * 2 <= nt: p2 *= 2
-head = struct.pack('>IHHHH', 0x10000, nt, p2 * 16, int(math.log2(p2)), nt * 16 - p2 * 16)
-off = 12 + 16 * nt; rec = b''; body = b''; head_at = 0
-for tag in sorted(tables):
-    d = tables[tag]
-    if tag == 'head': head_at = off + len(body)
-    rec += tag.encode() + struct.pack('>III', csum(d), off + len(body), len(d))
-    body += d + b'\0' * (-len(d) % 4)
-font = bytearray(head + rec + body)
-struct.pack_into('>I', font, head_at + 8, (0xB1B0AFBA - csum(bytes(font))) & 0xFFFFFFFF)
-out = os.path.join(os.path.dirname(__file__), '..', '..', 'public', 'fonts', 'duelbound.ttf')
-open(out, 'wb').write(font)
-print('wrote', os.path.normpath(out), len(font), 'bytes,', n, 'glyphs')
+    maxw = max(a for _, a in glyphs)
+    os2 = struct.pack('>HhHHH', 4, 5 * PX, 400, 5, 0) + struct.pack('>10h', *([PX * 4] * 10)) + struct.pack('>h', 0) + b'\0' * 10 + b'\0' * 16
+    os2 += b'DUEL' + struct.pack('>HHH', 0x40, min(codes), max(codes)) + struct.pack('>hhhHH', ASC, DESC, 0, ASC, -DESC)
+    os2 += struct.pack('>II', 1, 0) + struct.pack('>hhHHH', 5 * PX, 7 * PX, 0, 32, 1)
+    tables = {
+        'OS/2': os2, 'cmap': cmap, 'glyf': glyf,
+        'head': struct.pack('>IIIIHHQQhhhhHHhhh', 0x10000, 0x10000, 0, 0x5F0F3CF5, 3, EM, 0, 0, 0, DESC, maxw, ASC, 0, 8, 2, 1, 0),
+        'hhea': struct.pack('>IhhhHhhhhhhhhhhhH', 0x10000, ASC, DESC, 0, maxw, 0, 0, maxw, 1, 0, 0, 0, 0, 0, 0, 0, n),
+        'hmtx': hmtx, 'loca': b''.join(struct.pack('>I', o) for o in loca),
+        'maxp': struct.pack('>IHHHHHHHHHHHHHH', 0x10000, n, 160, 40, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0),
+        'name': name, 'post': struct.pack('>IIhhIIIII', 0x30000, 0, -PX, PX // 2, 0, 0, 0, 0, 0),
+    }
+    def csum(b):
+        b += b'\0' * (-len(b) % 4)
+        return sum(struct.unpack('>%dI' % (len(b) // 4), b)) & 0xFFFFFFFF
+    nt = len(tables); p2 = 1
+    while p2 * 2 <= nt: p2 *= 2
+    head = struct.pack('>IHHHH', 0x10000, nt, p2 * 16, int(math.log2(p2)), nt * 16 - p2 * 16)
+    off = 12 + 16 * nt; rec = b''; body = b''; head_at = 0
+    for tag in sorted(tables):
+        d = tables[tag]
+        if tag == 'head': head_at = off + len(body)
+        rec += tag.encode() + struct.pack('>III', csum(d), off + len(body), len(d))
+        body += d + b'\0' * (-len(d) % 4)
+    font = bytearray(head + rec + body)
+    struct.pack_into('>I', font, head_at + 8, (0xB1B0AFBA - csum(bytes(font))) & 0xFFFFFFFF)
+    out = os.path.join(os.path.dirname(__file__), '..', '..', 'public', 'fonts', file)
+    open(out, 'wb').write(font)
+    print('wrote', os.path.normpath(out), len(font), 'bytes,', n, 'glyphs')
+
+build(G, 'Duelbound', 'duelbound.ttf')
+build(W, 'Duelbound Wide', 'duelbound-wide.ttf')

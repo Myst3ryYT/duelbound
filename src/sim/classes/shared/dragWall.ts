@@ -3,8 +3,8 @@
  *
  * Press the key to enter placing mode. Hold the left mouse button where it should
  * start, drag, and release where it should end (dragging past the maximum length
- * places it automatically). You stay in placing mode to place more; press the key
- * again (or right click) to go back to fighting. It can go anywhere in the arena.
+ * places it automatically). Then you're straight back to fighting. Changed your mind?
+ * Press the key again or right click. It can go anywhere in the arena.
  * Each class gives its own numbers (see the WallNumbers fields below).
  */
 import type { Tuning } from '../../../config/tuning.ts';
@@ -43,7 +43,6 @@ export function makeDragWall(o: DragWallOptions): AbilityDef {
     icon: o.icon,
     cooldown: (t) => o.numbers(t).chargeTime,
     charges: (t) => o.numbers(t).charges,
-    stayPlacing: true,
 
     preview(world, tuning, f, x, y) {
       const m = o.numbers(tuning);

@@ -23,6 +23,7 @@ export class MatchOverMenu {
     this.root.innerHTML = `
       <div class="menu-box results">
         <div class="winner"><canvas data-id="pic" width="16" height="20"></canvas><h2 data-id="title"></h2></div>
+        <div class="prize" data-id="prize" hidden><img alt=""><span></span></div>
         <div class="stats" data-id="stats"></div>
         <div class="status" data-id="status"></div>
         <button class="primary" data-id="rematch">Rematch</button>
@@ -47,8 +48,16 @@ export class MatchOverMenu {
     return !this.root.hidden;
   }
 
-  show(won: boolean, winnerClass: string, s: MatchStats, status = ''): void {
-    this.el('title').textContent = won ? 'Fastest in the west' : `The ${getClass(winnerClass)?.name ?? 'other one'} got away`;
+  /** `again` = what the main button says. `prize` = a trophy that was just won. */
+  show(won: boolean, winnerClass: string, s: MatchStats, status = '', again = 'Rematch', prize: { image: string; text: string } | null = null): void {
+    this.el('title').textContent = won ? 'Clean work' : `${getClass(winnerClass)?.name ?? 'They'} got you`;
+    this.el('rematch').textContent = again;
+    const box = this.el('prize');
+    box.hidden = !prize;
+    if (prize) {
+      box.querySelector('img')!.src = prize.image;
+      box.querySelector('span')!.textContent = prize.text;
+    }
     drawPortrait(this.el('pic') as HTMLCanvasElement, winnerClass);
     const rows: [string, number][] = [
       ['Damage dealt', s.dealt],

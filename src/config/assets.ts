@@ -31,6 +31,7 @@ export const SHEETS = {
   class_refractor: { file: 'refractor_sheet.png', frames: 9 },
   class_builder: { file: 'builder_sheet.png', frames: 9 },
   class_conductor: { file: 'conductor_sheet.png', frames: 9 },
+  class_dj: { file: 'dj_sheet.png', frames: 9 },
 } as const;
 export const ART_PIXEL = 4; // world units per art pixel (arena art is 270 px wide for the 1080-unit arena)
 
@@ -82,9 +83,14 @@ export const SPRITES = {
   held_conductor: { file: 'held_conductor.png', size: 0 }, // his coal shovel
   conductor_coal: { file: 'conductor_coal.png', size: 0 }, // lump of coal
   conductor_ember: { file: 'conductor_ember.png', size: 0 }, // coal that caught fire on the rails
-  track: { file: 'track.png', size: 0 }, // one piece of track (repeated along the line, going right)
   train_engine: { file: 'train_engine.png', size: 0 }, // seen from above, going right
   train_car: { file: 'train_car.png', size: 0 },
+
+  // ---- DJ ----
+  held_dj: { file: 'held_dj.png', size: 0 }, // a record in his hand
+  dj_record: { file: 'dj_record.png', size: 0 }, // thrown record (spins)
+  dj_amped: { file: 'dj_amped.png', size: 0 }, // record blasted out of a speaker
+  dj_speaker: { file: 'dj_speaker.png', size: 80 },
 
   // ---- Training ----
   dummy_shot: { file: 'dummy_shot.png', size: 0 }, // what the dummy shoots
@@ -115,6 +121,11 @@ export const SPRITES = {
   icon_conductor_track: { file: 'icon_conductor_track.png', size: 80 },
   icon_conductor_train: { file: 'icon_conductor_train.png', size: 80 },
   icon_conductor_grind: { file: 'icon_conductor_grind.png', size: 80 },
+  icon_dj_vinyl: { file: 'icon_dj_vinyl.png', size: 80 },
+  icon_dj_bass: { file: 'icon_dj_bass.png', size: 80 },
+  icon_dj_speaker: { file: 'icon_dj_speaker.png', size: 80 },
+  icon_dj_playback: { file: 'icon_dj_playback.png', size: 80 },
+  icon_dj_crossfade: { file: 'icon_dj_crossfade.png', size: 80 },
   icon_kick: { file: 'icon_kick.png', size: 80 },
   icon_frog_tongue: { file: 'icon_frog_tongue.png', size: 64 },
   icon_frog_belch: { file: 'icon_frog_belch.png', size: 64 },
@@ -180,6 +191,13 @@ export const SOUNDS = {
   train_pass: { file: 'train_pass.wav' }, // Conductor V: the train goes through
   train_hit: { file: 'train_hit.wav' }, // Conductor V: it hit someone
   rail_grind: { file: 'rail_grind.wav' }, // Conductor SPACE
+  record_throw: { file: 'record_throw.wav' }, // DJ LC
+  record_amp: { file: 'record_amp.wav' }, // DJ: a speaker blasts out a record
+  speaker_place: { file: 'speaker_place.wav' }, // DJ C
+  bass_charge: { file: 'bass_charge.wav' }, // DJ RC: the warning
+  bass_drop: { file: 'bass_drop.wav' }, // DJ RC
+  playback: { file: 'playback.wav' }, // DJ V: rewind scratch
+  crossfade: { file: 'crossfade.wav' }, // DJ SPACE
   big_hit: { file: 'big_hit.wav' }, // extra thump under a heavy hit
   ko: { file: 'ko.wav' }, // someone was knocked out
   countdown: { file: 'countdown.wav' }, // 3, 2, 1

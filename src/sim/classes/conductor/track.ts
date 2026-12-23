@@ -1,16 +1,20 @@
 /**
  * CONDUCTOR - C - Lay Track (instant, misc)
- * Lays rails from wall to wall, running through you and your crosshair. Tracks don't
- * block anything. On your own track you walk faster, your coal catches fire (coal.ts),
- * you can grind (grind.ts), and the train runs along it (train.ts).
+ * Lays rails from wall to wall. Two ways to aim it:
+ *   tap C           the track runs through you and your crosshair
+ *   hold C and drag it runs through the spot where you pressed C and the spot where you let go
+ *                   (you see exactly where it will go, and so does the enemy)
+ * The train always goes the way you dragged. Tracks don't block anything. On your own track you
+ * walk faster, your coal catches fire (coal.ts), you can grind (grind.ts), and the train runs along it (train.ts).
  * Numbers: tuning.conductor.track
  */
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef, ZoneKindDef } from '../../abilities.ts';
 import type { Fighter, World, Zone } from '../../types.ts';
-import { isReady, startCooldown } from '../../abilities.ts';
+import { holdToPlace, startCooldown } from '../../abilities.ts';
 import { capZones, distToZone, spawnZone } from '../../zones.ts';
 import { emitFx, emitSound } from '../../events.ts';
+import { clamp } from '../../math.ts';
 import { updateTrain } from './train.ts';
 
 export const track: AbilityDef = {
@@ -22,21 +26,19 @@ export const track: AbilityDef = {
   cooldown: (t) => t.conductor.track.chargeTime,
   charges: (t) => t.conductor.track.charges,
 
-  update({ world, tuning, fighter: f, slot, pressed }) {
-    if (!pressed || !isReady(f, slot)) return;
+  preview(_world, tuning, f, x, y) {
+    const l = line(tuning, f, x, y);
+    return { sprite: 'track', x: l.x, y: l.y, x2: l.x2, y2: l.y2, angle: 0, radius: tuning.conductor.track.width, valid: true };
+  },
+
+  update(ctx) {
+    if (!holdToPlace(ctx)) return;
+    const { world, tuning, fighter: f, slot } = ctx;
     const tr = tuning.conductor.track;
-    const dx = Math.cos(f.aimAngle);
-    const dy = Math.sin(f.aimAngle);
-    const ahead = toWall(tuning.world.arenaSize, f.x, f.y, dx, dy);
-    const behind = toWall(tuning.world.arenaSize, f.x, f.y, -dx, -dy);
-    // It starts behind you and runs the way you're aiming: that's the way the train will go.
     spawnZone(world, {
       ownerId: f.id,
       kind: 'conductor_track',
-      x: f.x - dx * behind,
-      y: f.y - dy * behind,
-      x2: f.x + dx * ahead,
-      y2: f.y + dy * ahead,
+      ...line(tuning, f, f.aimX, f.aimY),
       radius: tr.width,
       life: tr.life,
       vars: { warnT: 0, head: -1 }, // no train yet
@@ -46,6 +48,23 @@ export const track: AbilityDef = {
     emitSound(world, 'track_lay', f.x, f.y);
   },
 };
+
+/**
+ * The track, wall to wall, when letting go at (x, y). It starts behind and runs the way you
+ * dragged (or aimed): that's the way the train will go.
+ */
+function line(tuning: Tuning, f: Fighter, x: number, y: number): { x: number; y: number; x2: number; y2: number } {
+  const size = tuning.world.arenaSize;
+  const dragged = Math.hypot(x - f.vars.holdX, y - f.vars.holdY) >= tuning.conductor.track.dragMin;
+  const ax = dragged ? clamp(f.vars.holdX, 1, size - 1) : f.x;
+  const ay = dragged ? clamp(f.vars.holdY, 1, size - 1) : f.y;
+  const a = Math.atan2(y - ay, x - ax);
+  const dx = Math.cos(a);
+  const dy = Math.sin(a);
+  const ahead = toWall(size, ax, ay, dx, dy);
+  const behind = toWall(size, ax, ay, -dx, -dy);
+  return { x: ax - dx * behind, y: ay - dy * behind, x2: ax + dx * ahead, y2: ay + dy * ahead };
+}
 
 /** How far from (x, y) the arena wall is, going in direction (dx, dy). */
 function toWall(size: number, x: number, y: number, dx: number, dy: number): number {

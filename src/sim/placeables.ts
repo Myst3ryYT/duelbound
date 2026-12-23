@@ -115,6 +115,11 @@ export function passes(p: Placeable, fighterId: number): boolean {
 
 // --------------------------------------------------------- create/update ----
 
+/** Finished building? (Half-built structures already block, but can't be used for anything yet: no shattering, smashing...) */
+export function isBuilt(p: Placeable, tuning: Tuning): boolean {
+  return p.age >= tuning.build.time;
+}
+
 type Optional = 'shape' | 'x1' | 'y1' | 'x2' | 'y2' | 'reflective' | 'claims' | 'ownerPasses' | 'blocksOwn' | 'breakT' | 'vx' | 'vy';
 type NewPlaceable = Omit<Placeable, 'id' | 'age' | 'timer' | Optional> & Partial<Pick<Placeable, Optional>>;
 

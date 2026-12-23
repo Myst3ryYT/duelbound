@@ -14,8 +14,8 @@ let seed = 1000;
 console.log('Each difficulty against the one below it (all classes mixed):');
 for (let i = 1; i < BOT_DIFFICULTIES.length; i++) {
   const jobs: Job[] = Array.from({ length: N * 2 }, (_, k) => [
-    { classId: CLASSES[k % 4], difficulty: BOT_DIFFICULTIES[i].id },
-    { classId: CLASSES[Math.floor(k / 4) % 4], difficulty: BOT_DIFFICULTIES[i - 1].id },
+    { classId: CLASSES[k % CLASSES.length], difficulty: BOT_DIFFICULTIES[i].id },
+    { classId: CLASSES[Math.floor(k / CLASSES.length) % CLASSES.length], difficulty: BOT_DIFFICULTIES[i - 1].id },
     seed++,
   ]);
   const won = (await pool.play(jobs)).reduce((s, r) => s + (r.result + 1) / 2, 0);
@@ -37,10 +37,10 @@ for (const difficulty of ['normal', 'expert'] as const) {
         won += ((k % 2 ? -r.result : r.result) + 1) / 2;
         time += r.time;
       });
-      if (b !== a) total += won / N / 3;
+      if (b !== a) total += won / N / (CLASSES.length - 1);
       line += pct(won / N).padStart(8);
     }
-    console.log(line + pct(total).padStart(10) + `${(time / N / 4).toFixed(0)}s`.padStart(8));
+    console.log(line + pct(total).padStart(10) + `${(time / N / CLASSES.length).toFixed(0)}s`.padStart(8));
   }
 }
 pool.close();

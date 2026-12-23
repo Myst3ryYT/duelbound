@@ -10,21 +10,21 @@
  * has a bright red outline, so you can always tell at a glance what can hurt you.
  *
  * Related files: juice.ts (particles, shake, numbers), railway.ts (tracks and trains),
- * hud.ts (the side panels), scenery.ts (the menu background), pixels.ts (drawing helpers).
+ * hud.ts (the side panels), backdrop.ts (the menu background), pixels.ts (drawing helpers).
  */
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, GameEvent, PhysObject, Placeable, Projectile, World, Zone } from '../sim/types.ts';
-import type { PlacementPreview } from '../sim/abilities.ts';
+import { buildPreview, type PlacementPreview } from '../sim/abilities.ts';
 import { getClass } from '../sim/classes/registry.ts';
 import { traceRay } from '../sim/classes/refractor/ray.ts';
 import { ART_PIXEL } from '../config/assets.ts';
 import { findSprite, getFacings, getSprite, outlineOf, washed, type Facings, type Sprite } from './sprites.ts';
 import { SCREEN_H, View } from './view.ts';
 import { drawBigText, drawHud, type HudInfo } from './hud.ts';
-import { drawTrack, drawTrain, trainNose } from './railway.ts';
-import { glow, pixelBar, pixelDisc, pixelRing, snap } from './pixels.ts';
+import { drawRails, drawTrack, drawTrain, trainNose } from './railway.ts';
+import { pixelBar, pixelDisc, pixelRing, snap } from './pixels.ts';
 import { Juice } from './juice.ts';
-import { Scenery } from './scenery.ts';
+import { Backdrop } from './backdrop.ts';
 
 /** A fading line left behind a fast projectile (looks only). */
 interface Trail {
@@ -49,15 +49,17 @@ export interface LocalView {
 
 type Pos = { x: number; y: number };
 const P = ART_PIXEL;
-const ENEMY = '#ff3a3a';
-const INK = '#140c18'; // outline of everything that's ours
+const ENEMY = '#ff2a1a';
+const INK = '#0b0b0e'; // outline of everything that's ours
 const ENEMY_WASH = 'rgba(255,40,40,0.28)';
 
-/** Light given off by a projectile, by kind. */
-const SHOT_LIGHT: Record<string, string> = {
-  sheriff_bullet: '#ffc04d',
-  refractor_pellet: '#5ae0e8',
-  conductor_ember: '#ff8a2a',
+/** The colour of the short streak behind a shot, by kind. */
+const STREAK: Record<string, string> = {
+  sheriff_bullet: '#ff8a00',
+  refractor_pellet: '#1aa8d0',
+  conductor_ember: '#ff5a1f',
+  dj_record: '#0b0b0e',
+  dj_amped: '#ff3d9a',
   mage_bolt: '#7fb0ff',
   frog_belch: '#a8d05a',
   frog_glob: '#7ad05a',
@@ -66,7 +68,8 @@ const SHOT_LIGHT: Record<string, string> = {
 export class Renderer {
   readonly juice = new Juice();
   private ctx: CanvasRenderingContext2D;
-  private scenery = new Scenery();
+  private backdrop = new Backdrop();
+  private born = new Map<number, number>(); // when each structure / object was first drawn, for its build animation
   private trails = new Map<number, Trail>();
   private fx = new Map<number, FighterFx>();
   private clock = 0; // seconds, for animations
@@ -91,13 +94,13 @@ export class Renderer {
     } else if (e.type === 'bounce') this.trails.get(e.projectileId)?.points.push({ x: e.x, y: e.y, t: this.clock });
   }
 
-  /** Behind the menus: a town at dusk. */
+  /** Behind the menus: a moving poster. */
   drawMenuBackground(): void {
     const now = performance.now() / 1000;
     const dt = Math.min(0.1, now - this.lastMenuFrame);
     this.lastMenuFrame = now;
     this.view.fit();
-    this.scenery.draw(this.ctx, dt);
+    this.backdrop.draw(this.ctx, dt);
   }
 
   /** Forget visual state (e.g. when a new match starts). */
@@ -105,6 +108,7 @@ export class Renderer {
     this.juice.reset();
     this.trails.clear();
     this.fx.clear();
+    this.born.clear();
   }
 
   /**
@@ -133,7 +137,7 @@ export class Renderer {
     // Clear the whole window, then switch to 1920x1080 screen units.
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#0c070c';
+    ctx.fillStyle = '#0b0b0e';
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.setTransform(view.scale * dpr, 0, 0, view.scale * dpr, view.offsetX * dpr, view.offsetY * dpr);
     ctx.imageSmoothingEnabled = false; // chunky pixels
@@ -157,11 +161,16 @@ export class Renderer {
     ctx.drawImage(floor.image, 0, 0, size, size);
     juice.drawFloor(ctx);
 
-    for (const z of world.zones) z.kind === 'conductor_track' ? drawTrack(ctx, z, this.isEnemy(z.ownerId), this.clock) : this.drawPuddle(z);
+    for (const z of world.zones) z.kind === 'conductor_track' ? drawTrack(ctx, z, tuning, this.isEnemy(z.ownerId), this.clock) : this.drawPuddle(z);
     for (const p of world.placeables) this.drawPlaceable(p, tuning);
     for (const o of world.objects) {
       const op = pos(o.id, o.x, o.y);
-      this.drawObject(o, op.x, op.y);
+      this.drawObject(o, op.x, op.y, tuning);
+    }
+    // What the other player is about to build, live.
+    for (const f of world.fighters) {
+      const pv = this.isEnemy(f.id) && f.kind === 'player' ? buildPreview(world, tuning, f, getClass(f.classId), f.aimX, f.aimY) : null;
+      if (pv?.sprite) this.drawPreview(pv, true);
     }
     this.drawRopes(world, at, pos);
     // Whoever stands lower on the screen is in front.
@@ -184,11 +193,9 @@ export class Renderer {
       const nose = trainNose(z, tuning);
       if (nose) juice.trainFx(nose.x, nose.y, nose.angle, dt);
     }
+    this.drawBassWarning(world, at, tuning);
     if (local.preview) this.drawPreview(local.preview);
     juice.drawParticles(ctx, dt);
-    juice.drawLights(ctx, world);
-    // Lanterns in the corners of the arena
-    for (const [i, c] of [[24, 24], [size - 24, 24], [24, size - 24], [size - 24, size - 24]].entries()) glow(ctx, c[0], c[1], 190, '#d8803a', 0.2 + 0.03 * Math.sin(this.clock * 9 + i * 2) + 0.03 * Math.sin(this.clock * 23 + i));
     this.drawHurtEdge(size);
     juice.drawNumbers(ctx, dt, tuning.visuals);
     ctx.restore();
@@ -216,10 +223,10 @@ export class Renderer {
 
     // Knocked out: lying on the floor.
     const down = f.hp <= 0 && f.kind === 'player';
-    pixelDisc(ctx, x, down ? y + 24 : feet, down ? 38 : v.mountT > 0 ? 46 : 26, down ? 14 : 10, 'rgba(20,10,22,0.45)');
+    pixelDisc(ctx, x, down ? y + 24 : feet, down ? 38 : v.mountT > 0 ? 46 : 26, down ? 14 : 10, 'rgba(11,11,14,0.3)');
 
     // Whose is whose: a coloured ring on the floor.
-    if (!down && f.kind === 'player') pixelRing(ctx, x, feet - 4, 26, enemy ? 'rgba(255,58,58,0.55)' : 'rgba(255,240,200,0.35)', 1, 3);
+    if (!down && f.kind === 'player') pixelRing(ctx, x, feet - 4, 26, enemy ? ENEMY : 'rgba(11,11,14,0.6)', 1, 3);
 
     // Frog hop: drawn higher up during the hop (an arc), so it reads as a jump.
     if (v.airT > 0) y -= Math.sin(Math.PI * (1 - v.airT / Math.max(0.001, tuning.frog.hop.duration))) * tuning.frog.hop.height;
@@ -260,7 +267,7 @@ export class Renderer {
       if (v.dashT > 0 || v.grindT > 0 || v.rollT > 0) {
         const vx = v.rollT > 0 ? v.rollDX : v.dashDX;
         const vy = v.rollT > 0 ? v.rollDY : v.dashDY;
-        for (let i = 3; i >= 1; i--) this.drawCharacter(dirs, f, x - (vx || 0) * i * 24, y - (vy || 0) * i * 24, angle, spin, 0.4 / i, false, enemy ? '#ff6a5a' : '#ffd890');
+        for (let i = 3; i >= 1; i--) this.drawCharacter(dirs, f, x - (vx || 0) * i * 24, y - (vy || 0) * i * 24, angle, spin, 0.4 / i, false, enemy ? ENEMY : INK);
       }
       this.drawCharacter(dirs, f, x + jx, y, angle, spin, alpha, moving, white ? '#ffffff' : null, enemy, tuning, down);
     } else {
@@ -270,11 +277,11 @@ export class Renderer {
 
     if (f.classId === 'frog') this.drawFrogExtras(f, x, y, angle, tuning);
     if (v.swingT > 0) this.drawSwing(f, x, y, tuning, enemy);
-    if (tuning.kick.cooldown - f.kickCd < 0.14 && f.kickCd > 0) this.drawArc(x, y, f.radius + tuning.kick.range, f.aimAngle, (tuning.kick.arcDegrees * Math.PI) / 360, (tuning.kick.cooldown - f.kickCd) / 0.14, '#ffffff');
+    if (tuning.kick.cooldown - f.kickCd < 0.14 && f.kickCd > 0) this.drawArc(x, y, f.radius + tuning.kick.range, f.aimAngle, (tuning.kick.arcDegrees * Math.PI) / 360, (tuning.kick.cooldown - f.kickCd) / 0.14, enemy ? ENEMY : INK);
 
     // Stunned: little stars circling over the head.
     if (f.stunT > 0) {
-      ctx.fillStyle = '#ffe27a';
+      ctx.fillStyle = INK;
       for (let i = 0; i < 3; i++) {
         const a = this.clock * 6 + (i * Math.PI * 2) / 3;
         const sx = snap(x + Math.cos(a) * 26);
@@ -285,8 +292,8 @@ export class Renderer {
     }
 
     // A small health bar under the feet, so you never have to look away from the fight.
-    if (f.kind === 'player' && !down) pixelBar(ctx, x, feet + 12, 56, f.hp / f.maxHp, enemy ? '#e0483e' : f.hp < f.maxHp * 0.3 ? '#ffb347' : '#6cc85a');
-    if (v.mountT > 0) pixelBar(ctx, x, feet + 24, 56, (v.absorbHp ?? 0) / tuning.sheriff.horse.hp, '#c8904e');
+    if (f.kind === 'player' && !down) pixelBar(ctx, x, feet + 12, 56, f.hp / f.maxHp, enemy ? ENEMY : f.hp < f.maxHp * 0.3 ? '#ff8a00' : '#c8ff00');
+    if (v.mountT > 0) pixelBar(ctx, x, feet + 24, 56, (v.absorbHp ?? 0) / tuning.sheriff.horse.hp, '#ffffff');
   }
 
   /**
@@ -362,9 +369,9 @@ export class Renderer {
     const beam = traceRay(world, tuning, f, angle);
     const w = tuning.refractor.ray.width + (Math.floor(this.clock * 30) % 2) * P;
     for (const [color, width] of [
-      [enemy ? 'rgba(255,60,60,0.3)' : 'rgba(197,122,224,0.3)', w * 2.8],
-      [enemy ? '#ff4a4a' : '#c57ae0', w * 1.3],
-      ['#ffffff', w * 0.5],
+      [INK, w * 1.9],
+      [enemy ? ENEMY : '#a34dff', w * 1.2],
+      ['#ffffff', w * 0.4],
     ] as const) {
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
@@ -372,9 +379,8 @@ export class Renderer {
       beam.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
       ctx.stroke();
     }
-    beam.points.forEach((p, i) => i && glow(ctx, p.x, p.y, 48, enemy ? '#ff4a4a' : '#c57ae0', 0.6));
     const end = beam.points[beam.points.length - 1];
-    if (this.clock % 0.05 < 0.02) this.juice.spray(end.x, end.y, 2, ['#ffffff', '#c57ae0'], 260, 0.25);
+    if (this.clock % 0.05 < 0.02) this.juice.spray(end.x, end.y, 2, ['#ffffff', '#a34dff'], 260, 0.25);
   }
 
   /** Builder: the sledge hammer sweeping round, with a slash behind it. */
@@ -383,7 +389,7 @@ export class Renderer {
     const h = tuning.builder.hammer;
     const k = 1 - f.vars.swingT / Math.max(0.001, h.swingTime); // 0 -> 1 over the swing
     const half = (h.arcDegrees * Math.PI) / 360;
-    this.drawArc(x, y, f.radius + h.range, f.vars.swingAngle, half, k, enemy ? '#ff6a5a' : '#ffe0a0');
+    this.drawArc(x, y, f.radius + h.range, f.vars.swingAngle, half, k, enemy ? ENEMY : INK);
     const s = getSprite('held_hammer');
     ctx.save();
     ctx.translate(x, y + 8);
@@ -440,13 +446,11 @@ export class Renderer {
     const { ctx } = this;
     const enemy = this.isEnemy(p.ownerId);
     const speed = Math.hypot(p.vx, p.vy) || 1;
-    const light = enemy ? '#ff4030' : SHOT_LIGHT[p.kind];
-    if (light) glow(ctx, x, y, p.radius * 2 + 22, light, 0.4);
 
     // A short streak behind fast shots.
     if (p.behavior !== 'lasso' && speed > 300) {
       const trail = Math.min(p.traveled, speed * 0.045);
-      ctx.fillStyle = light ?? '#c8c0c8';
+      ctx.fillStyle = enemy ? ENEMY : (STREAK[p.kind] ?? INK);
       for (let i = 1; i <= 5; i++) {
         const k = i / 5;
         const s = Math.max(P, snap(p.radius * (1.3 - k)));
@@ -459,8 +463,8 @@ export class Renderer {
     const sprite = findSprite(p.kind);
     // Code-drawn placeholders are scaled to the hitbox; real art keeps its own size.
     const scale = sprite && sprite.size === 0 ? p.radius * 2.5 : undefined;
-    const turn = p.behavior === 'lasso' ? this.clock * 14 : p.kind === 'builder_brick' || p.kind === 'conductor_coal' ? this.clock * 16 + p.id : Math.atan2(p.vy, p.vx);
-    if (sprite) this.drawSprite(sprite, x, y, turn, 1, enemy, false, scale);
+    const turn = p.behavior === 'lasso' ? this.clock * 14 : p.kind === 'builder_brick' || p.kind === 'conductor_coal' || p.kind.startsWith('dj_') ? this.clock * 16 + p.id : Math.atan2(p.vy, p.vx);
+    if (sprite) this.drawSprite(sprite, x, y, turn, 1, enemy, false, scale, INK);
 
     // Frog belch: a few flies buzzing around it.
     if (p.kind === 'frog_belch') {
@@ -474,24 +478,70 @@ export class Renderer {
     if (p.switchT > 0) pixelRing(ctx, x, y, p.radius * tuning.projectiles.hitboxScale + 6, '#ffd34d');
   }
 
-  private drawObject(o: PhysObject, x: number, y: number): void {
+  private drawObject(o: PhysObject, x: number, y: number, tuning: Tuning): void {
     const { ctx } = this;
     const enemy = this.isEnemy(o.ownerId);
     const speed = Math.hypot(o.vx, o.vy);
-    pixelDisc(ctx, x, y + o.radius * 0.75, o.radius * 0.9, o.radius * 0.35, 'rgba(20,10,22,0.4)');
+    pixelDisc(ctx, x, y + o.radius * 0.75, o.radius * 0.9, o.radius * 0.35, 'rgba(11,11,14,0.3)');
     const sprite = findSprite(o.kind);
     if (!sprite) return;
     const scale = sprite.size === 0 ? o.radius * 2 : undefined;
-    // Flung furniture: after-images behind it, and a warm glow.
+    const built = this.buildProgress(o.id, tuning);
+    if (built < 1) {
+      this.drawUnbuilt(sprite, x, y, built, enemy, scale);
+      return;
+    }
+    // Flung furniture: after-images behind it.
     if (o.armed && speed > 200) {
-      glow(ctx, x, y, o.radius * 2, enemy ? '#ff4030' : '#ffb050', 0.45);
       for (let i = 3; i >= 1; i--) this.drawSprite(sprite, x - (o.vx / speed) * i * 26, y - (o.vy / speed) * i * 26, o.spin - i * 0.4, 0.3 / i, enemy, false, scale);
     }
     const blink = o.life < 1.5 && Math.floor(o.life * 10) % 2; // about to fall apart
     // Rolling things turn; standing furniture stays square to the arena.
     this.drawSprite(sprite, x, y - (o.kind === 'sheriff_bramble' ? Math.abs(Math.sin(o.spin * 1.5)) * Math.min(12, speed * 0.03) : 0), o.spin, blink ? 0.45 : 1, enemy, false, scale);
-    if (o.maxHp > 0 && o.hp < o.maxHp) pixelBar(ctx, x, y - o.radius - 14, 48, o.hp / o.maxHp, enemy ? '#e0483e' : '#c8904e');
+    if (o.maxHp > 0 && o.hp < o.maxHp) pixelBar(ctx, x, y - o.radius - 14, 48, o.hp / o.maxHp, enemy ? ENEMY : '#c8ff00');
     if (o.switchT > 0) pixelRing(ctx, x, y, o.radius + 6, '#ffd34d');
+  }
+
+  /** 0..1: how far along something's build animation is (it starts when we first see it). */
+  private buildProgress(id: number, tuning: Tuning): number {
+    let t = this.born.get(id);
+    if (t === undefined) this.born.set(id, (t = this.clock));
+    return Math.min(1, (this.clock - t) / Math.max(0.001, tuning.build.time));
+  }
+
+  /** Something being put together: a faint outline that gets filled in from the ground up. */
+  private drawUnbuilt(s: Sprite, x: number, y: number, k: number, enemy: boolean, width = s.size): void {
+    const { ctx } = this;
+    const w = width;
+    const h = w * s.aspect;
+    const line = snap(y + h / 2 - h * k);
+    ctx.globalAlpha = 0.45;
+    ctx.drawImage(outlineOf(s.image, enemy ? ENEMY : INK), x - w / 2 - P, y - h / 2 - P, w + P * 2, h + P * 2);
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x - w, line, w * 2, h * 2);
+    ctx.clip();
+    this.drawSprite(s, x, y, 0, 1, enemy, false, width);
+    ctx.restore();
+    ctx.fillStyle = enemy ? ENEMY : '#c8ff00';
+    ctx.fillRect(x - w / 2 - P * 2, line, w + P * 4, P);
+  }
+
+  /** DJ winding up a bass drop: rings show everywhere it is about to hit. */
+  private drawBassWarning(world: World, at: Map<number, Pos>, tuning: Tuning): void {
+    const b = tuning.dj.bass;
+    for (const f of world.fighters) {
+      if (!(f.vars.bassT > 0)) continue;
+      const color = this.isEnemy(f.id) ? ENEMY : '#ff3d9a';
+      const k = 1 - f.vars.bassT / b.windup;
+      const ring = (p: Pos, r: number) => {
+        pixelRing(this.ctx, p.x, p.y, r + b.range, color, 1, 3);
+        pixelRing(this.ctx, p.x, p.y, r + b.range * k, color, 1);
+      };
+      ring(at.get(f.id)!, f.radius);
+      for (const s of world.placeables) if (s.kind === 'dj_speaker' && s.ownerId === f.id && s.age >= tuning.build.time) ring(s, s.radius);
+    }
   }
 
   /** A wall or mirror: its picture cut to length (both ends kept, the middle taken out). */
@@ -523,9 +573,23 @@ export class Renderer {
     const { ctx } = this;
     const sprite = findSprite(p.kind);
     const enemy = this.isEnemy(p.ownerId);
+    const built = Math.min(1, p.age / Math.max(0.001, tuning.build.time));
+    if (p.shape === 'segment' && built < 1) {
+      // Going up: the outline first, filled in from one end to the other.
+      const ex = p.x1 + (p.x2 - p.x1) * built;
+      const ey = p.y1 + (p.y2 - p.y1) * built;
+      const color = enemy ? ENEMY : INK;
+      if (sprite) {
+        this.drawSegment(sprite, p.x1, p.y1, p.x2, p.y2, 0.35, color, p.radius * 2.8);
+        this.drawSegment(sprite, p.x1, p.y1, ex, ey, 1, color, p.radius * 2.8);
+      }
+      ctx.fillStyle = enemy ? ENEMY : '#c8ff00';
+      ctx.fillRect(snap(ex) - P * 2, snap(ey) - P * 2, P * 4, P * 4);
+      return;
+    }
     if (p.shape === 'segment') {
       if (sprite) this.drawSegment(sprite, p.x1, p.y1, p.x2, p.y2, 1, enemy ? ENEMY : INK, p.radius * 2.8);
-      const flash = (p.breakT >= 0 && p.breakT < 1 && Math.floor(this.clock * 14) % 2) || p.age < 0.08; // about to break, or just built
+      const flash = (p.breakT >= 0 && p.breakT < 1 && Math.floor(this.clock * 14) % 2); // about to break
       if (flash) {
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = p.radius * 2;
@@ -537,9 +601,10 @@ export class Renderer {
       if (p.reflective && !flash) {
         // A gleam sliding along the glass.
         const k = (this.clock * 0.7 + p.id * 0.37) % 1.6;
-        if (k < 1) glow(ctx, p.x1 + (p.x2 - p.x1) * k, p.y1 + (p.y2 - p.y1) * k, 18, '#dcfcff', 0.8);
+        ctx.fillStyle = '#ffffff';
+        if (k < 1) ctx.fillRect(snap(p.x1 + (p.x2 - p.x1) * k) - P, snap(p.y1 + (p.y2 - p.y1) * k) - P, P * 2, P * 2);
       }
-      if (p.hp < p.maxHp) pixelBar(ctx, p.x, p.y - 26, 48, p.hp / p.maxHp, enemy ? '#e0483e' : '#c8904e');
+      if (p.hp < p.maxHp) pixelBar(ctx, p.x, p.y - 26, 48, p.hp / p.maxHp, enemy ? ENEMY : '#c8ff00');
       return;
     }
     // Watchtower build-up: fades in while building, with a progress ring.
@@ -550,20 +615,31 @@ export class Renderer {
       if (progress >= 1) pixelRing(ctx, p.x, p.y, tuning.mage.watchtower.auraRadius, enemy ? '#ff5050' : '#ffd34d', 1, 3);
       else pixelRing(ctx, p.x, p.y, (p.radius + 40) * (1 - progress) + p.radius, '#ffd34d');
     }
-    if (sprite) this.drawSprite(sprite, p.x, p.y, p.angle, alpha, enemy);
-    if (p.hp < p.maxHp) pixelBar(ctx, p.x, p.y - p.radius - 16, 56, p.hp / p.maxHp, enemy ? '#e0483e' : '#c8904e');
+    if (sprite && built < 1 && p.kind !== 'mage_watchtower') this.drawUnbuilt(sprite, p.x, p.y, built, enemy);
+    else if (sprite) this.drawSprite(sprite, p.x, p.y, p.angle, p.breakT >= 0 && p.breakT < 1.5 && Math.floor(p.breakT * 10) % 2 ? 0.45 : alpha, enemy);
+    if (p.kind === 'dj_speaker' && p.timer > 0) pixelRing(ctx, p.x, p.y, p.radius + 10 + (0.3 - p.timer) * 90, enemy ? ENEMY : '#ff3d9a', 1); // thump
+    if (p.hp < p.maxHp) pixelBar(ctx, p.x, p.y - p.radius - 16, 56, p.hp / p.maxHp, enemy ? ENEMY : '#c8ff00');
   }
 
-  /** Ghost of a structure being placed: green outline if it fits, red if not. */
-  private drawPreview(pv: PlacementPreview): void {
+  /**
+   * Ghost of something about to be built. Ours: solid if it fits, red if not. Theirs: always red and
+   * see-through, blinking, so you can tell it isn't there yet.
+   */
+  private drawPreview(pv: PlacementPreview, enemy = false): void {
+    if (enemy && !pv.valid) return;
     const sprite = findSprite(pv.sprite);
-    const color = pv.valid ? '#6ce07a' : '#ff4a4a';
-    if (pv.x2 !== undefined && pv.y2 !== undefined) {
-      if (sprite) this.drawSegment(sprite, pv.x, pv.y, pv.x2, pv.y2, 0.6, color, pv.radius * 2.8);
+    const color = enemy || !pv.valid ? ENEMY : INK;
+    const alpha = enemy ? 0.35 + 0.15 * (Math.floor(this.clock * 6) % 2) : 0.6;
+    if (pv.sprite === 'track') {
+      drawRails(this.ctx, pv, enemy ? ENEMY : '#2446cc', alpha);
       return;
     }
-    if (sprite) this.drawSprite(sprite, pv.x, pv.y, pv.angle, 0.5);
-    pixelRing(this.ctx, pv.x, pv.y, sprite ? pv.radius : 12, color, 1, 2);
+    if (pv.x2 !== undefined && pv.y2 !== undefined) {
+      if (sprite) this.drawSegment(sprite, pv.x, pv.y, pv.x2, pv.y2, alpha, color, pv.radius * 2.8);
+      return;
+    }
+    if (sprite) this.drawSprite(sprite, pv.x, pv.y, pv.angle, alpha, enemy, false, sprite.size === 0 ? pv.radius * 2 : undefined);
+    pixelRing(this.ctx, pv.x, pv.y, sprite ? pv.radius + 8 : 12, color, 1, 2);
   }
 
   /** Record the head of every trail-leaving projectile, and let finished trails fade. */
@@ -572,7 +648,7 @@ export class Renderer {
     for (const p of world.projectiles) {
       if (p.trail <= 0) continue;
       let t = this.trails.get(p.id);
-      if (!t) this.trails.set(p.id, (t = { points: [], life: p.trail, color: this.isEnemy(p.ownerId) ? ENEMY : '#ffffff', alive: true }));
+      if (!t) this.trails.set(p.id, (t = { points: [], life: p.trail, color: this.isEnemy(p.ownerId) ? ENEMY : INK, alive: true }));
       t.alive = true;
       t.points.push({ x: p.x, y: p.y, t: this.clock });
     }
@@ -601,9 +677,9 @@ export class Renderer {
 
   /**
    * Draw a sprite centred on (x, y), rotated by `angle` radians, with an outline in its team's colour.
-   * `width` overrides the drawn width (only for code-drawn placeholders).
+   * `width` overrides the drawn width (only for code-drawn placeholders). `ours` = outline colour when it's not the enemy's.
    */
-  private drawSprite(s: Sprite, x: number, y: number, angle: number, alpha = 1, enemy = false, white = false, width = s.size): void {
+  private drawSprite(s: Sprite, x: number, y: number, angle: number, alpha = 1, enemy = false, white = false, width = s.size, ours = ''): void {
     const { ctx } = this;
     const w = width;
     const h = w * s.aspect;
@@ -612,7 +688,7 @@ export class Renderer {
     ctx.globalAlpha = alpha;
     ctx.translate(x, y);
     if (angle) ctx.rotate(angle);
-    if (enemy) ctx.drawImage(outlineOf(s.image, ENEMY), -w / 2 - px, -h / 2 - px, w + px * 2, h + px * 2);
+    if (enemy || ours) ctx.drawImage(outlineOf(s.image, enemy ? ENEMY : ours), -w / 2 - px, -h / 2 - px, w + px * 2, h + px * 2);
     ctx.drawImage(white ? washed(s.image, '#ffffff') : enemy && w < 60 ? washed(s.image, ENEMY_WASH) : s.image, -w / 2, -h / 2, w, h);
     ctx.restore();
   }
@@ -622,9 +698,9 @@ export class Renderer {
     const k = this.juice.hurt;
     if (k <= 0.02) return;
     const { ctx } = this;
-    ctx.fillStyle = '#d8283a';
+    ctx.fillStyle = ENEMY;
     for (let i = 0; i < 5; i++) {
-      ctx.globalAlpha = k * 0.5 * (1 - i / 5);
+      ctx.globalAlpha = k * 0.35 * (1 - i / 5);
       const d = i * P * 2;
       ctx.fillRect(d, d, size - d * 2, P * 2);
       ctx.fillRect(d, size - d - P * 2, size - d * 2, P * 2);
@@ -699,10 +775,10 @@ export class Renderer {
     part(6, 6, 1, 1, 0, 0);
     if (this.juice.hitMarker > 0) {
       const d = 5 + Math.round(this.juice.hitMarker * 2);
-      for (const color of ['#140c18', '#ff4a3a'])
+      for (const color of [INK, ENEMY])
         for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]])
           for (let i = 0; i < 3; i++) {
-            const pad = color === '#ff4a3a' ? 0 : 1;
+            const pad = color === ENEMY ? 0 : 1;
             ctx.fillStyle = color;
             ctx.fillRect(x + sx * (d + i) * u - u / 2 - pad, y + sy * (d + i) * u - u / 2 - pad, u + pad * 2, u + pad * 2);
           }
@@ -716,7 +792,7 @@ export class Renderer {
     const cls = me && getClass(me.classId);
     if (!me || !cls) return;
     const pip = (x: number, y: number, w: number, h: number, color: string) => {
-      ctx.fillStyle = '#140c18';
+      ctx.fillStyle = INK;
       ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);
@@ -728,18 +804,14 @@ export class Renderer {
       const total = me.cooldownTotals.primary || 1;
       const reload = ammo.reloading ? 1 - me.cooldowns.primary / total : 0;
       if (ammo.max > 12) {
-        pip(at.x - 30, at.y + 42, 60, 6, '#3a2630');
-        ctx.fillStyle = ammo.reloading ? '#8a7a80' : '#ffd34d';
+        pip(at.x - 30, at.y + 42, 60, 6, '#4a4a55');
+        ctx.fillStyle = ammo.reloading ? '#8a8a96' : '#c8ff00';
         ctx.fillRect(at.x - 30, at.y + 42, 60 * (ammo.reloading ? reload : ammo.current / ammo.max), 6);
       } else {
         for (let i = 0; i < ammo.max; i++) {
           const x = at.x - (ammo.max * 12 - 6) / 2 + i * 12;
           const full = ammo.reloading ? i < reload * ammo.max : i < ammo.current;
-          pip(x, at.y + 38, 6, 12, full ? (ammo.reloading ? '#8a7a80' : '#ffd34d') : '#3a2630');
-          if (full && !ammo.reloading) {
-            ctx.fillStyle = '#d8642c';
-            ctx.fillRect(x, at.y + 38, 6, 4); // bullet tip
-          }
+          pip(x, at.y + 38, 6, 12, full ? (ammo.reloading ? '#8a8a96' : '#c8ff00') : '#4a4a55');
         }
       }
     }
@@ -751,9 +823,9 @@ export class Renderer {
       const back = me.cooldownTotals[slot] > 0 ? 1 - me.cooldowns[slot] / me.cooldownTotals[slot] : 0;
       for (let i = 0; i < max; i++) {
         const x = at.x - (max * 18 - 6) / 2 + i * 18;
-        pip(x, at.y - 46, 12, 9, i < me.charges[slot] ? '#8ad8f0' : '#3a2630');
+        pip(x, at.y - 46, 12, 9, i < me.charges[slot] ? '#ffffff' : '#4a4a55');
         if (i === me.charges[slot] && back > 0) {
-          ctx.fillStyle = '#5a7a90';
+          ctx.fillStyle = '#8a8a96';
           ctx.fillRect(x, at.y - 46, 12 * back, 9);
         }
       }
@@ -763,7 +835,7 @@ export class Renderer {
     if (!bar) return;
     // Grow the bar smoothly between ticks.
     const fill = Math.max(0, Math.min(1, bar.fill + (bar.rate ?? 0) * (alpha / tuning.world.tickRate)));
-    pip(at.x - 30, at.y + 28, 60, 6, '#3a2630');
+    pip(at.x - 30, at.y + 28, 60, 6, '#4a4a55');
     ctx.fillStyle = bar.color;
     ctx.fillRect(at.x - 30, at.y + 28, 60 * fill, 6);
   }
@@ -775,7 +847,7 @@ export class Renderer {
   private drawPlacingCrosshair(me: Fighter, at: Pos): void {
     const { ctx } = this;
     const r = 18 + (Math.floor(this.clock * 4) % 2) * 3;
-    for (const [color, w] of [['#140c18', 9], ['#6ce07a', 3]] as const) {
+    for (const [color, w] of [[INK, 9], ['#c8ff00', 3]] as const) {
       ctx.fillStyle = color;
       const o = w / 2;
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {

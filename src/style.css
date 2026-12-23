@@ -1,5 +1,6 @@
 /*
  * Page and menu styling. The game itself is drawn on the canvas.
+ * The look: flat slabs of black, bone white and acid lime, hard edges, big heavy type. No gradients, no glow.
  * Everything in the menus is measured in interface pixels: var(--u) is the size of one
  * (set in ui/uiFeel.ts so the menus always fit). Text is only ever 8, 16 or 24 of them tall.
  */
@@ -7,20 +8,27 @@
   font-family: Duelbound;
   src: url('/fonts/duelbound.ttf');
 }
+@font-face {
+  font-family: 'Duelbound Wide';
+  src: url('/fonts/duelbound-wide.ttf');
+}
 :root {
   --u: 2px;
-  --cream: #fff0d0;
-  --dim: #b09a9a;
-  --gold: #ffd34d;
-  --ink: #140c14;
+  --ink: #0b0b0e;
+  --paper: #e9e7df;
+  --shade: #c9c7be; /* paper, a step darker */
+  --dim: #66655f;
+  --lime: #c8ff00;
+  --hot: #ff2a1a;
+  --wide: 'Duelbound Wide', Duelbound, monospace;
 }
 html,
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #0c070c;
-  color: var(--cream);
+  background: var(--ink);
+  color: var(--ink);
   font-family: Duelbound, monospace;
   user-select: none;
 }
@@ -43,79 +51,84 @@ body {
   line-height: 1.25;
 }
 .overlay {
-  background: rgba(16, 8, 18, 0.7);
+  background: rgba(11, 11, 14, 0.7);
   z-index: 10;
 }
-.overlay[hidden],
-.screen[hidden] {
-  display: none;
+[hidden] {
+  display: none !important;
 }
 .overlay-low {
   align-items: flex-end;
-  padding-bottom: calc(24 * var(--u));
+  padding-bottom: calc(20 * var(--u));
   box-sizing: border-box;
-  background: rgba(16, 8, 18, 0.35);
+  background: rgba(11, 11, 14, 0.35);
   z-index: 9;
 }
 .menu-box {
-  border: calc(8 * var(--u)) solid;
-  border-image: url('/art/ui_panel.png') 8 fill / calc(8 * var(--u)) stretch;
-  image-rendering: pixelated;
-  padding: calc(6 * var(--u)) calc(10 * var(--u));
-  min-width: calc(170 * var(--u));
+  background: var(--paper);
+  box-shadow: calc(5 * var(--u)) calc(5 * var(--u)) 0 var(--ink);
+  outline: calc(2 * var(--u)) solid var(--ink);
+  padding: 0 calc(10 * var(--u)) calc(10 * var(--u));
+  min-width: calc(180 * var(--u));
   display: flex;
   flex-direction: column;
   gap: calc(6 * var(--u));
-  animation: drop 0.22s steps(6);
+  animation: slide 0.16s steps(4);
 }
-@keyframes drop {
+@keyframes slide {
   from {
-    transform: translateY(calc(-30 * var(--u)));
-    opacity: 0;
+    transform: translateX(calc(-40 * var(--u)));
   }
 }
-.menu-box h1,
+/* The title is a black slab across the top of the box, ending in a barcode. */
+.menu-box h1 {
+  margin: 0 calc(-10 * var(--u)) calc(2 * var(--u));
+  padding: calc(6 * var(--u)) calc(10 * var(--u)) calc(4 * var(--u));
+  font: normal calc(16 * var(--u)) / 1 var(--wide);
+  text-transform: uppercase;
+  color: var(--lime);
+  background:
+    repeating-linear-gradient(90deg, var(--paper) 0 calc(1 * var(--u)), transparent 0 calc(3 * var(--u)), var(--paper) 0 calc(5 * var(--u)), transparent 0 calc(6 * var(--u)), var(--paper) 0 calc(7 * var(--u)), transparent 0 calc(10 * var(--u)))
+      right calc(8 * var(--u)) center / calc(40 * var(--u)) calc(12 * var(--u)) no-repeat,
+    var(--ink);
+}
+.menu-box h1 small {
+  font: calc(8 * var(--u)) Duelbound, monospace;
+  color: var(--paper);
+}
 .menu-box h2 {
   margin: 0;
-  font-weight: normal;
-  text-align: center;
-  font-size: calc(16 * var(--u));
-  line-height: 1.1;
-  color: var(--gold);
-  text-shadow: var(--u) var(--u) 0 #7a2a1c, calc(2 * var(--u)) calc(2 * var(--u)) 0 var(--ink);
+  font: normal calc(16 * var(--u)) / 1.1 var(--wide);
+  text-transform: uppercase;
 }
-.menu-box button,
-.home button {
+.menu-box button {
   font: inherit;
-  color: var(--cream);
-  text-shadow: 0 var(--u) 0 var(--ink);
-  padding: calc(3 * var(--u)) calc(8 * var(--u));
-  background: none;
-  border: calc(4 * var(--u)) solid;
-  border-image: url('/art/ui_button.png') 4 fill / calc(4 * var(--u)) stretch;
-  image-rendering: pixelated;
+  color: var(--paper);
+  background: var(--ink);
+  padding: calc(5 * var(--u)) calc(8 * var(--u)) calc(4 * var(--u));
+  border: 0;
+  text-align: left;
+  text-transform: uppercase;
   cursor: pointer;
 }
-.menu-box button:hover,
-.home button:hover {
-  border-image-source: url('/art/ui_button_hot.png');
-  transform: translateY(calc(-1 * var(--u)));
-}
-.menu-box button:active,
-.home button:active {
-  transform: translateY(var(--u));
+.menu-box button:hover {
+  background: var(--hot);
+  color: var(--ink);
 }
 .menu-box button.primary,
-.menu-box button.selected,
-.home button.primary {
-  border-image-source: url('/art/ui_button_on.png');
+.menu-box button.selected {
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--ink);
 }
-.menu-box button.primary:hover,
-.home button.primary:hover {
-  border-image-source: url('/art/ui_button_hot.png');
+.menu-box button.primary:hover {
+  background: var(--hot);
+}
+.menu-box button:active {
+  transform: translate(var(--u), var(--u));
 }
 .menu-box button:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: default;
 }
 .menu-box label {
@@ -130,36 +143,36 @@ body {
   appearance: none;
   flex: 1;
   height: calc(6 * var(--u));
-  background: #4a3440;
-  box-shadow: 0 0 0 var(--u) var(--ink);
+  background: var(--shade);
 }
 .menu-box input[type='range']::-webkit-slider-thumb {
   appearance: none;
   width: calc(6 * var(--u));
-  height: calc(12 * var(--u));
-  background: var(--gold);
-  box-shadow: 0 0 0 var(--u) var(--ink), inset 0 calc(-3 * var(--u)) 0 #c8862c;
+  height: calc(14 * var(--u));
+  background: var(--ink);
 }
 .menu-box input[type='checkbox'] {
   appearance: none;
-  width: calc(10 * var(--u));
-  height: calc(10 * var(--u));
-  background: #4a3440;
-  box-shadow: 0 0 0 var(--u) var(--ink);
+  width: calc(12 * var(--u));
+  height: calc(12 * var(--u));
+  background: var(--shade);
 }
 .menu-box input[type='checkbox']:checked {
-  background: var(--gold);
+  background: var(--lime);
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--ink);
 }
-.menu-box .label {
+.menu-box p {
+  margin: 0;
+}
+.menu-box .label,
+.menu-box .status {
   color: var(--dim);
 }
 .menu-box .status {
   min-height: 1.25em;
-  color: var(--dim);
-  text-align: center;
 }
 .menu-box .status.error {
-  color: #ff7a6a;
+  color: #d01808;
 }
 .menu-box .row {
   display: flex;
@@ -169,74 +182,83 @@ body {
   flex: 1;
 }
 .menu-box.wide {
-  width: calc(220 * var(--u));
+  width: calc(230 * var(--u));
 }
 .menu-box.wide > div {
   display: flex;
   flex-direction: column;
   gap: calc(5 * var(--u));
 }
-.menu-box.wide > div[hidden] {
-  display: none;
-}
 .menu-box input.link,
 .menu-box input.code-input {
   font: inherit;
   padding: calc(4 * var(--u));
-  background: var(--ink);
-  color: var(--cream);
-  border: var(--u) solid #8a5c40;
+  background: #fff;
+  color: var(--ink);
+  border: calc(2 * var(--u)) solid var(--ink);
   outline: none;
   user-select: text;
   min-width: 0;
 }
 .menu-box input.code-input,
 .room-code {
-  font-size: calc(24 * var(--u));
+  font: calc(24 * var(--u)) var(--wide);
   letter-spacing: calc(6 * var(--u));
-  text-align: center;
   text-transform: uppercase;
-  color: var(--gold);
 }
 
 /* ---------- Main menu ---------- */
+.home-screen {
+  justify-content: flex-start;
+}
 .home {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: calc(6 * var(--u));
-  padding-bottom: calc(20 * var(--u));
+  align-items: flex-start;
+  gap: calc(3 * var(--u));
+  margin: 0 0 calc(20 * var(--u)) calc(28 * var(--u));
 }
 .home .logo {
-  width: calc(448 * var(--u));
+  width: calc(232 * var(--u));
   image-rendering: pixelated;
-  animation: sway 4s steps(12) infinite alternate;
-  filter: drop-shadow(0 calc(3 * var(--u)) 0 rgba(20, 12, 20, 0.6));
-}
-@keyframes sway {
-  from {
-    transform: translateY(calc(-3 * var(--u)));
-  }
-  to {
-    transform: translateY(calc(3 * var(--u)));
-  }
-}
-.tagline {
-  color: #ffe0a0;
-  text-shadow: 0 var(--u) 0 var(--ink);
+  animation: slide 0.2s steps(4);
 }
 .home .tagline {
-  margin-bottom: calc(12 * var(--u));
+  margin: calc(4 * var(--u)) 0 calc(8 * var(--u));
+  padding: calc(3 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u));
+  background: var(--ink);
+  color: var(--paper);
 }
 .home button {
-  width: calc(170 * var(--u));
+  width: calc(210 * var(--u));
+  padding: calc(8 * var(--u)) calc(8 * var(--u)) calc(7 * var(--u));
+  border: 0;
+  font: calc(8 * var(--u)) / 1 var(--wide);
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--paper);
+  background: var(--ink);
+  cursor: pointer;
+}
+.home button i {
+  font: calc(8 * var(--u)) Duelbound, monospace;
+  color: var(--lime);
+  margin-right: calc(8 * var(--u));
+}
+.home button:hover {
+  background: var(--lime);
+  color: var(--ink);
+  width: calc(232 * var(--u));
+}
+.home button:hover i {
+  color: var(--ink);
 }
 
 /* ---------- Pick your fighter ---------- */
 .menu-box.select {
   width: calc(590 * var(--u));
   gap: calc(4 * var(--u));
-  padding: calc(1 * var(--u)) calc(4 * var(--u));
+  padding-bottom: calc(6 * var(--u));
 }
 .select-main {
   display: flex;
@@ -244,54 +266,54 @@ body {
 }
 .cards {
   display: grid;
-  grid-template-columns: repeat(2, calc(84 * var(--u)));
   grid-auto-rows: 1fr;
-  gap: calc(4 * var(--u));
+  gap: calc(3 * var(--u));
+  width: calc(150 * var(--u));
 }
 .menu-box .card {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
-  gap: calc(4 * var(--u));
-  padding: calc(2 * var(--u));
+  gap: calc(6 * var(--u));
+  padding: 0;
+  overflow: hidden;
+  font: calc(8 * var(--u)) var(--wide);
 }
 .card canvas {
-  width: calc(48 * var(--u));
-  height: calc(63 * var(--u));
+  width: calc(32 * var(--u));
+  height: calc(42 * var(--u));
+  padding: 0 calc(3 * var(--u));
+  background: var(--theme);
   image-rendering: pixelated;
-}
-.card:not(.selected):not(:hover) canvas {
-  filter: brightness(0.75);
 }
 .details {
   flex: 1;
-  background: rgba(20, 12, 20, 0.55);
-  box-shadow: inset 0 calc(2 * var(--u)) 0 var(--theme);
-  padding: calc(7 * var(--u)) calc(8 * var(--u)) calc(4 * var(--u));
+  border-top: calc(6 * var(--u)) solid var(--theme);
+  padding-top: calc(4 * var(--u));
 }
-.details h2 {
-  text-align: left;
-  color: var(--theme);
-  text-shadow: calc(1 * var(--u)) calc(1 * var(--u)) 0 var(--ink);
+.tagline {
+  color: var(--dim);
 }
 .ratings {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: calc(1 * var(--u)) calc(16 * var(--u));
-  margin: calc(4 * var(--u)) 0;
+  margin: calc(3 * var(--u)) 0 calc(4 * var(--u));
 }
 .ratings div {
   display: flex;
   justify-content: space-between;
 }
-.stars {
-  font-weight: normal;
-  color: var(--gold);
+.blocks {
+  display: flex;
+  gap: var(--u);
 }
-.stars i {
-  font-style: normal;
-  color: #4a3440;
+.blocks * {
+  width: calc(10 * var(--u));
+  height: calc(7 * var(--u));
+  background: var(--shade);
+}
+.blocks u {
+  background: var(--ink);
 }
 .details ul {
   list-style: none;
@@ -303,33 +325,32 @@ body {
   gap: calc(6 * var(--u));
   align-items: flex-start;
   margin-bottom: calc(3 * var(--u));
-  min-height: calc(29 * var(--u));
+  min-height: calc(30 * var(--u));
 }
 .details li img {
   width: calc(20 * var(--u));
   height: calc(20 * var(--u));
   image-rendering: pixelated;
-  box-shadow: 0 0 0 var(--u) #c8904e, 0 0 0 calc(2 * var(--u)) var(--ink);
+  outline: calc(2 * var(--u)) solid var(--ink);
   margin: calc(2 * var(--u));
 }
 .details li b,
 .combo b {
   font-weight: normal;
-  color: var(--gold);
+  text-transform: uppercase;
 }
 .details p {
-  margin: 0;
-  color: #dcc8c0;
+  color: var(--dim);
 }
 .details kbd {
   font: inherit;
-  color: var(--ink);
-  background: var(--cream);
-  box-shadow: 0 var(--u) 0 #8a7a70;
+  color: var(--lime);
+  background: var(--ink);
   padding: 0 calc(2 * var(--u));
 }
 .combo {
-  color: #dcc8c0;
+  background: var(--lime);
+  padding: calc(3 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u));
 }
 .bot-options {
   display: grid;
@@ -337,20 +358,81 @@ body {
   gap: calc(2 * var(--u));
   align-items: center;
 }
-.bot-options[hidden] {
-  display: none;
-}
 .menu-box .chip {
-  padding: 0 calc(2 * var(--u));
+  padding: calc(3 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u));
 }
 .row.bottom .status {
   flex: 1.5;
   align-self: center;
 }
 
+/* ---------- Gauntlet ---------- */
+.gauntlet {
+  width: calc(430 * var(--u));
+}
+.board {
+  display: grid;
+  grid-template-columns: calc(120 * var(--u)) repeat(var(--cols), 1fr);
+  gap: calc(3 * var(--u));
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--u));
+  text-transform: uppercase;
+}
+.who canvas,
+.order canvas {
+  width: calc(32 * var(--u));
+  height: calc(24 * var(--u));
+  background: var(--theme);
+  image-rendering: pixelated;
+}
+.menu-box .slot {
+  position: relative;
+  padding: calc(3 * var(--u));
+  background: var(--shade);
+  text-align: center;
+  line-height: 0;
+}
+.menu-box .slot.won {
+  background: var(--ink);
+}
+.menu-box .slot:hover {
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--ink);
+}
+.menu-box .slot.selected {
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--hot);
+}
+.slot img {
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+  image-rendering: pixelated;
+}
+.slot:not(.won) img {
+  filter: brightness(0);
+  opacity: 0.16;
+}
+.slot i {
+  position: absolute;
+  top: calc(6 * var(--u));
+  right: calc(4 * var(--u));
+  font-style: normal;
+  color: var(--lime);
+}
+.order {
+  display: flex;
+  gap: calc(6 * var(--u));
+  line-height: 0;
+}
+.order .beaten {
+  opacity: 0.25;
+}
+
 /* ---------- After a match ---------- */
 .results {
-  width: calc(210 * var(--u));
+  width: calc(220 * var(--u));
+  padding-top: calc(8 * var(--u));
 }
 .winner {
   display: flex;
@@ -363,17 +445,29 @@ body {
   image-rendering: pixelated;
 }
 .winner h2 {
-  text-align: left;
   font-size: calc(8 * var(--u));
+}
+.prize {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  padding: calc(6 * var(--u));
+  background: var(--ink);
+  color: var(--lime);
+  text-transform: uppercase;
+}
+.prize img {
+  width: calc(36 * var(--u));
+  image-rendering: pixelated;
 }
 .stats div {
   display: flex;
   justify-content: space-between;
-  animation: drop 0.2s steps(4) backwards;
+  border-bottom: var(--u) solid var(--shade);
+  animation: slide 0.2s steps(4) backwards;
 }
 .stats b {
   font-weight: normal;
-  color: var(--gold);
 }
 
 /* ---------- Dev panel ---------- */

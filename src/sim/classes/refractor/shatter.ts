@@ -1,13 +1,13 @@
 ﻿/**
  * REFRACTOR - V - Shatter (instant, misc)
- * Shatters every mirror in the arena at once. Each enemy takes damage for
+ * Shatters every (finished) mirror in the arena at once. Each enemy takes damage for
  * every mirror they are close to (near two mirrors = hit twice).
  * Does nothing (and uses no cooldown) if there are no mirrors.
  * Numbers: tuning.refractor.shatter
  */
 import type { AbilityDef } from '../../abilities.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
-import { distanceTo } from '../../placeables.ts';
+import { distanceTo, isBuilt } from '../../placeables.ts';
 import { applyDamage } from '../../damage.ts';
 import { applyHitstun } from '../../status.ts';
 import { emitFx, emitSound } from '../../events.ts';
@@ -23,7 +23,7 @@ export const shatter: AbilityDef = {
   update({ world, tuning, fighter: f, slot, pressed }) {
     if (!pressed || !isReady(f, slot)) return;
     const s = tuning.refractor.shatter;
-    const mirrors = world.placeables.filter((p) => p.kind === 'refractor_mirror');
+    const mirrors = world.placeables.filter((p) => p.kind === 'refractor_mirror' && isBuilt(p, tuning));
     if (mirrors.length === 0) return;
 
     for (const target of world.fighters) {
@@ -38,7 +38,7 @@ export const shatter: AbilityDef = {
       emitFx(world, 'ring', m.x, m.y, '#bfe8ff', s.radius, 0.4);
       emitFx(world, 'burst', m.x, m.y, '#e8f8ff', 60, 0.4);
     }
-    world.placeables = world.placeables.filter((p) => p.kind !== 'refractor_mirror');
+    world.placeables = world.placeables.filter((p) => !mirrors.includes(p));
     startCooldown(world, f, slot, s.cooldown);
     emitSound(world, 'shatter', f.x, f.y);
   },

@@ -1,5 +1,6 @@
 /**
  * BUILDER - V - Construction (instant, object)
+ * Hold V to see where it will go, let go to build it (a tap builds it right away).
  * Builds a random piece of furniture (chair, table or couch - looks only, they all
  * work the same) just in front of the Builder. It's solid cover: it blocks players
  * and enemy shots, and breaks once the enemy has done enough damage to it.
@@ -7,7 +8,9 @@
  * Numbers: tuning.builder.furniture
  */
 import type { AbilityDef, ObjectKindDef } from '../../abilities.ts';
-import { isReady, startCooldown } from '../../abilities.ts';
+import type { Tuning } from '../../../config/tuning.ts';
+import type { Fighter, World } from '../../types.ts';
+import { holdToPlace, startCooldown } from '../../abilities.ts';
 import { spawnObject } from '../../objects.ts';
 import { applyDamage } from '../../damage.ts';
 import { applyHitstun } from '../../status.ts';
@@ -18,6 +21,27 @@ import { dist } from '../../math.ts';
 /** The furniture types (each one is a sprite in config/assets.ts). */
 export const FURNITURE = ['builder_furniture_chair', 'builder_furniture_table', 'builder_furniture_couch'];
 
+/** Where it goes when aiming at (x, y), and whether that spot is free: inside the arena, not on a player, structure or other object. */
+function spot(world: World, tuning: Tuning, f: Fighter, x: number, y: number): { x: number; y: number; free: boolean } {
+  const c = tuning.builder.furniture;
+  const a = Math.atan2(y - f.y, x - f.x);
+  const px = f.x + Math.cos(a) * c.spawnDistance;
+  const py = f.y + Math.sin(a) * c.spawnDistance;
+  const size = tuning.world.arenaSize;
+  const free =
+    px >= c.size &&
+    py >= c.size &&
+    px <= size - c.size &&
+    py <= size - c.size &&
+    !world.fighters.some((o) => dist(px, py, o.x, o.y) < c.size + o.radius) &&
+    !world.placeables.some((p) => distanceTo(p, px, py) < c.size + p.radius) &&
+    !world.objects.some((o) => dist(px, py, o.x, o.y) < c.size + o.radius);
+  return { x: px, y: py, free };
+}
+
+/** "Random" pick, worked out from how many things exist, so the preview and every computer agree on it. */
+const nextKind = (world: World, f: Fighter) => FURNITURE[(world.objects.filter((o) => o.ownerId === f.id).length * 2 + Math.round(f.charges.ability2) + (world.match?.round ?? 0)) % FURNITURE.length];
+
 export const construction: AbilityDef = {
   id: 'builder_construction',
   name: 'Construction',
@@ -27,27 +51,21 @@ export const construction: AbilityDef = {
   cooldown: (t) => t.builder.furniture.chargeTime,
   charges: (t) => t.builder.furniture.charges,
 
-  update({ world, tuning, fighter: f, slot, pressed }) {
-    if (!pressed || !isReady(f, slot)) return;
+  preview(world, tuning, f, x, y) {
+    const s = spot(world, tuning, f, x, y);
+    return { sprite: nextKind(world, f), x: s.x, y: s.y, angle: 0, radius: tuning.builder.furniture.size, valid: s.free };
+  },
+
+  update(ctx) {
+    if (!holdToPlace(ctx)) return;
+    const { world, tuning, fighter: f, slot } = ctx;
     const c = tuning.builder.furniture;
-    const x = f.x + Math.cos(f.aimAngle) * c.spawnDistance;
-    const y = f.y + Math.sin(f.aimAngle) * c.spawnDistance;
-    // Needs a free spot: inside the arena, not on a player, structure or other object.
-    const size = tuning.world.arenaSize;
-    const blocked =
-      x < c.size ||
-      y < c.size ||
-      x > size - c.size ||
-      y > size - c.size ||
-      world.fighters.some((o) => dist(x, y, o.x, o.y) < c.size + o.radius) ||
-      world.placeables.some((p) => distanceTo(p, x, y) < c.size + p.radius) ||
-      world.objects.some((o) => dist(x, y, o.x, o.y) < c.size + o.radius);
-    if (blocked) {
+    const { x, y, free } = spot(world, tuning, f, f.aimX, f.aimY);
+    if (!free) {
       emitSound(world, 'fizzle', x, y);
       return;
     }
-    // "Random" pick, worked out from the tick so every computer picks the same one.
-    const kind = FURNITURE[(world.tick * 7 + f.id * 3) % FURNITURE.length];
+    const kind = nextKind(world, f);
     spawnObject(world, { ownerId: f.id, kind, x, y, vx: 0, vy: 0, radius: c.size, life: c.life, hp: c.hp, maxHp: c.hp });
     const mine = world.objects.filter((o) => o.ownerId === f.id && o.kind.startsWith('builder_furniture'));
     if (mine.length >= c.maxFurniture) mine[0].life = 0; // the oldest falls apart

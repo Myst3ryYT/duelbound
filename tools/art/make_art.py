@@ -2,8 +2,8 @@
 Draws Duelbound's pixel art into public/art/.   Run:  python tools/art/make_art.py
 
 Everything is based on the Sheriff's sheet (public/art/sheriff_sheet.png, drawn by hand, never
-overwritten): the other characters reuse his body and walk with their own clothes and heads, and
-every colour comes from the same dusty palette. 1 pixel here = 4 world units in the game.
+overwritten): the other characters reuse his body and walk with their own clothes and heads.
+The places and interface are flat and graphic: concrete, black, bone white, acid lime, hot red. 1 pixel here = 4 world units in the game.
 To replace any picture with your own, just save over the PNG (and don't run this script again,
 or delete its line at the bottom).
 """
@@ -132,11 +132,25 @@ character('refractor_sheet', pick(**SKIN, coat='#4c2362', coat2='#6e3488', line=
     ['.....PPvqP......', '....PpqvvqPP....', '...PpqqvqqqqP...', '...PpppqXXXXX...', '...PpppXCccCC...', '...PpppXeCCCe...', '...PpppXXXXXX...', '....PppHSSSS....'],
     ['......PvqP......', '....PPqvvqPP....', '...PpqqvvqqpP...', '...PppqvvqppP...', '..PpppqvvqpppP..', '..PppppqqppppP..', '..PppppppppppP..', '...PPppppppPP...']])
 
-# Training dummy: a scarecrow gunslinger on a post.
-D = {'O': '#3b2a1a', 'h': '#8a6a34', 'H': '#6b4a20', 's': '#d9b36c', 'S': '#b88a48', 'x': '#3b2a1a', 'r': '#b8322f', 'w': '#e8d9b0', 'p': '#5e3c1e', 'l': '#7a4b22'}
-Px(18, 20).art(0, 0, [
-    '......OOOOOO......', '.....OhhhhhhO.....', '.....OHHHHHHO.....', '...OOhhhhhhhhOO...', '....OOOOOOOOOO....', '....OsxsssSxsO....', '....OsssssSSsO....', '....OsxxxxxSsO....',
-    '.....OOOOOOOO.....', '.sOOOwwrrrrwwOOOs.', 'ssspwwrrwwrrwwpsss', '.sOOwrrwrrwrrwOOs.', '....wrrwrrwrrw....', '....OwrrwwrrwO....', '....OwwrrrrwwO....', '.....OOOppOOO.....', '.......Oplo.......', '.......Oplo.......', '.....sOOploOs.....', '....ssSSppSSss....'], {**D, 'o': '#3b2a1a'}).save('dummy')
+# DJ: pink hair, lime visor, headphones bigger than their ears.
+D_HEAD = {'P': '#a81560', 'p': '#ff3d9a', 'q': '#ffa0d0', 'K': '#0b0b0e', 'L': '#c8ff00', 'V': '#c8ff00', 'v': '#ffffff', 'S': '#d9a066', 'H': '#c37f52', 'm': '#7a3a2c'}
+def dj_stripe(px, f, facing):
+    for x in range(16):
+        if px.get(f * 16 + x, 10) in (rgb('#22222a'), rgb('#363642')): px.p(f * 16 + x, 10, '#ff3d9a')
+character('dj_sheet', pick(**SKIN, coat='#22222a', coat2='#363642', line='#0b0b0e', shirt='#e9e7df', shirt2='#b8b6ae', belt='#0b0b0e', buckle='#c8ff00',
+          pants0='#3a3a48', pants1='#565668', pants2='#74748a', tie0='#8fb800', tie='#c8ff00', back='#22222a', shoe0='#a81560', shoe1='#ff3d9a', shoe2='#ffffff', head=D_HEAD), [
+    ['....PPPPPPPP....', '...PppppppppP...', '..KPpqppppqpPK..', '.KLKHHHHHHHHKLK.', '.KLKVVVVVVvVKLK.', '.KLKVVVVVvVVKLK.', '..K.SSSSSSSS.K..', '....HSSmmSSH....'],
+    ['.....PPPPPPP....', '....PppppqqpP...', '....PpKKppppPP..', '....pKLLKHHHH...', '....pKLLKVVVvV..', '....PKLLKVVvVV..', '.....HKKSSSSS...', '.....HHSSSSS....'],
+    ['....PPPPPPPP....', '...PppqppqppP...', '..KPppppppppPK..', '.KLKPppppppPKLK.', '.KLKPppppppPKLK.', '.KLKPppppppPKLK.', '..K.PPppppPP.K..', '.....PPPPPP.....']], dj_stripe)
+
+# Training dummy: a crash-test dummy on a stand.
+def dummy():
+    d = Px(18, 20); Y, y, k, W = '#ffd800', '#c8a000', '#0b0b0e', '#ffffff'
+    d.disc(9, 5, 4.6, Y); d.rect(9, 1, 4, 4, k); d.rect(5, 5, 4, 4, k); d.disc(9, 5, 1.3, W)
+    d.rect(4, 10, 10, 6, Y); d.rect(4, 14, 10, 2, y); d.rect(1, 10, 3, 5, y); d.rect(14, 10, 3, 5, y)
+    for i in range(5): d.p(5 + i * 2, 12, k); d.p(6 + i * 2, 13, k)
+    d.rect(8, 16, 2, 3, '#74748a'); d.rect(4, 18, 10, 2, k); d.outline(k).save('dummy')
+dummy()
 
 # ----------------------------------------------------------------- held weapons (point right; held at the left end) ----
 K, K1, K2, K3 = '#17131f', '#3a3a4a', '#6a7088', '#a8b0c4'
@@ -148,7 +162,11 @@ Px(15, 7).art(0, 0, ['.........KKKK..', '.KKKKKKKKgabbK.', 'KwWwWwWwWgabbbK', 'K
 
 Px(13, 9).art(0, 0, ['........KKKK.', '.......KbbbaK', '.......KbaaaK', 'KKKKKKKKbaaaK', 'KwWWwWWwbaaaK', 'KKKKKKKKbaaaK', '.......KbaaaK', '.......KaaaaK', '........KKKK.'], {'K': K, 'w': WM, 'W': WL, 'a': K2, 'b': K3}).save('held_hammer')
 
+r = Px(8, 8); r.disc(4, 4, 4, '#0b0b0e'); r.ring(4, 4, 3, .8, '#4a4a58'); r.rect(3, 3, 2, 2, '#ff3d9a'); r.save('held_dj')
+
 # ----------------------------------------------------------------- shots ----
+r = Px(7, 7); r.disc(3.5, 3.5, 3.6, '#0b0b0e'); r.p(1, 2, '#8a8aa0'); r.p(2, 1, '#8a8aa0'); r.p(5, 4, '#8a8aa0'); r.p(4, 5, '#8a8aa0'); r.rect(3, 3, 1, 1, '#ffffff'); [r.p(x, y, '#ff3d9a') for x, y in ((2, 3), (4, 3), (3, 2), (3, 4))]; r.save('dj_record')
+r = Px(9, 9); r.disc(4.5, 4.5, 4.6, '#0b0b0e'); r.disc(4.5, 4.5, 3.7, '#ff3d9a'); r.disc(4.5, 4.5, 2.2, '#0b0b0e'); r.rect(4, 4, 1, 1, '#c8ff00'); r.p(2, 3, '#ffffff'); r.p(3, 2, '#ffffff'); r.save('dj_amped')
 Px(8, 5).art(0, 0, ['..KKKKK.', 'oOOyyyyK', 'OyyywwwK', 'oOOyyyyK', '..KKKKK.'], {'K': '#5a2c10', 'o': '#ff8a2a80', 'O': '#ffb347', 'y': '#ffd34d', 'w': '#fffbe0'}).save('sheriff_bullet')
 Px(5, 3).art(0, 0, ['.vCC.', 'vCccC', '.vCC.'], {'v': '#8a44a8', 'C': '#5ae0e8', 'c': '#ffffff'}).save('refractor_pellet')
 Px(7, 3).art(0, 0, ['K......', 'KabbbcC', 'K......'], {'K': K2, 'a': K2, 'b': K3, 'c': '#e8ecf5', 'C': '#ffffff'}).save('builder_nail')
@@ -195,6 +213,11 @@ m.rect(0, 0, 55, 5, '#3a2450'); m.rect(1, 1, 53, 3, '#4fb0d0'); m.rect(1, 1, 53,
 for x in range(4, 52, 9): m.rect(x, 1, 3, 1, '#ffffff'); m.p(x + 1, 2, '#e8fcff'); m.p(x - 1, 3, '#8a5ad0'); m.p(x + 3, 3, '#2a7fa0')
 m.rect(0, 0, 2, 5, '#c57ae0'); m.rect(53, 0, 2, 5, '#c57ae0'); m.save('refractor_mirror')
 
+s = Px(16, 19, '#0b0b0e'); s.rect(1, 1, 14, 17, '#2c2c36'); s.rect(1, 1, 14, 1, '#565668'); s.rect(1, 17, 14, 1, '#17171d')   # speaker
+s.disc(8, 4.5, 2.6, '#0b0b0e'); s.disc(8, 4.5, 1.3, '#c8ff00'); s.disc(8, 12, 5.2, '#0b0b0e'); s.disc(8, 12, 4.2, '#ff3d9a'); s.disc(8, 12, 2.9, '#a81560'); s.disc(8, 12, 1.3, '#0b0b0e')
+for x, y in ((2, 2), (13, 2), (2, 16), (13, 16)): s.p(x, y, '#8a8aa0')
+s.save('dj_speaker')
+
 def furniture():
     o = '#2e1a0c'
     c = Px(20, 20); c.rect(3, 3, 14, 14, WD); c.rect(4, 4, 12, 12, WM); c.rect(5, 6, 10, 9, '#a04030'); c.rect(5, 6, 10, 2, '#c8604a'); c.rect(6, 9, 8, 5, '#b04a38')
@@ -210,10 +233,6 @@ furniture()
 
 # ----------------------------------------------------------------- the railway ----
 def rails():
-    t = Px(8, 17)
-    t.rect(1, 0, 4, 17, '#33200f'); t.rect(1, 0, 4, 16, '#5e3c1e'); t.rect(1, 0, 4, 1, '#7a5028'); t.p(2, 6, '#4a2c12'); t.p(3, 11, '#7a5028')
-    for y in (3, 12): t.rect(0, y, 8, 2, '#4a4e60'); t.rect(0, y, 8, 1, '#aab2c8'); t.p(2, y + 1, '#17131f')
-    t.save('track')
     # Locomotive, seen from above, going right (30 x 23)
     e = Px(32, 23); k = '#0f0c16'
     e.rect(0, 2, 10, 19, k); e.rect(1, 3, 8, 17, '#8a2430'); e.rect(2, 4, 6, 15, '#b83a3c'); e.rect(2, 4, 6, 2, '#d86a58'); e.rect(4, 7, 3, 9, '#6a1a26')  # cab
@@ -231,125 +250,91 @@ def rails():
     c.rect(1, 3, 22, 1, '#a8703a'); c.rect(1, 19, 22, 1, '#33200f'); c.rect(23, 10, 2, 3, K1); c.save('train_car')
 rails()
 
+# ----------------------------------------------------------------- lettering, printed on things ----
+from PIL import ImageDraw, ImageFont
+def lettering(px, x, y, word, c, size=8, font='duelbound-wide'):
+    f = ImageFont.truetype(os.path.join(ART, '..', 'fonts', font + '.ttf'), size)
+    m = Image.new('L', (px.w, px.h), 0); d = ImageDraw.Draw(m); d.fontmode = '1'; d.text((x, y), word, font=f, fill=255, anchor='lt')
+    for j in range(px.h):
+        for i in range(px.w):
+            if m.getpixel((i, j)) > 100: px.p(i, j, c)
+def barcode(px, x, y, w, h, c, seed=1):
+    r = random.Random(seed); i = 0
+    while i < w:
+        t = r.choice([1, 1, 2, 3]); px.rect(x + i, y, min(t, w - i), h, c); i += t + r.choice([1, 1, 2])
+def cross(px, x, y, c, r=2): px.rect(x - r, y, r * 2 + 1, 1, c); px.rect(x, y - r, 1, r * 2 + 1, c)
+
 # ----------------------------------------------------------------- arena floor (the whole 270 x 270 arena in one picture) ----
 def floor():
-    S = 270; p = Px(S, S); r = random.Random(11)
-    n1, n2, n3 = noise2(1, S, S, 45), noise2(2, S, S, 15), noise2(3, S, S, 6)
-    tones = ['#453744', '#4c3d4a', '#534350', '#5b4a55']           # dusk sand: calm, so fighters and shots stand out
+    # Poured concrete with print on it. Low contrast on purpose: the only strong colours in the arena are things that matter.
+    S = 270; p = Px(S, S); r = random.Random(11); n1, n2 = noise2(1, S, S, 45), noise2(2, S, S, 10)
+    base, joint, ink = ['#a9aba9', '#adafad', '#b1b3b1'], '#9b9d9c', '#8f9191'
     for y in range(S):
         for x in range(S):
-            v = n1(x, y) * .5 + n2(x, y) * .32 + n3(x, y) * .18 + (.035 if (x + y) % 2 else -.035)  # checker dither between tones
-            p.p(x, y, tones[0] if v < .38 else tones[1] if v < .5 else tones[2] if v < .63 else tones[3])
-    # the painted duel ring in the middle, worn away in places
-    cx = cy = 135
-    for y in range(S):
+            v = n1(x, y) * .7 + n2(x, y) * .3
+            p.p(x, y, base[0] if v < .42 else base[1] if v < .58 else base[2])
+    for _ in range(420): p.p(r.randint(0, 269), r.randint(0, 269), r.choice(['#9fa1a0', '#b8bab8']))
+    lettering(p, 24, 100, '1V1', '#a1a3a2', 72)                         # giant print, one shade darker than the slab
+    for i in range(45, S, 45): p.rect(i, 0, 1, S, joint); p.rect(0, i, S, 1, joint)
+    for y in range(S):                                                   # duel ring
         for x in range(S):
-            d = math.hypot(x + .5 - cx, y + .5 - cy); worn = n2(x + 40, y) * .6 + n3(x, y) * .4
-            a = math.degrees(math.atan2(y - cy, x - cx)) % 360
-            if (57 < d < 60 or 63 < d < 64.2) and worn < .62: p.p(x, y, '#7a6466')
-            k = 5; star = 15 / math.cos(math.radians(((a + 90) % (360 / k)) - 180 / k)) * .62           # sheriff's star
-            if d < star * (1 + .9 * abs(((a + 90) % 72) - 36) / 36) * .8 and worn < .66: p.p(x, y, '#6e5a5e')
-            if 20 < d < 22 and worn < .6: p.p(x, y, '#6e5a5e')
-    for x in range(S):                                              # half-way line
-        if abs(x - cx) > 66 and x % 12 < 8 and n3(x, 50) < .7: p.rect(cx - 1, x, 2, 1, '#6a5659')
-    for _ in range(26):                                             # cracks
-        x, y, a = r.randint(8, 262), r.randint(8, 262), r.random() * 6.28
-        for _ in range(r.randint(6, 18)):
-            p.p(x, y, '#382c3a'); a += r.uniform(-.7, .7); x += math.cos(a); y += math.sin(a)
-    for _ in range(90):                                             # pebbles
-        x, y = r.randint(6, 262), r.randint(6, 262); p.rect(x, y, 2, 1, '#77666c'); p.rect(x, y + 1, 2, 1, '#3a2e3b')
-    for _ in range(34):                                             # dry grass near the edges
-        x, y = r.randint(8, 260), r.randint(8, 260)
-        if min(x, y, 270 - x, 270 - y) > 46: continue
-        for dx, h in ((0, 3), (1, 5), (2, 4), (3, 2)): p.rect(x + dx, y - h, 1, h, r.choice(['#7a7048', '#5f5a40', '#928450']))
-        p.rect(x, y, 4, 1, '#382c3a')
-    # wooden edge, so you can see where the wall is all the way round
-    for i in range(S):
-        for d, c in ((0, '#1c1218'), (1, '#6b4530'), (2, '#855a3c'), (3, '#4e3024'), (4, '#2c1e28')):
-            if i < d or i >= S - d: continue
-            cc = '#2c1a18' if d in (1, 2, 3) and i % 27 == 0 else c
-            for x, y in ((i, d), (i, S - 1 - d), (d, i), (S - 1 - d, i)): p.p(x, y, cc)
-    for i in range(13, S, 27):
-        for x, y in ((i, 2), (i, S - 3), (2, i), (S - 3, i)): p.p(x, y, '#c8a070')
-    for x, y in ((3, 3), (S - 10, 3), (3, S - 10), (S - 10, S - 10)):   # corner posts
-        p.rect(x, y, 7, 7, '#1c1218'); p.rect(x + 1, y + 1, 5, 5, '#855a3c'); p.rect(x + 1, y + 1, 5, 1, '#b08058'); p.p(x + 3, y + 3, '#ffd34d')
+            d = math.hypot(x + .5 - 135, y + .5 - 135); a = math.degrees(math.atan2(y - 135, x - 135)) % 30
+            if 59 < d < 60.2 or (62 < d < 65 and a < 3): p.p(x, y, ink)
+    for i in range(45, S, 45):
+        for j in range(45, S, 45): cross(p, i, j, '#6e7070')
+    for x, y, fl in ((12, 12, 0), (222, 12, 0), (12, 250, 0), (222, 250, 0)): barcode(p, x, y, 36, 6, ink, x + y)
+    lettering(p, 12, 22, 'SECTOR 01', ink, 8, 'duelbound'); lettering(p, 205, 240, 'DUELBOUND', ink, 8, 'duelbound')
+    for i in range(6): p.rect(12 + i * 5, 131, 3, 8, ink); p.rect(231 + i * 5, 131, 3, 8, ink)
+    for i in range(S):                                                   # the edge: black, with ruler marks
+        for d in range(3):
+            for x, y in ((i, d), (i, S - 1 - d), (d, i), (S - 1 - d, i)): p.p(x, y, '#0b0b0e')
+        if i % 9 == 0 or i % 45 == 0:
+            for d in range(3, 7 if i % 45 == 0 else 5):
+                for x, y in ((i, d), (i, S - 1 - d), (d, i), (S - 1 - d, i)): p.p(x, y, '#3a3b3d')
     p.save('arena_floor')
 floor()
 
 # ----------------------------------------------------------------- side panels behind the HUD (105 x 270 each) ----
 def panel():
-    p = Px(105, 270); r = random.Random(4)
-    for i in range(7):
-        x = i * 15; base = r.choice([('#241822', '#2c1e28', '#1c121c'), ('#271a24', '#30212b', '#1c121c'), ('#221621', '#2a1c26', '#1a1019')])
-        p.rect(x, 0, 15, 270, base[0]); p.rect(x, 0, 1, 270, base[2]); p.rect(x + 1, 0, 1, 270, base[1])
-        for _ in range(12):
-            gx, gy, l = x + r.randint(3, 13), r.randint(0, 260), r.randint(6, 26); p.rect(gx, gy, 1, l, r.choice([base[1], base[2]]))
-        kx, ky = x + 7, r.randint(20, 250); p.ring(kx, ky, 3, 1, base[2])
-    for y in (0, 128, 264): p.rect(0, y, 105, 6, '#3a2630'); p.rect(0, y, 105, 1, '#573a40'); p.rect(0, y + 5, 105, 1, '#140c14')
-    for y in (2, 130, 266):
-        for x in range(7, 105, 15): p.rect(x, y, 2, 2, '#8a7a70'); p.p(x + 1, y + 1, '#140c14')
-    p.rect(103, 0, 2, 270, '#140c14'); p.rect(102, 0, 1, 270, '#573a40'); p.save('hud_panel')
+    p = Px(105, 270, '#0b0b0e')
+    for y in range(4, 270, 7):
+        for x in range(4, 102, 7): p.p(x, y, '#1e1e24')
+    p.rect(102, 0, 1, 270, '#2c2c34')
+    for y in range(0, 270, 9): p.rect(98 if y % 45 == 0 else 100, y, 5 if y % 45 == 0 else 3, 1, '#3c3c46')
+    p.rect(7, 131, 91, 1, '#3c3c46'); cross(p, 7, 131, '#e9e7df'); cross(p, 97, 131, '#e9e7df')
+    p.save('hud_panel')
 panel()
 
-# ----------------------------------------------------------------- menu frames (stretched by CSS border-image) ----
-def frames():
-    def frame(name, face, light, dark, edge='#140c14', rivet=None, size=24):
-        p = Px(size, size, edge); s = size
-        for x, y in ((0, 0), (s - 1, 0), (0, s - 1), (s - 1, s - 1)): p.im.putpixel((x, y), (0, 0, 0, 0))
-        p.rect(1, 1, s - 2, s - 2, light); p.rect(2, 2, s - 3, s - 3, dark); p.rect(2, 2, s - 4, s - 4, face)
-        if rivet:
-            for x, y in ((3, 3), (s - 5, 3), (3, s - 5), (s - 5, s - 5)): p.rect(x, y, 2, 2, rivet); p.p(x + 1, y + 1, edge)
-        p.save(name)
-    frame('ui_panel', '#2a1c28', '#8a5c40', '#5a3a30', rivet='#ffd34d')
-    frame('ui_button', '#6b4530', '#b08058', '#40281f', size=12)
-    frame('ui_button_hot', '#c8862c', '#ffe27a', '#7a4a10', size=12)
-    frame('ui_button_on', '#8a2f30', '#e0705a', '#4a141c', size=12)
-frames()
 Px(13, 13).art(0, 0, ['.....KKK.....', '.....KWK.....', '.....KWK.....', '.....KWK.....', '.....KKK.....', 'KKKKK...KKKKK', 'KWWWK.r.KWWWK', 'KKKKK...KKKKK', '.....KKK.....', '.....KWK.....', '.....KWK.....', '.....KWK.....', '.....KKK.....'], {'K': '#100c18', 'W': '#fff6dc', 'r': '#ff4a3a'}).save('crosshair')
 
 # ----------------------------------------------------------------- title logo ----
 def logo():
-    from PIL import ImageDraw, ImageFont
-    f = ImageFont.truetype(os.path.join(ART, '..', 'fonts', 'duelbound.ttf'), 8)
-    t = Image.new('L', (90, 9), 0); d = ImageDraw.Draw(t); d.fontmode = '1'; d.text((1, 0), 'DUELBOUND', font=f, fill=255)
-    # The two Ds (first and last letter) get little feet on the left, so they don't read as Os.
-    for left in (1, 49):
-        for y in range(7):
-            row = '#####.' if y in (0, 6) else '.#...#'
-            for x in range(6): t.putpixel((left - 1 + x, y + 1), 255 if row[x] == '#' else 0)
-    box = t.getbbox(); t = t.crop(box); k = 4; W, Hh = t.width * k, t.height * k
-    p = Px(W + 8, Hh + 10)
-    on = lambda x, y: 0 <= x < W and 0 <= y < Hh and t.getpixel((x // k, y // k)) > 100
-    grad = ['#fff0b0', '#ffe27a', '#ffd34d', '#ffb83a', '#f0902a', '#d8641c', '#b83a24']
-    for y in range(Hh + 10):
-        for x in range(W + 8):
-            X, Y = x - 3, y - 3
-            if any(on(X + a, Y + b) for a in (-2, -1, 0, 1, 2) for b in (-5, -4, -3, -2, -1, 0, 1, 2)): p.p(x, y, '#1a0c18')
-    for y in range(Hh):
-        for x in range(W):
-            if on(x, y - 3): p.p(x + 3, y + 3, '#6a1a26')
-    for y in range(Hh):
-        for x in range(W):
-            if not on(x, y): continue
-            c = grad[min(6, y * 7 // Hh)]
-            if not on(x, y - 1) or not on(x - 1, y): c = '#fffbe0'
-            elif (x * 7 + y * 13) % 41 == 0: c = '#a83a20'
-            p.p(x + 3, y + 3, c)
-    for hx, hy in ((W * .31, 8), (W * .74, 18)):                       # bullet holes
-        p.disc(hx, hy, 2.6, '#8a2a1c'); p.disc(hx, hy, 1.7, '#140810')
+    # Two slabs of heavy type, cut through by a slash: DUEL on black, BOUND on lime.
+    p = Px(232, 84); k = 5; ink, lime, paper = '#0b0b0e', '#c8ff00', '#e9e7df'
+    def big(word, x, y, c, scale):
+        t = Px(len(word) * 11, 8); lettering(t, 0, 0, word, c)
+        for j in range(t.h):
+            for i in range(t.w):
+                if t.get(i, j)[3]: p.rect(x + i * scale, y + j * scale, scale, scale, c)
+    p.rect(0, 0, 188, 41, ink); big('DUEL', 5, 3, paper, k)
+    p.rect(0, 41, 232, 43, lime); big('BOUND', 5, 45, ink, k)
+    for i in range(41): p.rect(196 + (40 - i) // 3, i, 7, 1, '#ff3b1f'); p.rect(207 + (40 - i) // 3, i, 3, 1, ink)
     p.save('logo'); print('logo', p.w, p.h)
 logo()
 
+# ----------------------------------------------------------------- trophies (12 x 12), one per difficulty ----
+for name, dark, mid, light in (('easy', '#565668', '#8a8aa0', '#d0d0dc'), ('normal', '#1c8a4a', '#2ed673', '#b0ffd0'), ('hard', '#1c2ac0', '#3d5bff', '#a8b8ff'), ('expert', '#a81560', '#ff3d9a', '#ffc0de'), ('insane', '#8fb800', '#c8ff00', '#ffffff')):
+    Px(12, 12).art(0, 0, ['.KKKKKKKKKK.', 'KmmmlmmmdmdK', 'KmKmlmmmdKdK', 'KmKmlmmmdKdK', 'KmmmlmmmdmdK', '.KKKmlmdKKK.', '...KKmdKK...', '....KmdK....', '....KmdK....', '..KKKmdKKK..', '..KmmmmmdK..', '..KKKKKKKK..'], {'K': '#0b0b0e', 'd': dark, 'm': mid, 'l': light}).save('trophy_' + name)
+
 # ----------------------------------------------------------------- ability icons (20 x 20) ----
 def icons():
-    THEME = {'sheriff': ('#3c2018', '#5c3222', '#7a4630'), 'refractor': ('#25113a', '#3c1e58', '#57307a'), 'builder': ('#3c2210', '#5e3616', '#80501e'), 'conductor': ('#141c3e', '#22305e', '#344884'), 'all': ('#2a2432', '#403648', '#5a4c62')}
+    # Flat two-colour blocks: the class colour with a darker slab cut across the corner.
+    THEME = {'sheriff': ('#ff8a00', '#d86a00'), 'refractor': ('#a34dff', '#7a2ad0'), 'builder': ('#ffd000', '#e0a800'), 'conductor': ('#3d6bff', '#2446cc'), 'dj': ('#ff3d9a', '#cc1c72'), 'all': ('#d0cec6', '#a8a69e')}
     def base(cls):
-        a, b, c = THEME[cls]; p = Px(20, 20, a)
+        a, b = THEME[cls]; p = Px(20, 20, a)
         for y in range(20):
             for x in range(20):
-                d = math.hypot(x - 9.5, y - 9.5) + ((x + y) % 2) * .8
-                if d < 5.5: p.p(x, y, c)
-                elif d < 9: p.p(x, y, b)
+                if x + y > 25: p.p(x, y, b)
         return p
     def put(name, cls, fn):
         over = Px(20, 20); fn(over); over.outline('#0d0a12'); p = base(cls); p.im.alpha_composite(over.im); p.save('icon_' + name)
@@ -393,7 +378,12 @@ def icons():
         for i in range(4): o.line(3 + i, 17, 6 + i, 14, '#c04a3a'); o.line(16 - i, 17, 13 - i, 14, '#e0705a')
     def grind(o): o.line(1, 16, 18, 12, '#c8d0e0', 2); o.art(4, 3, ['.....KK...', '....bbbb..', '.....SS...', '...bbbb...', '..b.bb.b..', '....bbb...', '...b...b..', '..b....b..'], {'K': '#0d0c18', 'b': '#5a7ad0', 'S': '#d9a066'}); [o.p(x, y, '#ffd34d') for x, y in ((3, 13), (2, 11), (5, 12), (1, 13))]
     def kick(o): o.art(3, 3, ['.bbb.........', '.bBb.........', '.bBb.........', '.bBBb........', '.bBBBbbb.....', '.wBBBBBBbb...', '.wwwwwwwwww..', '.kk....kkkk..'], {'b': WL, 'B': WM, 'w': WD, 'k': '#17131f'}); [o.p(x, y, '#ffe27a') for x, y in ((16, 5), (17, 8), (16, 12), (15, 3), (18, 10))]
-    for n, c, f in (('sheriff_gun', 'sheriff', gun), ('sheriff_lasso', 'sheriff', lasso), ('sheriff_bramble', 'sheriff', bram), ('sheriff_horse', 'sheriff', horse), ('sheriff_roll', 'sheriff', roll),
+    def vin(o): o.disc(10, 10, 7.6, '#0b0b0e'); o.ring(10, 10, 6, .8, '#565668'); o.ring(10, 10, 4.4, .8, '#565668'); o.disc(10, 10, 2.6, '#ffffff'); o.rect(9, 9, 2, 2, '#0b0b0e')
+    def bas(o): o.disc(10, 10, 3, '#ffffff'); o.ring(10, 10, 5.6, 1.4, '#ffffff'); o.ring(10, 10, 8.6, 1.4, '#c8ff00')
+    def spk(o): blit(o, 'dj_speaker', 2, 0)
+    def play(o): o.art(2, 5, ['....W....W', '...WW...WW', '..WWW..WWW', '.WWWW.WWWW', 'WWWWWWWWWW', '.WWWW.WWWW', '..WWW..WWW', '...WW...WW', '....W....W'], {'W': '#ffffff'}); o.rect(14, 5, 3, 9, '#c8ff00')
+    def xf(o): o.art(3, 3, ['.........W...', '.........WW..', 'WWWWWWWWWWWW.', 'WWWWWWWWWWWW.', '.........WW..', '.........W...'], {'W': '#ffffff'}); o.art(3, 11, ['...L.........', '..LL.........', '.LLLLLLLLLLLL', '.LLLLLLLLLLLL', '..LL.........', '...L.........'], {'L': '#c8ff00'})
+    for n, c, f in (('dj_vinyl', 'dj', vin), ('dj_bass', 'dj', bas), ('dj_speaker', 'dj', spk), ('dj_playback', 'dj', play), ('dj_crossfade', 'dj', xf), ('sheriff_gun', 'sheriff', gun), ('sheriff_lasso', 'sheriff', lasso), ('sheriff_bramble', 'sheriff', bram), ('sheriff_horse', 'sheriff', horse), ('sheriff_roll', 'sheriff', roll),
                     ('refractor_shotgun', 'refractor', shotgun), ('refractor_ray', 'refractor', ray), ('refractor_mirror', 'refractor', mirror), ('refractor_dash', 'refractor', dash('#8a44a8', '#e0a8f4')), ('refractor_shatter', 'refractor', shatter),
                     ('builder_nailgun', 'builder', nail), ('builder_hammer', 'builder', hammer), ('builder_wall', 'builder', wall), ('builder_construction', 'builder', build), ('builder_dash', 'builder', dash('#a85a12', '#ffc04d')),
                     ('conductor_coal', 'conductor', coal), ('conductor_steam', 'conductor', steam), ('conductor_track', 'conductor', trk), ('conductor_train', 'conductor', trn), ('conductor_grind', 'conductor', grind), ('kick', 'all', kick)):

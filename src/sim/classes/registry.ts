@@ -9,6 +9,7 @@ import { REFRACTOR } from './refractor/index.ts';
 import { BUILDER } from './builder/index.ts';
 import { FROG } from './frog/index.ts';
 import { CONDUCTOR } from './conductor/index.ts';
+import { DJ } from './dj/index.ts';
 
 export const CLASSES: Record<string, ClassDef> = {
   mage: MAGE,
@@ -16,6 +17,7 @@ export const CLASSES: Record<string, ClassDef> = {
   refractor: REFRACTOR,
   builder: BUILDER,
   conductor: CONDUCTOR,
+  dj: DJ,
   frog: FROG,
 };
 

@@ -3,6 +3,11 @@
  * exactly like a human's keyboard and mouse would. So it plays by the same rules,
  * and it runs headless (the host will run it in online games later, too).
  *
+ * It plays with human hands (moveHand): it sees you a moment late, drags its crosshair around like
+ * a mouse (it lags, overshoots and wobbles), presses movement keys instead of gliding, shoots in
+ * bursts with breaks in between, needs a while to line up a ricochet and gets rattled when hurt.
+ * No difficulty is ever perfect at any of that, only better.
+ *
  * What it does:
  *  - keeps a good distance from you for its class, strafing side to side, away from walls
  *  - aims where you'll be when the shot arrives (with some random error)
@@ -22,11 +27,12 @@
  * tuning.bot.<difficulty>; the bot only notices a shot reactionTime seconds after it appears.
  */
 import type { Tuning } from '../config/tuning.ts';
-import { ACTIONS, emptyInput, type Fighter, type Placeable, type PlayerInput, type World, type Zone } from './types.ts';
+import { ACTIONS, emptyInput, type ActionName, type Fighter, type Placeable, type PlayerInput, type World, type Zone } from './types.ts';
 import { clamp, dist, segmentCircle, segmentIntersect } from './math.ts';
 import { isReady } from './abilities.ts';
-import { canPlaceSegment, distanceTo, pathHits } from './placeables.ts';
+import { canPlaceAt, canPlaceSegment, distanceTo, isBuilt, pathHits } from './placeables.ts';
 import { traceRay } from './classes/refractor/ray.ts';
+import { ownSpeakers } from './classes/dj/speaker.ts';
 import { grindTrack } from './classes/conductor/grind.ts';
 import { ownTracks } from './classes/conductor/track.ts';
 import { trackLength, trainOn } from './classes/conductor/train.ts';
@@ -60,7 +66,12 @@ export const BOT_DIFFICULTIES: { id: BotDifficulty; name: string }[] = [
 type Skill = Tuning['bot']['normal'];
 
 /** One planned tick of a multi-step move (like placing a structure). */
-type ScriptStep = (input: PlayerInput, me: Fighter, enemy: Fighter) => void;
+type ScriptStep = (input: PlayerInput, me: Fighter, enemy: Fighter, hand: Point) => void | boolean; // false = not done yet, do it again next tick
+
+interface Point {
+  x: number;
+  y: number;
+}
 
 /** Something dangerous heading at the bot. */
 interface Threat {
@@ -80,6 +91,7 @@ interface Ctx {
   enemy: Fighter;
   d: number; // distance between us
   dt: number;
+  seen: Point; // where the bot thinks the enemy is (it sees everything a moment late)
   los: boolean; // a clear straight line to the enemy (no structures or objects in the way)
   threat: Threat | null; // a close shot it decided to use a defensive ability against
   tryAbility: () => boolean; // a random "use a cooldown ability now?" roll
@@ -91,9 +103,26 @@ export class BotBrain {
   private strafeDir = 1;
   private strafeT = 0;
   private smart = false; // playing smart right now? (re-rolled from skill.tactics)
-  private noiseX = 0;
-  private noiseY = 0;
-  private noiseT = 0;
+  private hand: Point | null = null; // where its crosshair really is
+  private handV: Point = { x: 0, y: 0 };
+  private wobble: Point = { x: 0, y: 0 }; // a slowly drifting aim error
+  private lastWant: Point = { x: 0, y: 0 };
+  private off = 0; // how far the crosshair was from where the bot wanted it, last tick
+  private memory: { x: number; y: number; vx: number; vy: number }[] = []; // where the enemy was, newest last
+  private burstT = 0.5; // seconds left of this burst of shooting
+  private restT = 0; // then: seconds left of the break
+  private panicT = 0; // rattled: seconds left of worse aim
+  private hpWas = 0; // our HP, following the real value with a delay (to notice a big hit)
+  private bankT = 0; // seconds spent lining up the current ricochet
+  private bankErr = 0; // how far off its angle is (radians)
+  private bankErrT = 0;
+  private viaSpeaker = false; // DJ: throwing records through a speaker for now?
+  private keyX = 0; // movement keys held right now
+  private keyY = 0;
+  private keyT = 0;
+  private pressedAt: Partial<Record<ActionName, number>> = {}; // when it last pressed each ability
+  private readyT: Partial<Record<ActionName, number>> = {}; // how long each ability has been ready
+  private scriptT = 0; // seconds spent on the current script step
   private clickAcc = 0; // Sheriff: clicks "owed" at the bot's click rate
   private rayT = 0; // Refractor: seconds left of the current beam burst
   private belchT = 0; // Frog: seconds left of holding the belch
@@ -101,9 +130,11 @@ export class BotBrain {
   private spotT = 0;
   private script: ScriptStep[] = [];
   private dodgeDecisions = new Map<number, boolean>(); // threat id -> decided to dodge it?
+  private misreads = new Map<number, boolean>();
   private defendDecisions = new Map<number, boolean>();
   private kickDecisions = new Map<number, boolean>();
   private firstSeen = new Map<number, number>(); // threat id -> world time the bot first saw it
+  private headings = new Map<number, number>(); // threat id -> its direction (after a bounce the bot has to react again)
   private difficulty: BotDifficulty;
   private fighterId: number;
 
@@ -118,7 +149,48 @@ export class BotBrain {
     this.rng = makeRng(seed);
   }
 
+  /** This tick's input: decide what to do, then do it with imperfect hands. */
   think(world: World, tuning: Tuning): PlayerInput {
+    const input = this.decideTick(world, tuning);
+    const me = world.fighters.find((f) => f.id === this.fighterId);
+    if (me) this.moveHand(input, me, tuning);
+    return input;
+  }
+
+  /** input.aim is where the bot WANTS to aim. The crosshair is pulled there like a hand moves a mouse. */
+  private moveHand(input: PlayerInput, me: Fighter, tuning: Tuning): void {
+    const skill = tuning.bot[this.difficulty] ?? tuning.bot.normal;
+    const dt = 1 / tuning.world.tickRate;
+    const h = (this.hand ??= { x: input.aimX + this.gauss() * 80, y: input.aimY + this.gauss() * 80 });
+    // The wobble drifts around, and gets bigger with distance, after a big flick and when rattled.
+    const jump = dist(input.aimX, input.aimY, this.lastWant.x, this.lastWant.y);
+    this.lastWant = { x: input.aimX, y: input.aimY };
+    const settle = tuning.bot.wobbleTime;
+    const reach = clamp(dist(me.x, me.y, input.aimX, input.aimY) / 400, 0.35, 1.6);
+    const size = skill.aimJitter * reach * (this.panicT > 0 ? 1.7 : 1) * (this.script.length ? 0.5 : 1);
+    const kick = Math.sqrt((2 * dt) / settle) * size;
+    const flick = jump > 60 ? Math.min(jump, 400) * 0.12 : 0;
+    this.wobble.x += (-this.wobble.x * dt) / settle + this.gauss() * (kick + flick);
+    this.wobble.y += (-this.wobble.y * dt) / settle + this.gauss() * (kick + flick);
+    // A slightly bouncy spring, so quick moves overshoot a little.
+    const wx = input.aimX + this.wobble.x;
+    const wy = input.aimY + this.wobble.y;
+    const w = skill.handSpeed;
+    this.handV.x += ((wx - h.x) * w * w - this.handV.x * 1.5 * w) * dt;
+    this.handV.y += ((wy - h.y) * w * w - this.handV.y * 1.5 * w) * dt;
+    h.x += this.handV.x * dt;
+    h.y += this.handV.y * dt;
+    this.off = dist(h.x, h.y, wx, wy);
+    input.aimX = h.x;
+    input.aimY = h.y;
+  }
+
+  /** A random number around 0, usually between -1 and 1. */
+  private gauss(): number {
+    return (this.rng() + this.rng() + this.rng() - 1.5) * 2;
+  }
+
+  private decideTick(world: World, tuning: Tuning): PlayerInput {
     const input = emptyInput();
     input.seq = ++this.seq;
     const me = world.fighters.find((f) => f.id === this.fighterId);
@@ -130,17 +202,30 @@ export class BotBrain {
     const d = dist(me.x, me.y, enemy.x, enemy.y);
     const los = !lineBlocked(world, me.x, me.y, enemy.x, enemy.y);
 
-    // ---- Aim: where they'll be when the shot gets there, plus some wobble ----
-    this.noiseT -= dt;
-    if (this.noiseT <= 0) {
-      this.noiseT = 0.25 + this.rng() * 0.25;
-      this.noiseX = (this.rng() * 2 - 1) * skill.aimJitter;
-      this.noiseY = (this.rng() * 2 - 1) * skill.aimJitter;
+    // ---- See: where the enemy was a moment ago, and a guess at where that puts them now ----
+    this.memory.push({ x: enemy.x, y: enemy.y, vx: enemy.vx, vy: enemy.vy });
+    if (this.memory.length > 1 + skill.aimDelay / dt) this.memory.shift();
+    const old = this.memory[0];
+    const seen = { x: old.x + old.vx * skill.aimDelay * skill.leadFactor, y: old.y + old.vy * skill.aimDelay * skill.leadFactor };
+
+    // ---- Mood: shoot in bursts, take breaks, get rattled by a big hit ----
+    if (this.restT > 0) this.restT -= dt;
+    else if ((this.burstT -= dt) <= 0) {
+      this.restT = (0.4 + this.rng()) * skill.restTime;
+      this.burstT = b.burstMin + this.rng() * (b.burstMax - b.burstMin);
     }
+    this.panicT -= dt;
+    if (me.hp > this.hpWas) this.hpWas = me.hp;
+    if (this.hpWas - me.hp > b.panicDamage) {
+      if (this.rng() < skill.nerves) this.panicT = 0.5 + this.rng() * 0.8;
+      this.hpWas = me.hp;
+    } else this.hpWas -= Math.min(this.hpWas - me.hp, b.panicDamage * dt);
+
+    // ---- Aim: where they'll be when the shot gets there ----
     const ad = this.advice; // the network's latest advice (it thinks 12 times a second)
-    const lead = interceptTime(me, enemy, weaponSpeed(me, tuning)) * skill.leadFactor * (1 + (ad ? ad.lead * 0.5 * skill.brain : 0));
-    input.aimX = enemy.x + enemy.vx * lead + this.noiseX;
-    input.aimY = enemy.y + enemy.vy * lead + this.noiseY;
+    const lead = interceptTime(me, { ...seen, vx: old.vx, vy: old.vy }, weaponSpeed(me, tuning)) * skill.leadFactor * (1 + (ad ? ad.lead * 0.5 * skill.brain : 0));
+    input.aimX = seen.x + old.vx * lead;
+    input.aimY = seen.y + old.vy * lead;
 
     // ---- Move: keep a good range, strafe, find a clear shot, avoid walls and hazards ----
     this.strafeT -= dt;
@@ -148,6 +233,7 @@ export class BotBrain {
       this.strafeT = b.strafeMin + this.rng() * (b.strafeMax - b.strafeMin);
       this.strafeDir = this.rng() < skill.pauseChance ? 0 : this.rng() < 0.5 ? -1 : 1;
       this.smart = this.rng() < skill.tactics;
+      this.viaSpeaker = this.rng() < 0.55;
     }
     let range = preferredRange(me.classId, tuning);
     if (this.smart) range = this.tacticalRange(tuning, me, enemy, range);
@@ -159,7 +245,8 @@ export class BotBrain {
     let my = toY * radial + toX * this.strafeDir;
 
     if (ad) {
-      const f = ad.forward * 2 * skill.brain;
+      let f = ad.forward * 2 * skill.brain;
+      if (d > b.campRange) f = Math.max(0, f); // no camping: far away it may only come closer
       const s = ad.side * 2 * skill.brain;
       mx += toX * f - toY * s;
       my += toY * f + toX * s;
@@ -197,45 +284,70 @@ export class BotBrain {
       const net = this.net === undefined ? trainedNet(me.classId) : this.net;
       this.advice = net && run(net, look(world, tuning, me, enemy, { los, threat, wander: this.strafeDir }));
     }
+    let dodging = false;
     const brave = ad !== null && ad.ignoreDodge * skill.brain > 0.5;
     if (threat && !brave && this.decide(this.dodgeDecisions, threat.id, skill.dodgeChance)) {
       mx = threat.sideX;
       my = threat.sideY;
       speed = 1;
+      dodging = true;
     }
-    const len = Math.hypot(mx, my);
-    if (len > 0.01) {
-      input.moveX = (mx / len) * speed;
-      input.moveY = (my / len) * speed;
+    // Movement keys: only 8 directions, and each press lasts a moment.
+    this.keyT -= dt;
+    if (this.keyT <= 0 || (dodging && this.keyT < b.keyTime * 0.7)) {
+      const len = Math.hypot(mx, my);
+      const a = Math.round(Math.atan2(my, mx) / (Math.PI / 4)) * (Math.PI / 4);
+      this.keyX = len > 0.3 ? Math.cos(a) * speed : 0;
+      this.keyY = len > 0.3 ? Math.sin(a) * speed : 0;
+      this.keyT = b.keyTime * (0.7 + this.rng() * 0.8);
     }
+    input.moveX = this.keyX;
+    input.moveY = this.keyY;
 
     // ---- A planned multi-tick move (placing a structure, a combo) takes over ----
-    const step = this.script.shift();
-    if (step) {
-      step(input, me, enemy);
+    const step = this.script[0];
+    if (step && me.stunT <= 0) {
+      this.scriptT += dt;
+      if (step(input, me, enemy, this.hand ?? enemy) !== false || this.scriptT > 0.9) {
+        this.script.shift(); // done (or it's taking too long: move on)
+        this.scriptT = 0;
+      }
+      return input;
+    }
+    this.script = [];
+    if (me.placing) { // got stuck in placing mode (stunned, blocked spot...): leave it
+      input.buttons[me.placing] = !me.prevButtons[me.placing];
       return input;
     }
 
     // ---- Use abilities ----
     const urgent = threat && threat.time < 0.3 && this.decide(this.defendDecisions, threat.id, skill.defendChance) ? threat : null;
-    const c: Ctx = { world, tuning, skill, input, me, enemy, d, dt, los, threat: urgent, tryAbility: () => this.rng() < skill.abilityRate * dt };
+    const c: Ctx = { world, tuning, skill, input, me, enemy, d, dt, seen, los, threat: urgent, tryAbility: () => this.rng() < skill.abilityRate * dt * (this.restT > 0 ? 2.5 : 1) }; // (breaks from shooting are for setting things up)
     if (me.classId === 'sheriff') this.playSheriff(c);
     else if (me.classId === 'refractor') this.playRefractor(c);
     else if (me.classId === 'builder') this.playBuilder(c);
     else if (me.classId === 'conductor') this.playConductor(c);
+    else if (me.classId === 'dj') this.playDj(c);
     else if (me.classId === 'mage') this.playMage(c);
     else if (me.classId === 'frog') this.playFrog(c);
     this.maybeKick(c);
-    if (ad) this.applyGates(ad, input, me, skill.brain);
+    if (ad) this.applyGates(ad, input, me, skill.brain, dt);
+    // Don't mash: if a press did nothing, wait a moment before trying again.
+    for (const slot of ACTIONS) {
+      if (slot === 'primary' || !input.buttons[slot] || me.prevButtons[slot]) continue;
+      if (world.time - (this.pressedAt[slot] ?? -9) < 0.5) input.buttons[slot] = false;
+      else this.pressedAt[slot] = world.time;
+    }
     return input;
   }
 
   /** The network can hold an ability back, or use one right now. */
-  private applyGates(ad: Advice, input: PlayerInput, me: Fighter, brain: number): void {
-    if (me.placing) return;
+  private applyGates(ad: Advice, input: PlayerInput, me: Fighter, brain: number, dt: number): void {
     ACTIONS.forEach((slot, i) => {
       const g = ad.gates[i] * brain;
-      if (g < -0.5) input.buttons[slot] = false;
+      // (It can't sit on an ability forever: after a few seconds the bot may use it anyway.)
+      const ready = (this.readyT[slot] = isReady(me, slot) ? (this.readyT[slot] ?? 0) + dt : 0);
+      if (g < -0.5 && (slot === 'primary' || ready < 3)) input.buttons[slot] = false;
       else if (g > 0.5 && slot !== 'primary' && !NOT_INSTANT.has(me.classId + slot) && isReady(me, slot) && !me.prevButtons[slot]) input.buttons[slot] = true;
     });
     if (ad.gates[5] * brain < -0.5) input.buttons.kick = false;
@@ -260,16 +372,22 @@ export class BotBrain {
     if (d > me.radius + tuning.kick.range + enemy.radius - 4) return;
     if (me.classId === 'builder' && isReady(me, 'secondary')) return; // the hammer is better
     if (!this.decide(this.kickDecisions, Math.floor(world.time * 2), c.skill.kickChance)) return; // one decision every half second
-    input.aimX = enemy.x;
-    input.aimY = enemy.y;
+    input.aimX = c.seen.x;
+    input.aimY = c.seen.y;
     input.buttons.kick = true;
   }
 
   /** May we spend a shot now? (Not into a wall, and not into a dodge roll when playing smart.) */
   private canShoot(c: Ctx): boolean {
-    if (c.skill.lineOfSight >= 1 && !c.los) return false;
+    if (!this.trigger(c)) return false;
+    if (c.skill.lineOfSight >= 1 && !c.los && !onlyEnemyInTheWay(c.world, c.me, c.enemy)) return false; // (their stuff can be shot down)
     if (this.smart && c.enemy.invulnT > 0) return false;
     return true;
+  }
+
+  /** Is it shooting right now (not on a break), with the crosshair about where it wants it? */
+  private trigger(c: Ctx): boolean {
+    return this.restT <= 0 && this.off < 40 + c.d * 0.12;
   }
 
   /** A nearby spot with a clear straight line to the enemy, close to the range we like. */
@@ -309,7 +427,7 @@ export class BotBrain {
     }
 
     // Revolver: one shot per click, so click at the bot's click rate (a fresh press each time).
-    this.clickAcc = Math.min(2, this.clickAcc + skill.clickRate * c.dt);
+    this.clickAcc = Math.min(2, this.clickAcc + skill.clickRate * c.dt * (0.4 + this.rng() * 1.2));
     if (this.clickAcc >= 1 && !me.prevButtons.primary && d < 750 && !(me.vars.reloading > 0) && this.canShoot(c)) {
       input.buttons.primary = true;
       this.clickAcc -= 1;
@@ -341,10 +459,8 @@ export class BotBrain {
           i.aimY = ay;
           i.buttons.ability1 = true;
         },
-        ...wait(8),
-        (i, _m, e) => {
-          i.aimX = e.x;
-          i.aimY = e.y;
+        ...wait(14),
+        (i) => {
           i.buttons.secondary = true;
         },
       ];
@@ -361,9 +477,8 @@ export class BotBrain {
       const escape = this.smart && me.hp < me.maxHp * 0.3 && d < 400;
       if (escape) {
         const mid = tuning.world.arenaSize / 2;
-        input.aimX = mid + (mid - enemy.x) * 0.5;
-        input.aimY = mid + (mid - enemy.y) * 0.5;
-        input.buttons.ability2 = true;
+        const to = { x: mid + (mid - enemy.x) * 0.5, y: mid + (mid - enemy.y) * 0.5 };
+        this.script = [point(to), (i) => { i.aimX = to.x; i.aimY = to.y; i.buttons.ability2 = true; }];
       } else if (d > 200 && d < 650) input.buttons.ability2 = true;
     }
   }
@@ -378,7 +493,7 @@ export class BotBrain {
     // through enemy structures in the way (nails break them).
     const nailRange = this.smart ? 480 : 700;
     const throughEnemyStuff = !c.los && onlyEnemyInTheWay(world, me, enemy);
-    if (d < nailRange && !(me.vars.reloading > 0) && (this.canShoot(c) || (this.smart && throughEnemyStuff))) input.buttons.primary = true;
+    if (d < nailRange && !(me.vars.reloading > 0) && (this.canShoot(c) || (this.smart && throughEnemyStuff && this.trigger(c)))) input.buttons.primary = true;
     // Dash out of the way.
     if (c.threat && isReady(me, 'mobility')) input.buttons.mobility = true;
 
@@ -400,9 +515,9 @@ export class BotBrain {
         !c.los &&
         world.placeables.some((p) => p.ownerId !== me.id && distanceTo(p, me.x, me.y) < reach + p.radius && pathHits(p, me.x, me.y, enemy.x, enemy.y, 6) >= 0);
       if (d < reach + enemy.radius || fling || smash || wreck) {
-        input.aimX = enemy.x;
-        input.aimY = enemy.y;
-        input.buttons.secondary = true;
+        input.aimX = c.seen.x;
+        input.aimY = c.seen.y;
+        input.buttons.secondary = !me.prevButtons.secondary;
         return;
       }
     }
@@ -410,15 +525,9 @@ export class BotBrain {
     // Combo (smart): build a piece of furniture and hammer it straight at them.
     if (this.smart && isReady(me, 'ability2') && isReady(me, 'secondary') && c.los && d > 180 && d < 600 && c.tryAbility()) {
       this.script = [
-        (i, _m, e) => {
-          i.aimX = e.x;
-          i.aimY = e.y;
-          i.buttons.ability2 = true;
-        },
-        ...wait(4),
-        (i, _m, e) => {
-          i.aimX = e.x;
-          i.aimY = e.y;
+        ...hold('ability2', 0.2),
+        ...wait(Math.ceil((tuning.build.time + 0.1) / c.dt)), // (it has to be built first)
+        (i) => {
           i.buttons.secondary = true;
         },
       ];
@@ -444,7 +553,7 @@ export class BotBrain {
       }
     }
     // Furniture: build some cover towards the enemy.
-    if (isReady(me, 'ability2') && d < 600) input.buttons.ability2 = true;
+    if (isReady(me, 'ability2') && d < 600) this.script = hold('ability2', 0.2);
   }
 
   private playRefractor(c: Ctx): void {
@@ -454,35 +563,29 @@ export class BotBrain {
 
     // Where to shoot: straight at them, or (smart, or no clear line) banked off our own mirror,
     // which doubles the pellets.
-    let clear = c.los;
-    if (this.smart || (!c.los && skill.lineOfSight >= 1)) {
-      const bank = findBankShot(world, me, enemy, mirrors);
-      if (bank) {
-        input.aimX = bank.x;
-        input.aimY = bank.y;
-        clear = true;
-      }
+    // A bank shot is hard to judge: it takes a while to line up, and the angle is always a bit off.
+    let clear = c.los || onlyEnemyInTheWay(world, me, enemy);
+    const bank = skill.bankTime > 0 && (this.smart || !c.los) ? findBankShot(world, me, c.seen, mirrors) : null;
+    this.bankT = bank ? this.bankT + c.dt : Math.max(0, this.bankT - c.dt * 3);
+    this.bankErrT -= c.dt;
+    if (this.bankErrT <= 0) {
+      this.bankErrT = 0.5 + this.rng() * 0.6;
+      this.bankErr = (this.gauss() * skill.bankError * Math.PI) / 180;
+    }
+    if (bank && this.bankT > skill.bankTime) {
+      const a = Math.atan2(bank.y - me.y, bank.x - me.x) + this.bankErr;
+      const l = dist(me.x, me.y, bank.x, bank.y);
+      input.aimX = me.x + Math.cos(a) * l;
+      input.aimY = me.y + Math.sin(a) * l;
+      clear = true;
     }
 
     // Mind Ray in short bursts, shotgun otherwise.
     this.rayT -= c.dt;
     if (this.rayT > 0) {
-      let fire = true;
-      if (skill.lineOfSight >= 1) {
-        // Only burn the pool if the beam really reaches them (straight or off mirrors).
-        const angle = Math.atan2(input.aimY - me.y, input.aimX - me.x);
-        fire = traceRay(world, tuning, me, angle).hitFighterId === enemy.id;
-        if (!fire) {
-          const direct = Math.atan2(enemy.y - me.y, enemy.x - me.x);
-          if (traceRay(world, tuning, me, direct).hitFighterId === enemy.id) {
-            input.aimX = enemy.x;
-            input.aimY = enemy.y;
-            fire = true;
-          }
-        }
-      }
-      if (fire) input.buttons.secondary = true;
-    } else if (d < 560 && (clear || skill.lineOfSight < 1)) input.buttons.primary = true;
+      // It has to follow you with the crosshair like anyone else, so quick turns shake the beam off.
+      if (clear || skill.lineOfSight < 1) input.buttons.secondary = true;
+    } else if (d < 700 && (clear || skill.lineOfSight < 1) && this.trigger(c)) input.buttons.primary = true;
     if (this.rayT <= 0 && d < 800 && (me.vars.rayPool ?? r.ray.pool) > 50 && this.rng() < 0.6 * c.dt) this.rayT = 0.6 + this.rng() * 0.6;
 
     // Dash out of the way, or (smart) away from a Builder about to swing.
@@ -494,7 +597,7 @@ export class BotBrain {
     }
 
     // Shatter when the enemy stands near a mirror.
-    if (isReady(me, 'ability2') && mirrors.some((m) => distanceTo(m, enemy.x, enemy.y) < r.shatter.radius * 0.8)) {
+    if (isReady(me, 'ability2') && mirrors.some((m) => isBuilt(m, tuning) && distanceTo(m, enemy.x, enemy.y) < r.shatter.radius * 0.8)) {
       input.buttons.ability2 = true;
       return;
     }
@@ -507,7 +610,7 @@ export class BotBrain {
     if (this.smart && isReady(me, 'ability2') && d > 200 && d < 700) {
       const w = wallAcross(enemy, me, 90, half);
       if (canPlaceSegment(world, tuning, w.ax, w.ay, w.bx, w.by, thick)) {
-        this.script = [...dragPlace('ability1', w.ax, w.ay, w.bx, w.by), (i) => (i.buttons.ability2 = true)];
+        this.script = [...dragPlace('ability1', w.ax, w.ay, w.bx, w.by), ...wait(Math.ceil((tuning.build.time + 0.1) / c.dt)), (i) => { i.buttons.ability2 = true; }];
         return;
       }
     }
@@ -516,7 +619,7 @@ export class BotBrain {
     // Smart: a bank mirror off to the side, angled so shots off it fly at the enemy.
     if (this.smart && d < 700) {
       for (const side of this.rng() < 0.5 ? [1, -1] : [-1, 1]) {
-        const w = bankMirror(me, enemy, side, half);
+        const w = bankMirror(me, c.seen, side, half, (this.gauss() * skill.bankError * Math.PI) / 180);
         if (w && canPlaceSegment(world, tuning, w.ax, w.ay, w.bx, w.by, thick) && inArena(tuning, w.ax, w.ay, 40) && inArena(tuning, w.bx, w.by, 40)) {
           this.script = dragPlace('ability1', w.ax, w.ay, w.bx, w.by);
           return;
@@ -559,8 +662,8 @@ export class BotBrain {
       const shots = world.projectiles.filter((p) => p.ownerId !== me.id && dist(p.x, p.y, me.x, me.y) < reach * 0.8 && (me.x - p.x) * p.vx + (me.y - p.y) * p.vy > 0).length;
       const peel = d < 150 && !live.length && c.tryAbility();
       if (enemy.invulnT <= 0 && ((d < reach && pushed) || peel || (this.smart && shots >= 2 && d < reach))) {
-        input.aimX = enemy.x;
-        input.aimY = enemy.y;
+        input.aimX = c.seen.x;
+        input.aimY = c.seen.y;
         input.buttons.secondary = true;
         return;
       }
@@ -574,21 +677,77 @@ export class BotBrain {
       const z = tracks.find((k) => !trainOn(k) && distToZone(k, this.smart ? ex : enemy.x, this.smart ? ey : enemy.y) < t.train.halfWidth + 25);
       if (z && (enemy.stunT > 0 || !this.smart || !isReady(enemy, 'mobility') || c.tryAbility())) {
         const at = closestOnSegment(enemy.x, enemy.y, z.x, z.y, z.x2 ?? z.x, z.y2 ?? z.y);
-        input.aimX = at.x;
-        input.aimY = at.y;
-        input.buttons.ability2 = true;
+        this.script = [point(at, 45), (i) => { i.aimX = at.x; i.aimY = at.y; i.buttons.ability2 = true; }];
         return;
       }
     }
 
     // Track: straight through them, unless one already is.
     const covered = tracks.some((z) => distToZone(z, enemy.x, enemy.y) < 70 || trainOn(z));
-    if (isReady(me, 'ability1') && !me.prevButtons.ability1 && !covered && (tracks.length === 0 || c.tryAbility())) input.buttons.ability1 = true;
+    if (isReady(me, 'ability1') && !me.prevButtons.ability1 && !covered && c.tryAbility()) this.script = hold('ability1', 0.25);
     // Ride in for a push when they're open.
     else if (this.smart && isReady(me, 'mobility') && isReady(me, 'secondary') && tracks.some(trainOn) && d > 260 && d < 600 && grindTrack(world, tuning, me) && c.tryAbility()) {
       input.moveX = (enemy.x - me.x) / d;
       input.moveY = (enemy.y - me.y) / d;
       input.buttons.mobility = true;
+    }
+  }
+
+  private playDj(c: Ctx): void {
+    const { world, me, enemy, d, input, tuning } = c;
+    const dj = tuning.dj;
+    const speakers = ownSpeakers(world, me.id);
+    const ready = speakers.filter((s) => isBuilt(s, tuning));
+    const playing = me.vars.playUntil > world.time;
+
+    // Records: straight at them, or through a speaker (which blasts them on, amped).
+    // While Playback runs, the crosshair has to stay on the enemy.
+    const amp = playing ? undefined : ready.find((s) => dist(s.x, s.y, me.x, me.y) < 420 && !lineBlocked(world, s.x, s.y, enemy.x, enemy.y, 6, s) && !lineBlocked(world, me.x, me.y, s.x, s.y, 6, s));
+    if (amp && (this.viaSpeaker || !c.los) && c.skill.tactics > 0) {
+      input.aimX = amp.x;
+      input.aimY = amp.y;
+      if (this.trigger(c)) input.buttons.primary = true;
+    } else if (d < 720 && this.canShoot(c)) input.buttons.primary = true;
+
+    // Dodge: swap places with the speaker furthest from the enemy (or dash if there is none).
+    if (c.threat && isReady(me, 'mobility')) {
+      if (speakers.length) {
+        const s = speakers.reduce((a, b) => (dist(b.x, b.y, enemy.x, enemy.y) > dist(a.x, a.y, enemy.x, enemy.y) ? b : a));
+        this.script = [point(s, 60), (i) => { i.aimX = s.x; i.aimY = s.y; i.buttons.mobility = true; }];
+      } else {
+        input.moveX = c.threat.sideX;
+        input.moveY = c.threat.sideY;
+        input.buttons.mobility = true;
+      }
+      return;
+    }
+
+    // Bass Drop: when it will reach them, from us or from a speaker (best: from several at once).
+    if (isReady(me, 'secondary') && !me.prevButtons.secondary && enemy.invulnT <= 0) {
+      const inRange = (x: number, y: number, r: number) => dist(x, y, c.seen.x, c.seen.y) < r + dj.bass.range * 0.85;
+      const hits = ready.filter((s) => inRange(s.x, s.y, s.radius)).length + (inRange(me.x, me.y, me.radius) ? 1 : 0);
+      if (hits >= 2 || (hits === 1 && (enemy.stunT > 0 || d < 160 || c.tryAbility()))) {
+        input.buttons.secondary = true;
+        return;
+      }
+    }
+
+    // Playback: with a speaker or two that can see them, and a good few throws recorded.
+    const throws = Array.from({ length: dj.playback.records }, (_, i) => me.vars['rec' + i]).filter((t) => t > world.time - 6).length;
+    const sees = ready.filter((s) => !lineBlocked(world, s.x, s.y, enemy.x, enemy.y, 6, s)).length;
+    if (isReady(me, 'ability2') && !me.prevButtons.ability2 && !playing && sees > 0 && throws >= 3 && (sees >= 2 || c.tryAbility())) {
+      input.buttons.ability2 = true;
+      return;
+    }
+
+    // Speakers: the first one soon, then a second and third around the enemy.
+    if (isReady(me, 'ability1') && speakers.length < dj.speaker.maxSpeakers && (c.tryAbility() || (speakers.length === 0 && c.tryAbility()))) {
+      const ahead = Math.min(d * (0.45 + this.rng() * 0.35), dj.speaker.range);
+      const side = (this.rng() < 0.5 ? -1 : 1) * (70 + this.rng() * 110);
+      const fx = (enemy.x - me.x) / (d || 1);
+      const fy = (enemy.y - me.y) / (d || 1);
+      const at = { x: me.x + fx * ahead - fy * side, y: me.y + fy * ahead + fx * side };
+      if (canPlaceAt(world, tuning, at.x, at.y, dj.speaker.radius)) this.script = hold('ability1', 0.2, at);
     }
   }
 
@@ -614,8 +773,8 @@ export class BotBrain {
       const spotX = me.x + ((enemy.x - me.x) / d) * 110;
       const spotY = me.y + ((enemy.y - me.y) / d) * 110;
       this.script = [
-        (i) => (i.buttons.ability1 = true),
-        () => {},
+        (i) => { i.buttons.ability1 = true; },
+        point({ x: spotX, y: spotY }),
         (i) => {
           i.aimX = spotX;
           i.aimY = spotY;
@@ -701,12 +860,18 @@ export class BotBrain {
     }
 
     // Forget things that no longer exist.
-    for (const id of this.firstSeen.keys()) if (!movers.some((m) => m.id === id) && id !== BEAM_ID && !world.zones.some((z) => -z.id - 10 === id)) this.firstSeen.delete(id);
+    for (const id of this.firstSeen.keys()) if (!movers.some((m) => m.id === id) && id !== BEAM_ID && !world.zones.some((z) => -z.id - 10 === id)) {
+      this.firstSeen.delete(id);
+      this.headings.delete(id);
+    }
 
     let best: Threat | null = null;
     for (const m of movers) {
       // Reaction time: ignored until the bot has 'seen' it for long enough.
-      if (!this.firstSeen.has(m.id)) this.firstSeen.set(m.id, world.time);
+      // After a bounce it starts over: nobody reads a ricochet instantly.
+      const heading = Math.atan2(m.vy, m.vx);
+      if (!this.firstSeen.has(m.id) || Math.abs(angleDiff(heading, this.headings.get(m.id) ?? heading)) > 0.3) this.firstSeen.set(m.id, world.time);
+      this.headings.set(m.id, heading);
       if (world.time - this.firstSeen.get(m.id)! < skill.reactionTime) continue;
       const speed2 = m.vx * m.vx + m.vy * m.vy;
       if (speed2 < 1) continue;
@@ -723,6 +888,11 @@ export class BotBrain {
       let sx = -m.vy / sp;
       let sy = m.vx / sp;
       if (sx * cx + sy * cy > 0) {
+        sx = -sx;
+        sy = -sy;
+      }
+      // Now and then it reads the shot wrong and steps the wrong way.
+      if (this.decide(this.misreads, m.id, (1 - skill.dodgeChance) * 0.35)) {
         sx = -sx;
         sy = -sy;
       }
@@ -770,7 +940,7 @@ export class BotBrain {
 }
 
 /** Abilities that take more than one press, so the network can't just press them. */
-const NOT_INSTANT = new Set(['refractorability1', 'builderability1', 'refractorsecondary', 'mageability1', 'frogsecondary']);
+const NOT_INSTANT = new Set(['refractorability1', 'builderability1', 'refractorsecondary', 'mageability1', 'frogsecondary', 'conductorability1', 'builderability2', 'djability1']);
 
 /** Seconds until an enemy train gets to us (Infinity = it won't hit us). */
 function trainArrival(z: Zone, tuning: Tuning, me: Fighter): number {
@@ -790,20 +960,46 @@ function wait(n: number): ScriptStep[] {
   return Array.from({ length: n }, () => () => {});
 }
 
-/** The steps for dragging out a wall or mirror (enter placing mode, drag A -> B, leave placing mode). */
+/** Move the crosshair to a spot, and wait until it's (about) there. */
+function point(p: Point, close = 25): ScriptStep {
+  const { x, y } = p;
+  return (i, _m, _e, hand) => {
+    i.aimX = x;
+    i.aimY = y;
+    return dist(hand.x, hand.y, x, y) < close;
+  };
+}
+
+/** Hold an ability's button for a bit (so the other player sees the preview), then let go. `at`: aim there. */
+function hold(slot: 'ability1' | 'ability2', seconds: number, at?: Point): ScriptStep[] {
+  let t = 0;
+  return [
+    (i, _m, _e, hand) => {
+      i.buttons[slot] = true;
+      if (at) [i.aimX, i.aimY] = [at.x, at.y];
+      t += 1 / 60;
+      return t >= seconds && (!at || dist(hand.x, hand.y, at.x, at.y) < 40);
+    },
+    (i) => {
+      if (at) [i.aimX, i.aimY] = [at.x, at.y];
+    },
+  ];
+}
+
+/** The steps for dragging out a wall or mirror (enter placing mode, drag A -> B by hand, let go). */
 function dragPlace(slot: 'ability1', ax: number, ay: number, bx: number, by: number): ScriptStep[] {
   return [
-    (i) => (i.buttons[slot] = true),
-    () => {},
     (i) => {
       i.aimX = ax;
       i.aimY = ay;
-      i.buttons.primary = true;
+      i.buttons[slot] = true;
     },
-    (i) => {
+    point({ x: ax, y: ay }, 35),
+    (i, _m, _e, hand) => {
       i.aimX = bx;
       i.aimY = by;
       i.buttons.primary = true;
+      return dist(hand.x, hand.y, bx, by) < 30;
     },
     (i) => {
       i.aimX = bx;
@@ -829,7 +1025,7 @@ function wallAcross(a: { x: number; y: number }, b: { x: number; y: number }, ah
  * A mirror off to one side of the line between us, angled so a shot from `me` that hits
  * its middle bounces straight at `enemy` (its surface faces halfway between the two).
  */
-function bankMirror(me: Fighter, enemy: Fighter, side: number, half: number) {
+function bankMirror(me: Point, enemy: Point, side: number, half: number, error: number) {
   const d = dist(me.x, me.y, enemy.x, enemy.y) || 1;
   const px = (-(enemy.y - me.y) / d) * side;
   const py = ((enemy.x - me.x) / d) * side;
@@ -840,8 +1036,9 @@ function bankMirror(me: Fighter, enemy: Fighter, side: number, half: number) {
   const u2 = norm(enemy.x - mx, enemy.y - my);
   const n = norm(u1.x + u2.x, u1.y + u2.y); // the mirror's surface faces this way
   if (!Number.isFinite(n.x)) return null;
-  const dx = -n.y;
-  const dy = n.x;
+  const turn = Math.atan2(n.x, -n.y) + error; // along the mirror (never quite the right angle)
+  const dx = Math.cos(turn);
+  const dy = Math.sin(turn);
   return { ax: mx + dx * half, ay: my + dy * half, bx: mx - dx * half, by: my - dy * half };
 }
 
@@ -849,7 +1046,7 @@ function bankMirror(me: Fighter, enemy: Fighter, side: number, half: number) {
  * A shot off one of our mirrors that bounces into the enemy: aim at the enemy's
  * reflection in the mirror. Returns the aim point, or null if no mirror works.
  */
-function findBankShot(world: World, me: Fighter, enemy: Fighter, mirrors: Placeable[]): { x: number; y: number } | null {
+function findBankShot(world: World, me: Point, enemy: Point, mirrors: Placeable[]): { x: number; y: number } | null {
   for (const m of mirrors) {
     if (m.shape !== 'segment') continue;
     // Both of us have to be on the mirror's shiny side... well, the same side.
@@ -872,8 +1069,8 @@ function findBankShot(world: World, me: Fighter, enemy: Fighter, mirrors: Placea
 }
 
 /** Is the straight line A -> B blocked by a structure or a physics object? */
-function lineBlocked(world: World, ax: number, ay: number, bx: number, by: number, pad = 6): boolean {
-  for (const p of world.placeables) if (pathHits(p, ax, ay, bx, by, pad) >= 0) return true;
+function lineBlocked(world: World, ax: number, ay: number, bx: number, by: number, pad = 6, ignore?: Placeable): boolean {
+  for (const p of world.placeables) if (p !== ignore && pathHits(p, ax, ay, bx, by, pad) >= 0) return true;
   for (const o of world.objects) if (segmentCircle(ax, ay, bx, by, o.x, o.y, o.radius + pad) >= 0) return true;
   return false;
 }
@@ -918,7 +1115,7 @@ function hazardPush(world: World, me: Fighter, trackFear: number): { x: number; 
 }
 
 /** Seconds until a shot at `speed` from me would meet the target, if they keep moving the same way. */
-function interceptTime(me: Fighter, target: Fighter, speed: number): number {
+function interceptTime(me: Point, target: Point & { vx: number; vy: number }, speed: number): number {
   if (!Number.isFinite(speed)) return 0; // instant (a beam)
   const rx = target.x - me.x;
   const ry = target.y - me.y;
@@ -980,6 +1177,7 @@ function preferredRange(classId: string, t: Tuning): number {
   if (classId === 'builder') return t.bot.rangeBuilder;
   if (classId === 'frog') return t.bot.rangeFrog;
   if (classId === 'conductor') return t.bot.rangeConductor;
+  if (classId === 'dj') return t.bot.rangeDj;
   return t.bot.rangeRefractor;
 }
 
@@ -990,6 +1188,7 @@ function weaponSpeed(f: Fighter, t: Tuning): number {
   if (f.classId === 'builder') return t.builder.nailgun.speed;
   if (f.classId === 'frog') return (t.frog.belch.minSpeed + t.frog.belch.maxSpeed) / 2;
   if (f.classId === 'conductor') return t.conductor.coal.speed;
+  if (f.classId === 'dj') return t.dj.vinyl.speed;
   if (f.vars.rayOn) return Infinity;
   return t.refractor.shotgun.speed;
 }
