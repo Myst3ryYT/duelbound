@@ -231,7 +231,7 @@ body {
 }
 .home button {
   width: calc(210 * var(--u));
-  padding: calc(8 * var(--u)) calc(8 * var(--u)) calc(7 * var(--u));
+  padding: calc(7 * var(--u)) calc(8 * var(--u)) calc(6 * var(--u));
   border: 0;
   font: calc(8 * var(--u)) / 1 var(--wide);
   text-transform: uppercase;
@@ -674,4 +674,87 @@ body {
   background: #44444e;
   color: var(--paper);
   cursor: pointer;
+}
+
+/* ---------- Accounts and ranked ---------- */
+.menu-box form {
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--u));
+}
+.ranked {
+  width: calc(420 * var(--u));
+}
+.ranked-main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(12 * var(--u));
+}
+.mine {
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--u));
+}
+.rank {
+  padding: calc(8 * var(--u)) calc(8 * var(--u)) calc(6 * var(--u));
+  font: calc(16 * var(--u)) / 1 var(--wide);
+  text-transform: uppercase;
+}
+.to-next {
+  height: calc(8 * var(--u));
+  background: var(--shade);
+}
+.to-next i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+.board-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  height: calc(170 * var(--u));
+  overflow-y: auto;
+}
+.board-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: calc(3 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u));
+  border-left: calc(4 * var(--u)) solid var(--rank);
+  border-bottom: var(--u) solid var(--shade);
+}
+.board-list li.me {
+  background: var(--lime);
+}
+.board-list b {
+  font-weight: normal;
+}
+.queue-pill {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+  padding: calc(3 * var(--u)) calc(4 * var(--u));
+  font: calc(8 * var(--u)) / 1.25 Duelbound, monospace;
+  background: var(--lime);
+  color: var(--ink);
+  outline: calc(2 * var(--u)) solid var(--ink);
+  white-space: nowrap;
+}
+.queue-pill button {
+  font: inherit;
+  border: 0;
+  padding: calc(3 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u));
+  background: var(--ink);
+  color: var(--paper);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.queue-pill button:hover {
+  background: var(--hot);
+  color: var(--ink);
 }

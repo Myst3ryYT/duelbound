@@ -1,6 +1,6 @@
 /**
  * Menu screens (plain HTML on top of the game canvas):
- *  - MainMenu        fight a bot / gauntlet / host / join / training
+ *  - MainMenu        ranked / fight a bot / gauntlet / host / join / training / account
  *  - HostScreen      shows the room code and share link while waiting for a friend
  *  - JoinScreen      type a room code
  *  - CharacterSelect pick a class (and, vs the bot, its class and difficulty)
@@ -22,17 +22,19 @@ import { BOT_DIFFICULTIES, type BotDifficulty } from '../sim/bot.ts';
 // ------------------------------------------------------------------ main ----
 
 export class MainMenu extends Screen {
-  constructor(parent: HTMLElement, actions: { host: () => void; join: () => void; bot: () => void; gauntlet: () => void; training: () => void }) {
+  constructor(parent: HTMLElement, actions: { ranked: () => void; account: () => void; host: () => void; join: () => void; bot: () => void; gauntlet: () => void; training: () => void }) {
     super(
       parent,
       `<div class="home">
         <img class="logo" src="${import.meta.env.BASE_URL}art/logo.png" alt="Duelbound" draggable="false">
         <div class="tagline">One on one. Four fighters. Best of three.</div>
-        <button data-id="bot"><i>01</i>Fight a bot</button>
-        <button data-id="gauntlet"><i>02</i>Gauntlet</button>
-        <button data-id="host"><i>03</i>Host a duel</button>
-        <button data-id="join"><i>04</i>Join a duel</button>
-        <button data-id="training"><i>05</i>Training</button>
+        <button data-id="ranked"><i>01</i>Ranked</button>
+        <button data-id="bot"><i>02</i>Fight a bot</button>
+        <button data-id="gauntlet"><i>03</i>Gauntlet</button>
+        <button data-id="host"><i>04</i>Host a duel</button>
+        <button data-id="join"><i>05</i>Join a duel</button>
+        <button data-id="training"><i>06</i>Training</button>
+        <button data-id="account"><i>07</i><span data-id="who">Log in</span></button>
       </div>`,
       'home-screen',
     );
@@ -41,6 +43,13 @@ export class MainMenu extends Screen {
     this.onClick('bot', actions.bot);
     this.onClick('gauntlet', actions.gauntlet);
     this.onClick('training', actions.training);
+    this.onClick('ranked', actions.ranked);
+    this.onClick('account', actions.account);
+  }
+
+  /** What the account button says. */
+  setAccount(text: string): void {
+    this.el('who').textContent = text;
   }
 }
 
@@ -345,10 +354,12 @@ export class MessageScreen extends Screen {
     this.onClick('ok', () => this.ok());
   }
 
-  open(title: string, text: string, onOk: () => void): void {
+  /** onOk = null: just a message, without a button. */
+  open(title: string, text: string, onOk: (() => void) | null): void {
     this.el('title').textContent = title;
     this.el('text').textContent = text;
-    this.ok = onOk;
+    this.ok = onOk ?? (() => {});
+    this.el('ok').hidden = !onOk;
     this.show();
   }
 }

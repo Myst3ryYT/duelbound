@@ -54,7 +54,9 @@ export class PauseMenu {
     return !this.root.hidden;
   }
 
-  setOpen(open: boolean): void {
+  /** `leave` = what the leave button says. */
+  setOpen(open: boolean, leave = 'Leave match'): void {
+    this.el('leave').textContent = leave;
     this.root.hidden = !open;
   }
 }

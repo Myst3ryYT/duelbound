@@ -191,7 +191,7 @@ LC: nail gun, low dmg shoots super fast
 * Tick rate: fixed 60 Hz simulation step, independent of frame rate. Inputs go out every tick, repeating everything not yet confirmed.  
 * Feel: your own inputs count after 1 to 3 ticks on both sides alike. Corrections slide into place. K.O.s and results are only shown once certain.  
 * Disconnects: reconnect automatically and carry on; wait 12 seconds for a reconnect, then award the match to the remaining player.  
-* Cheating: the host could cheat. That is acceptable for friends. A dedicated server later removes the problem.  
+* Cheating: both computers run the match and compare checksums. Ranked points are only given when both report the same result.
 * Testing: a debug menu with fake latency (0 to 200 ms), jitter and packet loss, an overlay showing ping and corrections, and two browser tabs on one machine as a quick two-player test.  
-* Later: a headless server running the same simulation for matchmaking, possibly on Cloudflare Workers. Free hosting tiers go to sleep and add delay, so do this only once matchmaking is needed.
+* Server (added December 2026): accounts (name and password), matchmaking by ping and Duel Points, leaderboard, and a relay for networks that block direct connections. A free Cloudflare Worker; the matches themselves stay peer to peer.
 

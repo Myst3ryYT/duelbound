@@ -1,7 +1,8 @@
 /**
  * The App: which screen is showing, which session is running, and the main loop.
  *
- *   Main menu -> Host Match  -> (friend joins) -> character select -> online match
+ *   Main menu -> Ranked     -> (log in) -> find a duel (fight bots meanwhile) -> character select -> online match
+ *             -> Host Match  -> (friend joins) -> character select -> online match
  *             -> Join Match  -> character select -> online match
  *             -> Play vs Bot -> character select (+ bot class, difficulty) -> bot match
  *             -> Gauntlet    -> trophy board -> one bot match after another
@@ -29,7 +30,13 @@ import type { Session } from './Session.ts';
 import { TrainingSession } from './TrainingSession.ts';
 import { BotMatchSession } from './BotMatchSession.ts';
 import { gauntletOrder, recordFight, startRun } from './gauntlet.ts';
-import { OnlineGame, type OnlineUi } from './OnlineGame.ts';
+import { BUILD, OnlineGame, type OnlineUi } from './OnlineGame.ts';
+import { RankedGame } from './RankedGame.ts';
+import { Matchmaker, type Result } from '../net/matchmaker.ts';
+import { profile, refreshProfile, setDp } from '../net/account.ts';
+import { rankOf } from '../config/ranks.ts';
+import { AccountScreen, QueuePill, RankedScreen } from '../ui/rankedScreens.ts';
+import { playSound } from '../audio/sfx.ts';
 import { NET_STATS } from '../net/netDebug.ts';
 import { Chat } from '../ui/chat.ts';
 import { matchBreak } from '../platform/breaks.ts';
@@ -43,6 +50,10 @@ export class App {
   readonly devPanel: DevPanel;
   private netOverlay: NetOverlay;
   private chat: Chat;
+  private matchmaker = new Matchmaker(BUILD);
+  private queuePill: QueuePill;
+  private rankedScreen: RankedScreen;
+  private accountScreen: AccountScreen;
   private pauseMenu: PauseMenu;
   private matchOverMenu: MatchOverMenu;
   private mainMenu: MainMenu;
@@ -66,7 +77,14 @@ export class App {
 
     this.netOverlay = new NetOverlay(uiRoot);
     this.chat = new Chat(uiRoot, () => this.input.releaseAll());
+    this.queuePill = new QueuePill(uiRoot, { stop: () => this.matchmaker.cancel(), bot: () => this.startBotMatch(this.lastClass, 'random', this.lastBot.difficulty) });
+    this.rankedScreen = new RankedScreen(uiRoot, { find: () => this.findDuel(), back: () => this.toMenu() });
+    this.accountScreen = new AccountScreen(uiRoot, () => this.toMenu());
+    this.matchmaker.onMatch = (m) => this.startRanked(m);
+    this.matchmaker.onDenied = (why) => this.showOnly(() => this.accountScreen.open(() => this.openRanked(), why));
     this.mainMenu = new MainMenu(uiRoot, {
+      ranked: () => this.openRanked(),
+      account: () => this.showOnly(() => this.accountScreen.open(() => this.toMenu())),
       host: () => void this.hostMatch(),
       join: () => this.showOnly(() => this.joinScreen.open()),
       bot: () => this.chooseForBot(),
@@ -99,6 +117,8 @@ export class App {
       this.showOnly(() => this.joinScreen.open(code));
       void this.joinMatch(code);
     } else this.showOnly(() => this.mainMenu.show());
+    this.showAccount();
+    void refreshProfile().then(() => this.showAccount());
 
     this.startLoop();
   }
@@ -107,7 +127,7 @@ export class App {
 
   /** Hide every menu screen, then run `show` to open one. */
   private showOnly(show?: () => void): void {
-    for (const s of [this.mainMenu, this.gauntlet, this.hostScreen, this.joinScreen, this.charSelect, this.messageScreen]) s.hide();
+    for (const s of [this.mainMenu, this.gauntlet, this.rankedScreen, this.accountScreen, this.hostScreen, this.joinScreen, this.charSelect, this.messageScreen]) s.hide();
     this.matchOverMenu.hide();
     this.pauseMenu.setOpen(false);
     show?.();
@@ -118,10 +138,18 @@ export class App {
     this.online?.leave();
     this.setOnline(null);
     this.setSession(null);
+    this.showAccount();
     this.showOnly(() => this.mainMenu.show());
   }
 
+  private showAccount(): void {
+    const me = profile();
+    this.mainMenu.setAccount(me ? `${me.name}, ${rankOf(me.dp).name}` : 'Log in');
+  }
+
   private setOnline(g: OnlineGame | null): void {
+    if (this.online instanceof RankedGame) this.matchmaker.finish();
+    if (g && !(g instanceof RankedGame)) this.matchmaker.cancel();
     this.online = g;
     this.chat.open(g ? (text) => g.chat(text) : null);
   }
@@ -134,7 +162,8 @@ export class App {
   }
 
   private setPaused(p: boolean): void {
-    this.pauseMenu.setOpen(p);
+    const forfeit = this.online instanceof RankedGame && !this.session?.matchOver;
+    this.pauseMenu.setOpen(p, forfeit ? 'Give up (counts as a loss)' : 'Leave match');
     this.input.releaseAll();
   }
 
@@ -169,6 +198,7 @@ export class App {
 
   private startBotMatch(playerClass: string, botClass: string, difficulty: BotDifficulty): void {
     const bot = botClass === 'random' ? CLASS_ORDER[Math.floor(Math.random() * CLASS_ORDER.length)] : botClass;
+    this.showOnly();
     this.setSession(new BotMatchSession(this.tuning, this.keybinds, this.input, this.renderer, playerClass, bot, difficulty));
   }
 
@@ -187,6 +217,15 @@ export class App {
   }
 
   private rematch(): void {
+    if (this.online instanceof RankedGame) {
+      // Ranked: on to the next opponent.
+      this.online.leave();
+      this.setOnline(null);
+      this.setSession(null);
+      this.openRanked();
+      this.findDuel();
+      return;
+    }
     if (this.online) {
       this.online.rematch();
       return;
@@ -202,6 +241,38 @@ export class App {
       this.setSession(null);
       this.chooseForBot();
     }
+  }
+
+  // ---------------------------------------------------------------- ranked ----
+
+  private openRanked(): void {
+    if (!profile()) return this.showOnly(() => this.accountScreen.open(() => this.openRanked(), 'Ranked needs an account, so your points can be kept.'));
+    this.showOnly(() => this.rankedScreen.open());
+    void refreshProfile().then(() => (profile() ? this.rankedScreen.refresh() : this.rankedScreen.isOpen && this.openRanked()));
+  }
+
+  private findDuel(): void {
+    if (!this.matchmaker.queueing) this.matchmaker.queue();
+  }
+
+  /** The server found someone. */
+  private startRanked(m: Parameters<Matchmaker['onMatch']>[0]): void {
+    this.online?.leave();
+    this.setOnline(null);
+    this.setSession(null);
+    playSound('fight_start');
+    this.showOnly(() => this.messageScreen.open('Opponent found', `${m.them.name}, ${rankOf(m.them.dp ?? 0).name} (${m.them.dp} DP). Connecting...`, null));
+    const me = profile();
+    const game = new RankedGame({ ...this.deps(), me: { name: me?.name ?? 'Guest', dp: me?.dp ?? null } }, this.matchmaker, m);
+    game.onResult = (r) => this.showResult(r);
+    this.setOnline(game);
+  }
+
+  private showResult(r: Result): void {
+    setDp(r.dp);
+    if (!this.matchOverMenu.isOpen) return;
+    this.matchOverMenu.setDp(`${r.change ? `${r.change > 0 ? '+' : ''}${r.change} DP` : 'No change'}: ${rankOf(r.dp).name} ${r.dp}`);
+    if (r.why) this.matchOverMenu.setStatus(`${r.why}.`);
   }
 
   // ---------------------------------------------------------------- online ----
@@ -239,8 +310,11 @@ export class App {
         this.showOnly(() =>
           this.messageScreen.open(title, text, () => {
             // A host's room stays open: go back to the code screen. Otherwise, main menu.
-            if (this.online?.phase === 'waiting') this.onlineUi().showWaiting(this.online.code);
-            else this.toMenu();
+            if (this.online?.phase === 'waiting' && !(this.online instanceof RankedGame)) this.onlineUi().showWaiting(this.online.code);
+            else if (this.online instanceof RankedGame) {
+              this.setOnline(null);
+              this.openRanked();
+            } else this.toMenu();
           }),
         );
       },
@@ -248,7 +322,7 @@ export class App {
   }
 
   private deps() {
-    return { tuning: this.tuning, keybinds: this.keybinds, input: this.input, renderer: this.renderer, ui: this.onlineUi(), me: { name: 'Guest', dp: null } };
+    return { tuning: this.tuning, keybinds: this.keybinds, input: this.input, renderer: this.renderer, ui: this.onlineUi(), me: { name: profile()?.name ?? 'Guest', dp: profile()?.dp ?? null } };
   }
 
   private async hostMatch(): Promise<void> {
@@ -329,11 +403,13 @@ export class App {
     this.lastFrame = now;
     const s = this.session;
     this.netOverlay.update(!!s?.online && s.ready);
+    const { since, searching } = this.matchmaker;
+    this.queuePill.update(since === null ? null : now / 1000 - since, searching, !!s && !this.matchOverMenu.isOpen);
     if (!s || !s.ready) {
       // Menus: also let the dev panel key work here.
       if (this.input.consumeMenu('devPanel')) this.devPanel.toggle();
       this.input.consumeMenu('pause');
-      if (this.online && this.charSelect.isOpen) this.charSelect.setNote(`${Math.round(NET_STATS.pingMs)} ms, ${pingWord(NET_STATS.pingMs)}`);
+      if (this.online && this.charSelect.isOpen) this.charSelect.setNote(`${this.online instanceof RankedGame ? `${this.online.pickLeft} s left. ` : ''}${Math.round(NET_STATS.pingMs)} ms, ${pingWord(NET_STATS.pingMs)}`);
       this.renderer.drawMenuBackground();
       setSong('menu');
       return;
@@ -359,7 +435,10 @@ export class App {
         this.matchOverMenu.show(won, winner?.classId ?? '', this.renderer.juice.stats, trophy ? 'Gauntlet cleared!' : `${left} to go`, trophy ? 'See trophies' : won ? 'Next fight' : 'Try again', prize);
         return;
       }
-      this.matchOverMenu.show(won, winner?.classId ?? '', this.renderer.juice.stats, reason ? `${reason}.` : '');
+      const ranked = this.online instanceof RankedGame ? this.online : null;
+      this.matchOverMenu.show(won, winner?.classId ?? '', this.renderer.juice.stats, reason ? `${reason}.` : '', ranked ? 'Next duel' : 'Rematch');
+      if (ranked?.result) this.showResult(ranked.result);
+      else if (ranked) this.matchOverMenu.setDp('Counting points...');
     }
   }
 }

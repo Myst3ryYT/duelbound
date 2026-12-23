@@ -3,12 +3,11 @@
  * Lines fade after a while during a match. The MUTE button hides everything they write.
  */
 import { playSound } from '../audio/sfx.ts';
+import { RUDE } from '../config/names.ts';
 import { loadSetting, saveSetting } from '../platform/storage.ts';
 
 const MAX_LENGTH = 100;
 const PER_10_SECONDS = 6; // messages you can send (and see from them) in ten seconds
-/** Words that get starred out (also inside longer words). */
-const RUDE = /n[i1]gg|f[a@]gg?[o0]t|\bfag\b|\bk[i1]ke|\bsp[i1]c\b|\bch[i1]nk\b|tr[a@]nny|ret[a@]rd|\bcunt|\brape|\bkys\b|kill yourself/gi;
 
 export class Chat {
   private root: HTMLDivElement;

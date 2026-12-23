@@ -20,6 +20,24 @@ export type Trophy = 'clear' | 'flawless';
 let trophies = loadSetting<Record<string, Trophy>>('trophies', {});
 let run = loadSetting<GauntletRun | null>('gauntletRun', null);
 
+/** Everything worth keeping: saved in this browser, and with your account (net/account.ts). */
+export interface Progress {
+  trophies: Record<string, Trophy>;
+  run: GauntletRun | null;
+}
+let changed: () => void = () => {};
+/** Call this whenever there's something new to save. */
+export function onProgress(fn: () => void): void {
+  changed = fn;
+}
+export const getProgress = (): Progress => ({ trophies, run });
+export function setProgress(p: Progress): void {
+  trophies = p.trophies;
+  run = p.run;
+  saveSetting('trophies', trophies);
+  saveSetting('gauntletRun', run);
+}
+
 /** Who you fight, in order: everyone else, then yourself. */
 export function gauntletOrder(classId: string): string[] {
   return [...CLASS_ORDER.filter((c) => c !== classId), classId];
@@ -51,6 +69,7 @@ export function recordFight(r: GauntletRun, won: boolean): Trophy | null {
   const done = r.stage >= gauntletOrder(r.classId).length;
   run = done ? null : r;
   saveSetting('gauntletRun', run);
+  queueMicrotask(() => changed());
   if (!done) return null;
   const earned: Trophy = r.losses === 0 ? 'flawless' : 'clear';
   const key = `${r.classId}.${r.difficulty}`;

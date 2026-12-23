@@ -59,7 +59,7 @@ export class OnlineGame {
   protected them: PlayerCard = { name: 'Rival', dp: null };
   protected deps: OnlineDeps;
   private room: HostRoom | null = null; // host only
-  private peer: GuestPeer | null = null; // guest only
+  protected peer: GuestPeer | null = null; // guest only
   readonly code: string;
   private link: NetLink | null = null;
   private lastHeard = 0;
@@ -74,7 +74,7 @@ export class OnlineGame {
   private pings: number[] = [];
   private timer: number;
 
-  protected constructor(side: 0 | 1, code: string, deps: OnlineDeps) {
+  constructor(side: 0 | 1, code: string, deps: OnlineDeps) {
     this.side = side;
     this.code = code;
     this.deps = deps;
@@ -200,15 +200,34 @@ export class OnlineGame {
     if (this.phase === 'match' && s) {
       if (s.winner < 0) s.end(this.side, title);
       this.deps.ui.afterMatch(`${this.them.name} left.`);
-      if (!this.room) this.close(); // (a host's room stays open for the next friend)
+      if (!this.staysOpen) this.close(); // (a host's room stays open for the next friend)
       return;
     }
-    if (this.room) this.phase = 'waiting';
+    if (this.staysOpen) this.phase = 'waiting';
     else this.close();
-    this.deps.ui.message(title, this.room ? `${text} Your room is still open: share the code again to play.` : text);
+    this.deps.ui.message(title, this.staysOpen ? `${text} Your room is still open: share the code again to play.` : text);
   }
 
   // ------------------------------------------------------------ messages ----
+
+  /** They introduced themselves. */
+  protected knowThem(card: PlayerCard | undefined): void {
+    this.them = { name: cleanName(card?.name), dp: typeof card?.dp === 'number' ? card.dp : null };
+  }
+
+  /** Does the room stay open for someone new when they leave? */
+  protected get staysOpen(): boolean {
+    return this.room !== null;
+  }
+
+  /** The numbers to play with (the host's count). */
+  protected numbers(): object {
+    return this.deps.tuning;
+  }
+
+  get myPick(): Pick {
+    return this.mine;
+  }
 
   private onMessage(m: NetMsg): void {
     this.lastHeard = now();
@@ -231,7 +250,7 @@ export class OnlineGame {
           this.deps.ui.message('Different versions', 'One of you has an older version of the game open. Refresh the page on both sides and try again.');
           return;
         }
-        this.them = { name: cleanName(m.card?.name), dp: typeof m.card?.dp === 'number' ? m.card.dp : null };
+        this.knowThem(m.card);
         if (this.side === 1 && m.key) this.key = m.key;
         if (this.phase === 'lobby') this.showLobby(false);
         return;
@@ -242,7 +261,7 @@ export class OnlineGame {
         this.maybeStart();
         return;
       case 'start':
-        if (this.side === 1 && this.phase === 'lobby') this.start({ matchNo: m.m, side: 1, classes: m.classes, names: m.names, tuning: m.tuning, pingMs: NET_STATS.pingMs });
+        if (this.side === 1 && this.phase === 'lobby') this.start({ matchNo: m.m, side: 1, classes: m.classes, names: m.names, tuning: m.tuning, them: this.them, pingMs: NET_STATS.pingMs });
         return;
       case 'sync':
         if (this.side === 1 && m.m === this.matchNo) this.session?.rollback.importState(m.world);
@@ -266,7 +285,7 @@ export class OnlineGame {
 
   // ------------------------------------------------- lobby, match, rematch ----
 
-  private toLobby(): void {
+  protected toLobby(): void {
     this.phase = 'lobby';
     this.session = null;
     this.votes = { me: false, them: false };
@@ -294,7 +313,8 @@ export class OnlineGame {
       side: 0,
       classes: [this.mine.classId, this.theirs.classId],
       names: [this.deps.me.name, this.them.name],
-      tuning: this.deps.tuning,
+      tuning: this.numbers(),
+      them: this.them,
       pingMs: NET_STATS.pingMs,
     };
     this.send({ t: 'start', m: setup.matchNo, tuning: setup.tuning, classes: setup.classes, names: setup.names });
@@ -332,6 +352,10 @@ export class OnlineGame {
 
   /** Leave on purpose. */
   leave(): void {
+    this.leaveQuietly();
+  }
+
+  protected leaveQuietly(): void {
     this.send({ t: 'leave' });
     this.close();
   }

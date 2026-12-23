@@ -11,6 +11,8 @@ import { createMatchWorld } from '../sim/world.ts';
 import type { Renderer } from '../render/Renderer.ts';
 import { deepAssignNumbers } from '../dev/tuningFile.ts';
 import { Rollback, type InputPacket } from '../net/rollback.ts';
+import type { PlayerCard } from '../net/protocol.ts';
+import { rankOf, RANKS } from '../config/ranks.ts';
 import { NET_STATS } from '../net/netDebug.ts';
 import { Session } from './Session.ts';
 
@@ -22,6 +24,7 @@ export interface OnlineSetup {
   classes: [string, string];
   names: [string, string];
   tuning: unknown; // the host's numbers
+  them: PlayerCard;
   pingMs: number;
 }
 
@@ -33,6 +36,7 @@ export class OnlineSession extends Session {
   /** The connection is gone since then (seconds), or null. */
   lostAt: number | null = null;
   private forcedWinner: 0 | 1 | null = null;
+  private them: PlayerCard;
   private send: (p: InputPacket) => void;
   private drawn = new Map<number, Pos>(); // where everything was drawn last tick
   private offsets = new Map<number, Pos>(); // how far each thing is drawn from its real place (corrections fade out)
@@ -44,6 +48,7 @@ export class OnlineSession extends Session {
     super(tuning, keybinds, input, renderer);
     this.side = setup.side;
     this.send = send;
+    this.them = setup.them;
     this.rivalName = setup.names[1 - setup.side];
     this.world = createMatchWorld(tuning, 'online', setup.classes, setup.names);
     // A tiny delay on your own inputs (17 to 50 ms, by ping) saves most corrections.
@@ -159,6 +164,12 @@ export class OnlineSession extends Session {
   damageOpponent(): void {}
   damageSelf(): void {}
   healAll(): void {}
+
+  protected threat() {
+    const { dp } = this.them;
+    if (dp === null) return { label: 'Human', level: 3 };
+    return { label: `${rankOf(dp).name} ${dp} DP`, level: Math.max(1, RANKS.indexOf(rankOf(dp))) };
+  }
 
   protected helpLines(): string[] {
     return [`ONLINE  ${Math.round(NET_STATS.pingMs)} ms`, `${this.key('pause')}  menu (no pause)`, 'ENTER  chat'];

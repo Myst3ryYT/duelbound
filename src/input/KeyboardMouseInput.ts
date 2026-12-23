@@ -109,5 +109,5 @@ export class KeyboardMouseInput implements InputSource {
 /** Text and number boxes need the keyboard; sliders, checkboxes and buttons don't. */
 function isTypingTarget(t: EventTarget | null): boolean {
   if (t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return true;
-  return t instanceof HTMLInputElement && (t.type === 'text' || t.type === 'number');
+  return t instanceof HTMLInputElement && ['text', 'number', 'password'].includes(t.type);
 }

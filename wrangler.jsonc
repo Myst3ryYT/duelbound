@@ -1,0 +1,11 @@
+{
+  // The website plus the little server behind it (accounts, matchmaking, Duel Points). Cloudflare reads
+  // this file after every push. It all fits in the free plan.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "duelbound",
+  "main": "server/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }]
+}

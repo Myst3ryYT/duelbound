@@ -24,6 +24,7 @@ export class MatchOverMenu {
       <div class="menu-box results">
         <div class="winner"><canvas data-id="pic" width="16" height="20"></canvas><h2 data-id="title"></h2></div>
         <div class="prize" data-id="prize" hidden><img alt=""><span></span></div>
+        <div class="prize" data-id="dp" hidden></div>
         <div class="stats" data-id="stats"></div>
         <div class="status" data-id="status"></div>
         <button class="primary" data-id="rematch">Rematch</button>
@@ -67,8 +68,15 @@ export class MatchOverMenu {
       ['Biggest hit', s.bestHit],
     ];
     this.el('stats').innerHTML = rows.map(([name, v], i) => `<div style="animation-delay:${i * 90}ms"><span>${name}</span><b>${Math.round(v)}</b></div>`).join('');
+    this.setDp('');
     this.setStatus(status);
     this.root.hidden = false;
+  }
+
+  /** Ranked: what the match did to your Duel Points. */
+  setDp(text: string): void {
+    this.el('dp').hidden = !text;
+    this.el('dp').textContent = text;
   }
 
   setStatus(text: string): void {

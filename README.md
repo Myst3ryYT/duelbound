@@ -34,7 +34,7 @@ Other commands:
 Good to know:
 
 - Both players need internet access, even on the same network (a free public service introduces the two browsers; after that they talk directly).
-- Some strict networks (some schools, offices, mobile hotspots) block direct connections. The game then says it could not connect. Fixing that needs a paid relay server, which this free setup doesn't have.
+- Some strict networks (some schools, offices, mobile hotspots) block direct connections. A ranked match then goes through the server instead; a friend match says it could not connect.
 - **Rollback netcode:** both computers run the whole game and only send each other their key presses. Your own moves answer within 17 to 50 ms (depending on the ping), on both sides. While the other player's newest presses are still on their way, the game guesses them ("still doing the same"); if that was wrong, it goes back and replays the last few moments with the real ones, and slides everything over so you hardly see it. Code: `src/net/rollback.ts` and `src/game/OnlineSession.ts`.
 - Both computers must work out exactly the same thing, so `src/sim/` may not use `Math.random`, the clock, or `Math.sin` and friends (use `DMath` from `src/sim/dmath.ts`). The two games compare checksums twice a second.
 - `npm run net:test` plays bot matches over pretend bad connections and checks that both sides end up the same. Run it after changing the rules or the netcode.
@@ -43,11 +43,24 @@ Good to know:
 - **Testing alone:** open the game in two separate browser *windows* side by side (a tab you aren't looking at keeps running, but stops drawing). Host in one, join with the code in the other.
 - **Testing a bad connection:** open the dev panel (`) in one window. The **Network test** section at the top adds fake latency (0 to 200 ms), jitter and packet loss to that window, and can show a **network overlay** (ping, corrections, data use) during online matches.
 
+## Ranked and accounts
+
+- **Account:** a name and a password, no email. (So a forgotten password can't be reset.) Points and gauntlet trophies are kept with it. Friend matches, bots and training work without one.
+- **Ranked:** click **Find a duel**. It prefers someone close by with about as many points, and gets less picky the longer you wait. You can fight bots or do anything else meanwhile.
+- **Duel Points (DP):** a win gives about 20, a loss costs about 16, more or less depending on who you played. Ranks and formulas: `src/config/ranks.ts`. Only the first 3 matches a day against the same person count.
+- **Leaving** in the middle of a fight is a loss. If your connection drops you have 12 seconds to come back (it tries by itself).
+- **Fair play:** both computers run the whole match and compare it twice a second. The server only gives points if both report the same result, or if the loser goes silent. If they disagree, nobody gets any, and someone it keeps happening to starts taking the losses.
+
+The server is one small Cloudflare Worker with a database (`server/`, set up by `wrangler.jsonc`); it's deployed together with the website and fits in the free plan.
+To run it on your own computer: `npm run build` once, then `npm run server` next to `npm run dev`. `npm run server:test` tries everything out with made-up players. Local accounts are separate from the real ones.
+
+**Ads, later:** the one natural break is after a match, when someone leaves the results screen. That spot is `src/platform/breaks.ts`; nothing else would need to change.
+
 ## The gauntlet
 
 Pick a class and a difficulty, then beat every class one after another (your own last). Clearing it wins that class's
 trophy for that difficulty; do it without losing a single match and the trophy gets a star. Lose and you just retry that
-fight. Four classes x five difficulties = 20 trophies. Your run and trophies are saved in this browser.
+fight. Four classes x five difficulties = 20 trophies. Your run and trophies are saved in this browser, and with your account if you're logged in.
 The code is in `src/game/gauntlet.ts`, the trophy board in `src/ui/gauntletScreen.ts`.
 
 ## Controls
@@ -269,6 +282,7 @@ the guest draws, and how long to wait for a dropped player.
 | `src/game/` | Glue: runs a session (input → simulation → visuals/sound). |
 | `src/platform/` | Browser-only services: saved settings, room links, PeerJS connections. Swap these for a desktop build. |
 | `src/net/` | Rollback netcode and the online messages. |
+| `server/` | Accounts, matchmaking and Duel Points (runs at Cloudflare). |
 | `src/dev/`, `tools/` | Dev-panel helpers, the dev-server hook that saves `tuning.ts`, the art scripts (`tools/art/`) and bot training (`tools/bots/`). |
 
 The simulation runs at a fixed 60 ticks per second, independent of the screen's frame rate.
