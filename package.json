@@ -10,12 +10,17 @@
     "preview": "vite preview",
     "bots:train": "node --experimental-strip-types --no-warnings tools/bots/train.ts",
     "bots:ladder": "node --experimental-strip-types --no-warnings tools/bots/ladder.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.sim.json"
+    "server:test": "node --experimental-strip-types --no-warnings tools/net/serverTest.ts",
+    "net:test": "node --experimental-strip-types --no-warnings tools/net/test.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.sim.json && tsc --noEmit -p tsconfig.server.json",
+    "server": "wrangler dev --port 8787"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@types/node": "^26.6.6",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "wrangler": "^4.177.0"
   },
   "dependencies": {
     "peerjs": "^1.5.5"

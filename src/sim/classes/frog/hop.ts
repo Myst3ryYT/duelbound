@@ -16,6 +16,7 @@ import type { Fighter, World } from '../../types.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { emitFx, emitSound } from '../../events.ts';
 import { dropSlime, spendSlime } from './slime.ts';
+import { DMath } from '../../dmath.ts';
 
 export const hop: AbilityDef = {
   id: 'frog_hop',
@@ -45,14 +46,14 @@ export const hop: AbilityDef = {
     // Hop the way you're moving (keys, or the slide when gliding); standing still, towards the crosshair.
     let dx = input.moveX;
     let dy = input.moveY;
-    if (Math.hypot(dx, dy) < 0.01 && f.vars.goopOn) {
+    if (DMath.hypot(dx, dy) < 0.01 && f.vars.goopOn) {
       dx = f.vars.goopVx;
       dy = f.vars.goopVy;
     }
-    const len = Math.hypot(dx, dy);
+    const len = DMath.hypot(dx, dy);
     if (len < 0.01) {
-      dx = Math.cos(f.aimAngle);
-      dy = Math.sin(f.aimAngle);
+      dx = DMath.cos(f.aimAngle);
+      dy = DMath.sin(f.aimAngle);
     } else {
       dx /= len;
       dy /= len;

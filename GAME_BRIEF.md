@@ -100,13 +100,13 @@ place a mirror down that bullets bounce off. Up to 3 mirrors can be placed at on
 **CONDUCTOR** (a train conductor; added December 2026)
 
 * LC, Hot Coal: shovel lumps of coal. Coal that touches his own track catches fire (faster, bigger, more damage).
-* RC, Tie Down: a chain that yanks the enemy onto his nearest track and ties them there for a moment.
-* C, Lay Track: rails from wall to wall through him and the crosshair.
-* V, All Aboard!: after a very short warning, a train runs down the track nearest the crosshair.
-* SPACE, Rail Grind: slide fast along a nearby track, no cooldown, turn around any time. A normal dash without a track.
-* The combo: lay a track beside them, call the train, or tie them to it first.
+* RC, Tie Down: a chain that yanks the enemy onto his track and ties them there for a moment.
+* C, Lay Track: rails from wall to wall through him and the crosshair. One at a time.
+* V, All Aboard!: after a very short warning, a train runs down his track.
+* SPACE: a plain dash. (He used to grind along rails; that was too much to think about.)
+* The combo: lay track, chain them to it, call the train.
 
-**MELEE AND PARRY** (December 2026): melee is a commitment, range is the default. The hammer is held to wind up and released to swing, shown on the floor, and a miss leaves the Builder open. Flung furniture hurts more from further away. Every class can parry thrown things and hammers with a well-timed kick (F), and send them back. Dashes are frequent (2 s) but you can't attack right after one.
+**MELEE AND PARRY** (December 2026): melee is a commitment, range is the default. The hammer is held to wind up and released to swing, shown on the floor, and a miss leaves the Builder open. Damage never depends on distance: flung furniture and bullets hurt the same everywhere (furniture only while it's flying fast). Every class can parry thrown things and hammers with a well-timed kick (F), and send them back. Dashes are frequent (1.5 s, every class) but you can't attack right after one.
 
 **GAUNTLET** (added December 2026): beat every class in a row on one difficulty to win your class's trophy for it.
 
@@ -186,18 +186,12 @@ LC: nail gun, low dmg shoots super fast
 * Goal: free to run, and playable by friends from a link, with no paid server.  
 * Hosting: static files on Cloudflare Pages (free tier), connected to a GitHub repo so every push gets a shareable preview link.  
 * Connection: browser to browser over WebRTC, using PeerJS and its free public signaling service. The host creates a room and shares a link that contains the room code. STUN servers are free. Some strict networks cannot connect without a TURN relay, which is not free, so show a clear could-not-connect message in that case.  
-* Authority: the host's browser runs the real game simulation. The guest sends inputs only (movement keys, aim angle, ability presses and clicks) with a sequence number, and the host sends back world snapshots. One source of truth keeps physics objects like Bramble identical for both players.  
+* Authority (changed December 2026): rollback netcode. Both browsers run the whole simulation and exchange inputs only. Missing inputs are guessed, and wrong guesses are rolled back and replayed. The simulation is exactly deterministic (own sin / cos / atan2), and both sides compare checksums.
 * Shared code: all game rules live in one simulation module with no drawing code. The same module can later run headless on a Node server for matchmaking and for the downloadable build, without a rewrite.  
-* Tick rate: fixed 60 Hz simulation step, independent of frame rate. Snapshots go out about 30 times per second.  
-* Guest feel: the guest predicts its own movement locally so controls respond instantly, and corrects when a host snapshot arrives by replaying inputs the host has not yet acknowledged. The host's own player has no delay.  
-* Remote entities: the opponent, projectiles and objects are drawn about 100 ms behind the latest snapshot, interpolated, so motion looks smooth.  
-* Hits and health: only the host decides hits, damage and deaths. The guest may start an animation or sound at once, but HP changes only when the host reports them.  
-* Projectiles: send a spawn event (position, direction, speed, tick) instead of a position every tick, and let each side simulate the projectile between snapshots.  
-* Physics objects: only the host simulates them. Snapshots carry position and velocity, and clients interpolate.  
-* Fast shots (Piercing Bullet, Mind Ray): the host resolves them with swept line checks so they cannot skip through thin mirrors or walls. Lag compensation (rewinding the target by the shooter's latency) can be added later.  
-* Placement: the host validates every placement against players and placeables using the larger placement radius, so small position differences from latency do not break it. A rejected placement is cancelled and the cooldown refunded.  
-* Disconnects: wait 10 seconds for a reconnect, then award the match to the remaining player.  
+* Tick rate: fixed 60 Hz simulation step, independent of frame rate. Inputs go out every tick, repeating everything not yet confirmed.  
+* Feel: your own inputs count after 1 to 3 ticks on both sides alike. Corrections slide into place. K.O.s and results are only shown once certain.  
+* Disconnects: reconnect automatically and carry on; wait 12 seconds for a reconnect, then award the match to the remaining player.  
 * Cheating: the host could cheat. That is acceptable for friends. A dedicated server later removes the problem.  
-* Testing: a debug menu with fake latency (0 to 200 ms), jitter and packet loss, an overlay showing ping and snapshot rate, and two browser tabs on one machine as a quick two-player test.  
+* Testing: a debug menu with fake latency (0 to 200 ms), jitter and packet loss, an overlay showing ping and corrections, and two browser tabs on one machine as a quick two-player test.  
 * Later: a headless server running the same simulation for matchmaking, possibly on Cloudflare Workers. Free hosting tiers go to sleep and add delay, so do this only once matchmaking is needed.
 

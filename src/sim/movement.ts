@@ -4,6 +4,7 @@
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, PlayerInput } from './types.ts';
 import { clamp, length } from './math.ts';
+import { DMath } from './dmath.ts';
 
 /**
  * Move one fighter for one tick.
@@ -36,7 +37,7 @@ export function updateAim(f: Fighter, input: PlayerInput): void {
   f.aimY = input.aimY;
   const dx = input.aimX - f.x;
   const dy = input.aimY - f.y;
-  if (dx !== 0 || dy !== 0) f.aimAngle = Math.atan2(dy, dx);
+  if (dx !== 0 || dy !== 0) f.aimAngle = DMath.atan2(dy, dx);
 }
 
 /**

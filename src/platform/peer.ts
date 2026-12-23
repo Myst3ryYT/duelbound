@@ -8,10 +8,9 @@
  * error message says so.
  *
  * Two channels per connection:
- *  - reliable + ordered (PeerJS's own): lobby, events, anything that must arrive
- *  - fast (unordered, never resent): snapshots and inputs. A lost packet is simply
- *    skipped instead of holding up everything behind it, which matters a lot on
- *    long-distance connections. The next packet carries newer data anyway.
+ *  - reliable + ordered (PeerJS's own): lobby, chat, anything that must arrive
+ *  - fast (unordered, never resent): inputs. A lost packet is simply skipped
+ *    instead of holding up everything behind it. The next packet repeats what was in it anyway.
  *
  * The rest of the game only sees `NetLink` (send messages / receive messages),
  * so a desktop build or a dedicated server can swap this file out.
@@ -76,8 +75,9 @@ class PeerLink implements NetLink {
     conn.on('error', closed);
     // Also notice if the underlying connection dies without a clean close.
     conn.peerConnection?.addEventListener('connectionstatechange', () => {
+      // ('disconnected' only means "a few packets went missing": it nearly always comes back by itself.)
       const s = conn.peerConnection?.connectionState;
-      if (s === 'failed' || s === 'closed' || s === 'disconnected') closed();
+      if (s === 'failed' || s === 'closed') closed();
     });
   }
   get open(): boolean {
@@ -113,6 +113,11 @@ function makeCode(): string {
   return s;
 }
 
+/** A random secret (for letting the same guest back in). */
+export function makeKey(): string {
+  return crypto.randomUUID();
+}
+
 export function normalizeCode(code: string): string {
   return code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
@@ -120,14 +125,16 @@ export function normalizeCode(code: string): string {
 /** A hosted room. New guests arrive through `onGuest`. */
 export class HostRoom {
   readonly code: string;
-  onGuest: (link: NetLink) => void = () => {};
+  /** `key` = what a returning guest was given earlier (or ''). */
+  onGuest: (link: NetLink, key: string) => void = () => {};
   private peer: Peer;
 
   private constructor(peer: Peer, code: string) {
     this.peer = peer;
     this.code = code;
     peer.on('connection', (conn) => {
-      conn.on('open', () => this.onGuest(new PeerLink(conn)));
+      const key = String((conn.metadata as { key?: unknown } | undefined)?.key ?? '');
+      conn.on('open', () => this.onGuest(new PeerLink(conn), key));
     });
     // Lost the signalling server (not the guest): quietly reconnect so rejoins still work.
     peer.on('disconnected', () => {
@@ -135,10 +142,10 @@ export class HostRoom {
     });
   }
 
-  /** Open a room with a fresh random code (retries if the code is taken). */
-  static async create(): Promise<HostRoom> {
+  /** Open a room with this code, or a fresh random one (retries if it's taken). */
+  static async create(fixedCode?: string): Promise<HostRoom> {
     for (let attempt = 0; attempt < 5; attempt++) {
-      const code = makeCode();
+      const code = fixedCode ?? makeCode();
       try {
         const peer = await openPeer(ID_PREFIX + code);
         return new HostRoom(peer, code);
@@ -159,12 +166,12 @@ export class GuestPeer {
   private peer: Peer | null = null;
 
   /** Connect to a room code. Rejects with a readable message on failure. */
-  async join(code: string, timeoutMs = 12000): Promise<NetLink> {
+  async join(code: string, timeoutMs = 12000, key = ''): Promise<NetLink> {
     if (!this.peer || this.peer.destroyed) this.peer = await openPeer();
     if (this.peer.disconnected) this.peer.reconnect();
     const peer = this.peer;
     return new Promise<NetLink>((resolve, reject) => {
-      const conn = peer.connect(ID_PREFIX + normalizeCode(code), { reliable: true, serialization: 'json' });
+      const conn = peer.connect(ID_PREFIX + normalizeCode(code), { reliable: true, serialization: 'json', metadata: { key } });
       const timer = window.setTimeout(() => {
         cleanup();
         conn.close();
@@ -192,9 +199,12 @@ export class GuestPeer {
   }
 }
 
+/** Free servers that tell each browser its own public address (nothing of the game goes through them). */
+const OPTIONS = { config: { iceServers: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }] } };
+
 function openPeer(id?: string): Promise<Peer> {
   return new Promise((resolve, reject) => {
-    const peer = id ? new Peer(id) : new Peer();
+    const peer = id ? new Peer(id, OPTIONS) : new Peer(OPTIONS);
     const onError = (err: unknown) => {
       peer.destroy();
       reject(err);

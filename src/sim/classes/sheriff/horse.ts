@@ -22,6 +22,7 @@ import { distanceTo, removePlaceable } from '../../placeables.ts';
 import { applyHitstun, applyKnockback } from '../../status.ts';
 import { emitFx, emitSound } from '../../events.ts';
 import { dist } from '../../math.ts';
+import { DMath } from '../../dmath.ts';
 
 export const horse: AbilityDef = {
   id: 'sheriff_horse',
@@ -50,8 +51,8 @@ export const horse: AbilityDef = {
     if (!pressed || !isReady(f, slot) || stunned || f.pullById) return;
     f.vars.mountT = h.duration;
     f.vars.absorbHp = h.hp;
-    f.vars.mountDX = Math.cos(f.aimAngle); // locked in: the way you were facing
-    f.vars.mountDY = Math.sin(f.aimAngle);
+    f.vars.mountDX = DMath.cos(f.aimAngle); // locked in: the way you were facing
+    f.vars.mountDY = DMath.sin(f.aimAngle);
     f.radius = h.size;
     startCooldown(world, f, slot, h.cooldown);
     emitFx(world, 'burst', f.x, f.y, '#c8a060', 80, 0.3);
@@ -111,7 +112,7 @@ function trample(world: World, tuning: Tuning, f: Fighter): void {
     if (dist(f.x, f.y, target.x, target.y) > f.radius + target.radius + 4) continue;
     applyDamage(world, target, h.trampleDamage, f.id);
     applyHitstun(target, tuning.hitstun.trample, tuning.world.tickRate);
-    applyKnockback(target, Math.atan2(target.y - f.y, target.x - f.x), h.trampleKnockback);
+    applyKnockback(target, DMath.atan2(target.y - f.y, target.x - f.x), h.trampleKnockback);
     f.vars.trampleCd = h.trampleDelay;
     emitSound(world, 'hammer_hit', target.x, target.y);
   }

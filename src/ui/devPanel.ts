@@ -191,14 +191,14 @@ export class DevPanel {
     };
     slider('fake latency', 'latencyMs', 200, 'extra ping in milliseconds (round trip)');
     slider('fake jitter', 'jitterMs', 100, 'random extra delay per message, 0 to this many ms');
-    slider('packet loss', 'lossPct', 30, '% of snapshots / inputs that get lost (each way)');
+    slider('packet loss', 'lossPct', 30, '% of inputs that get lost (each way)');
     const label = document.createElement('label');
     label.className = 'dev-check';
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.checked = NET_DEBUG.overlay;
     box.addEventListener('change', () => (NET_DEBUG.overlay = box.checked));
-    label.append(box, ' show network overlay (ping, snapshot rate) during online matches');
+    label.append(box, ' show network overlay (ping, corrections) during online matches');
     body.appendChild(label);
   }
 

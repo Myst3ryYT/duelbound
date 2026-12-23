@@ -1,7 +1,7 @@
 ﻿/**
  * A Session runs one World: it gathers inputs, steps the simulation, and turns
  * the simulation's events into sounds and visuals. Training and bot matches are
- * both sessions (online matches will be too). This base class holds what they share.
+ * all sessions, and so are online matches. This base class holds what they share.
  */
 import type { Tuning } from '../config/tuning.ts';
 import type { Keybinds } from '../config/keybinds.ts';
@@ -24,6 +24,7 @@ export abstract class Session {
   protected keybinds: Keybinds;
   protected input: InputSource;
   protected renderer: Renderer;
+  private coolingDown = new Set<string>(); // which of our abilities were cooling down a moment ago
   private risingFor = 0; // id of the thing the rising parry sound was last played for
 
   constructor(tuning: Tuning, keybinds: Keybinds, input: InputSource, renderer: Renderer) {
@@ -59,10 +60,23 @@ export abstract class Session {
     this.flushEvents();
   }
 
+  /** The numbers this match is played with. */
+  get numbers(): Tuning {
+    return this.tuning;
+  }
+
+  /** How fast time runs (online: a touch slower or faster to stay level with the other computer). */
+  get speed(): number {
+    return 1;
+  }
+
+  /** What to call the other player. */
+  protected rivalName = 'Rival';
+
   /** Session-specific keys. Call once per frame. */
   handleMenuKeys(): void {}
 
-  /** False until there is something to draw (the online guest waits for the first snapshot). */
+  /** False until there is something to draw. */
   get ready(): boolean {
     return true;
   }
@@ -79,7 +93,7 @@ export abstract class Session {
 
   /**
    * What to draw this frame. Normally the current world, blended with the previous
-   * tick by lpha. The online guest overrides this to draw slightly in the past.
+   * tick by alpha. Online overrides this to hide corrections.
    */
   renderState(alpha: number): { world: World; prev: Map<number, { x: number; y: number }>; alpha: number } {
     return { world: this.world, prev: this.prev, alpha };
@@ -102,17 +116,25 @@ export abstract class Session {
     const preview = buildPreview(this.world, this.tuning, me, getClass(me.classId), at.x, at.y);
     // No uses left (e.g. all mirrors recharging): show it as blocked.
     if (preview && me.placing && !isReady(me, me.placing) && !me.vars.placeDrag) preview.valid = false;
+    this.noticeReady(me);
     return { playerId: me.id, aim, preview, parry: this.parryWarning() };
   }
 
-  /** The world the parry warning looks at (the online guest uses its guess of "now"). */
-  protected parryWorld(): World {
-    return this.world;
+  /** One of our abilities just came back: play a sound and pop its icon up over our head. (Not for the quick ones.) */
+  private noticeReady(me: Fighter): void {
+    for (const slot of ACTIONS) {
+      if (slot === 'primary' || slot === 'mobility' || me.cooldownTotals[slot] < 2) continue;
+      if (!isReady(me, slot)) this.coolingDown.add(slot);
+      else if (this.coolingDown.delete(slot) && me.hp > 0 && this.world.match?.phase !== 'countdown') {
+        playSound('ability_ready');
+        this.renderer.juice.popIcon(getClass(me.classId)!.abilities[slot].icon);
+      }
+    }
   }
 
   /** Something to parry is coming: when to kick, and which key. Plays the rising sound once for each thing. */
   private parryWarning(): LocalView['parry'] {
-    const world = this.parryWorld();
+    const world = this.world;
     const me = world.fighters.find((f) => f.id === this.player.id);
     const { warning, parryWindow } = this.tuning.kick;
     const fighting = !world.match || world.match.phase === 'fight';
@@ -135,6 +157,8 @@ export abstract class Session {
       roundTimeTotal: this.tuning.match.roundTime,
       roundsToWin: this.tuning.match.roundsToWin,
       threat: this.threat(),
+      mySide: this.player.side,
+      rivalName: this.rivalName,
       banner: this.banner(),
     };
   }
@@ -148,6 +172,7 @@ export abstract class Session {
     const cls = getClass(me.classId);
     if (!cls) return [];
     const kick: HudAbility = {
+      basic: true,
       icon: 'icon_kick',
       name: 'Kick',
       key: keyLabel(this.keybinds.kick[0]),
@@ -157,6 +182,7 @@ export abstract class Session {
       ready: me.kickCd <= 0,
     };
     return [...ACTIONS.map((slot) => ({
+      basic: slot === 'mobility',
       icon: cls.abilities[slot].icon,
       name: cls.abilities[slot].name,
       key: keyLabel(this.keybinds[slot][0]),

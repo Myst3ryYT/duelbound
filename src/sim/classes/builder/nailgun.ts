@@ -8,6 +8,7 @@ import type { AbilityDef } from '../../abilities.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { spawnProjectile } from '../../projectiles.ts';
 import { emitSound } from '../../events.ts';
+import { DMath } from '../../dmath.ts';
 
 export const nailgun: AbilityDef = {
   id: 'builder_nailgun',
@@ -35,8 +36,8 @@ export const nailgun: AbilityDef = {
     spawnProjectile(world, tuning, {
       ownerId: f.id,
       kind: 'builder_nail',
-      x: f.x + Math.cos(angle) * (f.radius + n.size + 2),
-      y: f.y + Math.sin(angle) * (f.radius + n.size + 2),
+      x: f.x + DMath.cos(angle) * (f.radius + n.size + 2),
+      y: f.y + DMath.sin(angle) * (f.radius + n.size + 2),
       angle,
       speed: n.speed,
       radius: n.size,

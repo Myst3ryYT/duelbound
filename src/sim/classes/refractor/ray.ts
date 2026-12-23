@@ -13,11 +13,12 @@ import { tracePath, type TraceResult } from '../../trace.ts';
 import { applyDamage } from '../../damage.ts';
 import { damagePlaceable } from '../../placeables.ts';
 import { emitSound } from '../../events.ts';
+import { DMath } from '../../dmath.ts';
 
 /** The beam's current path for this fighter (also used to draw it). */
 export function traceRay(world: World, tuning: Tuning, f: Fighter, angle: number): TraceResult {
   const r = tuning.refractor.ray;
-  return tracePath(world, tuning, f.x + Math.cos(angle) * f.radius, f.y + Math.sin(angle) * f.radius, angle, {
+  return tracePath(world, tuning, f.x + DMath.cos(angle) * f.radius, f.y + DMath.sin(angle) * f.radius, angle, {
     ownerId: f.id,
     length: r.range,
     radius: 0,

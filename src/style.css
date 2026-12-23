@@ -610,3 +610,68 @@ body {
   border-left: 2px solid #2a2c36;
 }
 
+
+/* ---------- Chat (online) ---------- */
+.chat {
+  position: fixed;
+  left: calc(8 * var(--u));
+  bottom: calc(8 * var(--u));
+  width: calc(150 * var(--u));
+  z-index: 12;
+  font: calc(8 * var(--u)) / 1.25 Duelbound, monospace;
+  pointer-events: none;
+}
+.chat .lines div {
+  width: fit-content;
+  max-width: 100%;
+  margin-top: calc(2 * var(--u));
+  padding: calc(2 * var(--u)) calc(3 * var(--u)) calc(1 * var(--u));
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  background: var(--paper);
+  color: var(--ink);
+  animation: chat-fade 9s forwards;
+}
+.chat .lines b {
+  font-weight: normal;
+  background: var(--hot);
+  padding: 0 calc(2 * var(--u));
+}
+.chat .lines .mine b {
+  background: var(--lime);
+}
+@keyframes chat-fade {
+  0%, 85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.chat .write {
+  display: flex;
+  margin-top: calc(3 * var(--u));
+  opacity: 0.35;
+  pointer-events: auto;
+}
+.chat .write:hover,
+.chat .write:focus-within {
+  opacity: 1;
+}
+.chat input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: var(--paper);
+  background: var(--ink);
+  border: var(--u) solid #44444e;
+  padding: calc(3 * var(--u)) calc(3 * var(--u)) calc(2 * var(--u));
+  outline: none;
+  user-select: text;
+}
+.chat input:focus {
+  border-color: var(--lime);
+}
+.chat button {
+  font: inherit;
+  border: 0;
+  background: #44444e;
+  color: var(--paper);
+  cursor: pointer;
+}

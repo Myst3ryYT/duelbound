@@ -12,6 +12,7 @@ import type { AbilityDef } from '../../abilities.ts';
 import { canPlaceSegment, removePlaceable, spawnPlaceable } from '../../placeables.ts';
 import { dist } from '../../math.ts';
 import { emitSound } from '../../events.ts';
+import { DMath } from '../../dmath.ts';
 
 export interface WallNumbers {
   maxActive: number; // how many can stand at once (placing another removes your oldest)
@@ -58,7 +59,7 @@ export function makeDragWall(o: DragWallOptions): AbilityDef {
       const ex = sx + (x - sx) * k;
       const ey = sy + (y - sy) * k;
       const valid = len >= m.minLength && canPlaceSegment(world, tuning, sx, sy, ex, ey, m.thickness / 2);
-      return { sprite: o.id, x: sx, y: sy, x2: ex, y2: ey, angle: Math.atan2(ey - sy, ex - sx), radius: m.thickness / 2, valid };
+      return { sprite: o.id, x: sx, y: sy, x2: ex, y2: ey, angle: DMath.atan2(ey - sy, ex - sx), radius: m.thickness / 2, valid };
     },
 
     placingUpdate({ world, tuning, fighter: f, input, pressed, released }) {
@@ -107,7 +108,7 @@ export function makeDragWall(o: DragWallOptions): AbilityDef {
         y1: sy,
         x2: ex,
         y2: ey,
-        angle: Math.atan2(ey - sy, ex - sx),
+        angle: DMath.atan2(ey - sy, ex - sx),
         radius: m.thickness / 2,
         hp: m.hp,
         maxHp: m.hp,

@@ -7,6 +7,7 @@
 import type { AbilityDef } from '../../abilities.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { emitSound } from '../../events.ts';
+import { DMath } from '../../dmath.ts';
 
 export const roll: AbilityDef = {
   id: 'sheriff_roll',
@@ -14,7 +15,7 @@ export const roll: AbilityDef = {
   type: 'misc',
   activation: 'instant',
   icon: 'icon_sheriff_roll',
-  cooldown: (t) => t.sheriff.roll.cooldown,
+  cooldown: (t) => t.player.dashCooldown,
 
   update({ world, tuning, fighter: f, input, slot, pressed, dt }) {
     const r = tuning.sheriff.roll;
@@ -33,17 +34,17 @@ export const roll: AbilityDef = {
     let dx = input.moveX;
     let dy = input.moveY;
     if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) {
-      dx = Math.cos(f.aimAngle);
-      dy = Math.sin(f.aimAngle);
+      dx = DMath.cos(f.aimAngle);
+      dy = DMath.sin(f.aimAngle);
     }
-    const len = Math.hypot(dx, dy);
+    const len = DMath.hypot(dx, dy);
     f.vars.rollDX = dx / len;
     f.vars.rollDY = dy / len;
     f.vars.rollT = r.duration;
     f.rootedT = r.duration; // normal walking is off during the roll
     f.vars.lockT = r.duration + tuning.player.dashAttackDelay; // no shooting until just after it
     f.invulnT = r.invincible;
-    startCooldown(world, f, slot, r.cooldown);
+    startCooldown(world, f, slot, tuning.player.dashCooldown);
     emitSound(world, 'roll', f.x, f.y);
   },
 };

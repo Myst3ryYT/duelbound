@@ -12,7 +12,6 @@ import { swallow } from './swallow.ts';
 import { hop } from './hop.ts';
 import { markMult, slimeOf, slimeZone, tickSlime } from './slime.ts';
 import { applyDamage } from '../../damage.ts';
-import { damageOf } from '../../projectiles.ts';
 
 export const FROG: ClassDef = {
   id: 'frog',
@@ -32,7 +31,7 @@ export const FROG: ClassDef = {
   // A belch hitting a marked enemy does extra (the shot itself already did its normal damage).
   projectileHooks: {
     frog_belch: (world, tuning, p, target) => {
-      const extra = (markMult(world, tuning, target, p.ownerId) - 1) * damageOf(p);
+      const extra = (markMult(world, tuning, target, p.ownerId) - 1) * p.damage;
       if (extra > 0) applyDamage(world, target, extra, p.ownerId);
     },
   },

@@ -13,6 +13,7 @@ import { spawnProjectile } from '../../projectiles.ts';
 import { emitSound } from '../../events.ts';
 import { lerp } from '../../math.ts';
 import { drainSlime, spendSlime } from './slime.ts';
+import { DMath } from '../../dmath.ts';
 
 export const belch: AbilityDef = {
   id: 'frog_belch',
@@ -57,8 +58,8 @@ export const belch: AbilityDef = {
       ownerId: f.id,
       kind: 'frog_belch',
       behavior: 'frog_belch', // (hits a marked enemy for extra, see slime.ts)
-      x: f.x + Math.cos(f.aimAngle) * (f.radius + size + 4),
-      y: f.y + Math.sin(f.aimAngle) * (f.radius + size + 4),
+      x: f.x + DMath.cos(f.aimAngle) * (f.radius + size + 4),
+      y: f.y + DMath.sin(f.aimAngle) * (f.radius + size + 4),
       angle: f.aimAngle,
       speed: lerp(b.minSpeed, b.maxSpeed, k),
       radius: size,

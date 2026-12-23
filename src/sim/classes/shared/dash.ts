@@ -1,19 +1,19 @@
 /**
- * A plain dash, shared by several classes (Refractor and Builder use it on SPACE).
+ * A plain dash, shared by every class but the Sheriff (who rolls).
  * A quick burst in the direction you're walking (or towards the crosshair if
  * standing still). Walls and structures still stop you. No invincibility,
  * and you can't attack until just after it (tuning.player.dashAttackDelay).
- * Each class has its own numbers in tuning.ts (e.g. tuning.refractor.dash).
+ * Each class has its own numbers in tuning.ts (e.g. tuning.refractor.dash); the cooldown is tuning.player.dashCooldown.
  */
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef } from '../../abilities.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { emitSound } from '../../events.ts';
+import { DMath } from '../../dmath.ts';
 
 export interface DashNumbers {
   distance: number;
   duration: number;
-  cooldown: number;
 }
 
 export function makeDash(id: string, icon: string, numbers: (t: Tuning) => DashNumbers): AbilityDef {
@@ -23,7 +23,7 @@ export function makeDash(id: string, icon: string, numbers: (t: Tuning) => DashN
     type: 'misc',
     activation: 'instant',
     icon,
-    cooldown: (t) => numbers(t).cooldown,
+    cooldown: (t) => t.player.dashCooldown,
 
     update({ world, tuning, fighter: f, input, slot, pressed, dt }) {
       const d = numbers(tuning);
@@ -42,16 +42,16 @@ export function makeDash(id: string, icon: string, numbers: (t: Tuning) => DashN
       let dx = input.moveX;
       let dy = input.moveY;
       if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) {
-        dx = Math.cos(f.aimAngle);
-        dy = Math.sin(f.aimAngle);
+        dx = DMath.cos(f.aimAngle);
+        dy = DMath.sin(f.aimAngle);
       }
-      const len = Math.hypot(dx, dy);
+      const len = DMath.hypot(dx, dy);
       f.vars.dashDX = dx / len;
       f.vars.dashDY = dy / len;
       f.vars.dashT = d.duration;
       f.rootedT = d.duration; // normal walking is off during the dash
       f.vars.lockT = d.duration + tuning.player.dashAttackDelay; // dashing in costs you a moment; dashing away doesn't
-      startCooldown(world, f, slot, d.cooldown);
+      startCooldown(world, f, slot, tuning.player.dashCooldown);
       emitSound(world, 'dash', f.x, f.y);
     },
   };

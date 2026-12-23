@@ -28,6 +28,7 @@ export interface HudAbility {
   chargeMax?: number;
   ready: boolean; // can be used right now
   disabled?: boolean; // switched off: drawn greyed out
+  basic?: boolean; // the dash and the kick, which every class has: shown in their own row
 }
 
 /** Extra things the game screen wants shown. */
@@ -37,6 +38,8 @@ export interface HudInfo {
   roundTimeTotal: number; // full round clock (for the "DUEL!" flash)
   roundsToWin: number; // number of round-win squares next to each portrait
   threat: { label: string; level: number }; // on the opponent's file card: words, and 0 to 5 red blocks
+  mySide: number; // which side you are (0 = left, 1 = right)
+  rivalName: string; // on their name strip
   banner?: string | null; // a notice across the screen (e.g. opponent disconnected)
 }
 
@@ -66,7 +69,8 @@ export function drawHud(ctx: Ctx, world: World, info: HudInfo, st: HudState): vo
   ctx.restore();
 
   for (const f of world.fighters) drawFighterCard(ctx, world, f, info, st, f.side === 0 ? 0 : SCREEN_W - PANEL);
-  drawAbilities(ctx, info.abilities);
+  drawAbilities(ctx, info.abilities.filter((a) => !a.basic));
+  drawBasics(ctx, info.abilities.filter((a) => a.basic));
   info.helpLines.forEach((line, i) => text(ctx, line, PAD, 1056 - (info.helpLines.length - i) * 22, 16, DIM));
   const them = world.fighters.find((f) => f.id !== st.localId);
   const posterX = them?.side === 0 ? 0 : SCREEN_W - PANEL;
@@ -89,7 +93,7 @@ function drawFighterCard(ctx: Ctx, world: World, f: Fighter, info: HudInfo, st: 
   // Tag strip
   ctx.fillStyle = team;
   ctx.fillRect(x, 28, w, 24);
-  text(ctx, me ? 'YOU' : f.kind === 'dummy' ? 'TARGET' : 'RIVAL', x + 8, 33, 16, INK);
+  text(ctx, me ? 'YOU' : f.kind === 'dummy' ? 'TARGET' : info.rivalName.toUpperCase(), x + 8, 33, 16, INK);
   barcode(ctx, x + w - 132, 28, 124, 24, INK, f.side + 4);
 
   // Portrait: head and shoulders on a slab of their colour
@@ -176,7 +180,8 @@ function drawCombo(ctx: Ctx, j: Juice): void {
 }
 
 /**
- * Ability icons. At a glance:
+ * Your class's four abilities. (The dash and the kick are the same for everyone, so they're in their
+ * own row underneath, see drawBasics.) At a glance:
  *  - ready:        full colour with a bright frame
  *  - cooling down: dark, filling back up from the bottom, big seconds number
  *  - charges:      pips along the bottom; a small timer while one is coming back
@@ -184,10 +189,11 @@ function drawCombo(ctx: Ctx, j: Juice): void {
 const flashes = new Map<string, number>(); // ability name -> frames left of its "ready again" flash
 const wasReady = new Map<string, boolean>();
 function drawAbilities(ctx: Ctx, abilities: HudAbility[]): void {
-  const S = 80;
+  const S = 100;
+  const U = S / 20; // size of one icon pixel
   abilities.forEach((a, i) => {
-    const x = PAD + 10 + (i % 3) * 124;
-    const y = 566 + Math.floor(i / 3) * 206;
+    const x = PAD + 32 + (i % 2) * 188;
+    const y = 556 + Math.floor(i / 2) * 164;
     const cooling = !a.ready && !a.disabled;
     if (a.ready && wasReady.get(a.name) === false) flashes.set(a.name, 12);
     wasReady.set(a.name, a.ready);
@@ -207,9 +213,9 @@ function drawAbilities(ctx: Ctx, abilities: HudAbility[]): void {
         const src = washed(sprite.image, 'rgba(11,11,14,0.55)');
         const px = src.width / 20;
         if (done > 0) {
-          ctx.drawImage(src, 0, (20 - done) * px, src.width, done * px, x, y + (20 - done) * 4, S, done * 4);
+          ctx.drawImage(src, 0, (20 - done) * px, src.width, done * px, x, y + (20 - done) * U, S, done * U);
           ctx.fillStyle = LIME;
-          ctx.fillRect(x, y + (20 - done) * 4, S, 4);
+          ctx.fillRect(x, y + (20 - done) * U, S, 4);
         }
       }
     }
@@ -218,8 +224,8 @@ function drawAbilities(ctx: Ctx, abilities: HudAbility[]): void {
       ctx.fillRect(x, y, S, S);
     }
     const secs = (s: number) => (s >= 1 ? String(Math.ceil(s)) : s.toFixed(1));
-    if (a.disabled) text(ctx, 'OFF', x + S / 2, y + 28, 24, DIM, 'center');
-    else if (cooling && a.cooldown > 0) title(ctx, secs(a.cooldown), x + S / 2, y + 24, 32, '#ffffff', 'center', INK);
+    if (a.disabled) text(ctx, 'OFF', x + S / 2, y + 38, 24, DIM, 'center');
+    else if (cooling && a.cooldown > 0) title(ctx, secs(a.cooldown), x + S / 2, y + 30, 40, '#ffffff', 'center', INK);
     else if (a.cooldown > 0 && a.chargeMax) text(ctx, secs(a.cooldown), x + S - 4, y + 6, 16, '#ffffff', 'right', INK);
 
     if (a.chargeMax) {
@@ -242,8 +248,24 @@ function drawAbilities(ctx: Ctx, abilities: HudAbility[]): void {
     ctx.fillRect(x - 12, y - 12, kw, 24);
     text(ctx, a.key, x - 12 + kw / 2 + 1, y - 7, 16, INK, 'center');
     const words = a.name.split(' ');
-    const lines = textWidth(ctx, a.name, 16) > 118 && words.length > 1 ? [words.slice(0, -1).join(' '), words[words.length - 1]] : [a.name];
+    const lines = textWidth(ctx, a.name, 16) > 176 && words.length > 1 ? [words.slice(0, -1).join(' '), words[words.length - 1]] : [a.name];
     lines.forEach((l, k) => text(ctx, l, x + S / 2, y + S + 14 + k * 22, 16, cooling || a.disabled ? DIM : PAPER, 'center'));
+  });
+}
+
+/** The dash and the kick: two small bars that fill back up. Lime = ready. (Also shown under your feet.) */
+function drawBasics(ctx: Ctx, basics: HudAbility[]): void {
+  basics.forEach((a, i) => {
+    const x = PAD + i * 188;
+    const y = 880;
+    const w = 176;
+    const fill = a.ready || a.total <= 0 ? 1 : 1 - Math.min(1, a.cooldown / a.total);
+    ctx.fillStyle = DARK;
+    ctx.fillRect(x, y, w, 32);
+    ctx.fillStyle = a.ready ? LIME : DIM;
+    ctx.fillRect(x, y, Math.round((w * fill) / 4) * 4, 32);
+    text(ctx, a.name, x + 8, y + 9, 16, INK);
+    text(ctx, a.key, x + w - 8, y + 9, 16, a.ready ? INK : PAPER, 'right');
   });
 }
 
@@ -295,9 +317,8 @@ export function drawBigText(ctx: Ctx, world: World, info: HudInfo, juice: Juice)
   }
   const m = world.match;
   if (!m) return;
-  const name = (side: number) => world.fighters.find((f) => f.side === side)?.name ?? '';
   const cls = (side: number) => (getClass(world.fighters.find((f) => f.side === side)?.classId ?? '')?.name ?? 'RIVAL').toUpperCase();
-  const mine = (side: number) => name(side) === 'You';
+  const mine = (side: number) => side === info.mySide;
   const wins = (side: number) => (mine(side) ? 'YOU WIN' : `${cls(side)} WINS`);
   /** 1 -> 0 quickly, for slamming text in. */
   const slam = (t: number) => Math.max(0, 1 - Math.min(1, t / 0.14));

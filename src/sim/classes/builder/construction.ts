@@ -4,8 +4,8 @@
  * Builds a random piece of furniture (chair, table or couch - looks only, they all
  * work the same) just in front of the Builder. It's solid cover: it blocks players
  * and enemy shots, and breaks once the enemy has done enough damage to it.
- * Hit it with the Sledge Hammer to fling it: it deals big damage to the enemy it hits, more the
- * further it flew. They can parry it (kick.ts), or kick a piece you haven't flung yet back at you.
+ * Hit it with the Sledge Hammer to fling it: it deals big damage to the enemy it hits.
+ * Once it slows down it's harmless. They can parry it (kick.ts), or kick a piece you haven't flung yet back at you.
  * Numbers: tuning.builder.furniture
  */
 import type { AbilityDef, ObjectKindDef } from '../../abilities.ts';
@@ -17,7 +17,8 @@ import { applyDamage } from '../../damage.ts';
 import { applyHitstun } from '../../status.ts';
 import { distanceTo } from '../../placeables.ts';
 import { emitFx, emitSound } from '../../events.ts';
-import { dist, lerp } from '../../math.ts';
+import { dist } from '../../math.ts';
+import { DMath } from '../../dmath.ts';
 
 /** The furniture types (each one is a sprite in config/assets.ts). */
 export const FURNITURE = ['builder_furniture_chair', 'builder_furniture_table', 'builder_furniture_couch'];
@@ -25,9 +26,9 @@ export const FURNITURE = ['builder_furniture_chair', 'builder_furniture_table', 
 /** Where it goes when aiming at (x, y), and whether that spot is free: inside the arena, not on a player, structure or other object. */
 function spot(world: World, tuning: Tuning, f: Fighter, x: number, y: number): { x: number; y: number; free: boolean } {
   const c = tuning.builder.furniture;
-  const a = Math.atan2(y - f.y, x - f.x);
-  const px = f.x + Math.cos(a) * c.spawnDistance;
-  const py = f.y + Math.sin(a) * c.spawnDistance;
+  const a = DMath.atan2(y - f.y, x - f.x);
+  const px = f.x + DMath.cos(a) * c.spawnDistance;
+  const py = f.y + DMath.sin(a) * c.spawnDistance;
   const size = tuning.world.arenaSize;
   const free =
     px >= c.size &&
@@ -84,16 +85,15 @@ export const furnitureObjects: ObjectKindDef[] = FURNITURE.map((kind) => ({
   pushShare: (t) => t.builder.furniture.pushShare,
   shotImpulse: (t) => t.builder.furniture.shotImpulse,
   // Barely slides when standing; flies far when flung.
-  friction: (t, o) => (o.armed && Math.hypot(o.vx, o.vy) > t.builder.furniture.minFlingSpeed ? t.builder.furniture.flungFriction : t.builder.furniture.friction),
+  friction: (t, o) => (o.armed && DMath.hypot(o.vx, o.vy) > t.builder.furniture.minFlingSpeed ? t.builder.furniture.flungFriction : t.builder.furniture.friction),
   onTouch(world, tuning, o, f) {
     if (!o.armed) return false;
-    if (Math.hypot(o.vx, o.vy) < tuning.builder.furniture.minFlingSpeed) {
+    if (DMath.hypot(o.vx, o.vy) < tuning.builder.furniture.minFlingSpeed) {
       o.armed = 0; // slowed down: harmless again
       return false;
     }
     if (f.id === o.ownerId) return false;
-    const c = tuning.builder.furniture;
-    applyDamage(world, f, lerp(c.flingDamageClose, c.flingDamage, Math.min(1, o.traveled / c.flingFullRange)) * o.power, o.ownerId);
+    applyDamage(world, f, tuning.builder.furniture.flingDamage * o.power, o.ownerId);
     applyHitstun(f, tuning.hitstun.furniture, tuning.world.tickRate);
     emitSound(world, 'furniture_hit', o.x, o.y);
     emitFx(world, 'burst', o.x, o.y, '#c8a060', o.radius * 2.5, 0.4);

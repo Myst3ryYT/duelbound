@@ -9,6 +9,7 @@ import type { AbilityDef } from '../../abilities.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { spawnProjectile } from '../../projectiles.ts';
 import { emitSound } from '../../events.ts';
+import { DMath } from '../../dmath.ts';
 
 export const coal: AbilityDef = {
   id: 'conductor_coal',
@@ -24,8 +25,8 @@ export const coal: AbilityDef = {
     spawnProjectile(world, tuning, {
       ownerId: f.id,
       kind: 'conductor_coal',
-      x: f.x + Math.cos(f.aimAngle) * (f.radius + c.size + 4),
-      y: f.y + Math.sin(f.aimAngle) * (f.radius + c.size + 4),
+      x: f.x + DMath.cos(f.aimAngle) * (f.radius + c.size + 4),
+      y: f.y + DMath.sin(f.aimAngle) * (f.radius + c.size + 4),
       angle: f.aimAngle,
       speed: c.speed,
       radius: c.size,

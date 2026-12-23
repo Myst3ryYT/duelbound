@@ -1,6 +1,6 @@
 /**
- * Small network overlay (top-right) for online matches: ping, snapshot rate,
- * data use and input buffer. Switched on in the dev panel's "Network test" section.
+ * Small network overlay (top-right) for online matches: ping, input delay,
+ * corrections and data use. Switched on in the dev panel's "Network test" section.
  */
 import { NET_DEBUG, NET_STATS } from '../net/netDebug.ts';
 import { netBytes } from '../platform/peer.ts';
@@ -30,9 +30,9 @@ export class NetOverlay {
     const s = NET_STATS;
     const fake = NET_DEBUG.latencyMs || NET_DEBUG.jitterMs || NET_DEBUG.lossPct ? `\nFAKE LAG ON: +${NET_DEBUG.latencyMs}ms ±${NET_DEBUG.jitterMs}ms, ${NET_DEBUG.lossPct}% loss` : '';
     this.root.textContent =
-      `${s.role.toUpperCase()}  ping ${Math.round(s.pingMs)} ms\n` +
-      `snapshots ${s.role === 'host' ? 'sent' : 'received'}: ${s.snapshotsPerSec}/s\n` +
-      `${s.role === 'host' ? 'guest inputs waiting' : 'inputs not yet confirmed'}: ${s.inputBuffer}\n` +
+      `ping ${Math.round(s.pingMs)} ms${s.relayed ? ' (through the server)' : ''}\n` +
+      `input delay ${s.delay} ticks, guessing ${s.guessing} ticks ahead\n` +
+      `last correction: ${s.rollback} ticks\n` +
       `fast data in ${this.rates.in.toFixed(1)} kB/s, out ${this.rates.out.toFixed(1)} kB/s` +
       fake;
   }

@@ -14,6 +14,7 @@ import { markMult, stickTo } from './slime.ts';
 import { damageObject } from '../../objects.ts';
 import { emitSound } from '../../events.ts';
 import { distToSegment } from '../../math.ts';
+import { DMath } from '../../dmath.ts';
 
 export const tongue: AbilityDef = {
   id: 'frog_tongue',
@@ -32,8 +33,8 @@ export const tongue: AbilityDef = {
 
     // The tongue is a line from the Frog's mouth to its tip.
     const reach = f.radius + k.range;
-    const tipX = f.x + Math.cos(f.aimAngle) * reach;
-    const tipY = f.y + Math.sin(f.aimAngle) * reach;
+    const tipX = f.x + DMath.cos(f.aimAngle) * reach;
+    const tipY = f.y + DMath.sin(f.aimAngle) * reach;
     let hit = false;
     for (const target of world.fighters) {
       if (target.id === f.id || target.invulnT > 0) continue;
@@ -46,8 +47,8 @@ export const tongue: AbilityDef = {
     for (const o of world.objects) {
       if (distToSegment(o.x, o.y, f.x, f.y, tipX, tipY) > o.radius + k.width) continue;
       if (o.maxHp <= 0) {
-        o.vx = Math.cos(f.aimAngle) * k.objectFling; // a tumbleweed: knock it away
-        o.vy = Math.sin(f.aimAngle) * k.objectFling;
+        o.vx = DMath.cos(f.aimAngle) * k.objectFling; // a tumbleweed: knock it away
+        o.vy = DMath.sin(f.aimAngle) * k.objectFling;
       } else if (o.ownerId !== f.id) damageObject(world, o, k.damage);
     }
 

@@ -17,7 +17,7 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
     color: '#ff8a00',
     combo: 'Roll a tumbleweed at them, lasso them through it, unload.',
     moves: {
-      primary: 'One shot per click, six shots, then a reload. Hits hardest at medium range.',
+      primary: 'One shot per click, six shots, then a reload. Every bullet hits just as hard, near or far.',
       secondary: 'Catch them and drag them all the way to you.',
       ability1: 'A tumbleweed that stuns whoever it touches. Shoot it to steer it.',
       ability2: 'Charge in a straight line, trample them, fire in bursts.',
@@ -54,10 +54,10 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
     combo: 'Lay track, chain them to it, and call the train.',
     moves: {
       primary: 'Hold to shovel hot coal. It catches fire crossing your tracks.',
-      secondary: 'Throw a chain. Whoever it catches is yanked onto your nearest track and tied there.',
+      secondary: 'Throw a chain. Whoever it catches is yanked onto your track and tied there.',
       ability1: 'Tap: rails through you and your crosshair. Hold and drag: rails exactly where you draw them.',
-      ability2: 'A train runs down the track nearest your crosshair.',
-      mobility: 'Grind along a nearby track whenever you like. Walk the other way to turn around. No track: a dash.',
+      ability2: 'A train runs down your track.',
+      mobility: 'A quick dash the way you are walking.',
     },
   },
 };

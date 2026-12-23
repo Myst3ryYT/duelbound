@@ -34,7 +34,6 @@ import { canPlaceSegment, distanceTo, isBuilt, pathHits } from './placeables.ts'
 import { traceRay } from './classes/refractor/ray.ts';
 import { hammerDanger } from './classes/builder/hammer.ts';
 import { nextParry } from './kick.ts';
-import { grindTrack } from './classes/conductor/grind.ts';
 import { ownTracks } from './classes/conductor/track.ts';
 import { trackLength, trainOn } from './classes/conductor/train.ts';
 import { closestOnSegment } from './math.ts';
@@ -117,7 +116,6 @@ export class BotBrain {
   private bankT = 0; // seconds spent lining up the current ricochet
   private bankErr = 0; // how far off its angle is (radians)
   private bankErrT = 0;
-  private grindFor = 0; // Conductor: seconds left before it jumps off the rail
   private parryDecisions = new Map<number, boolean>(); // thing thrown at us -> parry it?
   private parrySeen = new Map<number, number>(); // -> when the bot first saw it coming
   private keyX = 0; // movement keys held right now
@@ -688,32 +686,15 @@ export class BotBrain {
     // Coal: keep shovelling.
     if (d < 720 && this.canShoot(c)) input.buttons.primary = true;
 
-    // On the rails: ride for a bit, turn around if that gets us out of trouble, then jump off.
-    if (me.vars.grindT > 0) {
-      this.grindFor -= c.dt;
-      input.moveX = input.moveY = 0;
-      if (this.grindFor <= 0 && !me.prevButtons.mobility) input.buttons.mobility = true;
-      else if (c.threat && this.rng() < 0.2) {
-        input.moveX = -me.vars.dashDX;
-        input.moveY = -me.vars.dashDY;
-      }
-    }
-    // Dodge: grind away along a track (always possible near one), or hop.
-    const canRide = !(me.vars.grindT > 0) && !me.prevButtons.mobility && (grindTrack(world, tuning, me) !== null || isReady(me, 'mobility'));
-    if (c.threat && canRide) {
-      input.moveX = c.threat.sideX;
-      input.moveY = c.threat.sideY;
-      input.buttons.mobility = true;
-      this.grindFor = 0.25 + this.rng() * 0.5;
-      return;
-    }
+    // Dash out of the way.
+    if (c.threat && isReady(me, 'mobility')) input.buttons.mobility = true;
 
     // Caught them: get the train going while they're tied up.
     const caught = enemy.pullById === me.id || enemy.vars.tiedT > 0;
     const trainReady = isReady(me, 'ability2') && !me.prevButtons.ability2;
     const callOn = (z: Zone) => {
       const at = closestOnSegment(enemy.x, enemy.y, z.x, z.y, z.x2 ?? z.x, z.y2 ?? z.y);
-      this.script = [point(at, tracks.length > 1 ? 60 : 400), (i) => { i.aimX = at.x; i.aimY = at.y; i.buttons.ability2 = true; }];
+      this.script = [point(at, 400), (i) => { i.aimX = at.x; i.aimY = at.y; i.buttons.ability2 = true; }];
     };
     if (caught && trainReady && tracks.length && (this.smart || this.rng() < 0.05)) {
       const z = tracks.reduce((a, b) => (distToZone(b, enemy.x, enemy.y) < distToZone(a, enemy.x, enemy.y) ? b : a));
@@ -745,11 +726,6 @@ export class BotBrain {
     // Track: straight through them, unless one already is.
     const covered = tracks.some((z) => distToZone(z, enemy.x, enemy.y) < 70 || trainOn(z));
     if (isReady(me, 'ability1') && !me.prevButtons.ability1 && !covered && c.tryAbility()) this.script = hold('ability1', 0.25);
-    // Ride around for the fun of it (and to be hard to hit).
-    else if (canRide && grindTrack(world, tuning, me) && this.rng() < 0.5 * c.skill.tactics * c.dt) {
-      input.buttons.mobility = true;
-      this.grindFor = 0.3 + this.rng() * 0.7;
-    }
   }
 
   private playMage(c: Ctx): void {

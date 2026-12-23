@@ -7,7 +7,7 @@
  * Everything in the swing:
  *  - enemy players take damage
  *  - your own brick walls break instantly and fire their bricks straight out of the wall (on the crosshair's side)
- *  - your own furniture gets flung the way you're facing (it hurts the enemy it hits, more from further away)
+ *  - your own furniture gets flung the way you're facing (it hurts the enemy it hits, as long as it's still going fast)
  *  - enemy structures and furniture take heavy damage
  * Fighter variables: hamT = seconds wound up so far (0 = not), strikeT = seconds until the swing lands.
  * Numbers: tuning.builder.hammer (bricks: tuning.builder.wall)
@@ -24,6 +24,7 @@ import { spawnProjectile } from '../../projectiles.ts';
 import { emitFx, emitSound } from '../../events.ts';
 import { dist } from '../../math.ts';
 import { parryHammer } from '../../kick.ts';
+import { DMath } from '../../dmath.ts';
 
 export const hammer: AbilityDef = {
   id: 'builder_hammer',
@@ -71,8 +72,8 @@ function inSwing(tuning: Tuning, f: Fighter, angle: number, x: number, y: number
   const d = dist(f.x, f.y, x, y);
   if (d > f.radius + h.range + size) return false;
   if (d < f.radius + size) return true; // right on top of us
-  const diff = Math.atan2(y - f.y, x - f.x) - angle;
-  return Math.abs(Math.atan2(Math.sin(diff), Math.cos(diff))) <= (h.arcDegrees * Math.PI) / 360;
+  const diff = DMath.atan2(y - f.y, x - f.x) - angle;
+  return Math.abs(DMath.atan2(DMath.sin(diff), DMath.cos(diff))) <= (h.arcDegrees * Math.PI) / 360;
 }
 
 /** Our furniture that a swing in this direction would fling (finished pieces only, unless `soon`). */
@@ -92,7 +93,7 @@ function swing(world: World, tuning: Tuning, f: Fighter): void {
     if (parryHammer(world, tuning, target, f)) return; // stopped cold
     applyDamage(world, target, h.damage, f.id);
     applyHitstun(target, tuning.hitstun.hammer, tuning.world.tickRate);
-    applyKnockback(target, Math.atan2(target.y - f.y, target.x - f.x), h.knockback);
+    applyKnockback(target, DMath.atan2(target.y - f.y, target.x - f.x), h.knockback);
     hitSomething = true;
   }
   for (const p of [...world.placeables]) {
@@ -104,11 +105,10 @@ function swing(world: World, tuning: Tuning, f: Fighter): void {
     } else if (p.ownerId !== f.id) damagePlaceable(world, p, h.structureDamage);
   }
   for (const o of flingable(world, tuning, f, angle)) {
-    o.vx = Math.cos(angle) * h.flingSpeed;
-    o.vy = Math.sin(angle) * h.flingSpeed;
+    o.vx = DMath.cos(angle) * h.flingSpeed;
+    o.vy = DMath.sin(angle) * h.flingSpeed;
     o.armed = 1;
     o.power = 1;
-    o.traveled = 0;
     hitSomething = true;
   }
   for (const o of world.objects) {
@@ -118,9 +118,9 @@ function swing(world: World, tuning: Tuning, f: Fighter): void {
     if (o.maxHp > 0) damageObject(world, o, h.structureDamage);
     else {
       // Not breakable (a tumbleweed): knock it away.
-      const a = Math.atan2(o.y - f.y, o.x - f.x);
-      o.vx = Math.cos(a) * h.flingSpeed;
-      o.vy = Math.sin(a) * h.flingSpeed;
+      const a = DMath.atan2(o.y - f.y, o.x - f.x);
+      o.vx = DMath.cos(a) * h.flingSpeed;
+      o.vy = DMath.sin(a) * h.flingSpeed;
     }
   }
 
@@ -133,9 +133,9 @@ function breakWall(world: World, tuning: Tuning, f: Fighter, p: Placeable): void
   const w = tuning.builder.wall;
   const count = Math.max(1, Math.round(w.bricks));
   // Bricks leave straight out of the wall, on whichever side the crosshair is.
-  const wallAngle = Math.atan2(p.y2 - p.y1, p.x2 - p.x1);
+  const wallAngle = DMath.atan2(p.y2 - p.y1, p.x2 - p.x1);
   let out = wallAngle + Math.PI / 2;
-  if (Math.cos(out) * (f.aimX - p.x) + Math.sin(out) * (f.aimY - p.y) < 0) out += Math.PI;
+  if (DMath.cos(out) * (f.aimX - p.x) + DMath.sin(out) * (f.aimY - p.y) < 0) out += Math.PI;
   for (let i = 0; i < count; i++) {
     const k = count === 1 ? 0.5 : i / (count - 1); // spread the bricks along the wall
     // Random-looking spread, worked out from the tick so it's the same on every computer.
@@ -170,8 +170,8 @@ export function hammerDanger(world: World, tuning: Tuning, b: Fighter, f: Fighte
   const angle = strikeT > 0 ? swingAngle : b.aimAngle;
   if (inSwing(tuning, b, angle, f.x, f.y, f.radius)) return left;
   for (const o of flingable(world, tuning, b, angle, true)) {
-    const along = (f.x - o.x) * Math.cos(angle) + (f.y - o.y) * Math.sin(angle);
-    const miss = Math.abs((f.x - o.x) * Math.sin(angle) - (f.y - o.y) * Math.cos(angle));
+    const along = (f.x - o.x) * DMath.cos(angle) + (f.y - o.y) * DMath.sin(angle);
+    const miss = Math.abs((f.x - o.x) * DMath.sin(angle) - (f.y - o.y) * DMath.cos(angle));
     if (along > 0 && miss < f.radius + o.radius + 12) return left + Math.max(0, along - f.radius - tuning.kick.parryReach - o.radius) / h.flingSpeed;
   }
   return null;

@@ -5,7 +5,7 @@
  *   hold C and drag it runs through the spot where you pressed C and the spot where you let go
  *                   (you see exactly where it will go, and so does the enemy)
  * The train always goes the way you dragged. Tracks don't block anything. On your own track you
- * walk faster, your coal catches fire (coal.ts), you can grind (grind.ts), and the train runs along it (train.ts).
+ * walk faster, your coal catches fire (coal.ts), and the train runs along it (train.ts). One track at a time.
  * Numbers: tuning.conductor.track
  */
 import type { Tuning } from '../../../config/tuning.ts';
@@ -16,6 +16,7 @@ import { capZones, distToZone, spawnZone } from '../../zones.ts';
 import { emitFx, emitSound } from '../../events.ts';
 import { clamp } from '../../math.ts';
 import { updateTrain } from './train.ts';
+import { DMath } from '../../dmath.ts';
 
 export const track: AbilityDef = {
   id: 'conductor_track',
@@ -55,12 +56,12 @@ export const track: AbilityDef = {
  */
 function line(tuning: Tuning, f: Fighter, x: number, y: number): { x: number; y: number; x2: number; y2: number } {
   const size = tuning.world.arenaSize;
-  const dragged = Math.hypot(x - f.vars.holdX, y - f.vars.holdY) >= tuning.conductor.track.dragMin;
+  const dragged = DMath.hypot(x - f.vars.holdX, y - f.vars.holdY) >= tuning.conductor.track.dragMin;
   const ax = dragged ? clamp(f.vars.holdX, 1, size - 1) : f.x;
   const ay = dragged ? clamp(f.vars.holdY, 1, size - 1) : f.y;
-  const a = Math.atan2(y - ay, x - ax);
-  const dx = Math.cos(a);
-  const dy = Math.sin(a);
+  const a = DMath.atan2(y - ay, x - ax);
+  const dx = DMath.cos(a);
+  const dy = DMath.sin(a);
   const ahead = toWall(size, ax, ay, dx, dy);
   const behind = toWall(size, ax, ay, -dx, -dy);
   return { x: ax - dx * behind, y: ay - dy * behind, x2: ax + dx * ahead, y2: ay + dy * ahead };
@@ -92,7 +93,6 @@ export const trackZone: ZoneKindDef = {
       if (p.kind !== 'conductor_coal' || p.ownerId !== z.ownerId || distToZone(z, p.x, p.y) > z.radius) continue;
       p.kind = 'conductor_ember';
       p.damage *= c.stokedDamage;
-      p.damageFar *= c.stokedDamage;
       p.radius = c.stokedSize;
       p.vx *= c.stokedSpeed;
       p.vy *= c.stokedSpeed;

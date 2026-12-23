@@ -15,6 +15,7 @@ import { applyHitstun, applyKnockback } from './status.ts';
 import { emitFx, emitSound } from './events.ts';
 import { clamp, dist } from './math.ts';
 import { hammerDanger } from './classes/builder/hammer.ts';
+import { DMath } from './dmath.ts';
 
 /** Shots that count as thrown things, so a kick can parry them. Bullets and beams can't be. */
 const THROWN = new Set(['builder_brick', 'dummy_shot']);
@@ -50,8 +51,8 @@ function land(world: World, tuning: Tuning, f: Fighter): void {
   const inArc = (x: number, y: number, size: number) => {
     const d = dist(f.x, f.y, x, y);
     if (d > f.radius + k.range + size) return false;
-    const diff = Math.atan2(y - f.y, x - f.x) - f.aimAngle;
-    return d <= f.radius + size || Math.abs(Math.atan2(Math.sin(diff), Math.cos(diff))) <= (k.arcDegrees * Math.PI) / 360;
+    const diff = DMath.atan2(y - f.y, x - f.x) - f.aimAngle;
+    return d <= f.radius + size || Math.abs(DMath.atan2(DMath.sin(diff), DMath.cos(diff))) <= (k.arcDegrees * Math.PI) / 360;
   };
 
   let hit = false;
@@ -59,7 +60,7 @@ function land(world: World, tuning: Tuning, f: Fighter): void {
     if (target.id === f.id || target.invulnT > 0 || !inArc(target.x, target.y, target.radius)) continue;
     applyDamage(world, target, k.damage, f.id);
     applyHitstun(target, tuning.hitstun.kick, tuning.world.tickRate);
-    applyKnockback(target, Math.atan2(target.y - f.y, target.x - f.x), k.knockback);
+    applyKnockback(target, DMath.atan2(target.y - f.y, target.x - f.x), k.knockback);
     target.vars.hamT = target.vars.strikeT = 0; // a wound-up hammer is knocked out of their hands
     hit = true;
   }
@@ -69,20 +70,19 @@ function land(world: World, tuning: Tuning, f: Fighter): void {
     if (o.ownerId !== f.id) {
       o.armed = 1;
       o.power = k.shovePower;
-      o.traveled = 0;
     }
     o.ownerId = f.id;
-    o.vx = Math.cos(f.aimAngle) * k.shoveSpeed;
-    o.vy = Math.sin(f.aimAngle) * k.shoveSpeed;
+    o.vx = DMath.cos(f.aimAngle) * k.shoveSpeed;
+    o.vy = DMath.sin(f.aimAngle) * k.shoveSpeed;
     hit = true;
   }
-  emitFx(world, 'burst', f.x + Math.cos(f.aimAngle) * (f.radius + 20), f.y + Math.sin(f.aimAngle) * (f.radius + 20), '#ffffff', 22, 0.15);
+  emitFx(world, 'burst', f.x + DMath.cos(f.aimAngle) * (f.radius + 20), f.y + DMath.sin(f.aimAngle) * (f.radius + 20), '#ffffff', 22, 0.15);
   if (hit) emitSound(world, 'hammer_hit', f.x, f.y);
 }
 
 /** Is this a thrown thing coming at `f`? */
 function comingAt(f: Fighter, o: PhysObject | Projectile): boolean {
-  if (o.ownerId === f.id || Math.hypot(o.vx, o.vy) < MIN_SPEED) return false;
+  if (o.ownerId === f.id || DMath.hypot(o.vx, o.vy) < MIN_SPEED) return false;
   if ('behavior' in o ? !THROWN.has(o.kind) : !o.armed && o.kind !== 'sheriff_bramble') return false;
   return (f.x - o.x) * o.vx + (f.y - o.y) * o.vy > 0;
 }
@@ -95,24 +95,23 @@ function parryThrown(world: World, tuning: Tuning, f: Fighter): void {
   let n = 0;
   for (const o of [...world.objects, ...world.projectiles]) {
     if (!comingAt(f, o) || dist(o.x, o.y, f.x, f.y) > reach + o.radius) continue;
-    const speed = clamp(Math.hypot(o.vx, o.vy) * k.parrySpeedup, k.parryMinSpeed, k.parryMaxSpeed);
+    const speed = clamp(DMath.hypot(o.vx, o.vy) * k.parrySpeedup, k.parryMinSpeed, k.parryMaxSpeed);
     const a = f.aimAngle + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 0.07; // (a volley of bricks fans out a little)
     n++;
     o.ownerId = f.id;
     o.switchT = 0;
     // It leaves from right in front of us.
-    o.x = f.x + Math.cos(a) * (f.radius + o.radius + 4);
-    o.y = f.y + Math.sin(a) * (f.radius + o.radius + 4);
-    o.vx = Math.cos(a) * speed;
-    o.vy = Math.sin(a) * speed;
+    o.x = f.x + DMath.cos(a) * (f.radius + o.radius + 4);
+    o.y = f.y + DMath.sin(a) * (f.radius + o.radius + 4);
+    o.vx = DMath.cos(a) * speed;
+    o.vy = DMath.sin(a) * speed;
     if ('behavior' in o) {
-      o.damage = o.damageFar = o.damageClose = o.damage * k.parryDamage;
+      o.damage *= k.parryDamage;
       o.traveled = 0;
       o.startSpeed = speed;
       power = Math.max(power, k.parryDamage);
     } else {
       o.armed = 1;
-      o.traveled = tuning.builder.furniture.flingFullRange; // always at full strength
       o.power = Math.min(k.parryMaxPower, Math.max(1, o.power) * k.parryDamage);
       o.life = Math.max(o.life, 3);
       power = Math.max(power, o.power);
@@ -129,13 +128,13 @@ function parried(world: World, tuning: Tuning, f: Fighter, angle: number, power:
   f.vars.parryT = Math.min(f.vars.parryT, 0.05); // (long enough for the rest of a volley of bricks)
   f.invulnT = Math.max(f.invulnT, k.parrySafe);
   const out = f.radius + 14;
-  world.events.push({ type: 'parry', fighterId: f.id, x: f.x + Math.cos(angle) * out, y: f.y + Math.sin(angle) * out, angle, power });
+  world.events.push({ type: 'parry', fighterId: f.id, x: f.x + DMath.cos(angle) * out, y: f.y + DMath.sin(angle) * out, angle, power });
 }
 
 /** A hammer is about to hit `f`. True if they parried it (the Builder is staggered). */
 export function parryHammer(world: World, tuning: Tuning, f: Fighter, builder: Fighter): boolean {
   if (!(f.vars.parryT > 0)) return false;
-  const a = Math.atan2(builder.y - f.y, builder.x - f.x);
+  const a = DMath.atan2(builder.y - f.y, builder.x - f.x);
   builder.stunT = Math.max(builder.stunT, tuning.kick.stagger);
   parried(world, tuning, f, a, 1);
   return true;
@@ -155,7 +154,7 @@ export function nextParry(world: World, tuning: Tuning, f: Fighter, horizon: num
   };
   for (const o of [...world.objects, ...world.projectiles]) {
     if (!comingAt(f, o)) continue;
-    const speed = Math.hypot(o.vx, o.vy);
+    const speed = DMath.hypot(o.vx, o.vy);
     const miss = Math.abs((f.x - o.x) * o.vy - (f.y - o.y) * o.vx) / speed; // how far past us it will fly
     if (miss > f.radius + o.radius + 12) continue;
     add(o.id, Math.max(0, dist(o.x, o.y, f.x, f.y) - f.radius - tuning.kick.parryReach - o.radius) / speed);

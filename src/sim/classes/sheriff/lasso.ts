@@ -10,6 +10,7 @@ import { isReady, startCooldown } from '../../abilities.ts';
 import { spawnProjectile } from '../../projectiles.ts';
 import { startPull } from '../../status.ts';
 import { emitSound } from '../../events.ts';
+import { DMath } from '../../dmath.ts';
 
 export const lasso: AbilityDef = {
   id: 'sheriff_lasso',
@@ -26,8 +27,8 @@ export const lasso: AbilityDef = {
       ownerId: f.id,
       kind: 'sheriff_lasso',
       behavior: 'lasso',
-      x: f.x + Math.cos(f.aimAngle) * (f.radius + l.size),
-      y: f.y + Math.sin(f.aimAngle) * (f.radius + l.size),
+      x: f.x + DMath.cos(f.aimAngle) * (f.radius + l.size),
+      y: f.y + DMath.sin(f.aimAngle) * (f.radius + l.size),
       angle: f.aimAngle,
       speed: l.speed,
       radius: l.size,

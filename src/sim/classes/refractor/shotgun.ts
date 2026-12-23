@@ -11,6 +11,7 @@ import type { AbilityDef } from '../../abilities.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { spawnProjectile } from '../../projectiles.ts';
 import { emitSound } from '../../events.ts';
+import { DMath } from '../../dmath.ts';
 
 export const shotgun: AbilityDef = {
   id: 'refractor_shotgun',
@@ -32,8 +33,8 @@ export const shotgun: AbilityDef = {
         ownerId: f.id,
         kind: 'refractor_pellet',
         physics: s.physics,
-        x: f.x + Math.cos(f.aimAngle) * (f.radius + s.size + 2),
-        y: f.y + Math.sin(f.aimAngle) * (f.radius + s.size + 2),
+        x: f.x + DMath.cos(f.aimAngle) * (f.radius + s.size + 2),
+        y: f.y + DMath.sin(f.aimAngle) * (f.radius + s.size + 2),
         angle,
         speed: s.speed,
         radius: s.size,

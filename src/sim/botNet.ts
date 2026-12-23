@@ -79,7 +79,7 @@ export function look(world: World, tuning: Tuning, me: Fighter, enemy: Fighter, 
     put(f.vars.reloading > 0 ? 1 : 0);
     put(f.stunT > 0 || f.hitstunT > 0 || f.pullById ? 1 : 0);
     put(f.invulnT > 0 ? 1 : 0);
-    put(f.vars.mountT > 0 || f.vars.grindT > 0 || f.vars.rayOn ? 1 : 0);
+    put(f.vars.mountT > 0 || f.vars.rayOn ? 1 : 0);
     const off = f.aimAngle - Math.atan2(fy * sign, fx * sign); // are they aiming at the other one?
     put(Math.cos(off));
     put(Math.sin(off));

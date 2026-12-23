@@ -16,6 +16,7 @@ import type { Fighter, World } from '../../types.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { spawnProjectile } from '../../projectiles.ts';
 import { emitSound } from '../../events.ts';
+import { DMath } from '../../dmath.ts';
 
 export const gun: AbilityDef = {
   id: 'sheriff_gun',
@@ -80,17 +81,12 @@ function fire(world: World, tuning: Tuning, f: Fighter, damageMult: number): voi
   spawnProjectile(world, tuning, {
     ownerId: f.id,
     kind: 'sheriff_bullet',
-    x: f.x + Math.cos(f.aimAngle) * (f.radius + g.size + 4),
-    y: f.y + Math.sin(f.aimAngle) * (f.radius + g.size + 4),
+    x: f.x + DMath.cos(f.aimAngle) * (f.radius + g.size + 4),
+    y: f.y + DMath.sin(f.aimAngle) * (f.radius + g.size + 4),
     angle: f.aimAngle,
     speed: g.speed,
     radius: g.size,
-    damage: g.damageBest * damageMult,
-    damageClose: g.damageClose * damageMult,
-    bestFrom: g.bestFrom,
-    bestTo: g.bestTo,
-    damageFar: g.damageFar * damageMult,
-    falloffRange: g.falloffRange,
+    damage: g.damage * damageMult,
     stunnedMultiplier: g.stunnedMultiplier,
     hitstun: tuning.hitstun.gun,
     physics: g.physics,

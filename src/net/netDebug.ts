@@ -2,7 +2,7 @@
  * Network testing tools (step 6 of the brief):
  *  - fake latency, jitter and packet loss, to see how the game feels on a bad connection
  *    even when both windows are on the same computer
- *  - numbers for the network overlay (ping, snapshot rate...)
+ *  - numbers for the network overlay (ping, how far back corrections go...)
  *
  * The settings are changed from the dev panel's "Network test" section.
  * They only affect THIS window. "Latency" is added to the round trip
@@ -13,32 +13,18 @@ import type { NetLink } from '../platform/peer.ts';
 export const NET_DEBUG = {
   latencyMs: 0, // extra round-trip delay (0..200)
   jitterMs: 0, // extra random delay per message, 0..this
-  lossPct: 0, // % of fast messages (snapshots / inputs) dropped, each direction
-  overlay: false, // show the ping / snapshot overlay
+  lossPct: 0, // % of fast messages (inputs) dropped, each direction
+  overlay: false, // show the network overlay
 };
 
-/** Live numbers for the overlay. Filled in by the online sessions and controllers. */
+/** Live numbers for the overlay. Filled in by the online session and game. */
 export const NET_STATS = {
-  role: '' as '' | 'host' | 'guest',
   pingMs: 0,
-  snapshotsPerSec: 0, // sent (host) or received (guest)
-  inputBuffer: 0, // host: guest inputs waiting; guest: inputs the host hasn't confirmed yet
+  delay: 0, // ticks our own inputs are delayed
+  rollback: 0, // how many ticks the last correction went back
+  guessing: 0, // ticks we're ahead of the other player's newest input
+  relayed: false, // no direct connection: everything goes through the server
 };
-
-/** Count events per second (snapshots). */
-export class RateCounter {
-  private times: number[] = [];
-  hit(): void {
-    const now = performance.now();
-    this.times.push(now);
-    while (this.times.length && this.times[0] < now - 1000) this.times.shift();
-  }
-  get perSecond(): number {
-    const now = performance.now();
-    while (this.times.length && this.times[0] < now - 1000) this.times.shift();
-    return this.times.length;
-  }
-}
 
 /** Wraps a real link and adds the fake delay / loss from NET_DEBUG. */
 export class DebugLink implements NetLink {

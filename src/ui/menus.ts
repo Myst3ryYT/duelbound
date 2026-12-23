@@ -173,7 +173,7 @@ export class CharacterSelect extends Screen {
     super(
       parent,
       `<div class="menu-box select">
-        <h1 data-id="title"></h1>
+        <h1><span data-id="title"></span> <small data-id="note"></small></h1>
         <div class="select-main">
           <div class="cards" data-id="cards"></div>
           <div class="details" data-id="details"></div>
@@ -210,8 +210,9 @@ export class CharacterSelect extends Screen {
     this.ready = false;
     this.handlers = { confirm: handlers.confirm ?? (() => {}), change: handlers.change ?? (() => {}), back: handlers.back };
     this.el('title').textContent = 'Choose';
+    this.setNote('');
     this.el('botOptions').hidden = mode !== 'bot';
-    this.el('opponent').textContent = mode === 'online' ? 'Opponent is choosing...' : '';
+    this.el('opponent').textContent = mode === 'online' ? 'Waiting for the other player...' : '';
     this.buildCards();
     this.refresh();
     this.show();
@@ -226,10 +227,15 @@ export class CharacterSelect extends Screen {
     requestAnimationFrame(this.animate);
   };
 
-  /** Online: show what the other player is doing. */
-  setOpponent(classId: string, ready: boolean): void {
+  /** Online: show what the other player (`who`) is doing. */
+  setOpponent(who: string, classId: string, ready: boolean): void {
     const name = getClass(classId)?.name ?? classId;
-    this.el('opponent').textContent = ready ? `Opponent is ready as ${name}.` : `Opponent is choosing... (${name})`;
+    this.el('opponent').textContent = ready ? `${who} is ready as ${name}.` : `${who} is choosing... (${name})`;
+  }
+
+  /** Online: a note on the right of the title (the ping, a countdown). */
+  setNote(text: string): void {
+    this.el('note').textContent = text;
   }
 
   private buildCards(): void {

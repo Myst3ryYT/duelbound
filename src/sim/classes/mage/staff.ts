@@ -9,6 +9,7 @@ import { isReady, startCooldown } from '../../abilities.ts';
 import { spawnProjectile } from '../../projectiles.ts';
 import { emitSound } from '../../events.ts';
 import { inWatchtowerAura } from './watchtower.ts';
+import { DMath } from '../../dmath.ts';
 
 export const staff: AbilityDef = {
   id: 'mage_staff',
@@ -25,8 +26,8 @@ export const staff: AbilityDef = {
       ownerId: f.id,
       kind: 'mage_bolt',
       physics: tuning.mage.staff.physics,
-      x: f.x + Math.cos(f.aimAngle) * (f.radius + s.size),
-      y: f.y + Math.sin(f.aimAngle) * (f.radius + s.size),
+      x: f.x + DMath.cos(f.aimAngle) * (f.radius + s.size),
+      y: f.y + DMath.sin(f.aimAngle) * (f.radius + s.size),
       angle: f.aimAngle,
       speed: s.speed,
       radius: s.size,

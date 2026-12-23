@@ -13,6 +13,7 @@ import type { Fighter, World } from '../../types.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { emitSound } from '../../events.ts';
 import { drainSlime, dropSlime, slimeOf } from './slime.ts';
+import { DMath } from '../../dmath.ts';
 
 export const goop: AbilityDef = {
   id: 'frog_goop',
@@ -56,16 +57,16 @@ export const goop: AbilityDef = {
 function glide(world: World, tuning: Tuning, f: Fighter, moveX: number, moveY: number, dt: number): void {
   const g = tuning.frog.goop;
   const top = g.speed * (f.vars.speedMult || 1); // own slime makes it faster
-  const len = Math.hypot(moveX, moveY);
+  const len = DMath.hypot(moveX, moveY);
   if (len > 0.01) {
     f.vars.goopVx += (moveX / len) * g.accel * dt;
     f.vars.goopVy += (moveY / len) * g.accel * dt;
   } else {
-    const drag = Math.exp(-g.friction * dt);
+    const drag = DMath.exp(-g.friction * dt);
     f.vars.goopVx *= drag;
     f.vars.goopVy *= drag;
   }
-  const speed = Math.hypot(f.vars.goopVx, f.vars.goopVy);
+  const speed = DMath.hypot(f.vars.goopVx, f.vars.goopVy);
   if (speed > top) {
     f.vars.goopVx *= top / speed;
     f.vars.goopVy *= top / speed;
@@ -81,7 +82,7 @@ function glide(world: World, tuning: Tuning, f: Fighter, moveX: number, moveY: n
   if (f.y <= f.radius || f.y >= size - f.radius) f.vars.goopVy = 0;
 
   // Leave a trail.
-  f.vars.goopDist += Math.hypot(f.vars.goopVx, f.vars.goopVy) * dt;
+  f.vars.goopDist += DMath.hypot(f.vars.goopVx, f.vars.goopVy) * dt;
   if (f.vars.goopDist >= g.trailSpacing) {
     f.vars.goopDist = 0;
     dropSlime(world, tuning, f, g.trailRadius, g.trailLife);

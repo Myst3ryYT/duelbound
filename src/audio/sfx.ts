@@ -27,6 +27,7 @@ const RECIPES: Record<SoundId, Layer[]> = {
   fizzle: [tone('sawtooth', 150, 95, 0.12, 0.16), tone('sawtooth', 120, 80, 0.12, 0.16, 0.09)],
   // rounds and menus
   reset: tune('triangle', [440, 660, 880], 0.06, 0.25),
+  ability_ready: [tone('triangle', 880, 880, 0.05, 0.13), tone('triangle', 1320, 1320, 0.09, 0.15, 0.05)],
   ui_click: [tone('square', 520, 780, 0.05, 0.14), rumble(500, 200, 0.05, 0.4)],
   ui_hover: [tone('square', 880, 880, 0.02, 0.05)],
   countdown: [tone('square', 392, 392, 0.12, 0.22), rumble(300, 80, 0.12, 0.6)],
@@ -75,7 +76,6 @@ const RECIPES: Record<SoundId, Layer[]> = {
   train_whistle: [tone('square', 587, 600, 0.55, 0.09), tone('square', 740, 756, 0.55, 0.09), tone('square', 880, 900, 0.55, 0.09), noise(3200, 3000, 0.55, 0.1)],
   train_pass: [rumble(260, 160, 0.9, 1), ...[0, 0.13, 0.3, 0.43, 0.6, 0.73].map((at) => rumble(700, 200, 0.07, 0.7, at)), noise(1200, 500, 0.8, 0.2)],
   train_hit: [rumble(900, 35, 0.6, 1), noise(5000, 300, 0.4, 0.6), tone('sawtooth', 260, 35, 0.4, 0.35), tone('triangle', 1500, 1300, 0.3, 0.14)],
-  rail_grind: [noise(5200, 6800, 0.32, 0.26), tone('sawtooth', 1300, 1900, 0.3, 0.06)],
   // training dummy
   dummy_fire: [tone('square', 500, 300, 0.06, 0.12)],
   // parked: mage and frog

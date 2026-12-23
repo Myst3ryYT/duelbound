@@ -114,7 +114,7 @@ export const SPRITES = {
   icon_conductor_tie: { file: 'icon_conductor_tie.png', size: 80 },
   icon_conductor_track: { file: 'icon_conductor_track.png', size: 80 },
   icon_conductor_train: { file: 'icon_conductor_train.png', size: 80 },
-  icon_conductor_grind: { file: 'icon_conductor_grind.png', size: 80 },
+  icon_conductor_dash: { file: 'icon_conductor_dash.png', size: 64 },
   icon_kick: { file: 'icon_kick.png', size: 80 },
   icon_frog_tongue: { file: 'icon_frog_tongue.png', size: 64 },
   icon_frog_belch: { file: 'icon_frog_belch.png', size: 64 },
@@ -183,7 +183,7 @@ export const SOUNDS = {
   train_whistle: { file: 'train_whistle.wav' }, // Conductor V: the warning
   train_pass: { file: 'train_pass.wav' }, // Conductor V: the train goes through
   train_hit: { file: 'train_hit.wav' }, // Conductor V: it hit someone
-  rail_grind: { file: 'rail_grind.wav' }, // Conductor SPACE
+  ability_ready: { file: 'ability_ready.wav' }, // one of your abilities is back
   big_hit: { file: 'big_hit.wav' }, // extra thump under a heavy hit
   ko: { file: 'ko.wav' }, // someone was knocked out
   countdown: { file: 'countdown.wav' }, // 3, 2, 1

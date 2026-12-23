@@ -7,7 +7,7 @@
  */
 import type { Tuning } from '../config/tuning.ts';
 import type { Projectile, World } from './types.ts';
-import { clamp, lerp, segmentCircle } from './math.ts';
+import { segmentCircle } from './math.ts';
 import { applyDamage } from './damage.ts';
 import { bounceNormal, closestPoint, damagePlaceable, pathHits } from './placeables.ts';
 import { hitPoints, hitRadius } from './hitbox.ts';
@@ -16,6 +16,7 @@ import { cancelSwitch, updateSwitch } from './switching.ts';
 import { getObjectKind, getProjectileHook } from './classes/registry.ts';
 import { damageObject } from './objects.ts';
 import { applyHitstun } from './status.ts';
+import { DMath } from './dmath.ts';
 
 const STEP = 24; // world units per collision sub-step
 
@@ -29,11 +30,6 @@ export interface ProjectileSpawn {
   radius: number;
   damage: number;
   // Optional extras (defaults in brackets):
-  damageFar?: number; // damage at long range [same as damage]
-  damageClose?: number; // damage at point blank [same as damage]
-  bestFrom?: number; // distance flown where it reaches full damage [0]
-  bestTo?: number; // distance flown where damage starts to fall off [0]
-  falloffRange?: number; // distance to reach damageFar [0 = no falloff]
   bounces?: number; // bounces off walls / structures [0]
   behavior?: string; // special on-hit behaviour ['']
   reflectable?: boolean; // can a Mage shield reflect it [true]
@@ -59,16 +55,11 @@ export function spawnProjectile(world: World, tuning: Tuning, s: ProjectileSpawn
     behavior: s.behavior ?? '',
     x: s.x,
     y: s.y,
-    vx: Math.cos(s.angle) * s.speed,
-    vy: Math.sin(s.angle) * s.speed,
+    vx: DMath.cos(s.angle) * s.speed,
+    vy: DMath.sin(s.angle) * s.speed,
     radius: s.radius,
     damage: s.damage,
-    damageFar: s.damageFar ?? s.damage,
-    damageClose: s.damageClose ?? s.damage,
-    bestFrom: s.bestFrom ?? 0,
-    bestTo: s.bestTo ?? 0,
     stunnedMultiplier: s.stunnedMultiplier ?? 1,
-    falloffRange: s.falloffRange ?? 0,
     traveled: 0,
     bounces: s.bounces ?? 0,
     reflectable: s.reflectable ?? true,
@@ -107,12 +98,6 @@ function startAtFirstObstacle(world: World, tuning: Tuning, p: Projectile, fromX
   p.y = fromY + (p.y - fromY) * best;
 }
 
-/** How much damage this projectile would do right now: some shots (the Sheriff's) are best at medium range. */
-export function damageOf(p: Projectile): number {
-  if (p.traveled < p.bestFrom) return lerp(p.damageClose, p.damage, p.traveled / p.bestFrom);
-  if (p.falloffRange <= p.bestTo) return p.damage;
-  return lerp(p.damage, p.damageFar, clamp((p.traveled - p.bestTo) / (p.falloffRange - p.bestTo), 0, 1));
-}
 
 /**
  * Refractor shotgun: a pellet bouncing off its owner's mirror becomes two.
@@ -121,12 +106,12 @@ export function damageOf(p: Projectile): number {
  */
 function splitPellet(world: World, p: Projectile, tuning: Tuning, x: number, y: number): void {
   const half = ((tuning.refractor.shotgun.splitAngle * Math.PI) / 180) / 2;
-  const speed = Math.hypot(p.vx, p.vy);
-  const angle = Math.atan2(p.vy, p.vx);
+  const speed = DMath.hypot(p.vx, p.vy);
+  const angle = DMath.atan2(p.vy, p.vx);
   p.doublings++; // the copy below inherits this count
-  p.vx = Math.cos(angle - half) * speed;
-  p.vy = Math.sin(angle - half) * speed;
-  const copy: Projectile = { ...p, id: world.nextId++, x, y, vx: Math.cos(angle + half) * speed, vy: Math.sin(angle + half) * speed };
+  p.vx = DMath.cos(angle - half) * speed;
+  p.vy = DMath.sin(angle - half) * speed;
+  const copy: Projectile = { ...p, id: world.nextId++, x, y, vx: DMath.cos(angle + half) * speed, vy: DMath.sin(angle + half) * speed };
   world.projectiles.push(copy);
   emitSound(world, 'mirror_split', x, y);
 }
@@ -150,12 +135,12 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
     if (p.slowRange > 0 && p.switchT <= 0) {
       const speed = p.startSpeed * (1 - p.traveled / p.slowRange);
       if (speed < p.startSpeed * 0.08) continue;
-      const cur = Math.hypot(p.vx, p.vy) || 1;
+      const cur = DMath.hypot(p.vx, p.vy) || 1;
       p.vx *= speed / cur;
       p.vy *= speed / cur;
     }
     const hitR = p.radius * tuning.projectiles.hitboxScale;
-    const travel = Math.hypot(p.vx, p.vy) * dt;
+    const travel = DMath.hypot(p.vx, p.vy) * dt;
     const steps = Math.max(1, Math.ceil(travel / STEP));
     const sdt = dt / steps;
     let alive = true;
@@ -189,7 +174,7 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
         const own = pl.ownerId === p.ownerId;
         const hx = ox + (nx - ox) * t;
         const hy = oy + (ny - oy) * t;
-        if (!own) damagePlaceable(world, pl, damageOf(p));
+        if (!own) damagePlaceable(world, pl, p.damage);
         if ((!pl.reflective && p.bounces <= 0) || (pl.claims && !p.reflectable)) {
           alive = false; // stopped (e.g. a lasso snaps on a shield)
           break;
@@ -214,15 +199,15 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
         const solid = getObjectKind(o.kind)?.solid;
         if (segmentCircle(ox, oy, nx, ny, o.x, o.y, o.radius + hitR) < 0) continue;
         if (solid) {
-          if (o.ownerId !== p.ownerId) damageObject(world, o, damageOf(p)); // your own shots don't hurt your furniture
-          const sp = Math.hypot(p.vx, p.vy) || 1;
-          const push = damageOf(p) * (getObjectKind(o.kind)?.shotImpulse?.(tuning) ?? 0) * p.physics; // heavy things budge a little
+          if (o.ownerId !== p.ownerId) damageObject(world, o, p.damage); // your own shots don't hurt your furniture
+          const sp = DMath.hypot(p.vx, p.vy) || 1;
+          const push = p.damage * (getObjectKind(o.kind)?.shotImpulse?.(tuning) ?? 0) * p.physics; // heavy things budge a little
           o.vx += (p.vx / sp) * push;
           o.vy += (p.vy / sp) * push;
           alive = false;
           break;
         }
-        const sp = Math.hypot(p.vx, p.vy) || 1;
+        const sp = DMath.hypot(p.vx, p.vy) || 1;
         o.vx += (p.vx / sp) * tuning.sheriff.bramble.shotImpulse * p.physics;
         o.vy += (p.vy / sp) * tuning.sheriff.bramble.shotImpulse * p.physics;
         cancelSwitch(o);
@@ -237,7 +222,7 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
         if (f.id === p.ownerId || f.invulnT > 0) continue;
         const bodyR = hitRadius(f, tuning);
         if (!hitPoints(f).some((h) => segmentCircle(ox, oy, nx, ny, h.x, h.y, bodyR + hitR) >= 0)) continue;
-        applyDamage(world, f, damageOf(p) * (f.stunT > 0 ? p.stunnedMultiplier : 1), p.ownerId);
+        applyDamage(world, f, p.damage * (f.stunT > 0 ? p.stunnedMultiplier : 1), p.ownerId);
         applyHitstun(f, p.hitstun, tuning.world.tickRate);
         getProjectileHook(p.behavior)?.(world, tuning, p, f);
         emitFx(world, 'burst', nx, ny, '#ffffff', 14, 0.2);
@@ -273,7 +258,7 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
         }
       }
 
-      p.traveled += Math.hypot(nx - ox, ny - oy);
+      p.traveled += DMath.hypot(nx - ox, ny - oy);
       p.x = nx;
       p.y = ny;
     }

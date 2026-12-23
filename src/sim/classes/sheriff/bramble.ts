@@ -12,6 +12,7 @@ import { isReady, startCooldown } from '../../abilities.ts';
 import { spawnObject } from '../../objects.ts';
 import { applyDamage } from '../../damage.ts';
 import { emitFx, emitSound } from '../../events.ts';
+import { DMath } from '../../dmath.ts';
 
 export const bramble: AbilityDef = {
   id: 'sheriff_bramble',
@@ -25,8 +26,8 @@ export const bramble: AbilityDef = {
   update({ world, tuning, fighter: f, slot, pressed }) {
     if (!pressed || !isReady(f, slot)) return;
     const b = tuning.sheriff.bramble;
-    const dirX = Math.cos(f.aimAngle);
-    const dirY = Math.sin(f.aimAngle);
+    const dirX = DMath.cos(f.aimAngle);
+    const dirY = DMath.sin(f.aimAngle);
     spawnObject(world, {
       ownerId: f.id,
       kind: 'sheriff_bramble',

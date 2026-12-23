@@ -196,6 +196,8 @@ export class Renderer {
       if (nose) juice.trainFx(nose.x, nose.y, nose.angle, dt);
     }
     if (local.preview) this.drawPreview(local.preview);
+    const you = world.fighters.find((f) => f.id === local.playerId);
+    if (you && you.hp > 0) this.drawReadiness(you, at.get(you.id)!, tuning);
     if (local.parry) this.drawParryCue(at.get(local.playerId)!, local.parry);
     juice.drawParticles(ctx, dt);
     this.drawHurtEdge(size);
@@ -233,8 +235,6 @@ export class Renderer {
 
     // Frog hop: drawn higher up during the hop (an arc), so it reads as a jump.
     if (v.airT > 0) y -= Math.sin(Math.PI * (1 - v.airT / Math.max(0.001, tuning.frog.hop.duration))) * tuning.frog.hop.height;
-    // Grinding: up on the rail, wobbling a little.
-    if (v.grindT > 0) y -= 10 + Math.round(Math.sin(this.clock * 40)) * 2;
 
     if (v.mountT > 0) {
       this.drawHorse(f, x, y);
@@ -261,13 +261,13 @@ export class Renderer {
     const stunned = f.hitstunT > 0;
     const white = stunned || (this.juice.flash.get(f.id) ?? 0) > 0;
     const jx = stunned ? (Math.random() < 0.5 ? -P : P) : 0; // rattled
-    const moving = Math.hypot(f.vx, f.vy) > 20 && !(v.mountT > 0) && !(v.grindT > 0);
+    const moving = Math.hypot(f.vx, f.vy) > 20 && !(v.mountT > 0);
     const sprite = f.kind === 'dummy' ? 'dummy' : (getClass(f.classId)?.sprite ?? 'fighter_default');
     const dirs = f.kind === 'dummy' ? undefined : getFacings(sprite);
 
     if (dirs) {
-      // Dash and grind: solid-colour after-images behind.
-      if (v.dashT > 0 || v.grindT > 0 || v.rollT > 0) {
+      // Dash: solid-colour after-images behind.
+      if (v.dashT > 0 || v.rollT > 0) {
         const vx = v.rollT > 0 ? v.rollDX : v.dashDX;
         const vy = v.rollT > 0 ? v.rollDY : v.dashDY;
         for (let i = 3; i >= 1; i--) this.drawCharacter(dirs, f, x - (vx || 0) * i * 24, y - (vy || 0) * i * 24, angle, spin, 0.4 / i, false, enemy ? ENEMY : INK);
@@ -455,6 +455,31 @@ export class Renderer {
         ctx.fillStyle = (i + row) % 2 ? '#a8b4cc' : '#ffffff';
         ctx.fillRect(snap(x + i * P * 1.5), snap(y - 4 + row * 14 + i), P, P);
       }
+  }
+
+  /** Under your own feet: a little dash bar and kick bar. Over your head: abilities that just came back. */
+  private drawReadiness(f: Fighter, at: Pos, tuning: Tuning): void {
+    const { ctx } = this;
+    const y = snap(at.y + (f.vars.mountT > 0 ? 70 : 58));
+    const bar = (x: number, left: number, total: number) => {
+      const fill = left <= 0 ? 1 : 1 - Math.min(1, left / Math.max(0.01, total));
+      ctx.fillStyle = INK;
+      ctx.fillRect(snap(x) - 2, y - 2, 28, 8);
+      ctx.fillStyle = fill >= 1 ? '#ffffff' : '#85858f';
+      ctx.fillRect(snap(x), y, Math.round((24 * fill) / P) * P, P);
+    };
+    bar(at.x - 28, f.cooldowns.mobility, f.cooldownTotals.mobility);
+    bar(at.x + 4, f.kickCd, tuning.kick.cooldown);
+    this.juice.icons.forEach((icon, i) => {
+      const s = findSprite(icon.id);
+      if (!s || (icon.age > 0.7 && Math.floor(icon.age * 30) % 2)) return;
+      const size = 40;
+      const x = snap(at.x + (i - (this.juice.icons.length - 1) / 2) * 52) - size / 2;
+      const y = snap(at.y - 92 - Math.min(1, icon.age * 8) * 12);
+      ctx.fillStyle = icon.age < 0.08 ? '#ffffff' : '#c8ff00';
+      ctx.fillRect(x - 4, y - 4, size + 8, size + 8);
+      ctx.drawImage(s.image, x, y, size, size);
+    });
   }
 
   /** Something you can parry is coming: a ring closes in on you. When it reaches you and turns lime: kick! */

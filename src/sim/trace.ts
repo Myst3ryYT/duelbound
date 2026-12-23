@@ -9,6 +9,7 @@ import type { World } from './types.ts';
 import { segmentCircle } from './math.ts';
 import { bounceNormal, closestPoint, pathHits } from './placeables.ts';
 import { hitPoints, hitRadius } from './hitbox.ts';
+import { DMath } from './dmath.ts';
 
 export interface TraceOptions {
   ownerId: number; // never hits its owner, passes through the owner's non-mirror structures
@@ -28,8 +29,8 @@ export interface TraceResult {
 
 export function tracePath(world: World, tuning: Tuning, x: number, y: number, angle: number, o: TraceOptions): TraceResult {
   const size = tuning.world.arenaSize;
-  let dx = Math.cos(angle);
-  let dy = Math.sin(angle);
+  let dx = DMath.cos(angle);
+  let dy = DMath.sin(angle);
   let left = o.length;
   let bounces = o.bounces;
   const res: TraceResult = { points: [{ x, y }], mirrors: 0, hitFighterId: 0, hitPlaceableId: 0 };

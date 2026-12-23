@@ -11,9 +11,10 @@
  */
 import type { AbilityDef } from '../../abilities.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
-import { damageOf, spawnProjectile } from '../../projectiles.ts';
+import { spawnProjectile } from '../../projectiles.ts';
 import { emitFx, emitSound } from '../../events.ts';
 import { dist, lerp } from '../../math.ts';
+import { DMath } from '../../dmath.ts';
 
 export const swallow: AbilityDef = {
   id: 'frog_swallow',
@@ -34,10 +35,10 @@ export const swallow: AbilityDef = {
       world.projectiles = world.projectiles.filter((p) => {
         if (p.ownerId === f.id) return true;
         if (dist(f.x, f.y, p.x, p.y) > f.radius + s.range + p.radius) return true;
-        let diff = Math.atan2(p.y - f.y, p.x - f.x) - f.aimAngle;
-        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        let diff = DMath.atan2(p.y - f.y, p.x - f.x) - f.aimAngle;
+        diff = DMath.atan2(DMath.sin(diff), DMath.cos(diff));
         if (Math.abs(diff) > half) return true;
-        f.vars.stored = Math.min(s.maxStored, (f.vars.stored ?? 0) + damageOf(p));
+        f.vars.stored = Math.min(s.maxStored, (f.vars.stored ?? 0) + p.damage);
         return false; // swallowed
       });
       // Enemy physics objects too (brambles, flung furniture), but never placeables (walls, turrets...).
@@ -45,8 +46,8 @@ export const swallow: AbilityDef = {
       world.objects = world.objects.filter((o) => {
         if (o.ownerId === f.id) return true;
         if (dist(f.x, f.y, o.x, o.y) > f.radius + s.range + o.radius) return true;
-        let diff = Math.atan2(o.y - f.y, o.x - f.x) - f.aimAngle;
-        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        let diff = DMath.atan2(o.y - f.y, o.x - f.x) - f.aimAngle;
+        diff = DMath.atan2(DMath.sin(diff), DMath.cos(diff));
         if (Math.abs(diff) > half) return true;
         f.vars.stored = Math.min(s.maxStored, (f.vars.stored ?? 0) + s.objectValue);
         return false; // swallowed
@@ -65,8 +66,8 @@ export const swallow: AbilityDef = {
       spawnProjectile(world, tuning, {
         ownerId: f.id,
         kind: 'frog_glob',
-        x: f.x + Math.cos(f.aimAngle) * (f.radius + size + 4),
-        y: f.y + Math.sin(f.aimAngle) * (f.radius + size + 4),
+        x: f.x + DMath.cos(f.aimAngle) * (f.radius + size + 4),
+        y: f.y + DMath.sin(f.aimAngle) * (f.radius + size + 4),
         angle: f.aimAngle,
         speed: s.spitSpeed,
         radius: size,

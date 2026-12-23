@@ -35,10 +35,13 @@ Good to know:
 
 - Both players need internet access, even on the same network (a free public service introduces the two browsers; after that they talk directly).
 - Some strict networks (some schools, offices, mobile hotspots) block direct connections. The game then says it could not connect. Fixing that needs a paid relay server, which this free setup doesn't have.
-- The host's computer runs the real game, so the host has no delay. The guest's own side (walking, shots, abilities, cooldowns, structures) also reacts instantly: the guest's browser predicts it with the same rules and quietly corrects itself if the host disagrees. The opponent is shown about 0.08 s behind so they move smoothly. Hits and damage are always decided by the host.
-- If someone drops out, the game freezes and waits 10 seconds for them to come back, then the other player wins.
-- **Testing alone:** open the game in two separate browser *windows* side by side (not two tabs: a tab you aren't looking at stops drawing). Host in one, join with the code in the other.
-- **Testing a bad connection:** open the dev panel (`) in one window. The **Network test** section at the top adds fake latency (0 to 200 ms), jitter and packet loss to that window, and can show a **network overlay** (ping, snapshots per second, data use) during online matches.
+- **Rollback netcode:** both computers run the whole game and only send each other their key presses. Your own moves answer within 17 to 50 ms (depending on the ping), on both sides. While the other player's newest presses are still on their way, the game guesses them ("still doing the same"); if that was wrong, it goes back and replays the last few moments with the real ones, and slides everything over so you hardly see it. Code: `src/net/rollback.ts` and `src/game/OnlineSession.ts`.
+- Both computers must work out exactly the same thing, so `src/sim/` may not use `Math.random`, the clock, or `Math.sin` and friends (use `DMath` from `src/sim/dmath.ts`). The two games compare checksums twice a second.
+- `npm run net:test` plays bot matches over pretend bad connections and checks that both sides end up the same. Run it after changing the rules or the netcode.
+- Press **Enter** to chat. There's a mute button.
+- Short hiccups don't matter. If the connection really drops, the game reconnects by itself and carries on where it was; after 12 seconds the other player wins.
+- **Testing alone:** open the game in two separate browser *windows* side by side (a tab you aren't looking at keeps running, but stops drawing). Host in one, join with the code in the other.
+- **Testing a bad connection:** open the dev panel (`) in one window. The **Network test** section at the top adds fake latency (0 to 200 ms), jitter and packet loss to that window, and can show a **network overlay** (ping, corrections, data use) during online matches.
 
 ## The gauntlet
 
@@ -67,8 +70,8 @@ Parry a hammer swing and the Builder is staggered. A ring closes in on you and a
 turns lime, kick. A parry gives you the kick straight back, so you can volley. Kick enemy furniture that's just standing there and
 it becomes yours. (To practise: training, G makes the dummy shoot, and those shots can be parried.) Code: `src/sim/kick.ts`.
 
-**Dashes.** Everyone's Space dash is back after about 2 seconds, but you can't attack until a moment after it: good for getting away,
-risky for going in.
+**Dashes.** Everyone's Space dash is back after 1.5 seconds, but you can't attack until a moment after it: good for getting away,
+risky for going in. The two little bars under your feet show your dash and kick; an ability that comes back pops up over your head with a sound.
 
 **Mage** (taken out of the menus for now; the code is still there, set `hidden: true` to false in `mage/index.ts` to bring it back)
 
@@ -84,7 +87,7 @@ risky for going in.
 
 | Key | Does |
 | --- | --- |
-| Left click | Revolver: one shot per click (click as fast as you can), 6 shots then it reloads by itself. Hits hardest at medium range, and harder on stunned targets. |
+| Left click | Revolver: one shot per click (click as fast as you can), 6 shots then it reloads by itself. The same damage at every distance, more on stunned targets. |
 | Right click | Lasso: catches the enemy and drags them to you (flies through tumbleweeds) |
 | C | Bramble: throws a tumbleweed that stops and stuns the enemy who touches it (not you), and is used up. Shoot it to knock it around. 3 stored uses. |
 | V | Horse: charges off in the direction you were facing for 3 seconds (can't steer), bounces off walls, smashes structures, tramples the enemy. The horse has its own 180 HP that takes hits first. While riding, left click fires a burst of 6 bullets. |
@@ -107,7 +110,7 @@ risky for going in.
 | Left click | Nail Gun: hold to spray fast, weak nails. 30 nails, then it reloads by itself. Nails barely push tumbleweeds and furniture. |
 | Right click | Sledge Hammer: **hold** to raise it (0.25 s, you walk slower), **let go** to swing. Letting go too early does nothing. The floor shows what it will hit. Hurts the enemy and knocks them back, wrecks enemy structures, smashes your own brick walls into a volley of bricks (they fly straight out of the wall on the crosshair's side, slowing to a stop), and flings your own furniture. Missing everything leaves you open for a moment. |
 | C | Brick wall: placed like a mirror (press C, then drag with left click). Lots of health, blocks everyone's shots (yours too). 2 stored uses. |
-| V | Construction: hold V to see where it goes, let go to build a random piece of furniture in front of you (3 stored uses). It's heavy, movable cover: players can shove it, shots nudge it, it blocks everyone's shots until it's broken. Hit it with the hammer to fling it: 45 damage point blank, up to 100 from further away. |
+| V | Construction: hold V to see where it goes, let go to build a random piece of furniture in front of you (3 stored uses). It's heavy, movable cover: players can shove it, shots nudge it, it blocks everyone's shots until it's broken. Hit it with the hammer to fling it: 100 damage, as long as it's still flying fast. Once it slows down it does nothing. |
 | Space | Dash in the direction you're walking |
 
 **Conductor**
@@ -115,10 +118,10 @@ risky for going in.
 | Key | Does |
 | --- | --- |
 | Left click | Hot Coal: hold to shovel coal at them. Coal that touches one of your own tracks catches fire: bigger, faster, 1.5x damage. |
-| Right click | Tie Down: throw a chain. Whoever it catches is yanked onto your nearest track and tied to the rails for a moment. No track: tied up on the spot, for a shorter time. |
-| C | Lay Track: rails from wall to wall. Tap C: through you and the crosshair. Or hold C, drag the mouse and let go: exactly along the line you drew (the train runs the way you dragged). You see a preview while holding. You walk faster on them. 2 stored uses, 2 tracks at once, 14 seconds each. |
-| V | All Aboard!: a train runs down the track nearest the crosshair. The rails flash for a split second first. Huge damage, knocks them off the rails, smashes structures, blocks enemy shots. Never hurts you. |
-| Space | Rail Grind: near a track, slide along it very fast, as often as you like (no cooldown). Walk the other way to turn around on the spot, Space again to hop off. A hit knocks you off. No track nearby: a normal dash. |
+| Right click | Tie Down: throw a chain. Whoever it catches is yanked onto your track and tied to the rails for a moment. No track: tied up on the spot, for a shorter time. |
+| C | Lay Track: rails from wall to wall. Tap C: through you and the crosshair. Or hold C, drag the mouse and let go: exactly along the line you drew (the train runs the way you dragged). You see a preview while holding. You walk faster on them. One track at a time: a new one replaces it. |
+| V | All Aboard!: a train runs down your track. The rails flash for a split second first. Huge damage, knocks them off the rails, smashes structures, blocks enemy shots. Never hurts you. |
+| Space | Dash in the direction you're walking |
 
 The idea: lay a track, chain them to it, call the train.
 
@@ -258,14 +261,14 @@ the guest draws, and how long to wait for a dropped player.
 | Folder | What's in it |
 | --- | --- |
 | `src/config/` | Tuning numbers, keybinds, asset list. The things you tweak. |
-| `src/sim/` | The game rules. No drawing, sound or browser code (checked by `npm run typecheck`), so it can later run headless on a server or in a desktop build. |
+| `src/sim/` | The game rules. No drawing, sound or browser code (checked by `npm run typecheck`), so it can run without a window: for training bots, testing the netcode, or on a server. |
 | `src/input/` | Turns keyboard and mouse into a `PlayerInput` each tick. A controller would be another input source. |
 | `src/render/` | Draws the world (`Renderer.ts`), HUD (`hud.ts`), effects (`juice.ts`), trains (`railway.ts`) and the menu background (`backdrop.ts`). |
 | `src/audio/` | Sound effects and music. |
 | `src/ui/` | HTML menus and the dev panel. |
 | `src/game/` | Glue: runs a session (input → simulation → visuals/sound). |
 | `src/platform/` | Browser-only services: saved settings, room links, PeerJS connections. Swap these for a desktop build. |
-| `src/net/` | The online message format (snapshots, inputs, lobby). |
+| `src/net/` | Rollback netcode and the online messages. |
 | `src/dev/`, `tools/` | Dev-panel helpers, the dev-server hook that saves `tuning.ts`, the art scripts (`tools/art/`) and bot training (`tools/bots/`). |
 
 The simulation runs at a fixed 60 ticks per second, independent of the screen's frame rate.

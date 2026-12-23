@@ -7,8 +7,8 @@
  *             -> Gauntlet    -> trophy board -> one bot match after another
  *             -> Training    -> character select -> training
  *
- * The simulation ticks at a fixed rate on a timer (so an online host keeps
- * running even if its window is in the background); drawing happens every frame.
+ * The simulation ticks at a fixed rate on a timer (so online matches keep
+ * running even if the window is in the background); drawing happens every frame.
  */
 import type { Tuning } from '../config/tuning.ts';
 import type { Keybinds } from '../config/keybinds.ts';
@@ -29,7 +29,10 @@ import type { Session } from './Session.ts';
 import { TrainingSession } from './TrainingSession.ts';
 import { BotMatchSession } from './BotMatchSession.ts';
 import { gauntletOrder, recordFight, startRun } from './gauntlet.ts';
-import { OnlineGuest, OnlineHost, type OnlineGame, type OnlineUi } from './OnlineController.ts';
+import { OnlineGame, type OnlineUi } from './OnlineGame.ts';
+import { NET_STATS } from '../net/netDebug.ts';
+import { Chat } from '../ui/chat.ts';
+import { matchBreak } from '../platform/breaks.ts';
 
 export class App {
   private session: Session | null = null;
@@ -39,6 +42,7 @@ export class App {
 
   readonly devPanel: DevPanel;
   private netOverlay: NetOverlay;
+  private chat: Chat;
   private pauseMenu: PauseMenu;
   private matchOverMenu: MatchOverMenu;
   private mainMenu: MainMenu;
@@ -61,6 +65,7 @@ export class App {
     this.renderer = renderer;
 
     this.netOverlay = new NetOverlay(uiRoot);
+    this.chat = new Chat(uiRoot, () => this.input.releaseAll());
     this.mainMenu = new MainMenu(uiRoot, {
       host: () => void this.hostMatch(),
       join: () => this.showOnly(() => this.joinScreen.open()),
@@ -78,8 +83,8 @@ export class App {
       onLeave: () => this.toMenu(),
     });
     this.matchOverMenu = new MatchOverMenu(uiRoot, {
-      onRematch: () => this.rematch(),
-      onLeave: () => this.toMenu(),
+      onRematch: () => (this.online ? this.rematch() : void matchBreak().then(() => this.rematch())),
+      onLeave: () => void matchBreak().then(() => this.toMenu()),
     });
     this.devPanel = new DevPanel(uiRoot, tuning, tuningSource, {
       damageOpponent: (n) => this.session?.damageOpponent(n),
@@ -111,9 +116,14 @@ export class App {
   /** Back to the main menu, leaving any online game. */
   private toMenu(): void {
     this.online?.leave();
-    this.online = null;
+    this.setOnline(null);
     this.setSession(null);
     this.showOnly(() => this.mainMenu.show());
+  }
+
+  private setOnline(g: OnlineGame | null): void {
+    this.online = g;
+    this.chat.open(g ? (text) => g.chat(text) : null);
   }
 
   private setSession(s: Session | null): void {
@@ -202,29 +212,34 @@ export class App {
         this.setSession(null);
         this.showOnly(() => this.hostScreen.showRoom(code, shareLink(code), copyText));
       },
-      showLobby: (mine, theirs, fresh) => {
+      showLobby: (mine, theirs, them, fresh) => {
         if (fresh || !this.charSelect.isOpen) {
           this.setSession(null);
           this.showOnly(() =>
-            this.charSelect.open('online', { classId: mine.classId }, {
-              change: (classId, ready) => this.online?.pick(classId, ready),
+            this.charSelect.open('online', { classId: this.lastClass }, {
+              change: (classId, ready) => {
+                this.lastClass = classId;
+                this.online?.pick(classId, ready);
+              },
               back: () => this.toMenu(),
             }),
           );
+          if (mine.classId !== this.lastClass) setTimeout(() => this.online?.pick(this.lastClass, false)); // show them our usual fighter
         }
-        this.charSelect.setOpponent(theirs.classId, theirs.ready);
+        this.charSelect.setOpponent(them.name, theirs.classId, theirs.ready);
       },
       startSession: (s) => {
         this.showOnly();
         this.setSession(s);
       },
-      rematchVotes: (me, them) => this.matchOverMenu.setStatus(me ? 'Waiting for your opponent...' : them ? 'Your opponent wants a rematch!' : ''),
+      afterMatch: (text) => this.matchOverMenu.setStatus(text),
+      chat: (from, text) => this.chat.receive(from, text),
       message: (title, text) => {
         this.setSession(null);
         this.showOnly(() =>
           this.messageScreen.open(title, text, () => {
             // A host's room stays open: go back to the code screen. Otherwise, main menu.
-            if (this.online instanceof OnlineHost && this.online.waiting) this.onlineUi().showWaiting(this.online.code);
+            if (this.online?.phase === 'waiting') this.onlineUi().showWaiting(this.online.code);
             else this.toMenu();
           }),
         );
@@ -233,15 +248,15 @@ export class App {
   }
 
   private deps() {
-    return { tuning: this.tuning, keybinds: this.keybinds, input: this.input, renderer: this.renderer, ui: this.onlineUi() };
+    return { tuning: this.tuning, keybinds: this.keybinds, input: this.input, renderer: this.renderer, ui: this.onlineUi(), me: { name: 'Guest', dp: null } };
   }
 
   private async hostMatch(): Promise<void> {
     this.showOnly(() => this.hostScreen.showOpening());
     try {
-      const host = await OnlineHost.create(this.deps());
+      const host = await OnlineGame.host(this.deps());
       if (!this.hostScreen.isOpen) host.leave(); // cancelled while opening
-      else this.online = host;
+      else this.setOnline(host);
     } catch (err) {
       this.hostScreen.showError((err as Error).message);
     }
@@ -251,9 +266,9 @@ export class App {
     this.joinScreen.setBusy(true);
     this.joinScreen.setStatus('Connecting...');
     try {
-      const guest = await OnlineGuest.join(code, this.deps());
+      const guest = await OnlineGame.join(code, this.deps());
       if (!this.joinScreen.isOpen && !this.charSelect.isOpen) guest.leave(); // backed out meanwhile
-      else this.online = guest;
+      else this.setOnline(guest);
     } catch (err) {
       this.joinScreen.setBusy(false);
       this.joinScreen.setStatus((err as Error).message, true);
@@ -268,7 +283,7 @@ export class App {
 
   private startLoop(): void {
     // Simulation: on a timer, so it keeps going while the window is in the background.
-    window.setInterval(() => this.tick(), 4);
+    steadyTimer(() => this.tick(), 4);
     // Drawing: every screen refresh.
     const frame = (now: number) => {
       this.draw(now);
@@ -301,7 +316,7 @@ export class App {
     }
     s.handleMenuKeys();
     const tickTime = 1 / this.tuning.world.tickRate;
-    const slow = s.online ? 1 : juice.koAge < v.koSlowTime ? v.koSlowSpeed : juice.parryAge < v.parrySlowTime ? v.parrySlowSpeed : 1; // a knock-out or a parry plays in slow motion
+    const slow = s.online ? s.speed : juice.koAge < v.koSlowTime ? v.koSlowSpeed : juice.parryAge < v.parrySlowTime ? v.parrySlowSpeed : 1; // a knock-out or a parry plays in slow motion
     this.accumulator += dt * slow;
     while (this.accumulator >= tickTime) {
       s.step();
@@ -318,6 +333,7 @@ export class App {
       // Menus: also let the dev panel key work here.
       if (this.input.consumeMenu('devPanel')) this.devPanel.toggle();
       this.input.consumeMenu('pause');
+      if (this.online && this.charSelect.isOpen) this.charSelect.setNote(`${Math.round(NET_STATS.pingMs)} ms, ${pingWord(NET_STATS.pingMs)}`);
       this.renderer.drawMenuBackground();
       setSong('menu');
       return;
@@ -326,14 +342,14 @@ export class App {
     setSong(paused ? 'menu' : 'fight');
     const tickTime = 1 / this.tuning.world.tickRate;
     const rs = s.renderState(paused ? 1 : Math.min(1, this.accumulator / tickTime));
-    this.renderer.render(rs.world, this.tuning, rs.prev, rs.alpha, paused ? 0 : dt, s.localView(), s.hud(), this.pauseMenu.isOpen || this.matchOverMenu.isOpen ? null : this.input.crosshair());
+    this.renderer.render(rs.world, s.numbers, rs.prev, rs.alpha, paused ? 0 : dt, s.localView(), s.hud(), this.pauseMenu.isOpen || this.matchOverMenu.isOpen ? null : this.input.crosshair());
 
     // Match finished: show the end screen (once the K.O. has sunk in).
     if (s.matchOver && this.renderer.juice.koAge > 2 && !this.matchOverMenu.isOpen) {
       const m = rs.world.match!;
       const winner = rs.world.fighters.find((f) => f.side === m.matchWinner);
       const reason = (s as { endReason?: string | null }).endReason;
-      const won = winner === s.player;
+      const won = m.matchWinner === s.player.side;
       const run = s instanceof BotMatchSession ? s.run : null;
       if (run) {
         const trophy = recordFight(run, won);
@@ -345,5 +361,20 @@ export class App {
       }
       this.matchOverMenu.show(won, winner?.classId ?? '', this.renderer.juice.stats, reason ? `${reason}.` : '');
     }
+  }
+}
+
+/** What a ping means in plain words. */
+function pingWord(ms: number): string {
+  return ms < 50 ? 'great connection' : ms < 100 ? 'good connection' : ms < 160 ? 'okay connection' : 'far away';
+}
+
+/** Like setInterval, but it keeps its pace while the window is in the background (browsers slow normal timers down there). */
+function steadyTimer(fn: () => void, ms: number): void {
+  try {
+    const worker = new Worker(URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms})`], { type: 'text/javascript' })));
+    worker.onmessage = fn;
+  } catch {
+    window.setInterval(fn, ms);
   }
 }

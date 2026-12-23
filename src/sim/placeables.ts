@@ -12,6 +12,7 @@ import type { Fighter, Placeable, World } from './types.ts';
 import { closestOnSegment, dist, distToSegment, segmentCapsule, segmentCircle, segmentSegmentDistance } from './math.ts';
 import { emitFx, emitSound } from './events.ts';
 import { getPlaceableKind } from './classes/registry.ts';
+import { DMath } from './dmath.ts';
 
 // ------------------------------------------------------------- geometry ----
 
@@ -37,12 +38,12 @@ export function surfaceNormal(p: Placeable, x: number, y: number): { x: number; 
   const c = closestPoint(p, x, y);
   let nx = x - c.x;
   let ny = y - c.y;
-  let len = Math.hypot(nx, ny);
+  let len = DMath.hypot(nx, ny);
   if (len < 0.0001 && p.shape === 'segment') {
     // Exactly on the line: use the line's perpendicular.
     nx = -(p.y2 - p.y1);
     ny = p.x2 - p.x1;
-    len = Math.hypot(nx, ny);
+    len = DMath.hypot(nx, ny);
   }
   return len > 0.0001 ? { x: nx / len, y: ny / len } : { x: 1, y: 0 };
 }
@@ -56,7 +57,7 @@ export function surfaceNormal(p: Placeable, x: number, y: number): { x: number; 
  */
 export function bounceNormal(p: Placeable, fromX: number, fromY: number, hitX: number, hitY: number): { x: number; y: number } {
   if (p.shape !== 'segment') return surfaceNormal(p, hitX, hitY);
-  const len = Math.hypot(p.x2 - p.x1, p.y2 - p.y1) || 1;
+  const len = DMath.hypot(p.x2 - p.x1, p.y2 - p.y1) || 1;
   let nx = -(p.y2 - p.y1) / len;
   let ny = (p.x2 - p.x1) / len;
   // Point the normal towards the side the shot came from.

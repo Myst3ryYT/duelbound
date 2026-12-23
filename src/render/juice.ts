@@ -87,6 +87,8 @@ export class Juice {
   /** Seconds since the last parry, where it was, which way the thing went and how strong the rally is. */
   parryAge = 99;
   parry = { x: 0, y: 0, angle: 0, power: 1, mine: true };
+  /** Icons of abilities that just came back, popping up over your head. */
+  icons: { id: string; age: number }[] = [];
   /** The local player's running combo. */
   combo = { hits: 0, damage: 0, age: 99, pop: 0 };
 
@@ -118,6 +120,7 @@ export class Juice {
     this.flash.clear();
     this.shakeAmp = this.hurt = this.hitMarker = this.hitstop = this.kickX = this.kickY = 0;
     this.koAge = this.parryAge = 99;
+    this.icons = [];
     this.combo = { hits: 0, damage: 0, age: 99, pop: 0 };
     this.stats = { dealt: 0, taken: 0, hits: 0, bestCombo: 0, bestHit: 0 };
     this.clearFloor();
@@ -359,7 +362,6 @@ export class Juice {
       const speed = Math.hypot(f.vx, f.vy);
       if (speed > 60 && often(f.vars.mountT > 0 ? 45 : 7)) this.puffs(f.x, f.y + 34, 1, DUST, 30, 0.4);
       if (Math.hypot(f.kbVx, f.kbVy) > 350 && often(60)) this.puffs(f.x, f.y + 30, 1, DUST, 40, 0.5); // skidding
-      if (f.vars.grindT > 0 && often(70)) this.spray(f.x, f.y + 34, 2, SPARK, 260, 0.35, Math.atan2(-f.vars.dashDY, -f.vars.dashDX), 1.4);
       if (f.hp > 0 && f.hp < f.maxHp * 0.25 && often(5)) this.puffs(f.x, f.y - 20, 1, SMOKE, 20, 0.6);
     }
     for (const p of world.projectiles) {
@@ -388,6 +390,8 @@ export class Juice {
     this.hitMarker = Math.max(0, this.hitMarker - dt * 6);
     this.koAge += dt;
     this.parryAge += dt;
+    for (const i of this.icons) i.age += dt;
+    this.icons = this.icons.filter((i) => i.age < 0.9);
     this.combo.age += dt;
     this.combo.pop = Math.max(0, this.combo.pop - dt * 7);
     this.shakeAmp = Math.max(0, this.shakeAmp - (this.shakeAmp * 7 + 6) * dt);
@@ -443,6 +447,11 @@ export class Juice {
     }
     ctx.globalAlpha = 1;
     this.waves = this.waves.filter((w) => w.age < w.duration);
+  }
+
+  popIcon(id: string): void {
+    this.icons = this.icons.filter((i) => i.id !== id);
+    this.icons.push({ id, age: 0 });
   }
 
   /** The burst of lines behind a parry (drawn under the fighters). */

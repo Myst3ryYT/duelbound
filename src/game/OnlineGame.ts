@@ -1,0 +1,355 @@
+/**
+ * One online game, for both sides (friends with a room code, and ranked):
+ *   waiting for someone -> character select -> match -> rematch? -> character select ...
+ * It owns the connection. When that drops, the guest keeps trying to come back for
+ * tuning.net.reconnectWait seconds, and the match simply carries on.
+ * The App gives it a few UI callbacks (OnlineUi).
+ */
+import type { Tuning } from '../config/tuning.ts';
+import type { Keybinds } from '../config/keybinds.ts';
+import type { InputSource } from '../input/InputSource.ts';
+import type { Renderer } from '../render/Renderer.ts';
+import { HostRoom, GuestPeer, makeKey, type NetLink } from '../platform/peer.ts';
+import type { NetMsg, PlayerCard } from '../net/protocol.ts';
+import { DebugLink, NET_STATS } from '../net/netDebug.ts';
+import { getClass, CLASS_ORDER } from '../sim/classes/registry.ts';
+import { OnlineSession, type OnlineSetup } from './OnlineSession.ts';
+
+/** The game's version: both players need the same one, or their games would drift apart. */
+export const BUILD: string = __BUILD__;
+
+export interface Pick {
+  classId: string;
+  ready: boolean;
+}
+
+export interface OnlineUi {
+  /** Host only: the room is open and waiting for someone to join. */
+  showWaiting(code: string): void;
+  /** Show / update character select. `fresh` = open it anew. */
+  showLobby(mine: Pick, theirs: Pick, them: PlayerCard, fresh: boolean): void;
+  /** A match started: draw and run this session. */
+  startSession(session: OnlineSession): void;
+  /** Something to say on the screen after a match (e.g. about the rematch). */
+  afterMatch(text: string): void;
+  /** They said something. */
+  chat(from: string, text: string): void;
+  /** Something ended the online game (they left before a match, connection failed...). */
+  message(title: string, text: string): void;
+}
+
+export interface OnlineDeps {
+  tuning: Tuning;
+  keybinds: Keybinds;
+  input: InputSource;
+  renderer: Renderer;
+  ui: OnlineUi;
+  me: PlayerCard;
+}
+
+type Phase = 'waiting' | 'lobby' | 'match' | 'closed';
+
+const QUIET = 4; // seconds without hearing anything before we call the connection dead
+const now = () => performance.now() / 1000;
+
+export class OnlineGame {
+  phase: Phase = 'waiting';
+  readonly side: 0 | 1;
+  session: OnlineSession | null = null;
+  protected them: PlayerCard = { name: 'Rival', dp: null };
+  protected deps: OnlineDeps;
+  private room: HostRoom | null = null; // host only
+  private peer: GuestPeer | null = null; // guest only
+  readonly code: string;
+  private link: NetLink | null = null;
+  private lastHeard = 0;
+  private lostAt: number | null = null;
+  private rejoining = false;
+  private key = ''; // lets the guest back in
+  private mine: Pick = { classId: CLASS_ORDER[0], ready: false };
+  private theirs: Pick = { classId: CLASS_ORDER[0], ready: false };
+  private votes = { me: false, them: false };
+  private matchNo = 0;
+  private syncedAt = 0;
+  private pings: number[] = [];
+  private timer: number;
+
+  protected constructor(side: 0 | 1, code: string, deps: OnlineDeps) {
+    this.side = side;
+    this.code = code;
+    this.deps = deps;
+    if (side === 0) this.key = makeKey();
+    this.timer = window.setInterval(() => this.watch(), 500);
+  }
+
+  /** Open a room for a friend. Rejects with a readable error if that fails. */
+  static async host(deps: OnlineDeps): Promise<OnlineGame> {
+    const room = await HostRoom.create();
+    const g = new OnlineGame(0, room.code, deps);
+    g.useRoom(room);
+    deps.ui.showWaiting(room.code);
+    return g;
+  }
+
+  /** Connect to a room code. Rejects with a readable error if that fails. */
+  static async join(code: string, deps: OnlineDeps): Promise<OnlineGame> {
+    const peer = new GuestPeer();
+    try {
+      const link = await peer.join(code);
+      const g = new OnlineGame(1, code, deps);
+      g.peer = peer;
+      g.attach(link);
+      return g;
+    } catch (err) {
+      peer.close();
+      throw err;
+    }
+  }
+
+  protected useRoom(room: HostRoom): void {
+    this.room = room;
+    room.onGuest = (link, key) => {
+      const back = key === this.key;
+      if (!back && (this.link?.open || (this.phase !== 'waiting' && !this.session?.matchOver))) return link.close(); // full
+      if (!back) this.phase = 'waiting';
+      this.attach(link);
+    };
+  }
+
+  /** Start using this connection (the first one, or a new one after a drop). */
+  protected attach(real: NetLink): void {
+    if (this.phase === 'closed') return real.close();
+    const old = this.link;
+    const link = new DebugLink(real); // adds fake lag when testing (dev panel)
+    this.link = link;
+    old?.close();
+    this.lostAt = null;
+    this.lastHeard = now();
+    if (this.session) this.session.lostAt = null;
+    link.onMessage = (m) => link === this.link && this.onMessage(m as NetMsg);
+    link.onClose = () => link === this.link && this.lost();
+    this.pings = [];
+    this.send({ t: 'hello', v: BUILD, card: this.deps.me, key: this.side === 0 ? this.key : undefined });
+    for (let i = 0; i < 4; i++) setTimeout(() => this.ping(), i * 60);
+    if (this.phase === 'waiting') this.toLobby();
+    else if (this.phase === 'lobby') this.send({ t: 'pick', ...this.mine });
+  }
+
+  protected send(m: NetMsg, fast = false): void {
+    if (fast) this.link?.sendFast(m);
+    else this.link?.send(m);
+  }
+
+  // ---------------------------------------------------------- connection ----
+
+  private ping(): void {
+    this.send({ t: 'ping', at: performance.now() }, true);
+  }
+
+  /** Twice a second: ping, and notice when things go quiet. */
+  private watch(): void {
+    if (this.phase === 'closed' || this.phase === 'waiting') return;
+    if (this.link) {
+      this.ping();
+      if (now() - this.lastHeard > QUIET) this.lost();
+    } else if (this.lostAt !== null && now() - this.lostAt > this.deps.tuning.net.reconnectWait) {
+      this.lostAt = null;
+      this.gone('Connection lost', `The connection to ${this.them.name} was lost.`);
+    }
+    const s = this.session;
+    if (s && this.phase === 'match') this.checkSync(s);
+  }
+
+  /** The connection dropped: wait for them (host) or try to get back in (guest). */
+  private lost(): void {
+    this.link?.close();
+    this.link = null;
+    if (this.phase === 'closed' || this.phase === 'waiting') return;
+    if (this.lostAt === null) this.lostAt = Math.max(now() - QUIET, this.lastHeard);
+    if (this.session && !this.session.matchOver) this.session.lostAt = this.lostAt;
+    void this.rejoin();
+  }
+
+  /** A new connection to the same game, or an error. */
+  protected async reconnect(): Promise<NetLink> {
+    if (!this.peer) throw new Error('Only the guest can rejoin');
+    return this.peer.join(this.code, 4000, this.key);
+  }
+
+  private async rejoin(): Promise<void> {
+    if (this.side === 0 || this.rejoining) return;
+    this.rejoining = true;
+    while (this.lostAt !== null && !this.isClosed()) {
+      try {
+        this.attach(await this.reconnect());
+      } catch {
+        await new Promise((r) => setTimeout(r, 400));
+      }
+    }
+    this.rejoining = false;
+  }
+  private isClosed(): boolean {
+    return this.phase === 'closed';
+  }
+
+  /** They're not coming back. */
+  protected gone(title: string, text: string): void {
+    this.link?.close();
+    this.link = null;
+    const s = this.session;
+    if (this.phase === 'match' && s) {
+      if (s.winner < 0) s.end(this.side, title);
+      this.deps.ui.afterMatch(`${this.them.name} left.`);
+      if (!this.room) this.close(); // (a host's room stays open for the next friend)
+      return;
+    }
+    if (this.room) this.phase = 'waiting';
+    else this.close();
+    this.deps.ui.message(title, this.room ? `${text} Your room is still open: share the code again to play.` : text);
+  }
+
+  // ------------------------------------------------------------ messages ----
+
+  private onMessage(m: NetMsg): void {
+    this.lastHeard = now();
+    switch (m.t) {
+      case 'i':
+        this.session?.rollback.receive(m);
+        return;
+      case 'ping':
+        this.send({ t: 'pong', at: Number(m.at) }, true);
+        return;
+      case 'pong': {
+        this.pings.push(performance.now() - m.at);
+        if (this.pings.length > 7) this.pings.shift();
+        NET_STATS.pingMs = this.pings.slice().sort((a, b) => a - b)[this.pings.length >> 1];
+        return;
+      }
+      case 'hello':
+        if (m.v !== BUILD) {
+          this.close();
+          this.deps.ui.message('Different versions', 'One of you has an older version of the game open. Refresh the page on both sides and try again.');
+          return;
+        }
+        this.them = { name: cleanName(m.card?.name), dp: typeof m.card?.dp === 'number' ? m.card.dp : null };
+        if (this.side === 1 && m.key) this.key = m.key;
+        if (this.phase === 'lobby') this.showLobby(false);
+        return;
+      case 'pick':
+        if (this.phase !== 'lobby' || !getClass(m.classId)) return;
+        this.theirs = { classId: m.classId, ready: m.ready === true };
+        this.showLobby(false);
+        this.maybeStart();
+        return;
+      case 'start':
+        if (this.side === 1 && this.phase === 'lobby') this.start({ matchNo: m.m, side: 1, classes: m.classes, names: m.names, tuning: m.tuning, pingMs: NET_STATS.pingMs });
+        return;
+      case 'sync':
+        if (this.side === 1 && m.m === this.matchNo) this.session?.rollback.importState(m.world);
+        return;
+      case 'rematch':
+        this.votes.them = true;
+        this.countVotes();
+        return;
+      case 'chat':
+        if (typeof m.text === 'string') this.deps.ui.chat(this.them.name, m.text.slice(0, 120));
+        return;
+      case 'leave':
+        this.gone('Opponent left', `${this.them.name} left.`);
+        return;
+    }
+  }
+
+  chat(text: string): void {
+    this.send({ t: 'chat', text });
+  }
+
+  // ------------------------------------------------- lobby, match, rematch ----
+
+  private toLobby(): void {
+    this.phase = 'lobby';
+    this.session = null;
+    this.votes = { me: false, them: false };
+    this.mine.ready = this.theirs.ready = false;
+    this.showLobby(true);
+  }
+
+  private showLobby(fresh: boolean): void {
+    this.deps.ui.showLobby(this.mine, this.theirs, this.them, fresh);
+  }
+
+  /** Local player changed their pick / ready state. */
+  pick(classId: string, ready: boolean): void {
+    if (this.phase !== 'lobby') return;
+    this.mine = { classId, ready };
+    this.send({ t: 'pick', classId, ready });
+    this.maybeStart();
+  }
+
+  /** Both ready: the host gives the starting signal. */
+  private maybeStart(): void {
+    if (this.side !== 0 || this.phase !== 'lobby' || !this.mine.ready || !this.theirs.ready || !this.link) return;
+    const setup: OnlineSetup = {
+      matchNo: this.matchNo + 1,
+      side: 0,
+      classes: [this.mine.classId, this.theirs.classId],
+      names: [this.deps.me.name, this.them.name],
+      tuning: this.deps.tuning,
+      pingMs: NET_STATS.pingMs,
+    };
+    this.send({ t: 'start', m: setup.matchNo, tuning: setup.tuning, classes: setup.classes, names: setup.names });
+    this.start(setup);
+  }
+
+  protected start(setup: OnlineSetup): void {
+    const d = this.deps;
+    this.matchNo = setup.matchNo;
+    this.session = new OnlineSession(d.keybinds, d.input, d.renderer, setup, (p) => this.send(p, true));
+    this.phase = 'match';
+    this.votes = { me: false, them: false };
+    d.ui.startSession(this.session);
+  }
+
+  /** Friend games: if the two games ever differ, the host's is copied over. */
+  protected checkSync(s: OnlineSession): void {
+    if (!s.rollback.desynced || this.side !== 0 || now() - this.syncedAt < 2) return;
+    this.syncedAt = now();
+    this.send({ t: 'sync', m: this.matchNo, world: s.rollback.exportState() });
+    s.rollback.clearDesync();
+  }
+
+  rematch(): void {
+    this.votes.me = true;
+    this.send({ t: 'rematch' });
+    this.countVotes();
+  }
+
+  private countVotes(): void {
+    if (this.phase !== 'match') return;
+    if (this.votes.me && this.votes.them) this.toLobby();
+    else this.deps.ui.afterMatch(this.votes.me ? `Waiting for ${this.them.name}...` : `${this.them.name} wants a rematch!`);
+  }
+
+  /** Leave on purpose. */
+  leave(): void {
+    this.send({ t: 'leave' });
+    this.close();
+  }
+
+  protected close(): void {
+    this.phase = 'closed';
+    clearInterval(this.timer);
+    const { link, room, peer } = this;
+    // (a moment later, so a last message still gets out)
+    setTimeout(() => {
+      link?.close();
+      room?.close();
+      peer?.close();
+    }, 150);
+  }
+}
+
+function cleanName(name: unknown): string {
+  const s = String(name ?? '').replace(/[^\w \-]/g, '').trim().slice(0, 14);
+  return s || 'Rival';
+}

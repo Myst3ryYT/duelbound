@@ -12,13 +12,14 @@ import { getObjectKind } from './classes/registry.ts';
 import { closestPoint, distanceTo, surfaceNormal } from './placeables.ts';
 import { hitPoints } from './hitbox.ts';
 import { emitFx, emitSound } from './events.ts';
+import { DMath } from './dmath.ts';
 
 const STEP = 12; // world units per collision sub-step
 
-type Defaults = 'id' | 'switchT' | 'switchTotal' | 'switchVx' | 'switchVy' | 'spin' | 'hp' | 'maxHp' | 'armed' | 'traveled' | 'power';
+type Defaults = 'id' | 'switchT' | 'switchTotal' | 'switchVx' | 'switchVy' | 'spin' | 'hp' | 'maxHp' | 'armed' | 'power';
 
 export function spawnObject(world: World, props: Omit<PhysObject, Defaults> & Partial<Pick<PhysObject, 'hp' | 'maxHp'>>): PhysObject {
-  const o: PhysObject = { id: world.nextId++, switchT: 0, switchTotal: 0, switchVx: 0, switchVy: 0, spin: 0, hp: 0, maxHp: 0, armed: 0, traveled: 0, power: 1, ...props };
+  const o: PhysObject = { id: world.nextId++, switchT: 0, switchTotal: 0, switchVx: 0, switchVy: 0, spin: 0, hp: 0, maxHp: 0, armed: 0, power: 1, ...props };
   world.objects.push(o);
   return o;
 }
@@ -34,12 +35,12 @@ export function updateObjects(world: World, tuning: Tuning, dt: number): void {
     updateSwitch(o, dt);
     if (o.switchT <= 0) {
       const friction = kind?.friction(tuning, o) ?? 0;
-      const drag = Math.exp(-friction * dt);
+      const drag = DMath.exp(-friction * dt);
       o.vx *= drag;
       o.vy *= drag;
     }
 
-    const speed = Math.hypot(o.vx, o.vy);
+    const speed = DMath.hypot(o.vx, o.vy);
     const steps = Math.max(1, Math.ceil((speed * dt) / STEP));
     const sdt = dt / steps;
     let alive = true;
@@ -47,7 +48,6 @@ export function updateObjects(world: World, tuning: Tuning, dt: number): void {
     for (let s = 0; s < steps && alive; s++) {
       o.x += o.vx * sdt;
       o.y += o.vy * sdt;
-      o.traveled += speed * sdt;
 
       // Arena walls
       if (o.x < o.radius) {
@@ -133,7 +133,7 @@ export function updateObjects(world: World, tuning: Tuning, dt: number): void {
       }
     }
 
-    o.spin += (Math.hypot(o.vx, o.vy) / Math.max(1, o.radius)) * dt;
+    o.spin += (DMath.hypot(o.vx, o.vy) / Math.max(1, o.radius)) * dt;
     o.life -= dt;
     if (o.life <= 0 && alive) {
       alive = false;

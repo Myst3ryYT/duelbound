@@ -13,6 +13,7 @@ import { distToZone } from '../../zones.ts';
 import { closestOnSegment } from '../../math.ts';
 import { emitSound } from '../../events.ts';
 import { ownTracks } from './track.ts';
+import { DMath } from '../../dmath.ts';
 
 export const tie: AbilityDef = {
   id: 'conductor_tie',
@@ -29,8 +30,8 @@ export const tie: AbilityDef = {
       ownerId: f.id,
       kind: 'conductor_tie',
       behavior: 'tie',
-      x: f.x + Math.cos(f.aimAngle) * (f.radius + c.size),
-      y: f.y + Math.sin(f.aimAngle) * (f.radius + c.size),
+      x: f.x + DMath.cos(f.aimAngle) * (f.radius + c.size),
+      y: f.y + DMath.sin(f.aimAngle) * (f.radius + c.size),
       angle: f.aimAngle,
       speed: c.speed,
       radius: c.size,

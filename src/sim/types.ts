@@ -101,13 +101,8 @@ export interface Projectile extends Switchable {
   x: number;
   y: number;
   radius: number; // visual radius; the hitbox is bigger (tuning.projectiles.hitboxScale)
-  damage: number; // damage at its best distance (from the start, for most shots)
-  damageClose: number; // damage at point blank, growing to `damage` at bestFrom (same as damage = no difference)
-  bestFrom: number; // distance flown where it reaches `damage`...
-  bestTo: number; // ...and where that starts dropping off to damageFar
-  damageFar: number; // damage after travelling falloffRange (same as damage = no falloff)
-  stunnedMultiplier: number; // damage is multiplied by this against a stunned target (1 = normal)
-  falloffRange: number; // 0 = no falloff
+  damage: number;
+  stunnedMultiplier: number; // damage to a stunned enemy, times this
   traveled: number; // distance flown so far
   bounces: number; // walls / structures it can still bounce off (0 = dies on contact)
   reflectable: boolean; // can a Mage shield reflect it? (if not, the shield just destroys it)
@@ -164,7 +159,6 @@ export interface PhysObject extends Switchable {
   hp: number; // health, for objects that can be shot to pieces (0 = can't be)
   maxHp: number;
   armed: number; // 1 while it's been flung and hurts on contact (Builder furniture)
-  traveled: number; // distance flown since it was flung (furniture hits harder from further away)
   power: number; // its damage is multiplied by this (goes up with every parry)
 }
 

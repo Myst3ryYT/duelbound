@@ -18,6 +18,7 @@ import { distToZone } from '../../zones.ts';
 import { emitFx, emitSound } from '../../events.ts';
 import { clamp, dist, distToSegment } from '../../math.ts';
 import { ownTracks } from './track.ts';
+import { DMath } from '../../dmath.ts';
 
 export const train: AbilityDef = {
   id: 'conductor_train',
@@ -81,11 +82,11 @@ export function updateTrain(world: World, tuning: Tuning, z: Zone, dt: number): 
     return;
   }
   const s = trainSpan(z, tuning)!;
-  const along = Math.atan2(s.by - s.ay, s.bx - s.ax);
+  const along = DMath.atan2(s.by - s.ay, s.bx - s.ax);
   const hits = (x: number, y: number, size: number) => distToSegment(x, y, s.ax, s.ay, s.bx, s.by) <= t.halfWidth + size;
   /** The angle that leads straight off the rails, on whichever side (x, y) is. */
   const offRails = (x: number, y: number) => {
-    const side = Math.cos(along) * (y - s.ay) - Math.sin(along) * (x - s.ax);
+    const side = DMath.cos(along) * (y - s.ay) - DMath.sin(along) * (x - s.ax);
     return along + (side >= 0 ? 1 : -1) * Math.PI * 0.36; // mostly sideways, a bit forwards
   };
 
@@ -102,8 +103,8 @@ export function updateTrain(world: World, tuning: Tuning, z: Zone, dt: number): 
   for (const o of world.objects) {
     if (!hits(o.x, o.y, o.radius)) continue;
     const a = offRails(o.x, o.y);
-    o.vx = Math.cos(a) * t.objectFling;
-    o.vy = Math.sin(a) * t.objectFling;
+    o.vx = DMath.cos(a) * t.objectFling;
+    o.vy = DMath.sin(a) * t.objectFling;
   }
   world.projectiles = world.projectiles.filter((p) => {
     if (p.ownerId === z.ownerId || !hits(p.x, p.y, 0)) return true;

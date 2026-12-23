@@ -13,6 +13,7 @@ import type { AbilityDef } from '../../abilities.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { spawnPlaceable } from '../../placeables.ts';
 import { emitSound } from '../../events.ts';
+import { DMath } from '../../dmath.ts';
 
 export const shield: AbilityDef = {
   id: 'mage_shield',
@@ -32,7 +33,7 @@ export const shield: AbilityDef = {
     // Points along an arc centred on the Mage, bulging forward.
     const point = (i: number) => {
       const a = facing - span / 2 + (span * i) / pieces;
-      return { x: f.x + Math.cos(a) * s.distance, y: f.y + Math.sin(a) * s.distance };
+      return { x: f.x + DMath.cos(a) * s.distance, y: f.y + DMath.sin(a) * s.distance };
     };
     for (let i = 0; i < pieces; i++) {
       const a = point(i);
@@ -47,7 +48,7 @@ export const shield: AbilityDef = {
         y1: a.y,
         x2: b.x,
         y2: b.y,
-        angle: Math.atan2(b.y - a.y, b.x - a.x),
+        angle: DMath.atan2(b.y - a.y, b.x - a.x),
         radius: s.thickness / 2,
         hp: s.hp,
         maxHp: s.hp,
@@ -55,8 +56,8 @@ export const shield: AbilityDef = {
         claims: true,
         ownerPasses: true,
         breakT: s.duration,
-        vx: Math.cos(facing) * s.speed,
-        vy: Math.sin(facing) * s.speed,
+        vx: DMath.cos(facing) * s.speed,
+        vy: DMath.sin(facing) * s.speed,
       });
     }
     startCooldown(world, f, slot, s.chargeTime);

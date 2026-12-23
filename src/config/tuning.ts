@@ -28,6 +28,7 @@ export const TUNING = {
     knockFriction: 7, // how quickly a knockback shove slows down (higher = shorter shove; distance is about speed / this)
     moveSpeed: 300, // top walking speed
     accelFrames: 0, // simulation frames to go from standing still to full speed (stopping is always instant)
+    dashCooldown: 1.5, // seconds between dashes (every class; the Sheriff's roll too)
     dashAttackDelay: 0.15, // seconds after a dash before you can attack again (so dashing away is safer than dashing in)
     bodyRadius: 22, // size of the body for bumping into walls and other players
     projectileHitRadius: 26, // size of the body when checking if a projectile hits it
@@ -67,7 +68,7 @@ export const TUNING = {
     range: 45, // reach of the kick, from the edge of your body
     arcDegrees: 100, // how wide the kick is (degrees)
     windup: 0.08, // seconds before the kick lands (the parry works from the moment you press)
-    cooldown: 1.2, // seconds between kicks
+    cooldown: 1, // seconds between kicks
     shoveSpeed: 520, // speed of furniture and tumbleweeds you kick while they're just standing there
     shovePower: 0.5, // ...how much of its normal damage such a piece of enemy furniture does to its old owner
     parryWindow: 0.2, // PARRY: seconds after pressing during which thrown things and hammers bounce off you
@@ -101,10 +102,8 @@ export const TUNING = {
   },
 
   net: {
-    snapshotEvery: 2, // online: the host sends the world every this many ticks (2 = 30 times a second)
-    interpDelay: 0.08, // online: the guest draws the opponent's side this many seconds in the past, for smooth motion
-    reconnectWait: 10, // online: seconds to wait for a dropped player to come back before the other one wins
-    maxQueuedInputs: 3, // online: if more guest inputs than this pile up at the host, the oldest are merged so the guest isn't stuck in the past
+    reconnectWait: 12, // online: seconds a player who lost their connection has to come back before the other one wins
+    smoothing: 0.8, // online: when a guess was wrong, things slide to the right place (0 = jump there at once, 0.9 = slowly)
   },
 
   bot: {
@@ -233,7 +232,7 @@ export const TUNING = {
     rangeMage: 460, // all difficulties: distance it likes to keep as a Mage
     rangeSheriff: 380, // all difficulties: distance it likes to keep as a Sheriff
     rangeRefractor: 320, // all difficulties: distance it likes to keep as a Refractor
-    rangeBuilder: 340, // all difficulties: distance it likes to keep as a Builder
+    rangeBuilder: 430, // all difficulties: distance it likes to keep as a Builder
     rangeFrog: 130, // all difficulties: distance it likes to keep as a Frog
     rangeConductor: 340, // all difficulties: distance it likes to keep as a Conductor
     campRange: 520, // all difficulties: further away than this it never backs off, so it can't hide in a corner
@@ -290,14 +289,9 @@ export const TUNING = {
       ammo: 6, // LC: shots before the Sheriff has to reload
       reloadTime: 1.8, // LC: seconds to reload (starts by itself when the gun is empty)
       speed: 1100, // LC: bullet speed
-      damageBest: 21, // LC: damage at his favourite distance, medium range (six hits in a row = 126)
-      damageClose: 15, // LC: damage at point blank
-      bestFrom: 200, // LC: distance flown where it reaches full damage
-      bestTo: 450, // LC: ...and where that starts to drop
+      damage: 18, // LC: damage per bullet, at any distance (six hits in a row = 108)
       stunnedMultiplier: 1.2, // LC: damage is multiplied by this if the target is stunned (a bramble catch)
       physics: 1, // LC: how hard bullets shove physics objects like tumbleweeds and furniture (1 = normal)
-      damageFar: 11, // LC: damage at long range
-      falloffRange: 800, // LC: distance travelled at which damage has dropped to damageFar
       size: 10.5, // LC: bullet radius
     },
     lasso: {
@@ -306,7 +300,7 @@ export const TUNING = {
       damage: 20, // RC: damage when it catches someone
       pullSpeed: 1000, // RC: how fast the caught player is dragged to the Sheriff
       size: 9, // RC: radius of the lasso loop
-      cooldown: 9, // RC: seconds before it can be thrown again
+      cooldown: 6, // RC: seconds before it can be thrown again
     },
     bramble: {
       spawnDistance: 80, // C: how far from the Sheriff the tumbleweed appears (towards the crosshair)
@@ -320,7 +314,7 @@ export const TUNING = {
       friction: 0.6, // C: how quickly it slows down by itself (0 = rolls forever)
       size: 42, // C: radius of the tumbleweed
       charges: 3, // C: tumbleweeds stored up (like mirrors)
-      chargeTime: 12, // C: seconds for one stored tumbleweed to come back
+      chargeTime: 8, // C: seconds for one stored tumbleweed to come back
     },
     horse: {
       duration: 3, // V: seconds the ride lasts
@@ -335,13 +329,12 @@ export const TUNING = {
       burstInterval: 0.05, // LC while riding: seconds between those bullets
       burstCooldown: 1, // LC while riding: seconds before the next burst can start
       burstDamageMult: 0.6, // LC while riding: each bullet does this much of normal revolver damage
-      cooldown: 14, // V: seconds before it can be called again
+      cooldown: 10, // V: seconds before it can be called again
     },
     roll: {
       duration: 0.35, // SPACE: seconds the roll lasts
       invincible: 0.2, // SPACE: seconds of invincibility at the start of the roll
       distance: 300, // SPACE: how far the roll goes
-      cooldown: 2, // SPACE: seconds before rolling again
     },
   },
 
@@ -372,7 +365,7 @@ export const TUNING = {
     mirror: {
       maxMirrors: 3, // C: mirrors you can have at once (placing another removes your oldest)
       charges: 3, // C: uses stored up
-      chargeTime: 6, // C: seconds for one use to come back
+      chargeTime: 4, // C: seconds for one use to come back
       maxLength: 220, // C: longest mirror (dragging further places it automatically)
       minLength: 40, // C: shortest mirror (shorter drags are ignored)
       hp: 150, // C: mirror health
@@ -382,12 +375,11 @@ export const TUNING = {
     dash: {
       distance: 240, // SPACE: how far the dash goes
       duration: 0.15, // SPACE: seconds the dash takes
-      cooldown: 2, // SPACE: seconds before dashing again
     },
     shatter: {
       radius: 250, // V: distance from a mirror that gets hurt
       damage: 40, // V: damage per mirror (near 2 mirrors = hit twice)
-      cooldown: 20, // V: seconds before it can be used again
+      cooldown: 13, // V: seconds before it can be used again
     },
   },
 
@@ -395,11 +387,11 @@ export const TUNING = {
   builder: {
     nailgun: {
       fireInterval: 0.08, // LC: seconds between nails (hold to keep firing)
-      speed: 1500, // LC: nail speed
-      damage: 12, // LC: damage per nail
+      speed: 1050, // LC: nail speed
+      damage: 9, // LC: damage per nail
       physics: 0.03, // LC: how hard nails shove physics objects like tumbleweeds and furniture (1 = normal; low because he fires so fast)
       ammo: 30, // LC: nails before the Builder has to reload
-      reloadTime: 1.4, // LC: seconds to reload (starts by itself when the gun is empty)
+      reloadTime: 1.7, // LC: seconds to reload (starts by itself when the gun is empty)
       size: 8.08, // LC: nail radius
       spread: 0, // LC: random spread of the nails, in degrees
     },
@@ -413,14 +405,14 @@ export const TUNING = {
       structureDamage: 150, // RC: damage to enemy structures and furniture hit by the swing
       range: 80, // RC: reach of the swing, from the edge of the Builder's body
       arcDegrees: 120, // RC: how wide the swing is (degrees)
-      flingSpeed: 1150, // RC: speed your furniture flies at when you hit it
+      flingSpeed: 1350, // RC: speed your furniture flies at when you hit it
       swingTime: 0.2, // RC: length of the swing animation (looks only)
-      cooldown: 0.6, // RC: seconds after a swing before winding up the next
+      cooldown: 0.4, // RC: seconds after a swing before winding up the next
     },
     wall: {
       maxWalls: 2, // C: walls you can have at once (placing another removes your oldest)
       charges: 2, // C: walls stored up
-      chargeTime: 9, // C: seconds for one stored wall to come back
+      chargeTime: 6, // C: seconds for one stored wall to come back
       maxLength: 200, // C: longest wall (dragging further places it automatically)
       minLength: 40, // C: shortest wall (shorter drags are ignored)
       hp: 500, // C: wall health
@@ -436,7 +428,7 @@ export const TUNING = {
     },
     furniture: {
       charges: 3, // V: pieces of furniture stored up (like walls)
-      chargeTime: 4, // V: seconds for one stored piece to come back
+      chargeTime: 2.7, // V: seconds for one stored piece to come back
       maxFurniture: 6, // V: furniture you can have at once (building more removes your oldest)
       pushShare: 0.7, // V: when a player shoves it, this share of the movement goes to the furniture (1 = slides like nothing, 0 = immovable)
       shotImpulse: 1.5, // V: speed added to it per point of damage of a shot that hits it (gunfire nudges it)
@@ -444,18 +436,15 @@ export const TUNING = {
       size: 40, // V: radius of the furniture
       spawnDistance: 75, // V: how far in front of the Builder it appears
       life: 30, // V: seconds before it falls apart by itself
-      flingDamage: 100, // V: damage when furniture flung from far enough away hits the enemy
-      flingDamageClose: 45, // V: damage when it hits them straight away
-      flingFullRange: 300, // V: distance it has to fly for full damage
+      flingDamage: 100, // V: damage when flung furniture hits the enemy (as long as it's faster than minFlingSpeed)
       friction: 3, // V: how quickly it stops sliding when standing around
       flungFriction: 0.6, // V: how quickly it slows down after being flung (lower = flies further)
-      minFlingSpeed: 200, // V: below this speed, flung furniture stops being dangerous
+      minFlingSpeed: 350, // V: slower than this, flung furniture has run out of steam and does nothing
       restitution: 0.4, // V: bounciness off walls and structures
     },
     dash: {
       distance: 220, // SPACE: how far the dash goes
       duration: 0.15, // SPACE: seconds the dash takes
-      cooldown: 2, // SPACE: seconds before dashing again
     },
   },
 
@@ -553,13 +542,13 @@ export const TUNING = {
       pullSpeed: 1300, // RC: how fast they're yanked onto the track
       hold: 0.8, // RC: seconds they're tied to the rails
       holdNoTrack: 0.4, // RC: seconds they're tied up where they stand if you have no track
-      cooldown: 10, // RC: seconds before using it again
+      cooldown: 6.5, // RC: seconds before using it again
     },
     track: {
       life: 14, // C: seconds a track lasts
-      maxTracks: 2, // C: tracks you can have at once (laying another removes your oldest)
-      charges: 2, // C: tracks stored up
-      chargeTime: 6, // C: seconds for one stored track to come back
+      maxTracks: 1, // C: tracks you can have at once (laying another removes your oldest)
+      charges: 1, // C: tracks stored up
+      chargeTime: 4, // C: seconds for one stored track to come back
       width: 30, // C: how close to the middle of the track counts as "on it" (each side)
       dragMin: 60, // C: drag at least this far (while holding C) to aim the track with two points; less counts as a tap
       ownSpeedMult: 1.2, // C: your walking speed on your own track (1 = normal)
@@ -572,14 +561,11 @@ export const TUNING = {
       damage: 110, // V: damage to an enemy it hits
       knockback: 2300, // V: how hard it throws them sideways off the rails
       objectFling: 1300, // V: speed it throws physics objects at
-      cooldown: 11, // V: seconds before calling it again
+      cooldown: 7.5, // V: seconds before calling it again
     },
-    grind: {
-      snapRange: 90, // SPACE: how close to your track you have to be to hop onto it
-      speed: 900, // SPACE: how fast you grind along the track
-      hopDistance: 190, // SPACE: away from a track it's a plain hop this far
-      hopDuration: 0.16, // SPACE: seconds that hop takes
-      hopCooldown: 2, // SPACE: seconds after a plain hop
+    dash: {
+      distance: 200, // SPACE: how far the dash goes
+      duration: 0.14, // SPACE: seconds the dash takes
     },
   },
 
