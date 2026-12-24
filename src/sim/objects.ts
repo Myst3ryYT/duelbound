@@ -16,10 +16,10 @@ import { DMath } from './dmath.ts';
 
 const STEP = 12; // world units per collision sub-step
 
-type Defaults = 'id' | 'switchT' | 'switchTotal' | 'switchVx' | 'switchVy' | 'spin' | 'hp' | 'maxHp' | 'armed' | 'power';
+type Defaults = 'id' | 'switchT' | 'switchTotal' | 'switchVx' | 'switchVy' | 'spin' | 'hp' | 'maxHp' | 'armed' | 'power' | 'air' | 'curve' | 'curveT';
 
 export function spawnObject(world: World, props: Omit<PhysObject, Defaults> & Partial<Pick<PhysObject, 'hp' | 'maxHp'>>): PhysObject {
-  const o: PhysObject = { id: world.nextId++, switchT: 0, switchTotal: 0, switchVx: 0, switchVy: 0, spin: 0, hp: 0, maxHp: 0, armed: 0, power: 1, ...props };
+  const o: PhysObject = { id: world.nextId++, switchT: 0, switchTotal: 0, switchVx: 0, switchVy: 0, spin: 0, hp: 0, maxHp: 0, armed: 0, power: 1, air: 0, curve: 0, curveT: 0, ...props };
   world.objects.push(o);
   return o;
 }
@@ -29,6 +29,10 @@ export function updateObjects(world: World, tuning: Tuning, dt: number): void {
   const survivors: PhysObject[] = [];
 
   for (const o of world.objects) {
+    if (o.air > 0) {
+      survivors.push(o); // up in the air: whoever popped it moves it
+      continue;
+    }
     const kind = getObjectKind(o.kind);
     const restitution = kind?.restitution(tuning) ?? 0.8;
 
@@ -38,6 +42,14 @@ export function updateObjects(world: World, tuning: Tuning, dt: number): void {
       const drag = DMath.exp(-friction * dt);
       o.vx *= drag;
       o.vy *= drag;
+    }
+
+    if (o.curveT > 0) {
+      const a = o.curve * Math.min(dt, o.curveT);
+      const { vx, vy } = o;
+      o.vx = vx * DMath.cos(a) - vy * DMath.sin(a);
+      o.vy = vx * DMath.sin(a) + vy * DMath.cos(a);
+      o.curveT -= dt;
     }
 
     const speed = DMath.hypot(o.vx, o.vy);
@@ -64,9 +76,10 @@ export function updateObjects(world: World, tuning: Tuning, dt: number): void {
         o.y = size - o.radius;
         o.vy = -Math.abs(o.vy) * restitution;
       }
+      if (o.x === o.radius || o.y === o.radius || o.x === size - o.radius || o.y === size - o.radius) o.curveT = 0;
 
       // Structures (round ones and mirrors)
-      for (const p of world.placeables) {
+      for (const p of kind?.flies ? [] : world.placeables) {
         const overlap = o.radius + p.radius - distanceTo(p, o.x, o.y);
         if (overlap <= 0) continue;
         const n = surfaceNormal(p, o.x, o.y);
@@ -77,14 +90,15 @@ export function updateObjects(world: World, tuning: Tuning, dt: number): void {
         if (dot < 0) {
           o.vx -= (1 + restitution) * dot * n.x;
           o.vy -= (1 + restitution) * dot * n.y;
+          o.curveT = 0; // it flies straight after a bounce
         }
       }
 
       // Other objects: every object bumps into every other one (tumbleweeds, furniture...).
       // Heavier ones (bigger, or a higher weight) get pushed less.
       const massOf = (x: PhysObject) => x.radius * x.radius * (getObjectKind(x.kind)?.weight?.(tuning) ?? 1);
-      for (const q of world.objects) {
-        if (q === o) continue;
+      for (const q of kind?.flies ? [] : world.objects) {
+        if (q === o || q.air > 0 || getObjectKind(q.kind)?.flies) continue;
         const d = dist(o.x, o.y, q.x, q.y) || 0.001;
         const push = o.radius + q.radius - d;
         if (push <= 0) continue;

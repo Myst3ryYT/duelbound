@@ -138,7 +138,7 @@ export abstract class Session {
     const me = world.fighters.find((f) => f.id === this.player.id);
     const { warning, parryWindow } = this.tuning.kick;
     const fighting = !world.match || world.match.phase === 'fight';
-    const cue = me && fighting && me.stunT <= 0 && me.kickCd < warning / 2 ? nextParry(world, this.tuning, me, warning) : null;
+    const cue = me && fighting && me.stunT <= 0 && !(me.vars.gloveT > 0) && me.kickCd < warning / 2 ? nextParry(world, this.tuning, me, warning) : null;
     if (!cue) {
       this.risingFor = 0;
       return null;
@@ -188,7 +188,7 @@ export abstract class Session {
       key: keyLabel(this.keybinds[slot][0]),
       cooldown: me.cooldowns[slot],
       total: me.cooldownTotals[slot],
-      active: me.placing === slot || (slot === 'secondary' && me.vars.hamT > 0) || ACTIONS[me.vars.holding - 1] === slot,
+      active: me.placing === slot || (slot === 'secondary' && me.vars.hamT > 0) || (slot === 'ability1' && me.vars.gloveT > 0) || (slot === 'ability2' && me.vars.hand > 0) || ACTIONS[me.vars.holding - 1] === slot,
       count: slot === 'primary' ? cls.ammo?.(me, this.tuning)?.current : undefined,
       charges: me.chargeMax[slot] > 0 ? me.charges[slot] : undefined,
       chargeMax: me.chargeMax[slot] > 0 ? me.chargeMax[slot] : undefined,

@@ -59,6 +59,8 @@ export const TUNING = {
     shatter: 5, // Refractor V: shatter hit
     tie: 4, // Conductor RC: caught by the chain
     train: 14, // Conductor V: hit by a train
+    bat: 4, // Slugger LC: hit by the bat, swung or thrown
+    ball: 6, // Slugger: hit by the baseball, or by what the glove throws back
   },
 
   // The kick (F), the same for every class.
@@ -235,6 +237,7 @@ export const TUNING = {
     rangeBuilder: 430, // all difficulties: distance it likes to keep as a Builder
     rangeFrog: 130, // all difficulties: distance it likes to keep as a Frog
     rangeConductor: 340, // all difficulties: distance it likes to keep as a Conductor
+    rangeSlugger: 270, // all difficulties: distance it likes to keep as a Slugger
     campRange: 520, // all difficulties: further away than this it never backs off, so it can't hide in a corner
     trackFear: 90, // when avoiding hazards: how far it stays from your rails while a train is coming
     wallMargin: 140, // all difficulties: how close to a wall it gets before steering back to the middle
@@ -562,6 +565,74 @@ export const TUNING = {
       knockback: 2300, // V: how hard it throws them sideways off the rails
       objectFling: 1300, // V: speed it throws physics objects at
       cooldown: 7.5, // V: seconds before calling it again
+    },
+    dash: {
+      distance: 200, // SPACE: how far the dash goes
+      duration: 0.14, // SPACE: seconds the dash takes
+    },
+  },
+
+  // ------------------------------------------------------------- SLUGGER ----
+  slugger: {
+    ball: {
+      size: 14, // radius of the baseball
+      damage: 55, // damage when it hits someone (as long as it's faster than minSpeed), times its power
+      minSpeed: 380, // slower than this it's harmless and rolls to a stop
+      hitSpeed: 1150, // speed after a bat hit, times its power
+      maxSpeed: 1750, // ...but never faster than this
+      powerPerHit: 0.15, // every bat hit adds this much power (starts at 1; back to 1 when it slows down or hits someone)
+      maxPower: 1.6, // most power it can build up with the bat
+      restitution: 0.85, // bounciness off walls and structures
+      friction: 0.45, // how quickly it slows down while it's fast
+      slowFriction: 2.5, // ...and once it's harmless
+      respawn: 1.5, // seconds until you get a new ball after someone's glove caught it
+    },
+    bat: {
+      damage: 45, // LC: damage of a swing
+      knockback: 700, // LC: how hard a swing shoves them away
+      range: 75, // LC: reach of a swing, from the edge of your body
+      arcDegrees: 140, // LC: how wide a swing is (degrees)
+      swingTime: 0.14, // LC: seconds the swing keeps hitting
+      cooldown: 0.45, // LC: seconds between swings
+      ballReach: 14, // LC: extra reach for hitting the ball (swung or thrown), so it's never a pixel off
+      structureDamage: 60, // LC: damage to enemy structures and furniture
+      holdTime: 0.33, // LC: hold at least this long, then let go, to throw it instead
+      throwSpeed: 1100, // LC: speed of the thrown bat
+      throwDistance: 440, // LC: how far it flies before it comes back
+      throwSize: 26, // LC: radius of the spinning bat
+      throwDamage: 40, // LC: damage of the thrown bat, once going out and once coming back
+      throwKnockback: 350, // LC: how hard the thrown bat shoves them (the way it's flying)
+      hang: 0.12, // LC: seconds it spins in place before coming back
+      returnSpeed: 1250, // LC: speed it comes back at
+      catchDelay: 0.1, // LC: seconds after catching it before you can swing
+      lostTime: 1, // LC: seconds until you get it back after it was parried or caught by a glove
+    },
+    pop: {
+      time: 0.22, // RC: seconds the ball takes to fly back to you
+      hang: 0.6, // RC: seconds it hangs in front of you, waiting to be hit
+      distance: 62, // RC: how far in front of you it hangs
+      cooldown: 1.8, // RC: seconds before popping it again
+    },
+    glove: {
+      time: 3, // C: seconds the glove stays up
+      range: 60, // C: how far from the edge of your body it catches things
+      arcDegrees: 150, // C: how wide it covers the front (degrees)
+      slow: 0.55, // C: your walking speed while it's up (1 = normal)
+      giveBack: 0.7, // C: the throw does this share of all the damage it caught
+      throwWarning: 0.35, // C: seconds it flashes before the throw
+      throwSpeed: 1050, // C: speed of the throw
+      minSize: 18, // C: radius of the throw when little was caught
+      maxSize: 28, // C: ...and when a lot was
+      fullSizeAt: 200, // C: damage at which it's that big
+      cooldown: 11, // C: seconds before using it again
+    },
+    curve: {
+      speed: 1150, // V: speed of the pitch
+      angle: 48, // V: how far to the side it starts out (degrees)
+      minReach: 200, // V: it crosses your line of aim at the crosshair, but never closer than this
+      maxReach: 750, // V: ...and never further away
+      power: 1.2, // V: its power (damage is the ball's damage times this)
+      cooldown: 5, // V: seconds before using it again
     },
     dash: {
       distance: 200, // SPACE: how far the dash goes

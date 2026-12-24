@@ -160,6 +160,9 @@ export interface PhysObject extends Switchable {
   maxHp: number;
   armed: number; // 1 while it's been flung and hurts on contact (Builder furniture)
   power: number; // its damage is multiplied by this (goes up with every parry)
+  air: number; // how high up it is; above 0 it touches nothing (the Slugger's popped ball)
+  curve: number; // while curveT > 0 its path bends by this many radians per second (the Slugger's curveball)
+  curveT: number;
 }
 
 /** A flat patch on the floor (Frog slime, Conductor track): doesn't block anything, affects fighters standing in it (see sim/zones.ts). */

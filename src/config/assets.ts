@@ -31,6 +31,7 @@ export const SHEETS = {
   class_refractor: { file: 'refractor_sheet.png', frames: 9 },
   class_builder: { file: 'builder_sheet.png', frames: 9 },
   class_conductor: { file: 'conductor_sheet.png', frames: 9 },
+  class_slugger: { file: 'slugger_sheet.png', frames: 9 },
 } as const;
 export const ART_PIXEL = 4; // world units per art pixel (arena art is 270 px wide for the 1080-unit arena)
 
@@ -86,6 +87,13 @@ export const SPRITES = {
   train_engine: { file: 'train_engine.png', size: 0 }, // seen from above, going right
   train_car: { file: 'train_car.png', size: 0 },
 
+  // ---- Slugger ----
+  held_slugger: { file: 'held_slugger.png', size: 0 }, // the bat in their hands
+  slugger_bat: { file: 'held_slugger.png', size: 0 }, // the bat, thrown (the same picture)
+  slugger_ball: { file: 'slugger_ball.png', size: 0 },
+  slugger_glove: { file: 'slugger_glove.png', size: 0 }, // held out in front while catching
+  slugger_return: { file: 'slugger_return.png', size: 0 }, // everything the glove caught, thrown back
+
   // ---- Training ----
   dummy_shot: { file: 'dummy_shot.png', size: 0 }, // what the dummy shoots
 
@@ -115,6 +123,11 @@ export const SPRITES = {
   icon_conductor_track: { file: 'icon_conductor_track.png', size: 80 },
   icon_conductor_train: { file: 'icon_conductor_train.png', size: 80 },
   icon_conductor_dash: { file: 'icon_conductor_dash.png', size: 64 },
+  icon_slugger_bat: { file: 'icon_slugger_bat.png', size: 80 },
+  icon_slugger_pop: { file: 'icon_slugger_pop.png', size: 80 },
+  icon_slugger_glove: { file: 'icon_slugger_glove.png', size: 80 },
+  icon_slugger_curveball: { file: 'icon_slugger_curveball.png', size: 80 },
+  icon_slugger_dash: { file: 'icon_slugger_dash.png', size: 64 },
   icon_kick: { file: 'icon_kick.png', size: 80 },
   icon_frog_tongue: { file: 'icon_frog_tongue.png', size: 64 },
   icon_frog_belch: { file: 'icon_frog_belch.png', size: 64 },
@@ -183,6 +196,17 @@ export const SOUNDS = {
   train_whistle: { file: 'train_whistle.wav' }, // Conductor V: the warning
   train_pass: { file: 'train_pass.wav' }, // Conductor V: the train goes through
   train_hit: { file: 'train_hit.wav' }, // Conductor V: it hit someone
+  bat_swing: { file: 'bat_swing.wav' }, // Slugger LC: swing
+  bat_hit: { file: 'bat_hit.wav' }, // Slugger LC: the bat hit someone or something
+  bat_crack: { file: 'bat_crack.wav' }, // the bat hit the ball
+  bat_throw: { file: 'bat_throw.wav' }, // Slugger LC held: the bat is thrown
+  bat_catch: { file: 'bat_catch.wav' }, // the bat is back in hand
+  ball_pop: { file: 'ball_pop.wav' }, // Slugger RC, and V taking the ball back
+  ball_hit: { file: 'ball_hit.wav' }, // the ball hit someone
+  pitch: { file: 'pitch.wav' }, // Slugger V: a curveball is thrown
+  glove_open: { file: 'glove_open.wav' }, // Slugger C
+  glove_catch: { file: 'glove_catch.wav' }, // Slugger C caught something
+  glove_throw: { file: 'glove_throw.wav' }, // Slugger C throws it all back
   ability_ready: { file: 'ability_ready.wav' }, // one of your abilities is back
   big_hit: { file: 'big_hit.wav' }, // extra thump under a heavy hit
   ko: { file: 'ko.wav' }, // someone was knocked out

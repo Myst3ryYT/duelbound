@@ -196,7 +196,9 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
       // ---- Physics objects: knock them away (or, for solid ones like furniture, hit them) ----
       for (const o of world.objects) {
         if (p.behavior === 'lasso' || p.behavior === 'tie') continue; // ropes fly straight through objects
-        const solid = getObjectKind(o.kind)?.solid;
+        const kind = getObjectKind(o.kind);
+        if (o.air > 0 || kind?.flies || (kind?.ownShotsPass && o.ownerId === p.ownerId)) continue;
+        const solid = kind?.solid;
         if (segmentCircle(ox, oy, nx, ny, o.x, o.y, o.radius + hitR) < 0) continue;
         if (solid) {
           if (o.ownerId !== p.ownerId) damageObject(world, o, p.damage); // your own shots don't hurt your furniture

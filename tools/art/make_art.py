@@ -132,6 +132,19 @@ character('refractor_sheet', pick(**SKIN, coat='#4c2362', coat2='#6e3488', line=
     ['.....PPvqP......', '....PpqvvqPP....', '...PpqqvqqqqP...', '...PpppqXXXXX...', '...PpppXCccCC...', '...PpppXeCCCe...', '...PpppXXXXXX...', '....PppHSSSS....'],
     ['......PvqP......', '....PPqvvqPP....', '...PpqqvvqqpP...', '...PppqvvqppP...', '..PpppqvvqpppP..', '..PppppqqppppP..', '..PppppppppppP..', '...PPppppppPP...']])
 
+# Slugger: green cap, pinstriped jersey, eye black, chewing gum.
+S_HEAD = {'D': '#00543a', 'G': '#00875a', 'g': '#1fc48a', 'W': '#ffffff', 'S': '#d9a066', 'H': '#c37f52', 'i': '#241a2c', 'k': '#1a1420', 'r': '#4a2418', 'P': '#ff7ab0', 'p': '#ffc0da'}
+def pinstripes(px, f, facing):
+    for x in range(1, 16, 3):
+        for y in range(9, 16):
+            if px.get(f * 16 + x, y) in (rgb('#e4e2da'), rgb('#ffffff')): px.p(f * 16 + x, y, '#7fb8a0')
+    if facing == 2: px.rect(f * 16 + 7, 10, 2, 4, '#00875a'); px.p(f * 16 + 6, 10, '#00875a')     # number 1 on the back
+character('slugger_sheet', pick(**SKIN, coat='#e4e2da', coat2='#ffffff', line='#a8a89c', shirt='#00875a', shirt2='#1fc48a', belt='#00543a', buckle='#ffffff',
+          pants0='#a8a89c', pants1='#cfcdc4', pants2='#e9e7df', tie0='#00543a', tie='#1fc48a', back='#e4e2da', shoe0='#00543a', shoe1='#00875a', shoe2='#1fc48a', head=S_HEAD), [
+    ['.....DGggGD.....', '....DGGggGGD....', '...DGGGWWGGGD...', '...DGGGWWGGGD...', '..DDDDDDDDDDDD..', '...HSiSSSSiSH...', '...HSkSSSSkSH...', '....HSSPpSSH....'],
+    ['.....DGggGD.....', '....DGGggGGD....', '...DGGGggGWWD...', '...DGGGGGGWWG...', '...DDDDDDDDDDDD.', '...rrHSSSiSSi...', '...rHSSSSkSSS...', '....HHSSSSPPp...'],
+    ['.....DGggGD.....', '....DGGggGGD....', '...DGGGggGGGD...', '...DGGGGGGGGD...', '...DDDHHHHDDD...', '...rrrrrrrrrr...', '...HrrrrrrrrH...', '....HHHHHHHH....']], pinstripes)
+
 # Training dummy: a crash-test dummy on a stand.
 def dummy():
     d = Px(18, 20); Y, y, k, W = '#ffd800', '#c8a000', '#0b0b0e', '#ffffff'
@@ -151,7 +164,12 @@ Px(15, 7).art(0, 0, ['.........KKKK..', '.KKKKKKKKgabbK.', 'KwWwWwWwWgabbbK', 'K
 
 Px(13, 9).art(0, 0, ['........KKKK.', '.......KbbbaK', '.......KbaaaK', 'KKKKKKKKbaaaK', 'KwWWwWWwbaaaK', 'KKKKKKKKbaaaK', '.......KbaaaK', '.......KaaaaK', '........KKKK.'], {'K': K, 'w': WM, 'W': WL, 'a': K2, 'b': K3}).save('held_hammer')
 
+Px(17, 5).art(0, 0, ['K.......KKKKKKKK.', 'KKKKKKKKWwwwwwwwK', 'KGgGgwwWWWWWwwwbK', 'KKKKKKKKbbbbbbbbK', 'K.......KKKKKKKK.'], {'K': K, 'G': '#00543a', 'g': '#1fc48a', 'w': '#d8a468', 'W': '#f4d0a0', 'b': '#a8703a'}).save('held_slugger')
+Px(11, 11).art(0, 0, ['..KKKKKKK..', '.KlKlKlmmK.', 'KlmKmKmmKmK', 'KlmKmKmKmmK', 'KmmmmmKmmmK', 'KmmddddmmKK', 'KmdddddmKmK', 'KmdddddmmmK', '.KmdddmmmK.', '..KmmmmmK..', '...KKKKK...'], {'K': '#2e160a', 'l': '#d08a50', 'm': '#a05a2c', 'd': '#6e3818'}).save('slugger_glove')
+
 # ----------------------------------------------------------------- shots ----
+Px(8, 8).art(0, 0, ['..KKKK..', '.KwwwwK.', 'KrwwwwrK', 'KwrwwrwK', 'KwrwwrwK', 'KrwwwwrK', '.KgwwgK.', '..KKKK..'], {'K': '#0b0b0e', 'w': '#ffffff', 'g': '#c8c6be', 'r': '#e03a2a'}).save('slugger_ball')
+Px(15, 11).art(0, 0, ['.....gggGGG....', '..g.gGGGLLLLG..', '.g.gGLLKKKKLLG.', 'g.gGLLKwwwwKLG.', '..GLLKrwwwwrKLG', '.gGLLKwrwwrwKLG', '..GLLKrwwwwrKLG', 'g.gGLLKwwwwKLG.', '.g.gGLLKKKKLLG.', '..g.gGGGLLLLG..', '.....gggGGG....'], {'K': '#0b0b0e', 'w': '#ffffff', 'r': '#e03a2a', 'L': '#eafff5', 'G': '#1fc48a', 'g': '#00875a'}).save('slugger_return')
 Px(8, 5).art(0, 0, ['..KKKKK.', 'oOOyyyyK', 'OyyywwwK', 'oOOyyyyK', '..KKKKK.'], {'K': '#5a2c10', 'o': '#ff8a2a80', 'O': '#ffb347', 'y': '#ffd34d', 'w': '#fffbe0'}).save('sheriff_bullet')
 Px(5, 3).art(0, 0, ['.vCC.', 'vCccC', '.vCC.'], {'v': '#8a44a8', 'C': '#5ae0e8', 'c': '#ffffff'}).save('refractor_pellet')
 Px(7, 3).art(0, 0, ['K......', 'KabbbcC', 'K......'], {'K': K2, 'a': K2, 'b': K3, 'c': '#e8ecf5', 'C': '#ffffff'}).save('builder_nail')
@@ -310,7 +328,7 @@ for name, dark, mid, light in (('easy', '#565668', '#8a8aa0', '#d0d0dc'), ('norm
 # ----------------------------------------------------------------- ability icons (20 x 20) ----
 def icons():
     # Flat two-colour blocks: the class colour with a darker slab cut across the corner.
-    THEME = {'sheriff': ('#ff8a00', '#d86a00'), 'refractor': ('#a34dff', '#7a2ad0'), 'builder': ('#ffd000', '#e0a800'), 'conductor': ('#3d6bff', '#2446cc'), 'all': ('#d0cec6', '#a8a69e')}
+    THEME = {'sheriff': ('#ff8a00', '#d86a00'), 'refractor': ('#a34dff', '#7a2ad0'), 'builder': ('#ffd000', '#e0a800'), 'conductor': ('#3d6bff', '#2446cc'), 'slugger': ('#00b37a', '#008a5e'), 'all': ('#d0cec6', '#a8a69e')}
     def base(cls):
         a, b = THEME[cls]; p = Px(20, 20, a)
         for y in range(20):
@@ -357,11 +375,19 @@ def icons():
     def trn(o):
         o.rect(4, 3, 12, 11, '#26346a'); o.rect(5, 4, 10, 9, '#3d529c'); o.disc(10, 8.5, 3.4, '#d8962c'); o.disc(10, 8.5, 2.2, '#fff6c8'); o.rect(8, 1, 4, 2, '#3a3444')
         for i in range(4): o.line(3 + i, 17, 6 + i, 14, '#c04a3a'); o.line(16 - i, 17, 13 - i, 14, '#e0705a')
+    def bbat(o): o.line(3, 16, 7, 12, WM, 2); o.line(7, 12, 14, 4, '#a8703a', 4); o.line(7, 11, 14, 3, '#f4d0a0', 3); o.line(3, 16, 5, 14, '#ffffff', 2)
+    def popup(o): blit(o, 'slugger_ball', 6, 2); o.rect(9, 12, 2, 5, '#ffffff'); o.rect(5, 14, 1, 3, '#ffffff'); o.rect(14, 14, 1, 3, '#ffffff')
+    def mitt(o): blit(o, 'slugger_glove', 5, 5); [o.rect(x, y, 3, 1, '#ffffff') for x, y in ((1, 4), (0, 8), (1, 12))]
+    def curve(o):
+        for i in range(24):
+            a = math.pi - i * .125; o.rect(9 + math.cos(a) * 7, 16 - math.sin(a) * 12, 2, 2, '#ffffff' if i % 5 < 3 else '#c8ff00')
+        blit(o, 'slugger_ball', 11, 10)
     def kick(o): o.art(3, 3, ['.bbb.........', '.bBb.........', '.bBb.........', '.bBBb........', '.bBBBbbb.....', '.wBBBBBBbb...', '.wwwwwwwwww..', '.kk....kkkk..'], {'b': WL, 'B': WM, 'w': WD, 'k': '#17131f'}); [o.p(x, y, '#ffe27a') for x, y in ((16, 5), (17, 8), (16, 12), (15, 3), (18, 10))]
     for n, c, f in (('sheriff_gun', 'sheriff', gun), ('sheriff_lasso', 'sheriff', lasso), ('sheriff_bramble', 'sheriff', bram), ('sheriff_horse', 'sheriff', horse), ('sheriff_roll', 'sheriff', roll),
                     ('refractor_shotgun', 'refractor', shotgun), ('refractor_ray', 'refractor', ray), ('refractor_mirror', 'refractor', mirror), ('refractor_dash', 'refractor', dash('#8a44a8', '#e0a8f4')), ('refractor_shatter', 'refractor', shatter),
                     ('builder_nailgun', 'builder', nail), ('builder_hammer', 'builder', hammer), ('builder_wall', 'builder', wall), ('builder_construction', 'builder', build), ('builder_dash', 'builder', dash('#a85a12', '#ffc04d')),
-                    ('conductor_coal', 'conductor', coal), ('conductor_tie', 'conductor', tie), ('conductor_track', 'conductor', trk), ('conductor_train', 'conductor', trn), ('conductor_dash', 'conductor', dash('#2c4fc0', '#a8c0ff')), ('kick', 'all', kick)):
+                    ('conductor_coal', 'conductor', coal), ('conductor_tie', 'conductor', tie), ('conductor_track', 'conductor', trk), ('conductor_train', 'conductor', trn), ('conductor_dash', 'conductor', dash('#2c4fc0', '#a8c0ff')), ('kick', 'all', kick),
+                    ('slugger_bat', 'slugger', bbat), ('slugger_pop', 'slugger', popup), ('slugger_glove', 'slugger', mitt), ('slugger_curveball', 'slugger', curve), ('slugger_dash', 'slugger', dash('#00543a', '#c0ffe4'))):
         put(n, c, f)
 icons()
 

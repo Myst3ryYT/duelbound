@@ -1,4 +1,5 @@
 /** Small maths helpers used by the simulation. */
+import { DMath } from './dmath.ts';
 
 export function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
@@ -15,6 +16,18 @@ export function length(x: number, y: number): number {
 /** Distance between two points. */
 export function dist(ax: number, ay: number, bx: number, by: number): number {
   return length(bx - ax, by - ay);
+}
+
+/**
+ * Is something of this size at (x, y) inside a swing by `f` in the direction `angle`?
+ * `range` counts from the edge of the body. Right on top of us always counts.
+ */
+export function inArc(f: { x: number; y: number; radius: number }, angle: number, range: number, arcDegrees: number, x: number, y: number, size: number): boolean {
+  const d = dist(f.x, f.y, x, y);
+  if (d > f.radius + range + size) return false;
+  if (d <= f.radius + size) return true;
+  const diff = DMath.atan2(y - f.y, x - f.x) - angle;
+  return Math.abs(DMath.atan2(DMath.sin(diff), DMath.cos(diff))) <= (arcDegrees * Math.PI) / 360;
 }
 
 /**

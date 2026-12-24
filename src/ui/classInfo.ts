@@ -60,6 +60,18 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
       mobility: 'A quick dash the way you are walking.',
     },
   },
+  slugger: {
+    tagline: 'Three strikes. You are out.',
+    color: '#00b37a',
+    combo: 'Pop the ball up, throw the bat through it, and hit them with both.',
+    moves: {
+      primary: 'Tap: swing. Smash the ball at your crosshair. Hold, then let go: throw the bat. It comes back.',
+      secondary: 'The ball hops back and hangs in front of you, ready to hit.',
+      ability1: 'Catch everything thrown at you for three seconds, then throw 70% of it back in one go.',
+      ability2: 'The ball is back in your hand. Left or right click: a pitch that curves around that side to your crosshair.',
+      mobility: 'A quick dash the way you are walking.',
+    },
+  },
 };
 
 const PLAIN: ClassInfo = { tagline: '', color: '#d0cec6', combo: '', moves: { primary: '', secondary: '', ability1: '', ability2: '', mobility: '' } };

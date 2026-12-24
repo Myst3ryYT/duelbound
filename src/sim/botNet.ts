@@ -20,7 +20,7 @@ import { WEIGHTS } from './botWeights.ts';
 declare function atob(s: string): string; // (built into both browsers and Node)
 declare function btoa(s: string): string;
 
-const CLASSES = ['sheriff', 'refractor', 'builder', 'conductor'];
+const CLASSES = ['sheriff', 'refractor', 'builder', 'conductor']; // (a Slugger is "none of these": adding it would throw away everything they learned)
 const HIDDEN = 20;
 export const INPUTS = 58;
 export const OUTPUTS = 11;

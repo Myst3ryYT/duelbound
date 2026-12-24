@@ -3,7 +3,7 @@
  *  - a quick shove for anyone standing too close. It also interrupts a hammer being wound up,
  *    and knocks away furniture and tumbleweeds that are just standing there.
  *  - THE PARRY. For a moment after pressing F, anything thrown at you (flung furniture, bricks,
- *    tumbleweeds) and any hammer swing is turned around. Thrown things fly back at whoever you're
+ *    tumbleweeds, a baseball or bat) and any hammer swing is turned around. Thrown things fly back at whoever you're
  *    aiming at, harder every time. A parried hammer leaves its owner staggered.
  * A parry gives you your kick straight back, so two good players can volley a couch.
  * Numbers: tuning.kick
@@ -13,12 +13,12 @@ import type { Fighter, PhysObject, PlayerInput, Projectile, World } from './type
 import { applyDamage } from './damage.ts';
 import { applyHitstun, applyKnockback } from './status.ts';
 import { emitFx, emitSound } from './events.ts';
-import { clamp, dist } from './math.ts';
+import { clamp, dist, inArc } from './math.ts';
 import { hammerDanger } from './classes/builder/hammer.ts';
 import { DMath } from './dmath.ts';
 
 /** Shots that count as thrown things, so a kick can parry them. Bullets and beams can't be. */
-const THROWN = new Set(['builder_brick', 'dummy_shot']);
+const THROWN = new Set(['builder_brick', 'slugger_return', 'dummy_shot']);
 const MIN_SPEED = 150; // slower than this, an object is just standing around
 
 export function runKick(world: World, tuning: Tuning, f: Fighter, input: PlayerInput, dt: number): void {
@@ -47,31 +47,26 @@ export function runKick(world: World, tuning: Tuning, f: Fighter, input: PlayerI
 /** The foot arrives: shove whoever and whatever is in front of us. */
 function land(world: World, tuning: Tuning, f: Fighter): void {
   const k = tuning.kick;
-  /** Inside the kick's arc? (Right on top of us always counts.) */
-  const inArc = (x: number, y: number, size: number) => {
-    const d = dist(f.x, f.y, x, y);
-    if (d > f.radius + k.range + size) return false;
-    const diff = DMath.atan2(y - f.y, x - f.x) - f.aimAngle;
-    return d <= f.radius + size || Math.abs(DMath.atan2(DMath.sin(diff), DMath.cos(diff))) <= (k.arcDegrees * Math.PI) / 360;
-  };
+  const reaches = (x: number, y: number, size: number) => inArc(f, f.aimAngle, k.range, k.arcDegrees, x, y, size);
 
   let hit = false;
   for (const target of world.fighters) {
-    if (target.id === f.id || target.invulnT > 0 || !inArc(target.x, target.y, target.radius)) continue;
+    if (target.id === f.id || target.invulnT > 0 || !reaches(target.x, target.y, target.radius)) continue;
     applyDamage(world, target, k.damage, f.id);
     applyHitstun(target, tuning.hitstun.kick, tuning.world.tickRate);
     applyKnockback(target, DMath.atan2(target.y - f.y, target.x - f.x), k.knockback);
-    target.vars.hamT = target.vars.strikeT = 0; // a wound-up hammer is knocked out of their hands
+    target.vars.hamT = target.vars.strikeT = target.vars.batT = 0; // a wound-up hammer or bat is knocked out of their hands
     hit = true;
   }
   for (const o of world.objects) {
-    if (!inArc(o.x, o.y, o.radius)) continue;
+    if (!reaches(o.x, o.y, o.radius)) continue;
     // Their furniture becomes ours and hurts them a little if it bumps into them.
     if (o.ownerId !== f.id) {
       o.armed = 1;
       o.power = k.shovePower;
     }
     o.ownerId = f.id;
+    o.air = o.curveT = 0;
     o.vx = DMath.cos(f.aimAngle) * k.shoveSpeed;
     o.vy = DMath.sin(f.aimAngle) * k.shoveSpeed;
     hit = true;
@@ -112,6 +107,7 @@ function parryThrown(world: World, tuning: Tuning, f: Fighter): void {
       power = Math.max(power, k.parryDamage);
     } else {
       o.armed = 1;
+      o.curveT = 0;
       o.power = Math.min(k.parryMaxPower, Math.max(1, o.power) * k.parryDamage);
       o.life = Math.max(o.life, 3);
       power = Math.max(power, o.power);

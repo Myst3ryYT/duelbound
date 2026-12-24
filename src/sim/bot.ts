@@ -38,6 +38,7 @@ import { ownTracks } from './classes/conductor/track.ts';
 import { trackLength, trainOn } from './classes/conductor/train.ts';
 import { closestOnSegment } from './math.ts';
 import { distToZone } from './zones.ts';
+import { BALL, ownBall } from './classes/slugger/ball.ts';
 import { look, run, trainedNet, type Advice } from './botNet.ts';
 
 /** Small, repeatable random number generator (same seed = same bot decisions). */
@@ -335,6 +336,7 @@ export class BotBrain {
     else if (me.classId === 'refractor') this.playRefractor(c);
     else if (me.classId === 'builder') this.playBuilder(c);
     else if (me.classId === 'conductor') this.playConductor(c);
+    else if (me.classId === 'slugger') this.playSlugger(c);
     else if (me.classId === 'mage') this.playMage(c);
     else if (me.classId === 'frog') this.playFrog(c);
     this.maybeKick(c);
@@ -728,6 +730,110 @@ export class BotBrain {
     if (isReady(me, 'ability1') && !me.prevButtons.ability1 && !covered && c.tryAbility()) this.script = hold('ability1', 0.25);
   }
 
+  private playSlugger(c: Ctx): void {
+    const { world, me, enemy, d, input, tuning, skill } = c;
+    const s = tuning.slugger;
+    const v = me.vars;
+    const ball = ownBall(world, me);
+
+    // Holding the ball: pitch it, around whichever side is open.
+    if (v.hand > 0) {
+      const time = d / s.curve.speed;
+      const spot = { x: c.seen.x + enemy.vx * time * skill.leadFactor, y: c.seen.y + enemy.vy * time * skill.leadFactor };
+      const slot = this.rng() < 0.5 ? 'primary' : 'secondary';
+      this.script = [point(spot, 45), (i) => { i.aimX = spot.x; i.aimY = spot.y; i.buttons[slot] = true; }, ...wait(3)];
+      return;
+    }
+
+    // Glove up: just keep facing them (the throw goes out by itself).
+    if (v.gloveT > 0 || v.gloveThrowT > 0) return;
+    const incoming = world.projectiles.filter((p) => p.ownerId !== me.id && (me.x - p.x) * p.vx + (me.y - p.y) * p.vy > 0 && dist(p.x, p.y, me.x, me.y) < 420).length;
+    if (isReady(me, 'ability1') && !me.prevButtons.ability1 && !v.batId && d > 170 && ((c.threat && this.rng() < 0.12) || (this.smart && incoming >= 3 && c.tryAbility()))) {
+      input.buttons.ability1 = true;
+      return;
+    }
+    if (c.threat && isReady(me, 'mobility')) input.buttons.mobility = true;
+
+    // The bat: hit a ball that's in reach (theirs too), or them.
+    const canSwing = !v.batId && isReady(me, 'primary') && !me.prevButtons.primary;
+    const reach = me.radius + s.bat.range;
+    const eager = this.restT <= 0 || c.threat;
+    if (canSwing && eager) {
+      const near = world.objects.find((o) => {
+        if (o.kind !== BALL) return false;
+        const soon = 0.08; // (it takes a moment to click)
+        return dist(o.x + o.vx * soon, o.y + o.vy * soon, me.x, me.y) < reach + (o.air > 0 ? 0 : -10) && (o.ownerId !== me.id || Math.hypot(o.vx, o.vy) < 500);
+      });
+      // Combo (smart): throw the bat through the ball, so both fly at them.
+      if (near && near.air > 0 && this.smart && d > 180 && d < s.bat.throwDistance && v.popT > s.bat.holdTime + 0.1 && c.los && this.rng() < 0.4) {
+        this.script = this.batHold(tuning, skill.leadFactor);
+        return;
+      }
+      if ((near && (c.los || !this.smart)) || d < reach + enemy.radius - 4) {
+        if (this.rng() < skill.clickRate * c.dt * 2.5) this.script = this.tapSwing(d < reach + enemy.radius ? 0 : s.ball.hitSpeed, skill.leadFactor);
+        return;
+      }
+    }
+
+    // No ball around: pop it up, and be ready.
+    if (ball && !(v.popT > 0) && dist(ball.x, ball.y, me.x, me.y) > reach && d < 800 && this.restT <= 0) {
+      if (isReady(me, 'secondary') && !me.prevButtons.secondary && !v.batId) input.buttons.secondary = true;
+      // Waiting for that: it's quicker to walk over if it's lying close by.
+      else if (this.smart && !ball.armed && dist(ball.x, ball.y, me.x, me.y) < 260 && !c.threat) {
+        const l = dist(ball.x, ball.y, me.x, me.y) || 1;
+        input.moveX = (ball.x - me.x) / l;
+        input.moveY = (ball.y - me.y) / l;
+      }
+    }
+
+    if (!c.tryAbility()) return;
+    // Curveball: at range, and especially when there's something between us. (Smart: not while the ball is doing something useful.)
+    if (isReady(me, 'ability2') && !me.prevButtons.ability2 && d > 180 && d < 780 && (!this.smart || !ball?.armed)) input.buttons.ability2 = true;
+    // Throw the bat when they're a bit too far to hit.
+    else if (canSwing && c.los && d > reach + 40 && d < s.bat.throwDistance + 30) this.script = this.batHold(tuning, skill.leadFactor);
+  }
+
+  /** Click: swing the bat, leading them for a ball flying at `speed` (0 = just hit them). */
+  private tapSwing(speed: number, lead: number): ScriptStep[] {
+    const aim = (i: PlayerInput, me: Fighter, enemy: Fighter) => this.aimAhead(i, me, enemy, speed, lead);
+    let t = 0;
+    return [
+      (i, me, enemy) => {
+        aim(i, me, enemy);
+        i.buttons.primary = true;
+        return ++t >= 3;
+      },
+      aim,
+      aim,
+    ];
+  }
+
+  /** Hold the bat back, then let go: throw it. */
+  private batHold(tuning: Tuning, lead: number): ScriptStep[] {
+    const b = tuning.slugger.bat;
+    const until = b.holdTime + 0.03 + this.rng() * 0.1;
+    let t = 0;
+    return [
+      (i, me, enemy) => {
+        this.aimAhead(i, me, enemy, b.throwSpeed, lead);
+        i.buttons.primary = true;
+        t += 1 / 60;
+        return t >= until;
+      },
+      (i, me, enemy) => this.aimAhead(i, me, enemy, b.throwSpeed, lead),
+    ];
+  }
+
+  /** Aim at where they'll be when something flying at `speed` gets there. */
+  private aimAhead(i: PlayerInput, me: Fighter, enemy: Fighter, speed: number, lead: number): void {
+    const old = this.memory[0] ?? enemy;
+    const time = speed ? (dist(me.x, me.y, enemy.x, enemy.y) / speed) * lead : 0;
+    i.aimX = old.x + old.vx * time;
+    i.aimY = old.y + old.vy * time;
+    i.moveX = this.keyX;
+    i.moveY = this.keyY;
+  }
+
   private playMage(c: Ctx): void {
     const { world, me, enemy, d, input, tuning, threat } = c;
     // Staff: keep firing.
@@ -917,7 +1023,7 @@ export class BotBrain {
 }
 
 /** Abilities that take more than one press, so the network can't just press them. */
-const NOT_INSTANT = new Set(['buildersecondary', 'refractorability1', 'builderability1', 'refractorsecondary', 'mageability1', 'frogsecondary', 'conductorability1', 'builderability2']);
+const NOT_INSTANT = new Set(['buildersecondary', 'refractorability1', 'builderability1', 'refractorsecondary', 'mageability1', 'frogsecondary', 'conductorability1', 'builderability2', 'sluggerability2', 'sluggersecondary']);
 
 /** Seconds until an enemy train gets to us (Infinity = it won't hit us). */
 function trainArrival(z: Zone, tuning: Tuning, me: Fighter): number {
@@ -1045,7 +1151,7 @@ function findBankShot(world: World, me: Point, enemy: Point, mirrors: Placeable[
 /** Is the straight line A -> B blocked by a structure or a physics object? */
 function lineBlocked(world: World, ax: number, ay: number, bx: number, by: number, pad = 6, ignore?: Placeable): boolean {
   for (const p of world.placeables) if (p !== ignore && pathHits(p, ax, ay, bx, by, pad) >= 0) return true;
-  for (const o of world.objects) if (segmentCircle(ax, ay, bx, by, o.x, o.y, o.radius + pad) >= 0) return true;
+  for (const o of world.objects) if (!o.kind.startsWith('slugger_') && segmentCircle(ax, ay, bx, by, o.x, o.y, o.radius + pad) >= 0) return true; // (a baseball isn't cover)
   return false;
 }
 
@@ -1151,6 +1257,7 @@ function preferredRange(classId: string, t: Tuning): number {
   if (classId === 'builder') return t.bot.rangeBuilder;
   if (classId === 'frog') return t.bot.rangeFrog;
   if (classId === 'conductor') return t.bot.rangeConductor;
+  if (classId === 'slugger') return t.bot.rangeSlugger;
   return t.bot.rangeRefractor;
 }
 
@@ -1161,6 +1268,7 @@ function weaponSpeed(f: Fighter, t: Tuning): number {
   if (f.classId === 'builder') return t.builder.nailgun.speed;
   if (f.classId === 'frog') return (t.frog.belch.minSpeed + t.frog.belch.maxSpeed) / 2;
   if (f.classId === 'conductor') return t.conductor.coal.speed;
+  if (f.classId === 'slugger') return f.vars.gloveThrowT > 0 ? t.slugger.glove.throwSpeed : t.slugger.ball.hitSpeed;
   if (f.vars.rayOn) return Infinity;
   return t.refractor.shotgun.speed;
 }

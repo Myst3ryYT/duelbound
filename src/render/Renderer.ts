@@ -17,7 +17,7 @@ import type { Fighter, GameEvent, PhysObject, Placeable, Projectile, World, Zone
 import { buildPreview, type PlacementPreview } from '../sim/abilities.ts';
 import { getClass } from '../sim/classes/registry.ts';
 import { traceRay } from '../sim/classes/refractor/ray.ts';
-import { ART_PIXEL } from '../config/assets.ts';
+import { ART_PIXEL, type SpriteId } from '../config/assets.ts';
 import { findSprite, getFacings, getSprite, outlineOf, washed, type Facings, type Sprite } from './sprites.ts';
 import { SCREEN_H, View } from './view.ts';
 import { drawBigText, drawHud, type HudInfo } from './hud.ts';
@@ -25,6 +25,7 @@ import { drawRails, drawTrack, drawTrain, trainNose } from './railway.ts';
 import { pixelBar, pixelDisc, pixelRing, snap, text, textWidth } from './pixels.ts';
 import { flingable } from '../sim/classes/builder/hammer.ts';
 import { Juice } from './juice.ts';
+import { drawCurves, drawGlove, drawHeldBall } from './baseball.ts';
 import { Backdrop } from './backdrop.ts';
 
 /** A fading line left behind a fast projectile (looks only). */
@@ -61,6 +62,7 @@ const STREAK: Record<string, string> = {
   refractor_pellet: '#1aa8d0',
   conductor_ember: '#ff5a1f',
   mage_bolt: '#7fb0ff',
+  slugger_return: '#1fc48a',
   frog_belch: '#a8d05a',
   frog_glob: '#7ad05a',
 };
@@ -197,6 +199,7 @@ export class Renderer {
     }
     if (local.preview) this.drawPreview(local.preview);
     const you = world.fighters.find((f) => f.id === local.playerId);
+    if (you && you.vars.hand > 0) drawCurves(ctx, at.get(you.id)!, local.aim ?? { x: you.aimX, y: you.aimY }, tuning, this.clock);
     if (you && you.hp > 0) this.drawReadiness(you, at.get(you.id)!, tuning);
     if (local.parry) this.drawParryCue(at.get(local.playerId)!, local.parry);
     juice.drawParticles(ctx, dt);
@@ -279,8 +282,12 @@ export class Renderer {
     }
 
     if (f.classId === 'frog') this.drawFrogExtras(f, x, y, angle, tuning);
-    if (v.swingT > 0) this.drawSwing(f, x, y, tuning, enemy);
-    else if (v.hamT > 0) this.drawRaisedHammer(x, y, angle, v.hamT / tuning.builder.hammer.windup);
+    if (v.swingT > 0) this.drawSwing('held_hammer', f, x, y, tuning.builder.hammer, v.swingT, v.swingAngle, enemy);
+    else if (v.hamT > 0) this.drawRaised('held_hammer', x, y, angle, v.hamT / tuning.builder.hammer.windup);
+    if (v.batSwingT > 0) this.drawSwing('held_slugger', f, x, y, tuning.slugger.bat, v.batSwingT, v.batAngle, enemy);
+    else if (v.batT > 0) this.drawRaised('held_slugger', x, y, angle, v.batT / tuning.slugger.bat.holdTime);
+    if (v.gloveT > 0 || v.gloveThrowT > 0) drawGlove(ctx, f, x, y, angle, tuning, this.clock, enemy ? ENEMY : INK, this.juice.recoil.get(f.id) ?? 0);
+    if (v.hand > 0) drawHeldBall(ctx, f, x, y, angle, enemy ? ENEMY : INK);
     if (v.parryT > 0) pixelRing(ctx, x, y, f.radius + 16, '#ffffff', 1); // braced: thrown things bounce off now
     if (v.tiedT > 0) this.drawChains(x, y);
     if (tuning.kick.cooldown - f.kickCd < 0.14 && f.kickCd > 0) this.drawArc(x, y, f.radius + tuning.kick.range, f.aimAngle, (tuning.kick.arcDegrees * Math.PI) / 360, (tuning.kick.cooldown - f.kickCd) / 0.14, enemy ? ENEMY : INK);
@@ -323,6 +330,7 @@ export class Renderer {
     const weapon = () => {
       const s = findSprite('held_' + f.classId);
       if (!s || !tuning || down || f.vars.swingT > 0 || f.vars.hamT > 0 || f.vars.rollT > 0) return;
+      if (f.vars.batId || f.vars.batT > 0 || f.vars.batSwingT > 0 || f.vars.gloveT > 0 || f.vars.gloveThrowT > 0) return; // (the bat is busy)
       // Recoil: guns jump back, the shovel jabs forward.
       const rc = this.juice.recoil.get(f.id) ?? 0;
       const reach = 6 + (f.classId === 'conductor' ? rc * 18 - 6 : -rc * 12);
@@ -389,26 +397,25 @@ export class Renderer {
     if (this.clock % 0.05 < 0.02) this.juice.spray(end.x, end.y, 2, ['#ffffff', '#a34dff'], 260, 0.25);
   }
 
-  /** Builder: the sledge hammer sweeping round, with a slash behind it. */
-  private drawSwing(f: Fighter, x: number, y: number, tuning: Tuning, enemy: boolean): void {
+  /** The sledge hammer or the bat sweeping round, with a slash behind it. `left` = seconds of the swing left. */
+  private drawSwing(sprite: SpriteId, f: Fighter, x: number, y: number, h: { arcDegrees: number; range: number; swingTime: number }, left: number, angle: number, enemy: boolean): void {
     const { ctx } = this;
-    const h = tuning.builder.hammer;
-    const k = 1 - f.vars.swingT / Math.max(0.001, h.swingTime); // 0 -> 1 over the swing
+    const k = 1 - left / Math.max(0.001, h.swingTime); // 0 -> 1 over the swing
     const half = (h.arcDegrees * Math.PI) / 360;
-    this.drawArc(x, y, f.radius + h.range, f.vars.swingAngle, half, k, enemy ? ENEMY : INK);
-    const s = getSprite('held_hammer');
+    this.drawArc(x, y, f.radius + h.range, angle, half, k, enemy ? ENEMY : INK);
+    const s = getSprite(sprite);
     ctx.save();
     ctx.translate(x, y + 8);
-    ctx.rotate(f.vars.swingAngle - half + 2 * half * Math.min(1, k * 1.6));
+    ctx.rotate(angle - half + 2 * half * Math.min(1, k * 1.6));
     const sh = s.size * s.aspect;
     ctx.drawImage(s.image, 26, -sh / 2, s.size, sh);
     ctx.restore();
   }
 
-  /** The hammer held up behind the shoulder: it shakes, and flashes once it's ready. */
-  private drawRaisedHammer(x: number, y: number, angle: number, k: number): void {
+  /** The hammer or bat held up behind the shoulder: it shakes, and flashes once it's ready. */
+  private drawRaised(sprite: SpriteId, x: number, y: number, angle: number, k: number): void {
     const { ctx } = this;
-    const s = getSprite('held_hammer');
+    const s = getSprite(sprite);
     const ready = k >= 1;
     const back = angle - 1.1 - Math.min(1, k) * 0.9 + (ready ? Math.sin(this.clock * 50) * 0.05 : 0);
     const h = s.size * s.aspect;
@@ -586,19 +593,25 @@ export class Renderer {
     const sprite = findSprite(o.kind);
     if (!sprite) return;
     const scale = sprite.size === 0 ? o.radius * 2 : undefined;
-    const built = this.buildProgress(o.id, tuning);
+    const sport = o.kind.startsWith('slugger_');
+    const built = sport ? 1 : this.buildProgress(o.id, tuning);
     if (built < 1) {
       this.drawUnbuilt(sprite, x, y, built, enemy, scale);
       return;
     }
+    // A popped ball is up in the air. Hanging in front of you, a ring says: hit it now.
+    y -= o.air * 44;
+    const turn = o.kind === 'slugger_bat' ? this.clock * 26 : o.spin;
+    if (o.air > 0 && o.air < 0.3) pixelRing(ctx, x, y, o.radius + 10 + (Math.floor(this.clock * 12) % 2) * P, enemy ? ENEMY : '#c8ff00', 1);
+
     // Flung furniture: after-images behind it.
     if (o.armed && speed > 200) {
       const hot = o.power > 1 ? (enemy ? ENEMY : '#c8ff00') : ''; // parried: a bright comet tail
-      for (let i = hot ? 5 : 3; i >= 1; i--) this.drawSprite(sprite, x - (o.vx / speed) * i * 26, y - (o.vy / speed) * i * 26, o.spin - i * 0.4, (hot ? 0.75 : 0.3) / i, enemy, !!hot, scale, hot);
+      for (let i = hot ? 5 : 3; i >= 1; i--) this.drawSprite(sprite, x - (o.vx / speed) * i * 26, y - (o.vy / speed) * i * 26, turn - i * 0.4, (hot ? 0.75 : 0.3) / i, enemy, !!hot, scale, hot);
     }
     const blink = o.life < 1.5 && Math.floor(o.life * 10) % 2; // about to fall apart
     // Rolling things turn; standing furniture stays square to the arena.
-    this.drawSprite(sprite, x, y - (o.kind === 'sheriff_bramble' ? Math.abs(Math.sin(o.spin * 1.5)) * Math.min(12, speed * 0.03) : 0), o.spin, blink ? 0.45 : 1, enemy, false, scale);
+    this.drawSprite(sprite, x, y - (o.kind === 'sheriff_bramble' ? Math.abs(Math.sin(o.spin * 1.5)) * Math.min(12, speed * 0.03) : 0), turn, blink ? 0.45 : 1, enemy, false, scale, sport ? INK : '');
     if (o.maxHp > 0 && o.hp < o.maxHp) pixelBar(ctx, x, y - o.radius - 14, 48, o.hp / o.maxHp, enemy ? ENEMY : '#c8ff00');
     if (o.switchT > 0) pixelRing(ctx, x, y, o.radius + 6, '#ffd34d');
   }

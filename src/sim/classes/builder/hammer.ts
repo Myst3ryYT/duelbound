@@ -22,7 +22,7 @@ import { closestPoint, damagePlaceable, removePlaceable, isBuilt } from '../../p
 import { damageObject } from '../../objects.ts';
 import { spawnProjectile } from '../../projectiles.ts';
 import { emitFx, emitSound } from '../../events.ts';
-import { dist } from '../../math.ts';
+import { inArc } from '../../math.ts';
 import { parryHammer } from '../../kick.ts';
 import { DMath } from '../../dmath.ts';
 
@@ -68,12 +68,7 @@ export const hammer: AbilityDef = {
 
 /** Is the point (x, y), with some extra size, inside a swing in the direction `angle`? */
 function inSwing(tuning: Tuning, f: Fighter, angle: number, x: number, y: number, size: number): boolean {
-  const h = tuning.builder.hammer;
-  const d = dist(f.x, f.y, x, y);
-  if (d > f.radius + h.range + size) return false;
-  if (d < f.radius + size) return true; // right on top of us
-  const diff = DMath.atan2(y - f.y, x - f.x) - angle;
-  return Math.abs(DMath.atan2(DMath.sin(diff), DMath.cos(diff))) <= (h.arcDegrees * Math.PI) / 360;
+  return inArc(f, angle, tuning.builder.hammer.range, tuning.builder.hammer.arcDegrees, x, y, size);
 }
 
 /** Our furniture that a swing in this direction would fling (finished pieces only, unless `soon`). */
@@ -117,7 +112,9 @@ function swing(world: World, tuning: Tuning, f: Fighter): void {
     hitSomething = true;
     if (o.maxHp > 0) damageObject(world, o, h.structureDamage);
     else {
-      // Not breakable (a tumbleweed): knock it away.
+      // Not breakable (a tumbleweed, a baseball): knock it away. The ball is ours now.
+      if (o.kind === 'slugger_ball') o.ownerId = f.id;
+      o.air = o.curveT = 0;
       const a = DMath.atan2(o.y - f.y, o.x - f.x);
       o.vx = DMath.cos(a) * h.flingSpeed;
       o.vy = DMath.sin(a) * h.flingSpeed;

@@ -76,6 +76,18 @@ const RECIPES: Record<SoundId, Layer[]> = {
   train_whistle: [tone('square', 587, 600, 0.55, 0.09), tone('square', 740, 756, 0.55, 0.09), tone('square', 880, 900, 0.55, 0.09), noise(3200, 3000, 0.55, 0.1)],
   train_pass: [rumble(260, 160, 0.9, 1), ...[0, 0.13, 0.3, 0.43, 0.6, 0.73].map((at) => rumble(700, 200, 0.07, 0.7, at)), noise(1200, 500, 0.8, 0.2)],
   train_hit: [rumble(900, 35, 0.6, 1), noise(5000, 300, 0.4, 0.6), tone('sawtooth', 260, 35, 0.4, 0.35), tone('triangle', 1500, 1300, 0.3, 0.14)],
+  // slugger
+  bat_swing: [noise(500, 2400, 0.11, 0.34)],
+  bat_hit: [rumble(700, 90, 0.14, 0.8), tone('triangle', 620, 380, 0.08, 0.3), noise(2600, 700, 0.06, 0.35)],
+  bat_crack: [noise(7000, 2600, 0.035, 0.8), tone('triangle', 1250, 760, 0.13, 0.5), tone('square', 2100, 1300, 0.03, 0.16), rumble(900, 160, 0.09, 0.6)],
+  bat_throw: [noise(500, 1500, 0.09, 0.3), noise(500, 1500, 0.09, 0.26, 0.1), noise(500, 1500, 0.09, 0.2, 0.2)],
+  bat_catch: [noise(2400, 1100, 0.04, 0.4), tone('triangle', 420, 340, 0.05, 0.22)],
+  ball_pop: [tone('sine', 380, 1150, 0.16, 0.3), noise(1800, 3200, 0.04, 0.18)],
+  ball_hit: [rumble(800, 70, 0.2, 0.95), noise(3600, 500, 0.09, 0.5), tone('triangle', 520, 150, 0.12, 0.3)],
+  pitch: [noise(900, 4200, 0.2, 0.36), tone('sine', 500, 900, 0.18, 0.14)],
+  glove_open: [rumble(420, 200, 0.07, 0.6), noise(1100, 700, 0.07, 0.26)],
+  glove_catch: [noise(1900, 500, 0.07, 0.65), rumble(700, 130, 0.09, 0.8)],
+  glove_throw: [noise(1200, 5200, 0.22, 0.5), rumble(500, 60, 0.26, 0.9), tone('sawtooth', 220, 700, 0.14, 0.14)],
   // training dummy
   dummy_fire: [tone('square', 500, 300, 0.06, 0.12)],
   // parked: mage and frog

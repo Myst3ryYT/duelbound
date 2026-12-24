@@ -3,7 +3,7 @@
 A top-down 1v1 arena fighting game for keyboard and mouse, playable in the browser.
 The full design spec is in [GAME_BRIEF.md](GAME_BRIEF.md).
 
-Pixel art with a brutalist Y2K look, four classes (Sheriff, Refractor, Builder, Conductor), a training yard, best-of-3 against
+Pixel art with a brutalist Y2K look, five classes (Sheriff, Refractor, Builder, Conductor, Slugger), a training yard, best-of-3 against
 bots that trained themselves (Easy / Normal / Hard / Expert / Insane), a gauntlet with trophies, and online 1v1
 by room code or link.
 
@@ -60,7 +60,7 @@ To run it on your own computer: `npm run build` once, then `npm run server` next
 
 Pick a class and a difficulty, then beat every class one after another (your own last). Clearing it wins that class's
 trophy for that difficulty; do it without losing a single match and the trophy gets a star. Lose and you just retry that
-fight. Four classes x five difficulties = 20 trophies. Your run and trophies are saved in this browser, and with your account if you're logged in.
+fight. Five classes x five difficulties = 25 trophies. Your run and trophies are saved in this browser, and with your account if you're logged in.
 The code is in `src/game/gauntlet.ts`, the trophy board in `src/ui/gauntletScreen.ts`.
 
 ## Controls
@@ -184,7 +184,7 @@ Also in `src/config/tuning.ts`: the `match:` group (countdown, round clock, roun
 A bot is two things working together:
 
 - **Hand-written skills** (`src/sim/bot.ts`): aiming ahead of you, dodging, walking around walls, and each class's
-  combos (bramble + lasso, build + hammer, mirror bank shots, track + chain + train...) and parries.
+  combos (bramble + lasso, build + hammer, mirror bank shots, track + chain + train, pop + thrown bat...) and parries.
 - **A small neural network per class** (`src/sim/botNet.ts`, weights in `src/sim/botWeights.ts`) that decides *when*:
   where to stand, when to rush in, which abilities to save. It learned by playing hundreds of thousands of rounds
   against the plain bots and against itself.
