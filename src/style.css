@@ -1,6 +1,6 @@
 /*
  * Page and menu styling. The game itself is drawn on the canvas.
- * The look: flat slabs of black, bone white and acid lime, hard edges, big heavy type. No gradients, no glow.
+ * The look: flat slabs of black, bone white, blue and pink, hard edges, big heavy type, a little film grain. No gradients, no glow.
  * Everything in the menus is measured in interface pixels: var(--u) is the size of one
  * (set in ui/uiFeel.ts so the menus always fit). Text is only ever 8, 16 or 24 of them tall.
  */
@@ -18,7 +18,8 @@
   --paper: #e9e7df;
   --shade: #c9c7be; /* paper, a step darker */
   --dim: #66655f;
-  --lime: #c8ff00;
+  --blue: #43b4ff; /* selected, ready, yours */
+  --pink: #ff5fb0; /* titles and highlights */
   --hot: #ff2a1a;
   --wide: 'Duelbound Wide', Duelbound, monospace;
 }
@@ -57,6 +58,33 @@ body {
 [hidden] {
   display: none !important;
 }
+/* Film grain over every menu: a tile of specks that jumps to another spot a few times a second. */
+.screen::after,
+.overlay::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  background: url('/art/grain.png') 0 0 / calc(128 * var(--u));
+  image-rendering: pixelated;
+  opacity: 0.55;
+  animation: grain 0.8s step-end infinite;
+}
+@keyframes grain {
+  0% { background-position: 0 0; }
+  17% { background-position: calc(37 * var(--u)) calc(71 * var(--u)); }
+  33% { background-position: calc(90 * var(--u)) calc(23 * var(--u)); }
+  50% { background-position: calc(14 * var(--u)) calc(105 * var(--u)); }
+  67% { background-position: calc(66 * var(--u)) calc(48 * var(--u)); }
+  83% { background-position: calc(111 * var(--u)) calc(9 * var(--u)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen::after,
+  .overlay::after {
+    animation: none;
+  }
+}
 .overlay-low {
   align-items: flex-end;
   padding-bottom: calc(20 * var(--u));
@@ -86,7 +114,7 @@ body {
   padding: calc(6 * var(--u)) calc(10 * var(--u)) calc(4 * var(--u));
   font: normal calc(16 * var(--u)) / 1 var(--wide);
   text-transform: uppercase;
-  color: var(--lime);
+  color: var(--pink);
   background:
     repeating-linear-gradient(90deg, var(--paper) 0 calc(1 * var(--u)), transparent 0 calc(3 * var(--u)), var(--paper) 0 calc(5 * var(--u)), transparent 0 calc(6 * var(--u)), var(--paper) 0 calc(7 * var(--u)), transparent 0 calc(10 * var(--u)))
       right calc(8 * var(--u)) center / calc(40 * var(--u)) calc(12 * var(--u)) no-repeat,
@@ -117,7 +145,7 @@ body {
 }
 .menu-box button.primary,
 .menu-box button.selected {
-  background: var(--lime);
+  background: var(--blue);
   color: var(--ink);
   box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--ink);
 }
@@ -158,7 +186,7 @@ body {
   background: var(--shade);
 }
 .menu-box input[type='checkbox']:checked {
-  background: var(--lime);
+  background: var(--blue);
   box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--ink);
 }
 .menu-box p {
@@ -242,11 +270,11 @@ body {
 }
 .home button i {
   font: calc(8 * var(--u)) Duelbound, monospace;
-  color: var(--lime);
+  color: var(--pink);
   margin-right: calc(8 * var(--u));
 }
 .home button:hover {
-  background: var(--lime);
+  background: var(--pink);
   color: var(--ink);
   width: calc(232 * var(--u));
 }
@@ -344,12 +372,12 @@ body {
 }
 .details kbd {
   font: inherit;
-  color: var(--lime);
+  color: var(--pink);
   background: var(--ink);
   padding: 0 calc(2 * var(--u));
 }
 .combo {
-  background: var(--lime);
+  background: var(--pink);
   padding: calc(3 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u));
 }
 .bot-options {
@@ -410,7 +438,7 @@ body {
   text-transform: uppercase;
 }
 .gauntlet-screen h1 {
-  color: var(--lime);
+  color: var(--pink);
 }
 .total {
   position: relative;
@@ -421,7 +449,7 @@ body {
 .total i {
   position: absolute;
   inset: 0 auto 0 0;
-  background: var(--lime);
+  background: var(--blue);
 }
 .total b {
   position: absolute;
@@ -474,7 +502,7 @@ body {
   background: #2a2a30;
 }
 .gauntlet-screen .floor.selected {
-  background: var(--lime);
+  background: var(--blue);
   color: var(--ink);
 }
 .floor.selected:not(.won) img {
@@ -553,7 +581,7 @@ body {
   opacity: 0.6;
 }
 .enemy.beaten > span {
-  color: var(--lime);
+  color: var(--pink);
 }
 .enemy:hover {
   box-shadow: 0 0 0 calc(2 * var(--u)) var(--ink);
@@ -605,7 +633,7 @@ body {
 }
 .gauntlet-screen .fight:hover {
   background: var(--ink);
-  color: var(--lime);
+  color: var(--pink);
 }
 
 /* ---------- After a match ---------- */
@@ -632,7 +660,7 @@ body {
   gap: calc(8 * var(--u));
   padding: calc(6 * var(--u));
   background: var(--ink);
-  color: var(--lime);
+  color: var(--pink);
   text-transform: uppercase;
 }
 .prize img {
@@ -817,7 +845,7 @@ body {
   padding: 0 calc(2 * var(--u));
 }
 .chat .lines .mine b {
-  background: var(--lime);
+  background: var(--blue);
 }
 @keyframes chat-fade {
   0%, 85% { opacity: 1; }
@@ -845,7 +873,7 @@ body {
   user-select: text;
 }
 .chat input:focus {
-  border-color: var(--lime);
+  border-color: var(--pink);
 }
 .chat button {
   font: inherit;
@@ -903,7 +931,7 @@ body {
   border-bottom: var(--u) solid var(--shade);
 }
 .board-list li.me {
-  background: var(--lime);
+  background: var(--blue);
 }
 .board-list b {
   font-weight: normal;
@@ -919,7 +947,7 @@ body {
   gap: calc(4 * var(--u));
   padding: calc(3 * var(--u)) calc(4 * var(--u));
   font: calc(8 * var(--u)) / 1.25 Duelbound, monospace;
-  background: var(--lime);
+  background: var(--blue);
   color: var(--ink);
   outline: calc(2 * var(--u)) solid var(--ink);
   white-space: nowrap;

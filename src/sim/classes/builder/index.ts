@@ -2,6 +2,7 @@
  * BUILDER: builds cover, then smashes it into the enemy. Orange hard hat, brick red.
  * Each ability lives in its own file in this folder.
  */
+import { PINK } from '../../../config/palette.ts';
 import type { ClassDef } from '../../abilities.ts';
 import { nailgun } from './nailgun.ts';
 import { hammer } from './hammer.ts';
@@ -24,10 +25,10 @@ export const BUILDER: ClassDef = {
   objects: furnitureObjects,
   crosshairCharges: 'ability1', // walls left, shown above the crosshair
 
-  // The hammer going up. Lime = let go to swing.
+  // The hammer going up. Pink = let go to swing.
   crosshairBar(f, t) {
     const k = f.vars.hamT / t.builder.hammer.windup;
-    return k > 0 ? { fill: k, rate: 1 / t.builder.hammer.windup, color: k >= 1 ? '#c8ff00' : '#ffffff' } : null;
+    return k > 0 ? { fill: k, rate: 1 / t.builder.hammer.windup, color: k >= 1 ? PINK : '#ffffff' } : null;
   },
 
   // Nails left.

@@ -106,7 +106,7 @@ place a mirror down that bullets bounce off. Up to 3 mirrors can be placed at on
 * SPACE: a plain dash. (He used to grind along rails; that was too much to think about.)
 * The combo: lay track, chain them to it, call the train.
 
-**SLUGGER** (baseball; added December 2026). Everything is about one ball, which is always in the arena. It hurts whoever did not touch it last, and a kick parry takes it over. After hitting someone or bouncing off a wall it flies back to its owner's feet. Every hit on the enemy makes it bigger, faster and stronger (up to double damage); a pop or a curveball starts over with a fresh one. So the choice is always: go and get the big ball, or reset.
+**SLUGGER** (baseball; added December 2026). Everything is about one ball, which is always in the arena. It hurts whoever did not touch it last, and a kick parry takes it over. Its damage is its speed. The first hit is slow; every bat hit after that sends it off faster (up to five times), and a pop or a curveball starts over with a fresh, slow one. After hitting someone or bouncing off a wall it leans towards its owner without flying straight to them, and it never stops by itself in front of them: you have to move to meet it. So the choice is always: chase the fast ball, or reset.
 
 * LC, Bat: tap to swing (hits the enemy, and smashes the ball at the crosshair). Hold and let go to throw the bat: it comes back by itself, and knocks the ball both ways. No swinging without a bat.
 * RC, Pop Up: a fresh ball lands in front of them and stays there, ready to hit.
@@ -120,7 +120,7 @@ place a mirror down that bullets bounce off. Up to 3 mirrors can be placed at on
 
 **GAUNTLET** (added December 2026): beat every class on every difficulty, in any order and with any character. A trophy per difficulty, stars for not losing a round. It has a full screen of its own.
 
-**LOOK** (since December 2026): brutalist Y2K graphic design in pixel art. Flat black, off-white and acid lime, red for danger, one loud colour per class. No glow.
+**LOOK** (since December 2026): brutalist Y2K graphic design in pixel art. Flat black, off-white, blue (you, ready, selected) and pink (titles, "now!"), red for danger, one loud colour per class, a little film grain over the menus. No glow. The Slugger is white and red.
 
 **BUILDING**: while you aim something you're about to build, the other player sees a live preview of it, and everything takes a moment to go up.
 

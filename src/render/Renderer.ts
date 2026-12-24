@@ -12,6 +12,7 @@
  * Related files: juice.ts (particles, shake, numbers), railway.ts (tracks and trains),
  * hud.ts (the side panels), backdrop.ts (the menu background), pixels.ts (drawing helpers).
  */
+import { BLUE, PINK } from '../config/palette.ts';
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, GameEvent, PhysObject, Placeable, Projectile, World, Zone } from '../sim/types.ts';
 import { buildPreview, type PlacementPreview } from '../sim/abilities.ts';
@@ -62,7 +63,7 @@ const STREAK: Record<string, string> = {
   refractor_pellet: '#1aa8d0',
   conductor_ember: '#ff5a1f',
   mage_bolt: '#7fb0ff',
-  slugger_return: '#ff5fb0',
+  slugger_return: '#ffffff',
   frog_belch: '#a8d05a',
   frog_glob: '#7ad05a',
 };
@@ -315,7 +316,7 @@ export class Renderer {
     // A small health bar under the feet, so you never have to look away from the fight.
     ctx.save();
     ctx.translate(x, feet);
-    if (f.kind === 'player' && !down) pixelBar(ctx, 0, 12, 56, f.hp / f.maxHp, enemy ? ENEMY : f.hp < f.maxHp * 0.3 ? '#ff8a00' : '#c8ff00');
+    if (f.kind === 'player' && !down) pixelBar(ctx, 0, 12, 56, f.hp / f.maxHp, enemy ? ENEMY : f.hp < f.maxHp * 0.3 ? '#ff8a00' : BLUE);
     if (v.mountT > 0) pixelBar(ctx, 0, 24, 56, (v.absorbHp ?? 0) / tuning.sheriff.horse.hp, '#ffffff');
     ctx.restore();
   }
@@ -432,7 +433,7 @@ export class Renderer {
     ctx.save();
     ctx.translate(x, y + 4);
     ctx.rotate(back);
-    ctx.drawImage(outlineOf(s.image, ready ? '#c8ff00' : INK), 20 - P, -h / 2 - P, s.size + P * 2, h + P * 2);
+    ctx.drawImage(outlineOf(s.image, ready ? PINK : INK), 20 - P, -h / 2 - P, s.size + P * 2, h + P * 2);
     ctx.drawImage(ready && Math.floor(this.clock * 16) % 2 ? washed(s.image, '#ffffff') : s.image, 20, -h / 2, s.size, h);
     ctx.restore();
   }
@@ -493,17 +494,17 @@ export class Renderer {
       const size = 40;
       const x = snap(at.x + (i - (this.juice.icons.length - 1) / 2) * 52) - size / 2;
       const y = snap(at.y - 92 - Math.min(1, icon.age * 8) * 12);
-      ctx.fillStyle = icon.age < 0.08 ? '#ffffff' : '#c8ff00';
+      ctx.fillStyle = icon.age < 0.08 ? '#ffffff' : PINK;
       ctx.fillRect(x - 4, y - 4, size + 8, size + 8);
       ctx.drawImage(s.image, x, y, size, size);
     });
   }
 
-  /** Something you can parry is coming: a ring closes in on you. When it reaches you and turns lime: kick! */
+  /** Something you can parry is coming: a ring closes in on you. When it reaches you and turns pink: kick! */
   private drawParryCue(at: Pos, cue: NonNullable<LocalView['parry']>): void {
     const { ctx } = this;
     const r = 34 + Math.max(0, cue.t / cue.total) * 110;
-    const color = cue.now ? '#c8ff00' : '#ffffff';
+    const color = cue.now ? PINK : '#ffffff';
     pixelRing(ctx, at.x, at.y, r + P, INK, cue.now ? 4 : 2);
     pixelRing(ctx, at.x, at.y, r, color, cue.now ? 3 : 1);
     const w = textWidth(ctx, cue.key, 24) + 20;
@@ -600,9 +601,7 @@ export class Renderer {
     const enemy = this.isEnemy(o.ownerId);
     const speed = Math.hypot(o.vx, o.vy);
     pixelDisc(ctx, x, y + o.radius * 0.75, o.radius * 0.9, o.radius * 0.35, 'rgba(11,11,14,0.3)');
-    // The baseball has a picture for every size (a scaled one would have the wrong size of pixels).
-    const grown = o.kind === 'slugger_ball' ? Math.round((o.radius - tuning.slugger.ball.size) / 4) : 0;
-    const sprite = findSprite(grown > 0 ? `slugger_ball_${Math.min(4, grown)}` : o.kind);
+    const sprite = findSprite(o.kind);
     if (!sprite) return;
     const scale = sprite.size === 0 ? o.radius * 2 : undefined;
     const sport = o.kind.startsWith('slugger_');
@@ -617,13 +616,14 @@ export class Renderer {
 
     // Flung furniture: after-images behind it.
     if (o.armed && speed > 200) {
-      const hot = o.power > 1 ? (enemy ? ENEMY : grown ? '#ff5fb0' : '#c8ff00') : ''; // parried: a bright comet tail
-      for (let i = hot ? 5 : 3; i >= 1; i--) this.drawSprite(sprite, x - (o.vx / speed) * i * 26, y - (o.vy / speed) * i * 26, turn - i * 0.4, (hot ? 0.75 : 0.3) / i, enemy, !!hot, scale, hot);
+      const ball = o.kind === 'slugger_ball';
+      const hot = (ball ? speed > 1000 : o.power > 1) ? (enemy ? ENEMY : ball ? '#ffffff' : PINK) : ''; // parried, or a really fast ball: a bright comet tail
+      for (let i = ball ? Math.min(8, Math.floor(speed / 220)) : hot ? 5 : 3; i >= 1; i--) this.drawSprite(sprite, x - (o.vx / speed) * i * 26, y - (o.vy / speed) * i * 26, turn - i * 0.4, (hot ? 0.75 : 0.3) / i, enemy, !!hot, scale, hot);
     }
     const blink = o.life < 1.5 && Math.floor(o.life * 10) % 2; // about to fall apart
     // Rolling things turn; standing furniture stays square to the arena.
     this.drawSprite(sprite, x, y - (o.kind === 'sheriff_bramble' ? Math.abs(Math.sin(o.spin * 1.5)) * Math.min(12, speed * 0.03) : 0), turn, blink ? 0.45 : 1, enemy, false, scale, sport ? INK : '');
-    if (o.maxHp > 0 && o.hp < o.maxHp) pixelBar(ctx, x, y - o.radius - 14, 48, o.hp / o.maxHp, enemy ? ENEMY : '#c8ff00');
+    if (o.maxHp > 0 && o.hp < o.maxHp) pixelBar(ctx, x, y - o.radius - 14, 48, o.hp / o.maxHp, enemy ? ENEMY : BLUE);
     if (o.switchT > 0) pixelRing(ctx, x, y, o.radius + 6, '#ffd34d');
   }
 
@@ -649,7 +649,7 @@ export class Renderer {
     ctx.clip();
     this.drawSprite(s, x, y, 0, 1, enemy, false, width);
     ctx.restore();
-    ctx.fillStyle = enemy ? ENEMY : '#c8ff00';
+    ctx.fillStyle = enemy ? ENEMY : BLUE;
     ctx.fillRect(x - w / 2 - P * 2, line, w + P * 4, P);
   }
 
@@ -692,7 +692,7 @@ export class Renderer {
         this.drawSegment(sprite, p.x1, p.y1, p.x2, p.y2, 0.35, color, p.radius * 2.8);
         this.drawSegment(sprite, p.x1, p.y1, ex, ey, 1, color, p.radius * 2.8);
       }
-      ctx.fillStyle = enemy ? ENEMY : '#c8ff00';
+      ctx.fillStyle = enemy ? ENEMY : BLUE;
       ctx.fillRect(snap(ex) - P * 2, snap(ey) - P * 2, P * 4, P * 4);
       return;
     }
@@ -713,7 +713,7 @@ export class Renderer {
         ctx.fillStyle = '#ffffff';
         if (k < 1) ctx.fillRect(snap(p.x1 + (p.x2 - p.x1) * k) - P, snap(p.y1 + (p.y2 - p.y1) * k) - P, P * 2, P * 2);
       }
-      if (p.hp < p.maxHp) pixelBar(ctx, p.x, p.y - 26, 48, p.hp / p.maxHp, enemy ? ENEMY : '#c8ff00');
+      if (p.hp < p.maxHp) pixelBar(ctx, p.x, p.y - 26, 48, p.hp / p.maxHp, enemy ? ENEMY : BLUE);
       return;
     }
     // Watchtower build-up: fades in while building, with a progress ring.
@@ -726,7 +726,7 @@ export class Renderer {
     }
     if (sprite && built < 1 && p.kind !== 'mage_watchtower') this.drawUnbuilt(sprite, p.x, p.y, built, enemy);
     else if (sprite) this.drawSprite(sprite, p.x, p.y, p.angle, p.breakT >= 0 && p.breakT < 1.5 && Math.floor(p.breakT * 10) % 2 ? 0.45 : alpha, enemy);
-    if (p.hp < p.maxHp) pixelBar(ctx, p.x, p.y - p.radius - 16, 56, p.hp / p.maxHp, enemy ? ENEMY : '#c8ff00');
+    if (p.hp < p.maxHp) pixelBar(ctx, p.x, p.y - p.radius - 16, 56, p.hp / p.maxHp, enemy ? ENEMY : BLUE);
   }
 
   /**
@@ -913,13 +913,13 @@ export class Renderer {
       const reload = ammo.reloading ? 1 - me.cooldowns.primary / total : 0;
       if (ammo.max > 12) {
         pip(at.x - 30, at.y + 42, 60, 6, '#4a4a55');
-        ctx.fillStyle = ammo.reloading ? '#8a8a96' : '#c8ff00';
+        ctx.fillStyle = ammo.reloading ? '#8a8a96' : BLUE;
         ctx.fillRect(at.x - 30, at.y + 42, 60 * (ammo.reloading ? reload : ammo.current / ammo.max), 6);
       } else {
         for (let i = 0; i < ammo.max; i++) {
           const x = at.x - (ammo.max * 12 - 6) / 2 + i * 12;
           const full = ammo.reloading ? i < reload * ammo.max : i < ammo.current;
-          pip(x, at.y + 38, 6, 12, full ? (ammo.reloading ? '#8a8a96' : '#c8ff00') : '#4a4a55');
+          pip(x, at.y + 38, 6, 12, full ? (ammo.reloading ? '#8a8a96' : BLUE) : '#4a4a55');
         }
       }
     }
@@ -955,7 +955,7 @@ export class Renderer {
   private drawPlacingCrosshair(me: Fighter, at: Pos): void {
     const { ctx } = this;
     const r = 18 + (Math.floor(this.clock * 4) % 2) * 3;
-    for (const [color, w] of [[INK, 9], ['#c8ff00', 3]] as const) {
+    for (const [color, w] of [[INK, 9], [BLUE, 3]] as const) {
       ctx.fillStyle = color;
       const o = w / 2;
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {

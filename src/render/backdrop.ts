@@ -3,6 +3,7 @@
  * A huge fighter on a slab of their own colour, big type, barcodes and a news ticker. Every few
  * seconds it cuts to the next fighter with a glitch.
  */
+import { BLUE, PINK } from '../config/palette.ts';
 import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
 import { classInfo } from '../ui/classInfo.ts';
 import { getFacings, outlineOf, washed } from './sprites.ts';
@@ -13,7 +14,6 @@ const W = 480;
 const H = 270;
 const INK = '#0b0b0e';
 const PAPER = '#e9e7df';
-const LIME = '#c8ff00';
 const HOT = '#ff2a1a';
 const HOLD = 5; // seconds per fighter
 const TICKER = 'DUELBOUND /// ONE ON ONE /// BUILD IT. BOUNCE IT. BLOW IT UP. /// NO TEAMS, NO EXCUSES /// ';
@@ -103,7 +103,7 @@ export class Backdrop {
     g.fillStyle = INK;
     g.fillRect(0, 250, W, 20);
     const tw = textWidth(g, TICKER, 8);
-    for (let x = -Math.floor((t * 30) % tw); x < W; x += tw) text(g, TICKER, x, 257, 8, LIME);
+    for (let x = -Math.floor((t * 30) % tw); x < W; x += tw) text(g, TICKER, x, 257, 8, PINK);
   }
 
   /** A slowly turning wireframe globe. */
@@ -132,7 +132,7 @@ export class Backdrop {
       const h = 3 + Math.floor(Math.random() * 18);
       const dx = Math.floor((Math.random() - 0.5) * 60);
       g.drawImage(this.c, 200, y, 280, h, 200 + dx, y, 280, h);
-      g.fillStyle = [LIME, HOT, INK][i % 3];
+      g.fillStyle = [BLUE, PINK, INK][i % 3];
       if (i < 3) g.fillRect(210 + Math.floor(Math.random() * 200), y, 20 + Math.floor(Math.random() * 60), 2);
     }
   }

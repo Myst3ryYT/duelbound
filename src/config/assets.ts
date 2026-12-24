@@ -91,10 +91,6 @@ export const SPRITES = {
   held_slugger: { file: 'held_slugger.png', size: 0 }, // the bat in their hands
   slugger_bat: { file: 'held_slugger.png', size: 0 }, // the bat, thrown (the same picture)
   slugger_ball: { file: 'slugger_ball.png', size: 0 },
-  slugger_ball_1: { file: 'slugger_ball_1.png', size: 0 }, // bigger and bigger, with every hit on the enemy
-  slugger_ball_2: { file: 'slugger_ball_2.png', size: 0 },
-  slugger_ball_3: { file: 'slugger_ball_3.png', size: 0 },
-  slugger_ball_4: { file: 'slugger_ball_4.png', size: 0 },
   slugger_glove: { file: 'slugger_glove.png', size: 0 }, // held out in front while catching
   slugger_return: { file: 'slugger_return.png', size: 0 }, // everything the glove caught, thrown back
 

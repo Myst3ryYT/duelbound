@@ -81,7 +81,7 @@ The code is in `src/game/gauntlet.ts`, its screen in `src/ui/gauntletScreen.ts`.
 **Kick and parry.** F shoves whoever is right in front of you and interrupts a hammer being wound up. Press it just before
 something thrown hits you (flung furniture, bricks, tumbleweeds) and you send it back where you're aiming, faster and harder.
 Parry a hammer swing and the Builder is staggered. A ring closes in on you and a tone rises while something is coming: when the ring
-turns lime, kick. A parry gives you the kick straight back, so you can volley. Kick enemy furniture that's just standing there and
+turns pink, kick. A parry gives you the kick straight back, so you can volley. Kick enemy furniture that's just standing there and
 it becomes yours. (To practise: training, G makes the dummy shoot, and those shots can be parried.) Code: `src/sim/kick.ts`.
 
 **Dashes.** Everyone's Space dash is back after 1.5 seconds, but you can't attack until a moment after it: good for getting away,

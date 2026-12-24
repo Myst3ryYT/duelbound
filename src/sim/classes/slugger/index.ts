@@ -3,6 +3,7 @@
  * Everything is about the ball: pop it up, smash it, throw the bat through it, or pitch it round a corner.
  * Each ability lives in its own file in this folder; ball.ts also has the ball itself.
  */
+import { PINK } from '../../../config/palette.ts';
 import type { ClassDef } from '../../abilities.ts';
 import { bat, batObject, updateBat } from './bat.ts';
 import { ballObject, pop, updateBall } from './ball.ts';
@@ -32,7 +33,7 @@ export const SLUGGER: ClassDef = {
   crosshairBar(f, t) {
     const { gloveT = 0, batT = 0 } = f.vars;
     if (gloveT > 0) return { fill: gloveT / t.slugger.glove.time, rate: -1 / t.slugger.glove.time, color: '#ffffff' };
-    if (batT > 0.1) return { fill: Math.min(1, batT / t.slugger.bat.holdTime), rate: 1 / t.slugger.bat.holdTime, color: batT >= t.slugger.bat.holdTime ? '#c8ff00' : '#ffffff' };
+    if (batT > 0.1) return { fill: Math.min(1, batT / t.slugger.bat.holdTime), rate: 1 / t.slugger.bat.holdTime, color: batT >= t.slugger.bat.holdTime ? PINK : '#ffffff' };
     return null;
   },
 };

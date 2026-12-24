@@ -6,6 +6,7 @@
  * It listens to the simulation's events (Renderer.onEvent) and never touches the World.
  * How strong it all is: tuning.visuals
  */
+import { BLUE, PINK } from '../config/palette.ts';
 import { ART_PIXEL } from '../config/assets.ts';
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, GameEvent, World } from '../sim/types.ts';
@@ -201,7 +202,7 @@ export class Juice {
   /** PARRY! Freeze, flash, a burst of lines, a shower of sparks the way it went. */
   private parried(e: Extract<GameEvent, { type: 'parry' }>, v: Tuning['visuals']): void {
     const mine = e.fighterId === this.localId;
-    const color = mine ? '#c8ff00' : '#ff2a1a';
+    const color = mine ? PINK : '#ff2a1a';
     this.parryAge = 0;
     this.parry = { x: e.x, y: e.y, angle: e.angle, power: e.power, mine };
     this.hitstop = Math.max(this.hitstop, v.parryStop);
@@ -262,7 +263,7 @@ export class Juice {
       case 'coal_fire': fired(EMBER, 5, 0.6, 1.5, 58); break;
       case 'coal_ignite': this.spray(x, y, 10, EMBER, 240, 0.4); break;
       case 'staff_fire': fired(['#ffffff', '#7fb0ff', '#ffd34d'], 6, 0.8, 1.5); break;
-      case 'hammer_ready': this.spray(x, y - 30, 8, ['#ffffff', '#c8ff00'], 260, 0.25); break;
+      case 'hammer_ready': this.spray(x, y - 30, 8, ['#ffffff', PINK], 260, 0.25); break;
       case 'tie_throw': if (who) this.recoil.set(who.id, 1); break;
       case 'tie_hit': this.spray(x, y, 14, ['#ffffff', '#a8b4cc', '#3d6bff'], 380, 0.35); break;
       case 'hammer_hit': this.puffs(x, y, 8, DUST, 150, 0.45); break;
@@ -275,7 +276,7 @@ export class Juice {
       case 'bramble_hit': this.debris(x, y, 20, TWIG, 340); break;
       case 'horse_call': case 'horse_leave': this.puffs(x, y, 16, DUST, 190, 0.7); break;
       case 'roll': case 'dash': this.puffs(x, y + 24, 7, DUST, 90, 0.45); break;
-      case 'bat_crack': this.spray(x, y, 12, ['#ffffff', '#1fc48a', '#0b0b0e'], 520, 0.25); this.waves.push({ x, y, color: '#ffffff', radius: 44, duration: 0.16, age: 0, thick: 2 }); break;
+      case 'bat_crack': this.spray(x, y, 12, ['#ffffff', '#e0203c', '#0b0b0e'], 520, 0.25); this.waves.push({ x, y, color: '#ffffff', radius: 44, duration: 0.16, age: 0, thick: 2 }); break;
       case 'ball_pop': this.puffs(x, y + 8, 6, DUST, 110, 0.4); break;
       case 'bat_catch': case 'pitch': if (who) this.recoil.set(who.id, 1); break;
       case 'glove_catch': case 'glove_throw': if (who) { this.recoil.set(who.id, 1); this.puffs(muzzle(46).x, muzzle(46).y, 7, DUST, 160, 0.4); } break;
@@ -338,7 +339,7 @@ export class Juice {
   private confetti(): void {
     for (let i = 0; i < 160; i++) {
       const left = i % 2 === 0;
-      this.add({ x: left ? 20 : 1060, y: 1060, vx: rand(80, 900) * (left ? 1 : -1), vy: rand(-1500, -300), z: 0, vz: rand(200, 500), gravity: 260, drag: 1.5, life: rand(2, 4), size: pick([1, 2, 2]), colors: [pick(['#c8ff00', '#ff2a1a', '#0b0b0e', '#3d6bff', '#ff3d9a', '#ffffff'])] });
+      this.add({ x: left ? 20 : 1060, y: 1060, vx: rand(80, 900) * (left ? 1 : -1), vy: rand(-1500, -300), z: 0, vz: rand(200, 500), gravity: 260, drag: 1.5, life: rand(2, 4), size: pick([1, 2, 2]), colors: [pick([BLUE, '#ff2a1a', '#0b0b0e', '#3d6bff', '#ff3d9a', '#ffffff'])] });
     }
   }
 
@@ -372,7 +373,7 @@ export class Juice {
       if (p.kind === 'conductor_ember' && often(60)) this.add({ x: p.x + rand(-8, 8), y: p.y + rand(-8, 8), vx: rand(-20, 20), vy: rand(-20, 20), life: rand(0.2, 0.45), size: pick([1, 2]), colors: EMBER });
       if (p.kind === 'conductor_coal' && often(18)) this.add({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.35, size: 1, grow: 2, colors: SMOKE });
     }
-    for (const o of world.objects) if (o.power > 1 && o.armed && often(90)) this.spray(o.x, o.y, 1, ['#ffffff', o.ownerId === this.localId ? '#c8ff00' : '#ff2a1a'], 160, 0.4); // a parried thing leaves sparks
+    for (const o of world.objects) if (o.power > 1 && o.armed && o.kind !== 'slugger_ball' && often(90)) this.spray(o.x, o.y, 1, ['#ffffff', o.ownerId === this.localId ? PINK : '#ff2a1a'], 160, 0.4); // a parried thing leaves sparks
     for (const o of world.objects) if (Math.hypot(o.vx, o.vy) > 240 && often(30)) this.puffs(o.x, o.y + o.radius * 0.7, 1, DUST, 30, 0.45);
   }
 
@@ -467,7 +468,7 @@ export class Juice {
       const a = (i / 18) * TAU + (i % 3) * 0.09;
       const from = 46 + k * 190 + (i % 2) * 24;
       const to = from + (90 + (i % 3) * 60) * (1 - k);
-      ctx.fillStyle = i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? (mine ? '#c8ff00' : '#ff2a1a') : '#0b0b0e';
+      ctx.fillStyle = i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? (mine ? PINK : '#ff2a1a') : '#0b0b0e';
       for (let r = from; r < to; r += P) ctx.fillRect(snap(x + Math.cos(a) * r), snap(y + Math.sin(a) * r), P * (r < from + 30 ? 2 : 1), P * (r < from + 30 ? 2 : 1));
     }
   }
@@ -480,7 +481,7 @@ export class Juice {
     const size = t < 0.05 ? 56 : t < 0.1 ? 48 : 40;
     const cx = Math.max(150, Math.min(930, x));
     const top = Math.max(20, y - 130 - Math.min(1, t * 5) * 14);
-    title(ctx, power > 1.9 ? 'RALLY!!' : power > 1.3 ? 'PARRY!!' : 'PARRY!', cx, top, size, t < 0.05 ? '#ffffff' : mine ? '#c8ff00' : '#ff2a1a', 'center', '#0b0b0e');
+    title(ctx, power > 1.9 ? 'RALLY!!' : power > 1.3 ? 'PARRY!!' : 'PARRY!', cx, top, size, t < 0.05 ? '#ffffff' : mine ? PINK : '#ff2a1a', 'center', '#0b0b0e');
   }
 
   drawNumbers(ctx: Ctx, dt: number, v: Tuning['visuals']): void {
@@ -490,7 +491,7 @@ export class Juice {
       const t = Math.min(1, n.age / v.damageNumberLife);
       const rise = v.damageNumberRise * (1 - (1 - t) ** 3);
       const size = (n.amount >= 100 ? 32 : n.amount >= 40 ? 24 : 16) + (n.pop > 0.55 ? 8 : 0);
-      const color = n.pop > 0.7 ? '#ffffff' : !n.mine ? '#ff4a3a' : n.amount >= 100 ? '#ff8a00' : n.amount >= 40 ? '#c8ff00' : '#ffffff';
+      const color = n.pop > 0.7 ? '#ffffff' : !n.mine ? '#ff4a3a' : n.amount >= 100 ? '#ff8a00' : n.amount >= 40 ? PINK : '#ffffff';
       if (t > 0.8 && Math.floor(n.age * 24) % 2) continue; // blinks out instead of fading
       title(ctx, String(Math.round(n.amount)), n.x + n.vx * t, n.y - rise - size / 2, size, color, 'center', '#0b0b0e');
     }

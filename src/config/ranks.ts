@@ -5,7 +5,7 @@ export const RANKS = [
   { name: 'Gold', from: 600, color: '#ffc81e' },
   { name: 'Platinum', from: 1000, color: '#4fe0c8' },
   { name: 'Diamond', from: 1500, color: '#4f9dff' },
-  { name: 'Duelist', from: 2100, color: '#c8ff00' },
+  { name: 'Duelist', from: 2100, color: '#ff5fb0' },
 ];
 
 export const rankOf = (dp: number) => RANKS.reduce((best, r) => (dp >= r.from ? r : best));

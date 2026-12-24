@@ -1,9 +1,10 @@
 /**
  * SLUGGER - the baseball. There is one per Slugger, and it's always in the arena.
- * It hurts whoever did NOT touch it last, as long as it's going fast. After hitting someone, or bouncing off
- * a wall or structure, it flies back to its owner and rolls to a stop at their feet: ready for the next swing.
- * Every hit on the enemy makes it bigger, faster and harder (o.power, 1 = a fresh ball), up to a limit. Popping
- * it up or taking it in hand for a curveball starts over with a fresh one.
+ * It hurts whoever did NOT touch it last, as long as it's going fast, and the faster it's going the more it
+ * hurts. Every bat hit sends it off faster than the last (o.power, 1 = a fresh ball), up to a limit. Popping it
+ * up or taking it in hand for a curveball starts over with a fresh, slow one.
+ * It never stops by itself in front of anyone: bouncing off someone, a wall or a structure only bends its way
+ * towards its owner, who still has to get in line to meet it.
  * The enemy can take it over with a kick (see sim/kick.ts).
  *
  * RC - Pop (instant): the ball hops up from wherever it is, over everything, and lands right in front of
@@ -46,33 +47,39 @@ export function putBall(world: World, tuning: Tuning, f: Fighter, x: number, y: 
   return o;
 }
 
-/** Crack! The ball leaves in this direction, faster than before, and it's `f`'s now. */
+/** How fast the next bat hit sends it off. */
+export const nextSpeed = (t: Tuning, o: PhysObject): number => t.slugger.ball.hitSpeed + t.slugger.ball.speedPerHit * (Math.max(1, o.power) - 1);
+/** What it does to someone it hits right now. */
+export const ballDamage = (t: Tuning, o: PhysObject): number => (t.slugger.ball.damage * DMath.hypot(o.vx, o.vy)) / 1000;
+
+/** Crack! The ball leaves in this direction, faster than last time, and it's `f`'s now. */
 export function smash(world: World, tuning: Tuning, f: Fighter, o: PhysObject, angle: number): void {
-  const b = tuning.slugger.ball;
-  o.power = Math.max(1, o.power);
-  const speed = Math.min(b.maxSpeed, b.hitSpeed + b.speedPerPower * (o.power - 1));
+  const speed = nextSpeed(tuning, o);
+  o.power = Math.min(tuning.slugger.ball.maxHits + 1, Math.max(1, o.power) + 1);
   o.vx = DMath.cos(angle) * speed;
   o.vy = DMath.sin(angle) * speed;
   o.ownerId = f.id;
   o.armed = 1;
   o.air = o.curveT = 0;
-  emitFx(world, 'burst', o.x, o.y, '#ffffff', 22, 0.2);
+  emitFx(world, 'burst', o.x, o.y, '#ffffff', 16 + o.power * 6, 0.2);
   emitSound(world, 'bat_crack', o.x, o.y);
 }
 
-/** Send it back to whoever owns it: a straight flight that ends at their feet (see onArrive). */
-function flyHome(world: World, tuning: Tuning, o: PhysObject, nx = 0, ny = 0): void {
-  const b = tuning.slugger.ball;
+/** After a bounce: bend its way towards its owner, keeping its speed. (nx, ny) points away from what it hit. */
+function bendHome(world: World, tuning: Tuning, o: PhysObject, nx: number, ny: number): void {
   const f = world.fighters.find((x) => x.id === o.ownerId);
   if (!f) return;
   const d = dist(o.x, o.y, f.x, f.y) || 1;
   const dx = (f.x - o.x) / d;
   const dy = (f.y - o.y) / d;
   if (dx * nx + dy * ny < 0) return; // they're on the other side of this wall: just an ordinary bounce
-  o.vx = dx * b.returnSpeed;
-  o.vy = dy * b.returnSpeed;
-  o.curve = 0;
-  o.curveT = Math.max(0.03, (d - b.returnStop) / b.returnSpeed);
+  const speed = DMath.hypot(o.vx, o.vy) || 1;
+  const pull = tuning.slugger.ball.homeward;
+  const x = (o.vx / speed) * (1 - pull) + dx * pull;
+  const y = (o.vy / speed) * (1 - pull) + dy * pull;
+  const l = DMath.hypot(x, y) || 1;
+  o.vx = (x / l) * speed;
+  o.vy = (y / l) * speed;
 }
 
 /** Every tick: bring back a lost ball, move a popped one, cool down a slow one. */
@@ -103,10 +110,8 @@ export function updateBall(world: World, tuning: Tuning, f: Fighter, dt: number)
   }
   v.popT = 0; // (hit out of the air)
 
-  // Fast = it hurts. (Flying home it stays as it was: harmless after a hit, still dangerous after a wall.)
+  // Fast = it hurts. (Just after hitting someone it stays harmless for a moment, see onTouch.)
   if (!(o.curve === 0 && o.curveT > 0)) o.armed = DMath.hypot(o.vx, o.vy) >= t.ball.minSpeed ? 1 : 0;
-  if (!o.armed) o.power = Math.max(1, o.power);
-  o.radius = clamp(lerp(t.ball.size, t.ball.maxSize, (o.power - 1) / (t.ball.maxPower - 1)), t.ball.size, t.ball.maxSize);
 }
 
 export const ballObject: ObjectKindDef = {
@@ -117,13 +122,23 @@ export const ballObject: ObjectKindDef = {
   onTouch(world, tuning, o, f) {
     const b = tuning.slugger.ball;
     if (f.id === o.ownerId || !o.armed || DMath.hypot(o.vx, o.vy) < b.minSpeed) return false; // rolls right past
-    applyDamage(world, f, b.damage * o.power, o.ownerId);
+    applyDamage(world, f, ballDamage(tuning, o), o.ownerId);
     applyHitstun(f, tuning.hitstun.ball, tuning.world.tickRate);
-    // It grows, and comes back for more.
-    o.power = Math.max(o.power, Math.min(b.maxPower, o.power + b.powerPerHit));
-    flyHome(world, tuning, o);
-    o.armed = 0; // (it can't hit them again on the way)
-    emitFx(world, 'ring', o.x, o.y, '#ff5fb0', o.radius * 2.4, 0.3);
+    // It bounces off them, slower, and more or less back to where it came from.
+    const d = dist(o.x, o.y, f.x, f.y) || 1;
+    const nx = (o.x - f.x) / d;
+    const ny = (o.y - f.y) / d;
+    const speed = DMath.hypot(o.vx, o.vy);
+    const into = Math.min(0, o.vx * nx + o.vy * ny);
+    const vx = o.vx - 2 * into * nx;
+    const vy = o.vy - 2 * into * ny;
+    const k = Math.max(b.minReturn, speed * b.hitKeep) / (DMath.hypot(vx, vy) || 1);
+    o.vx = vx * k;
+    o.vy = vy * k;
+    bendHome(world, tuning, o, nx, ny);
+    o.armed = o.curve = 0;
+    o.curveT = 0.2; // (seconds in which it can't hit them again)
+    emitFx(world, 'ring', o.x, o.y, '#ffffff', 34, 0.3);
     emitFx(world, 'burst', o.x, o.y, '#ffffff', 30, 0.3);
     emitSound(world, 'ball_hit', o.x, o.y);
     return false; // the ball never breaks
@@ -131,12 +146,7 @@ export const ballObject: ObjectKindDef = {
   onBounce(world, tuning, o, nx, ny) {
     if (DMath.hypot(o.vx, o.vy) < tuning.slugger.ball.minSpeed) return; // just rolling around
     emitFx(world, 'burst', o.x, o.y, '#ffffff', 16, 0.2);
-    flyHome(world, tuning, o, nx, ny);
-  },
-  onArrive(_world, tuning, o) {
-    const k = tuning.slugger.ball.arriveSpeed / (DMath.hypot(o.vx, o.vy) || 1);
-    o.vx *= k;
-    o.vy *= k;
+    bendHome(world, tuning, o, nx, ny);
   },
 };
 

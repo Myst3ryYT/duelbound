@@ -62,11 +62,11 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
   },
   slugger: {
     tagline: 'Three strikes. You are out.',
-    color: '#ff5fb0',
-    combo: 'Keep the rally going. The ball flies back to you, and every hit on them makes it bigger.',
+    color: '#e0203c',
+    combo: 'Keep the rally going. Every time you hit the ball it flies faster, and faster hurts more.',
     moves: {
       primary: 'Tap: swing. Smash the ball at your crosshair. Hold, then let go: throw the bat. It comes back.',
-      secondary: 'A fresh ball lands in front of you, ready to hit.',
+      secondary: 'A fresh, slow ball lands in front of you, ready to hit.',
       ability1: 'Catch everything thrown at you for three seconds, then throw 70% of it back in one go.',
       ability2: 'A fresh ball in your hand. Left or right click: a pitch that curves around that side to your crosshair.',
       mobility: 'A quick dash the way you are walking.',

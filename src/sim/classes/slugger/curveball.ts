@@ -1,6 +1,6 @@
 /**
  * SLUGGER - V - Curveball (instant, object)
- * The ball is back in your hand right away, wherever it was (a fresh one: it loses the size it had grown to). Then click: left click pitches it out to the
+ * The ball is back in your hand right away, wherever it was (a fresh one: it loses the speed it had built up). Then click: left click pitches it out to the
  * left, right click to the right, and either way it curves back and crosses your line of aim exactly at the
  * crosshair. So it goes around cover. Pressing V again just drops it.
  * Fighter variables: hand = 1 while holding the ball, handT = seconds held, handX / handY = where the ball was

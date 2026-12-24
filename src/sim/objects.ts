@@ -50,7 +50,6 @@ export function updateObjects(world: World, tuning: Tuning, dt: number): void {
       o.vx = vx * DMath.cos(a) - vy * DMath.sin(a);
       o.vy = vx * DMath.sin(a) + vy * DMath.cos(a);
       o.curveT -= dt;
-      if (o.curveT <= 0 && o.curve === 0) kind?.onArrive?.(world, tuning, o);
     }
 
     const speed = DMath.hypot(o.vx, o.vy);

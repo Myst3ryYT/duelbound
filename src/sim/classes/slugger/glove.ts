@@ -16,14 +16,14 @@ import { spawnProjectile } from '../../projectiles.ts';
 import { emitFx, emitSound } from '../../events.ts';
 import { clamp, inArc, lerp } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
-import { BALL } from './ball.ts';
+import { BALL, ballDamage } from './ball.ts';
 import { BAT } from './bat.ts';
 
 /** How much this would have hurt (0 = it isn't something thrown at us). */
 function worth(t: Tuning, o: PhysObject): number {
   if (o.kind === 'sheriff_bramble') return t.sheriff.bramble.damage;
   if (!o.armed) return 0;
-  if (o.kind === BALL) return t.slugger.ball.damage * o.power;
+  if (o.kind === BALL) return ballDamage(t, o);
   if (o.kind === BAT) return t.slugger.bat.throwDamage * o.power;
   return o.kind.startsWith('builder_furniture') ? t.builder.furniture.flingDamage * o.power : 0;
 }

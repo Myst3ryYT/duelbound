@@ -576,19 +576,16 @@ export const TUNING = {
   slugger: {
     ball: {
       size: 14, // radius of the baseball
-      damage: 62, // damage when it hits someone (as long as it's faster than minSpeed), times its power
+      damage: 64, // damage when it hits someone, per 1000 of its speed at that moment
       minSpeed: 380, // slower than this it's harmless and rolls to a stop
-      hitSpeed: 1250, // speed after a bat hit
-      maxSpeed: 1800, // ...but never faster than this
-      powerPerHit: 0.25, // every hit on the enemy adds this much power (starts at 1; back to 1 with a pop or a curveball)
-      maxPower: 2, // most power it can build up (damage is times this)
-      maxSize: 30, // radius at the most power (it grows with every hit)
-      speedPerPower: 450, // extra speed after a bat hit, per 1 extra power
-      returnSpeed: 950, // speed it flies back to you at, after hitting someone or a wall
-      returnStop: 70, // it stops flying this far from you...
-      arriveSpeed: 120, // ...and rolls on at this speed
-      restitution: 0.85, // bounciness off walls and structures
-      friction: 0.45, // how quickly it slows down while it's fast
+      hitSpeed: 900, // speed after the first bat hit
+      speedPerHit: 250, // ...and every hit after that sends it off this much faster (a pop or a curveball starts over)
+      maxHits: 5, // how many times it can get faster
+      homeward: 0.7, // how much a bounce bends towards you (0 = an ordinary bounce, 1 = straight at you)
+      hitKeep: 0.65, // share of its speed it keeps when it bounces off someone
+      minReturn: 620, // ...but it always comes back at least this fast
+      restitution: 0.88, // bounciness off walls and structures
+      friction: 0.25, // how quickly it slows down while it's fast
       slowFriction: 2.5, // ...and once it's harmless
       respawn: 1.5, // seconds until you get a new ball after someone's glove caught it
     },
@@ -632,7 +629,7 @@ export const TUNING = {
       cooldown: 11, // C: seconds before using it again
     },
     curve: {
-      speed: 1400, // V: speed of the pitch
+      speed: 1150, // V: speed of the pitch
       angle: 68, // V: how far to the side it starts out (degrees)
       minReach: 200, // V: it crosses your line of aim at the crosshair, but never closer than this
       maxReach: 750, // V: ...and never further away

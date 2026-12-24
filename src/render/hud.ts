@@ -5,6 +5,7 @@
  *   right:  them, and their file card (with how tough the bot is)
  *   middle: the clock, and the big "3, 2, 1, DUEL!" / "K.O." text over the arena
  */
+import { BLUE, PINK } from '../config/palette.ts';
 import type { Fighter, World } from '../sim/types.ts';
 import { getClass } from '../sim/classes/registry.ts';
 import { classInfo } from '../ui/classInfo.ts';
@@ -54,7 +55,6 @@ const PANEL = 420; // width of each side panel
 const PAD = 28;
 const INK = '#0b0b0e';
 const PAPER = '#e9e7df';
-const LIME = '#c8ff00';
 const HOT = '#ff2a1a';
 const DIM = '#85858f';
 const DARK = '#2c2c34';
@@ -85,7 +85,7 @@ function drawFighterCard(ctx: Ctx, world: World, f: Fighter, info: HudInfo, st: 
   const me = f.id === st.localId;
   const x = panelX + PAD;
   const w = PANEL - PAD * 2;
-  const team = me ? LIME : HOT;
+  const team = me ? BLUE : HOT;
   const accent = f.kind === 'dummy' ? '#ffd800' : classInfo(f.classId).color;
   const hurt = (st.juice.flash.get(f.id) ?? 0) > 0;
   const rattle = hurt ? (Math.random() < 0.5 ? -4 : 4) : 0;
@@ -167,7 +167,7 @@ function drawCombo(ctx: Ctx, j: Juice): void {
   if (c.hits < 2 || c.age > 1.6) return;
   const x = PAD;
   const y = 368 - (c.pop > 0.5 ? 8 : 0);
-  const color = c.hits >= 12 ? HOT : c.hits >= 6 ? '#ff8a00' : LIME;
+  const color = c.hits >= 12 ? HOT : c.hits >= 6 ? '#ff8a00' : PINK;
   ctx.fillStyle = color;
   ctx.fillRect(x, y, 364, 72);
   title(ctx, String(c.hits), x + 12, y + 12, 56, INK);
@@ -200,7 +200,7 @@ function drawAbilities(ctx: Ctx, abilities: HudAbility[]): void {
     const flash = flashes.get(a.name) ?? 0;
     if (flash > 0) flashes.set(a.name, flash - 1);
 
-    ctx.fillStyle = flash > 0 ? '#ffffff' : a.active ? LIME : cooling || a.disabled ? DARK : PAPER;
+    ctx.fillStyle = flash > 0 ? '#ffffff' : a.active ? BLUE : cooling || a.disabled ? DARK : PAPER;
     const edge = flash > 0 || a.active ? 8 : 4;
     ctx.fillRect(x - edge, y - edge, S + edge * 2, S + edge * 2);
     const sprite = findSprite(a.icon);
@@ -214,7 +214,7 @@ function drawAbilities(ctx: Ctx, abilities: HudAbility[]): void {
         const px = src.width / 20;
         if (done > 0) {
           ctx.drawImage(src, 0, (20 - done) * px, src.width, done * px, x, y + (20 - done) * U, S, done * U);
-          ctx.fillStyle = LIME;
+          ctx.fillStyle = BLUE;
           ctx.fillRect(x, y + (20 - done) * U, S, 4);
         }
       }
@@ -244,7 +244,7 @@ function drawAbilities(ctx: Ctx, abilities: HudAbility[]): void {
     const kw = Math.max(28, textWidth(ctx, a.key, 16) + 12);
     ctx.fillStyle = INK;
     ctx.fillRect(x - 16, y - 16, kw + 8, 32);
-    ctx.fillStyle = cooling || a.disabled ? DIM : LIME;
+    ctx.fillStyle = cooling || a.disabled ? DIM : BLUE;
     ctx.fillRect(x - 12, y - 12, kw, 24);
     text(ctx, a.key, x - 12 + kw / 2 + 1, y - 7, 16, INK, 'center');
     const words = a.name.split(' ');
@@ -253,7 +253,7 @@ function drawAbilities(ctx: Ctx, abilities: HudAbility[]): void {
   });
 }
 
-/** The dash and the kick: two small bars that fill back up. Lime = ready. (Also shown under your feet.) */
+/** The dash and the kick: two small bars that fill back up. Blue = ready. (Also shown under your feet.) */
 function drawBasics(ctx: Ctx, basics: HudAbility[]): void {
   basics.forEach((a, i) => {
     const x = PAD + i * 188;
@@ -262,7 +262,7 @@ function drawBasics(ctx: Ctx, basics: HudAbility[]): void {
     const fill = a.ready || a.total <= 0 ? 1 : 1 - Math.min(1, a.cooldown / a.total);
     ctx.fillStyle = DARK;
     ctx.fillRect(x, y, w, 32);
-    ctx.fillStyle = a.ready ? LIME : DIM;
+    ctx.fillStyle = a.ready ? BLUE : DIM;
     ctx.fillRect(x, y, Math.round((w * fill) / 4) * 4, 32);
     text(ctx, a.name, x + 8, y + 9, 16, INK);
     text(ctx, a.key, x + w - 8, y + 9, 16, a.ready ? INK : PAPER, 'right');
@@ -278,7 +278,7 @@ function drawFile(ctx: Ctx, f: Fighter, info: HudInfo, st: HudState, x: number, 
   ctx.fillStyle = INK;
   ctx.fillRect(x + 12, y + 12, w - 24, 24);
   text(ctx, 'TARGET', x + 20, y + 17, 16, PAPER);
-  text(ctx, f.hp > 0 ? 'ACTIVE' : 'DELETED', x + w - 20, y + 17, 16, f.hp > 0 ? LIME : HOT, 'right');
+  text(ctx, f.hp > 0 ? 'ACTIVE' : 'DELETED', x + w - 20, y + 17, 16, f.hp > 0 ? BLUE : HOT, 'right');
   portrait(ctx, f, x + 12, y + 44, w - 24, 200, 12, f.kind === 'dummy' ? '#ffd800' : classInfo(f.classId).color, true, st);
   if (f.hp <= 0) {
     ctx.fillStyle = HOT;
@@ -326,16 +326,16 @@ export function drawBigText(ctx: Ctx, world: World, info: HudInfo, juice: Juice)
   if (m.phase === 'countdown') {
     const n = Math.ceil(m.phaseT);
     const into = n - m.phaseT;
-    band(ctx, cy - 116, 232, LIME);
+    band(ctx, cy - 116, 232, PINK);
     ctx.fillStyle = INK;
     ctx.fillRect(PANEL, cy - 116, 340, 232);
     title(ctx, 'Round', PANEL + 32, cy - 84, 40, PAPER);
-    title(ctx, String(m.round), PANEL + 32, cy - 28, 104, LIME);
+    title(ctx, String(m.round), PANEL + 32, cy - 28, 104, PINK);
     if (n > 0) title(ctx, String(n), cx + 170, cy - 84 - slam(into) * 40, 128 + Math.round(slam(into) * 8) * 8, INK, 'center');
     text(ctx, `${cls(0)} VS ${cls(1)}`, cx + 170, cy + 68, 24, INK, 'center');
   } else if (m.phase === 'fight' && info.roundTimeTotal - m.roundTime < 0.75) {
     const t = info.roundTimeTotal - m.roundTime;
-    if (t < 0.55 || Math.floor(t * 30) % 2) title(ctx, 'Duel!', cx, cy - 72 - slam(t) * 60, 144 + Math.round(slam(t) * 8) * 8, LIME, 'center', INK);
+    if (t < 0.55 || Math.floor(t * 30) % 2) title(ctx, 'Duel!', cx, cy - 72 - slam(t) * 60, 144 + Math.round(slam(t) * 8) * 8, PINK, 'center', INK);
   } else if (m.phase === 'roundOver' || m.phase === 'matchOver') {
     const t = juice.koAge;
     if (t < 1.1) {
@@ -348,12 +348,12 @@ export function drawBigText(ctx: Ctx, world: World, info: HudInfo, juice: Juice)
       band(ctx, cy - h / 2, h, HOT);
       title(ctx, 'K.O.', cx + (t < 0.35 ? Math.round((Math.random() - 0.5) * 6) * 4 : 0), cy - 92 - slam(t) * 80, 184 + Math.round(slam(t) * 8) * 8, INK, 'center');
     } else if (m.phase === 'roundOver' && m.matchWinner < 0) {
-      band(ctx, cy - 80, 160, mine(m.roundWinner) ? LIME : HOT);
+      band(ctx, cy - 80, 160, mine(m.roundWinner) ? BLUE : HOT);
       title(ctx, wins(m.roundWinner), cx, cy - 44, 56, INK, 'center');
       text(ctx, `ROUND ${m.round}`, cx, cy + 32, 24, INK, 'center');
     } else if (m.matchWinner >= 0) {
       const won = mine(m.matchWinner);
-      band(ctx, 120, 184, won ? LIME : HOT);
+      band(ctx, 120, 184, won ? BLUE : HOT);
       title(ctx, won ? 'Victory' : 'Defeat', cx, 148, 96, INK, 'center');
       text(ctx, wins(m.matchWinner) + ' THE MATCH', cx, 264, 16, INK, 'center');
     }

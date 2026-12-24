@@ -47,7 +47,7 @@ export function drawGlove(ctx: Ctx, f: Fighter, x: number, y: number, angle: num
   }
   const out = 40 - recoil * 14 - (throwing ? 26 : 0); // pulled back before the throw
   stamp(ctx, 'slugger_glove', x + Math.cos(angle) * out, y + 6 + Math.sin(angle) * out, angle, color, throwing && Math.floor(clock * 20) % 2 === 0);
-  if (v.gloveSum > 0) title(ctx, String(Math.round(v.gloveSum * g.giveBack)), x, y - 88, 24, throwing ? '#ffffff' : '#ff5fb0', 'center', '#0b0b0e');
+  if (v.gloveSum > 0) title(ctx, String(Math.round(v.gloveSum * g.giveBack)), x, y - 88, 24, '#ffffff', 'center', '#0b0b0e');
 }
 
 /** The ball in their hand (or still on its way there). */
@@ -65,13 +65,13 @@ export function drawHeldBall(ctx: Ctx, f: Fighter, x: number, y: number, angle: 
   ctx.globalAlpha = 1;
 }
 
-/** Both curves, as faint dotted lines that meet at the crosshair: L = left click (blue), R = right click (pink). */
+/** Both curves, as faint dotted lines that meet at the crosshair: L = left click (white), R = right click (red). */
 export function drawCurves(ctx: Ctx, from: Pos, aim: Pos, tuning: Tuning, clock: number): void {
   const c = tuning.slugger.curve;
   ctx.save();
   for (const side of [-1, 1] as const) {
     const p = curvePath(tuning, from, aim.x, aim.y, side);
-    const color = side < 0 ? '#1d6fd0' : '#e0307e';
+    const color = side < 0 ? '#ffffff' : '#d01c38';
     let { x, y } = from;
     let a = p.angle;
     const steps = 120;
