@@ -45,7 +45,7 @@ Good to know:
 
 ## Ranked and accounts
 
-- **Account:** a name and a password, no email. (So a forgotten password can't be reset.) Points and gauntlet trophies are kept with it. Friend matches, bots and training work without one.
+- **Account:** a name and a password, no email. (So a forgotten password can't be reset.) Points and gauntlet wins are kept with it. Friend matches, bots and training work without one.
 - **Ranked:** click **Find a duel**. It prefers someone close by with about as many points, and gets less picky the longer you wait. You can fight bots or do anything else meanwhile.
 - **Duel Points (DP):** a win gives about 20, a loss costs about 16, more or less depending on who you played. Ranks and formulas: `src/config/ranks.ts`. Only the first 3 matches a day against the same person count.
 - **Leaving** in the middle of a fight is a loss. If your connection drops you have 12 seconds to come back (it tries by itself).
@@ -58,10 +58,11 @@ To run it on your own computer: `npm run build` once, then `npm run server` next
 
 ## The gauntlet
 
-Pick a class and a difficulty, then beat every class one after another (your own last). Clearing it wins that class's
-trophy for that difficulty; do it without losing a single match and the trophy gets a star. Lose and you just retry that
-fight. Five classes x five difficulties = 25 trophies. Your run and trophies are saved in this browser, and with your account if you're logged in.
-The code is in `src/game/gauntlet.ts`, the trophy board in `src/ui/gauntletScreen.ts`.
+Beat every fighter on every difficulty: 25 fights, in any order, playing whoever you like. Beating everyone on a
+difficulty wins its trophy. Win a fight without losing a round and it gets a star; a trophy with all its stars gets one too.
+Your wins are saved in this browser, and with your account if you're logged in. (Trophies from the first version of the
+gauntlet, one per class you played, were turned into wins.)
+The code is in `src/game/gauntlet.ts`, its screen in `src/ui/gauntletScreen.ts`.
 
 ## Controls
 
@@ -184,7 +185,7 @@ Also in `src/config/tuning.ts`: the `match:` group (countdown, round clock, roun
 A bot is two things working together:
 
 - **Hand-written skills** (`src/sim/bot.ts`): aiming ahead of you, dodging, walking around walls, and each class's
-  combos (bramble + lasso, build + hammer, mirror bank shots, track + chain + train, pop + thrown bat...) and parries.
+  combos (bramble + lasso, build + hammer, mirror bank shots, track + chain + train, keeping the rally going...) and parries.
 - **A small neural network per class** (`src/sim/botNet.ts`, weights in `src/sim/botWeights.ts`) that decides *when*:
   where to stand, when to rush in, which abilities to save. It learned by playing hundreds of thousands of rounds
   against the plain bots and against itself.
@@ -259,7 +260,7 @@ its own resource, like the Frog's slime.
 ### Menus
 
 All menu screens (main menu, host, join, character select) are in `src/ui/menus.ts`: button
-text and titles are near the top of each screen. The gauntlet board is `src/ui/gauntletScreen.ts`. The pause menu is `src/ui/pauseMenu.ts` and the
+text and titles are near the top of each screen. The gauntlet's screen is `src/ui/gauntletScreen.ts`. The pause menu is `src/ui/pauseMenu.ts` and the
 end-of-match screen is `src/ui/matchOverMenu.ts`. Their look is in `src/style.css`.
 
 ### Online settings

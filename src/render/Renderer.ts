@@ -62,7 +62,7 @@ const STREAK: Record<string, string> = {
   refractor_pellet: '#1aa8d0',
   conductor_ember: '#ff5a1f',
   mage_bolt: '#7fb0ff',
-  slugger_return: '#1fc48a',
+  slugger_return: '#ff5fb0',
   frog_belch: '#a8d05a',
   frog_glob: '#7ad05a',
 };
@@ -149,7 +149,12 @@ export class Renderer {
       return p ? { x: p.x + (x - p.x) * alpha, y: p.y + (y - p.y) * alpha } : { x, y };
     };
     const at = new Map<number, Pos>();
-    for (const f of world.fighters) at.set(f.id, pos(f.id, f.x, f.y));
+    // Fighters move by whole screen pixels, not whole art pixels: on the art grid, x and y jump at different
+    // moments, which makes anyone walking diagonally jitter.
+    for (const f of world.fighters) {
+      const p = pos(f.id, f.x, f.y);
+      at.set(f.id, { x: view.snap(p.x), y: view.snap(p.y) });
+    }
 
     // ---- World space (arena) ----
     const shift = juice.update(dt, tuning.visuals);
@@ -158,7 +163,7 @@ export class Renderer {
     ctx.beginPath();
     ctx.rect(view.arenaX, 0, size, SCREEN_H); // nothing spills over the HUD panels
     ctx.clip();
-    ctx.translate(view.arenaX + shift.x, view.arenaY + shift.y);
+    ctx.translate(view.snap(view.arenaX + shift.x), view.snap(view.arenaY + shift.y));
     const floor = getSprite('arena_floor');
     ctx.drawImage(floor.image, 0, 0, size, size);
     juice.drawFloor(ctx);
@@ -231,10 +236,13 @@ export class Renderer {
 
     // Knocked out: lying on the floor.
     const down = f.hp <= 0 && f.kind === 'player';
-    pixelDisc(ctx, x, down ? y + 24 : feet, down ? 38 : v.mountT > 0 ? 46 : 26, down ? 14 : 10, 'rgba(11,11,14,0.3)');
+    ctx.save();
+    ctx.translate(x, y); // (drawn around the fighter, so it all moves as one piece with the body)
+    pixelDisc(ctx, 0, down ? 24 : 36, down ? 38 : v.mountT > 0 ? 46 : 26, down ? 14 : 10, 'rgba(11,11,14,0.3)');
 
     // Whose is whose: a coloured ring on the floor.
-    if (!down && f.kind === 'player') pixelRing(ctx, x, feet - 4, 26, enemy ? ENEMY : 'rgba(11,11,14,0.6)', 1, 3);
+    if (!down && f.kind === 'player') pixelRing(ctx, 0, 32, 26, enemy ? ENEMY : 'rgba(11,11,14,0.6)', 1, 3);
+    ctx.restore();
 
     // Frog hop: drawn higher up during the hop (an arc), so it reads as a jump.
     if (v.airT > 0) y -= Math.sin(Math.PI * (1 - v.airT / Math.max(0.001, tuning.frog.hop.duration))) * tuning.frog.hop.height;
@@ -305,8 +313,11 @@ export class Renderer {
     }
 
     // A small health bar under the feet, so you never have to look away from the fight.
-    if (f.kind === 'player' && !down) pixelBar(ctx, x, feet + 12, 56, f.hp / f.maxHp, enemy ? ENEMY : f.hp < f.maxHp * 0.3 ? '#ff8a00' : '#c8ff00');
-    if (v.mountT > 0) pixelBar(ctx, x, feet + 24, 56, (v.absorbHp ?? 0) / tuning.sheriff.horse.hp, '#ffffff');
+    ctx.save();
+    ctx.translate(x, feet);
+    if (f.kind === 'player' && !down) pixelBar(ctx, 0, 12, 56, f.hp / f.maxHp, enemy ? ENEMY : f.hp < f.maxHp * 0.3 ? '#ff8a00' : '#c8ff00');
+    if (v.mountT > 0) pixelBar(ctx, 0, 24, 56, (v.absorbHp ?? 0) / tuning.sheriff.horse.hp, '#ffffff');
+    ctx.restore();
   }
 
   /**
@@ -323,9 +334,8 @@ export class Renderer {
     const step = Math.floor(this.clock * 9) % 2;
     // Standing still: idle frame. Walking: swap between the two walk frames, bobbing up a pixel.
     const frame = walking ? set[1 + step] : set[0];
-    // Snap the body to whole art pixels so its pixels line up with each other.
-    const px = snap(x);
-    const py = snap(y) - (walking && step ? P : 0);
+    const px = x;
+    const py = y - (walking && step ? P : 0);
 
     const weapon = () => {
       const s = findSprite('held_' + f.classId);
@@ -368,7 +378,7 @@ export class Renderer {
     const { mountDX: dx, mountDY: dy } = f.vars;
     const frame = Math.floor(this.clock * 11) % 2;
     ctx.save();
-    ctx.translate(snap(x), snap(y) + 6 - frame * P);
+    ctx.translate(x, y + 6 - frame * P);
     if (dx < 0) ctx.scale(-1, 1);
     ctx.rotate(Math.atan2(dy, Math.abs(dx) + 0.6) * 0.45);
     const o = outlineOf(sheet, this.isEnemy(f.id) ? ENEMY : INK);
@@ -590,7 +600,9 @@ export class Renderer {
     const enemy = this.isEnemy(o.ownerId);
     const speed = Math.hypot(o.vx, o.vy);
     pixelDisc(ctx, x, y + o.radius * 0.75, o.radius * 0.9, o.radius * 0.35, 'rgba(11,11,14,0.3)');
-    const sprite = findSprite(o.kind);
+    // The baseball has a picture for every size (a scaled one would have the wrong size of pixels).
+    const grown = o.kind === 'slugger_ball' ? Math.round((o.radius - tuning.slugger.ball.size) / 4) : 0;
+    const sprite = findSprite(grown > 0 ? `slugger_ball_${Math.min(4, grown)}` : o.kind);
     if (!sprite) return;
     const scale = sprite.size === 0 ? o.radius * 2 : undefined;
     const sport = o.kind.startsWith('slugger_');
@@ -599,14 +611,13 @@ export class Renderer {
       this.drawUnbuilt(sprite, x, y, built, enemy, scale);
       return;
     }
-    // A popped ball is up in the air. Hanging in front of you, a ring says: hit it now.
+    // A popped ball is up in the air.
     y -= o.air * 44;
     const turn = o.kind === 'slugger_bat' ? this.clock * 26 : o.spin;
-    if (o.air > 0 && o.air < 0.3) pixelRing(ctx, x, y, o.radius + 10 + (Math.floor(this.clock * 12) % 2) * P, enemy ? ENEMY : '#c8ff00', 1);
 
     // Flung furniture: after-images behind it.
     if (o.armed && speed > 200) {
-      const hot = o.power > 1 ? (enemy ? ENEMY : '#c8ff00') : ''; // parried: a bright comet tail
+      const hot = o.power > 1 ? (enemy ? ENEMY : grown ? '#ff5fb0' : '#c8ff00') : ''; // parried: a bright comet tail
       for (let i = hot ? 5 : 3; i >= 1; i--) this.drawSprite(sprite, x - (o.vx / speed) * i * 26, y - (o.vy / speed) * i * 26, turn - i * 0.4, (hot ? 0.75 : 0.3) / i, enemy, !!hot, scale, hot);
     }
     const blink = o.life < 1.5 && Math.floor(o.life * 10) % 2; // about to fall apart

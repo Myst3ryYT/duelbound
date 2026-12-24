@@ -50,6 +50,7 @@ export function updateObjects(world: World, tuning: Tuning, dt: number): void {
       o.vx = vx * DMath.cos(a) - vy * DMath.sin(a);
       o.vy = vx * DMath.sin(a) + vy * DMath.cos(a);
       o.curveT -= dt;
+      if (o.curveT <= 0 && o.curve === 0) kind?.onArrive?.(world, tuning, o);
     }
 
     const speed = DMath.hypot(o.vx, o.vy);
@@ -62,21 +63,30 @@ export function updateObjects(world: World, tuning: Tuning, dt: number): void {
       o.y += o.vy * sdt;
 
       // Arena walls
+      let nx = 0;
+      let ny = 0;
       if (o.x < o.radius) {
         o.x = o.radius;
         o.vx = Math.abs(o.vx) * restitution;
+        nx = 1;
       } else if (o.x > size - o.radius) {
         o.x = size - o.radius;
         o.vx = -Math.abs(o.vx) * restitution;
+        nx = -1;
       }
       if (o.y < o.radius) {
         o.y = o.radius;
         o.vy = Math.abs(o.vy) * restitution;
+        ny = 1;
       } else if (o.y > size - o.radius) {
         o.y = size - o.radius;
         o.vy = -Math.abs(o.vy) * restitution;
+        ny = -1;
       }
-      if (o.x === o.radius || o.y === o.radius || o.x === size - o.radius || o.y === size - o.radius) o.curveT = 0;
+      if (nx || ny) {
+        o.curveT = 0; // it flies straight after a bounce
+        kind?.onBounce?.(world, tuning, o, nx, ny);
+      }
 
       // Structures (round ones and mirrors)
       for (const p of kind?.flies ? [] : world.placeables) {
@@ -90,7 +100,8 @@ export function updateObjects(world: World, tuning: Tuning, dt: number): void {
         if (dot < 0) {
           o.vx -= (1 + restitution) * dot * n.x;
           o.vy -= (1 + restitution) * dot * n.y;
-          o.curveT = 0; // it flies straight after a bounce
+          o.curveT = 0;
+          kind?.onBounce?.(world, tuning, o, n.x, n.y);
         }
       }
 

@@ -82,7 +82,7 @@ function swing(world: World, tuning: Tuning, f: Fighter): void {
     emitSound(world, 'bat_hit', target.x, target.y);
   }
   for (const o of world.objects) {
-    if (!inArc(f, v.batAngle, b.range + (o.kind === BALL ? b.ballReach : 0), b.arcDegrees, o.x, o.y, o.radius)) continue;
+    if (!inArc(f, v.batAngle, b.range + (o.kind === BALL ? b.ballReach : 0), o.kind === BALL ? b.ballArc : b.arcDegrees, o.x, o.y, o.radius)) continue;
     if (o.kind === BALL) {
       if (v.batBall) continue;
       v.batBall = 1;

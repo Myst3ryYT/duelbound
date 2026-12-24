@@ -32,8 +32,15 @@ export class View {
     const fit = Math.min(w / SCREEN_W, h / SCREEN_H);
     const step = 1 / (ART_PIXEL * dpr);
     this.scale = Math.max(step, Math.floor(fit / step) * step);
-    this.offsetX = (w - SCREEN_W * this.scale) / 2;
-    this.offsetY = (h - SCREEN_H * this.scale) / 2;
+    // Start on a whole screen pixel too, or neighbouring pictures round to different sides.
+    this.offsetX = Math.round(((w - SCREEN_W * this.scale) / 2) * dpr) / dpr;
+    this.offsetY = Math.round(((h - SCREEN_H * this.scale) / 2) * dpr) / dpr;
+  }
+
+  /** The nearest spot (in world units) that is a whole screen pixel: much finer than an art pixel, so things move smoothly. */
+  snap(v: number): number {
+    const k = this.scale * (window.devicePixelRatio || 1);
+    return Math.round(v * k) / k;
   }
 
   /** Top-left of the arena in screen units. */

@@ -106,18 +106,19 @@ place a mirror down that bullets bounce off. Up to 3 mirrors can be placed at on
 * SPACE: a plain dash. (He used to grind along rails; that was too much to think about.)
 * The combo: lay track, chain them to it, call the train.
 
-**SLUGGER** (baseball; added December 2026). Everything is about one ball, which is always in the arena. It hurts whoever did not touch it last, gets faster with every bat hit (up to a limit), and a kick parry takes it over.
+**SLUGGER** (baseball; added December 2026). Everything is about one ball, which is always in the arena. It hurts whoever did not touch it last, and a kick parry takes it over. After hitting someone or bouncing off a wall it flies back to its owner's feet. Every hit on the enemy makes it bigger, faster and stronger (up to double damage); a pop or a curveball starts over with a fresh one. So the choice is always: go and get the big ball, or reset.
 
 * LC, Bat: tap to swing (hits the enemy, and smashes the ball at the crosshair). Hold and let go to throw the bat: it comes back by itself, and knocks the ball both ways. No swinging without a bat.
-* RC, Pop Up: the ball hops back and hangs in front of them for a moment, ready to hit.
+* RC, Pop Up: a fresh ball lands in front of them and stays there, ready to hit.
 * C, Glove: for three seconds it catches everything thrown at them from the front (not beams or structures; kicks and melee go through), then throws it back as one shot with 70% of the total damage, no limit. It flashes first. Pressing C again throws early.
-* V, Curveball: the ball is back in hand at once. Left click pitches it out to the left, right click to the right; both curve back to the crosshair, around cover.
+* V, Curveball: a fresh ball is in hand at once. Left click pitches it out to the left, right click to the right; both curve back to the crosshair, around cover.
 * SPACE: a plain dash.
-* The combo: pop the ball up, throw the bat through it, hit them with both.
+* The combo: keep the rally going.
+* Colours: blue and pink.
 
 **MELEE AND PARRY** (December 2026): melee is a commitment, range is the default. The hammer is held to wind up and released to swing, shown on the floor, and a miss leaves the Builder open. Damage never depends on distance: flung furniture and bullets hurt the same everywhere (furniture only while it's flying fast). Every class can parry thrown things and hammers with a well-timed kick (F), and send them back. Dashes are frequent (1.5 s, every class) but you can't attack right after one.
 
-**GAUNTLET** (added December 2026): beat every class in a row on one difficulty to win your class's trophy for it.
+**GAUNTLET** (added December 2026): beat every class on every difficulty, in any order and with any character. A trophy per difficulty, stars for not losing a round. It has a full screen of its own.
 
 **LOOK** (since December 2026): brutalist Y2K graphic design in pixel art. Flat black, off-white and acid lime, red for danger, one loud colour per class. No glow.
 

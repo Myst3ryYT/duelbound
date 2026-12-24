@@ -1,97 +1,123 @@
 /**
- * The Gauntlet's screen: a board of every fighter (rows) on every difficulty (columns).
- * Each square is a trophy, won or not. Click one to pick that run.
+ * The Gauntlet: a full screen of its own. Down the left, the five difficulties with their trophies. In the
+ * middle, everyone to beat on the chosen one. Along the bottom, who you play (it doesn't matter), and FIGHT.
  */
 import { playSound } from '../audio/sfx.ts';
 import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
 import { BOT_DIFFICULTIES, type BotDifficulty } from '../sim/bot.ts';
-import { gauntletOrder, savedRun, trophyCount, trophyFor } from '../game/gauntlet.ts';
+import { beatenOn, fightCount, nextFight, trophyOf, winCount, winOf, type GauntletFight } from '../game/gauntlet.ts';
 import { classInfo } from './classInfo.ts';
 import { drawPortrait } from './uiFeel.ts';
 import { Screen } from './screen.ts';
 
 export const TROPHY_FILE = (d: BotDifficulty): string => `${import.meta.env.BASE_URL}art/trophy_${d}.png`;
+const nameOf = (id: string) => getClass(id)?.name ?? id;
 
 export class GauntletScreen extends Screen {
-  private classId = CLASS_ORDER[0];
-  private difficulty: BotDifficulty = 'normal';
+  private me = CLASS_ORDER[0];
+  private fight: GauntletFight = { enemy: CLASS_ORDER[0], difficulty: 'easy' };
+  private time = 0;
 
-  constructor(parent: HTMLElement, actions: { start: (classId: string, difficulty: BotDifficulty) => void; back: () => void }) {
+  constructor(parent: HTMLElement, actions: { start: (classId: string, fight: GauntletFight) => void; back: () => void }) {
     super(
       parent,
-      `<div class="menu-box gauntlet">
-        <h1>Gauntlet <small data-id="count"></small></h1>
-        <p>Beat every fighter, one after another. Clear it to win the trophy; never lose a match for the star.</p>
-        <div class="board" data-id="board"></div>
-        <div class="order" data-id="order"></div>
-        <div class="row">
-          <button data-id="back">Back</button>
-          <button class="primary" data-id="start"></button>
-        </div>
-      </div>`,
+      `<header>
+        <button data-id="back">Back</button>
+        <h1>Gauntlet</h1>
+        <div class="total"><i data-id="fill"></i><b data-id="count"></b></div>
+      </header>
+      <nav data-id="floors"></nav>
+      <main>
+        <div class="heading"><h2 data-id="title"></h2><span data-id="left"></span></div>
+        <div class="enemies" data-id="enemies"></div>
+      </main>
+      <footer>
+        <span class="label">You play</span>
+        <div class="mine-row" data-id="mine"></div>
+        <button class="fight" data-id="start"></button>
+      </footer>`,
+      'gauntlet-screen',
     );
     this.onClick('back', actions.back);
-    this.onClick('start', () => actions.start(this.classId, this.difficulty));
+    this.onClick('start', () => actions.start(this.me, this.fight));
   }
 
+  /** `difficulty` = the one to show first; it picks the next fighter you haven't beaten. */
   open(classId: string, difficulty: BotDifficulty): void {
-    this.classId = classId;
-    this.difficulty = difficulty;
+    this.me = classId;
+    this.fight = nextFight(difficulty);
     this.refresh();
     this.show();
+    clearInterval(this.time);
+    this.time = window.setInterval(() => (this.isOpen ? this.animate() : clearInterval(this.time)), 140);
   }
 
   private refresh(): void {
-    const total = CLASS_ORDER.length * BOT_DIFFICULTIES.length;
-    this.el('count').textContent = `${trophyCount()} / ${total}`;
-    const board = this.el('board');
-    board.style.setProperty('--cols', String(BOT_DIFFICULTIES.length));
-    board.innerHTML = `<span></span>${BOT_DIFFICULTIES.map((d) => `<span class="label">${d.name}</span>`).join('')}`;
-    for (const id of CLASS_ORDER) {
-      const who = document.createElement('span');
-      who.className = 'who';
-      who.style.setProperty('--theme', classInfo(id).color);
-      who.append(this.picture(id), getClass(id)!.name);
-      board.append(who);
-      for (const d of BOT_DIFFICULTIES) {
-        const won = trophyFor(id, d.id);
-        const b = document.createElement('button');
-        b.className = `slot ${won ? 'won' : ''}`;
-        b.classList.toggle('selected', id === this.classId && d.id === this.difficulty);
-        b.title = `${getClass(id)!.name}, ${d.name}`;
-        b.innerHTML = `<img src="${TROPHY_FILE(d.id)}" alt="${won ? 'Won' : 'Not won yet'}">${won === 'flawless' ? '<i>★</i>' : ''}`;
-        b.addEventListener('click', () => {
-          playSound('ui_click');
-          this.classId = id;
-          this.difficulty = d.id;
-          this.refresh();
-        });
-        board.append(b);
-      }
-    }
-    const run = savedRun(this.classId, this.difficulty);
-    const order = this.el('order');
-    order.replaceChildren(
-      ...gauntletOrder(this.classId).map((id, i) => {
-        const s = document.createElement('span');
-        s.className = run && i < run.stage ? 'beaten' : '';
-        s.style.setProperty('--theme', classInfo(id).color);
-        s.append(this.picture(id));
-        return s;
+    const { enemy, difficulty } = this.fight;
+    this.el('count').textContent = `${winCount()} / ${fightCount()}`;
+    this.el('fill').style.width = `${(winCount() / fightCount()) * 100}%`;
+
+    this.el('floors').replaceChildren(
+      ...BOT_DIFFICULTIES.map((d, i) => {
+        const won = trophyOf(d.id);
+        const b = this.button(`floor ${won ? 'won' : ''} ${d.id === difficulty ? 'selected' : ''}`, () => (this.fight = { ...nextFight(d.id), ...(trophyOf(d.id) ? { enemy, difficulty: d.id } : {}) }));
+        b.innerHTML = `<i>0${i + 1}</i><span><b>${d.name}</b><span class="pips">${CLASS_ORDER.map((c) => `<u class="${winOf(c, d.id) ?? ''}"></u>`).join('')}</span></span><img src="${TROPHY_FILE(d.id)}" alt="${won ? 'Trophy won' : 'No trophy yet'}">${won === 'flawless' ? '<em>★</em>' : ''}`;
+        return b;
       }),
     );
-    this.el('start').textContent = run ? `Continue: fight ${run.stage + 1}` : 'Start';
+
+    const left = CLASS_ORDER.length - beatenOn(difficulty).length;
+    this.el('title').textContent = BOT_DIFFICULTIES.find((d) => d.id === difficulty)!.name;
+    this.el('left').textContent = left ? `Beat all ${CLASS_ORDER.length} for the trophy. ${left} to go.` : 'Trophy won. Win without losing a round for the stars.';
+    this.el('enemies').replaceChildren(
+      ...CLASS_ORDER.map((id) => {
+        const won = winOf(id, difficulty);
+        const b = this.button(`enemy ${won ? 'beaten' : ''} ${id === enemy ? 'selected' : ''}`, () => (this.fight = { enemy: id, difficulty }));
+        b.style.setProperty('--theme', classInfo(id).color);
+        b.append(this.picture(id), this.line('b', nameOf(id)), this.line('span', won === 'flawless' ? 'Beaten ★' : won ? 'Beaten' : 'Not beaten'));
+        return b;
+      }),
+    );
+    this.el('mine').replaceChildren(
+      ...CLASS_ORDER.map((id) => {
+        const b = this.button(`mine-pick ${id === this.me ? 'selected' : ''}`, () => (this.me = id));
+        b.style.setProperty('--theme', classInfo(id).color);
+        b.title = nameOf(id);
+        b.append(this.picture(id));
+        return b;
+      }),
+    );
+    this.el('start').innerHTML = `<b>Fight</b><span>${nameOf(this.me)} vs ${nameOf(enemy)}</span>`;
+  }
+
+  /** Whoever is picked walks on the spot. */
+  private animate(): void {
+    for (const c of this.root.querySelectorAll<HTMLCanvasElement>('.selected canvas')) drawPortrait(c, c.dataset.who!, performance.now() / 1000, true);
+  }
+
+  private button(className: string, pick: () => void): HTMLButtonElement {
+    const b = document.createElement('button');
+    b.className = className;
+    b.addEventListener('click', () => {
+      playSound('ui_click');
+      pick();
+      this.refresh();
+    });
+    return b;
+  }
+
+  private line(tag: string, text: string): HTMLElement {
+    const e = document.createElement(tag);
+    e.textContent = text;
+    return e;
   }
 
   private picture(id: string): HTMLCanvasElement {
     const c = document.createElement('canvas');
     c.width = 16;
-    c.height = 12;
-    const full = document.createElement('canvas');
-    full.width = 16;
-    full.height = 20;
-    drawPortrait(full, id);
-    c.getContext('2d')!.drawImage(full, 0, 0); // just the head
+    c.height = 21;
+    c.dataset.who = id;
+    drawPortrait(c, id);
     return c;
   }
 }

@@ -3,7 +3,7 @@
  * kept on the server too, so it's there on every computer.
  * The password never leaves this browser: only a scrambled key made from it is sent.
  */
-import { getProgress, onProgress, setProgress, type Progress } from '../game/gauntlet.ts';
+import { combine, getProgress, onProgress, setProgress, type Progress } from '../game/gauntlet.ts';
 import { loadSetting, saveSetting } from '../platform/storage.ts';
 
 export interface Profile {
@@ -42,7 +42,7 @@ export async function logout(): Promise<void> {
   await pushProgress().catch(() => {});
   await call('POST', '/api/logout').catch(() => {});
   forget();
-  setProgress({ trophies: {}, run: null }); // it's safe on the server; the next person starts fresh
+  setProgress({ wins: {} }); // it's safe on the server; the next person starts fresh
 }
 
 /** Look up the logged-in player again (after a match, or when the game opens). */
@@ -79,12 +79,9 @@ function forget(): void {
   saveSetting('token', '');
 }
 
-/** Put the server's progress and this browser's together: every trophy counts, the best one wins. */
+/** Put the server's progress and this browser's together: every win counts. */
 function mergeProgress(theirs: Partial<Progress>): void {
-  const mine = getProgress();
-  const trophies = { ...(theirs.trophies ?? {}) };
-  for (const [k, v] of Object.entries(mine.trophies)) if (trophies[k] !== 'flawless') trophies[k] = v;
-  const merged = { trophies, run: mine.run ?? theirs.run ?? null };
+  const merged = combine(theirs, getProgress());
   setProgress(merged);
   if (JSON.stringify(merged) !== JSON.stringify(theirs)) queueSave();
 }

@@ -39,6 +39,7 @@ import { trackLength, trainOn } from './classes/conductor/train.ts';
 import { closestOnSegment } from './math.ts';
 import { distToZone } from './zones.ts';
 import { BALL, ownBall } from './classes/slugger/ball.ts';
+import { curvePath } from './classes/slugger/curveball.ts';
 import { look, run, trainedNet, type Advice } from './botNet.ts';
 
 /** Small, repeatable random number generator (same seed = same bot decisions). */
@@ -738,7 +739,7 @@ export class BotBrain {
 
     // Holding the ball: pitch it, around whichever side is open.
     if (v.hand > 0) {
-      const time = d / s.curve.speed;
+      const time = curvePath(tuning, me, c.seen.x, c.seen.y, 1).time + 0.05; // (the long way round)
       const spot = { x: c.seen.x + enemy.vx * time * skill.leadFactor, y: c.seen.y + enemy.vy * time * skill.leadFactor };
       const slot = this.rng() < 0.5 ? 'primary' : 'secondary';
       this.script = [point(spot, 45), (i) => { i.aimX = spot.x; i.aimY = spot.y; i.buttons[slot] = true; }, ...wait(3)];
@@ -762,10 +763,17 @@ export class BotBrain {
       const near = world.objects.find((o) => {
         if (o.kind !== BALL) return false;
         const soon = 0.08; // (it takes a moment to click)
-        return dist(o.x + o.vx * soon, o.y + o.vy * soon, me.x, me.y) < reach + (o.air > 0 ? 0 : -10) && (o.ownerId !== me.id || Math.hypot(o.vx, o.vy) < 500);
+        const bx = o.x + o.vx * soon - me.x;
+        const by = o.y + o.vy * soon - me.y;
+        const l = Math.hypot(bx, by);
+        if (l > 20 && (bx * (enemy.x - me.x) + by * (enemy.y - me.y)) / (l * d) < -0.35) return false; // behind us: the swing would miss it
+        return l < reach + (o.air > 0 ? 0 : -10) && (o.ownerId !== me.id || Math.hypot(o.vx, o.vy) < 500);
       });
       // Combo (smart): throw the bat through the ball, so both fly at them.
-      if (near && near.air > 0 && this.smart && d > 180 && d < s.bat.throwDistance && v.popT > s.bat.holdTime + 0.1 && c.los && this.rng() < 0.4) {
+      const ex = (enemy.x - me.x) / d;
+      const ey = (enemy.y - me.y) / d;
+      const lined = near && Math.abs((near.x - me.x) * ey - (near.y - me.y) * ex) < 40 && (near.x - me.x) * ex + (near.y - me.y) * ey > 0;
+      if (near && lined && near.air === 0 && Math.hypot(near.vx, near.vy) < 80 && this.smart && d > 180 && d < s.bat.throwDistance && c.los && this.rng() < 0.05) {
         this.script = this.batHold(tuning, skill.leadFactor);
         return;
       }
@@ -776,21 +784,33 @@ export class BotBrain {
     }
 
     // No ball around: pop it up, and be ready.
-    if (ball && !(v.popT > 0) && dist(ball.x, ball.y, me.x, me.y) > reach && d < 800 && this.restT <= 0) {
-      if (isReady(me, 'secondary') && !me.prevButtons.secondary && !v.batId) input.buttons.secondary = true;
+    const away = ball ? dist(ball.x, ball.y, me.x, me.y) : 0;
+    const homing = !!ball && ball.ownerId === me.id && (ball.armed > 0 || (ball.curveT > 0 && ball.curve === 0)); // still flying at them, or on its way back
+    const keep = !!ball && ball.ownerId === me.id && ball.power > 1.2; // it has grown: don't start over for nothing
+    if (ball && !(v.popT > 0) && !homing && away > reach && d < 800 && this.restT <= 0) {
+      if ((!keep || away > 380) && isReady(me, 'secondary') && !me.prevButtons.secondary && !v.batId) input.buttons.secondary = true;
       // Waiting for that: it's quicker to walk over if it's lying close by.
-      else if (this.smart && !ball.armed && dist(ball.x, ball.y, me.x, me.y) < 260 && !c.threat) {
-        const l = dist(ball.x, ball.y, me.x, me.y) || 1;
-        input.moveX = (ball.x - me.x) / l;
-        input.moveY = (ball.y - me.y) / l;
-      }
+      else if (!ball.armed && away < (keep ? 380 : 260) && !c.threat) this.getBehind(ball, enemy, me, input);
     }
+    // It's at our feet but on the wrong side: step around it.
+    else if (ball && ball.air === 0 && away <= reach && !c.threat) this.getBehind(ball, enemy, me, input);
 
     if (!c.tryAbility()) return;
     // Curveball: at range, and especially when there's something between us. (Smart: not while the ball is doing something useful.)
-    if (isReady(me, 'ability2') && !me.prevButtons.ability2 && d > 180 && d < 780 && (!this.smart || !ball?.armed)) input.buttons.ability2 = true;
+    if (isReady(me, 'ability2') && !me.prevButtons.ability2 && d > 180 && d < 780 && (!this.smart || (!ball?.armed && !homing && (!keep || !c.los)))) input.buttons.ability2 = true;
     // Throw the bat when they're a bit too far to hit.
     else if (canSwing && c.los && d > reach + 40 && d < s.bat.throwDistance + 30) this.script = this.batHold(tuning, skill.leadFactor);
+  }
+
+  /** Walk to the far side of the ball, so that hitting it sends it at the enemy. */
+  private getBehind(ball: { x: number; y: number }, enemy: Fighter, me: Fighter, input: PlayerInput): void {
+    const l = dist(ball.x, ball.y, enemy.x, enemy.y) || 1;
+    const dx = ball.x - ((enemy.x - ball.x) / l) * 45 - me.x;
+    const dy = ball.y - ((enemy.y - ball.y) / l) * 45 - me.y;
+    const far = Math.hypot(dx, dy);
+    if (far < 25) return;
+    input.moveX = dx / far;
+    input.moveY = dy / far;
   }
 
   /** Click: swing the bat, leading them for a ball flying at `speed` (0 = just hit them). */

@@ -88,6 +88,10 @@ export interface ObjectKindDef {
   weight?(t: Tuning): number; // how heavy it is when objects collide (default 1; lower = gets pushed around more)
   pushShare?(t: Tuning): number; // solid objects: share (0..1) of a player shoving it that the object moves away (the rest moves the player)
   shotImpulse?(t: Tuning): number; // solid objects: speed added per point of damage of a shot that hits it
+  /** It just bounced off a wall or structure; (nx, ny) points away from the surface. */
+  onBounce?(world: World, tuning: Tuning, o: PhysObject, nx: number, ny: number): void;
+  /** It was flying straight for a set time (curveT with no curve), and that time is up. */
+  onArrive?(world: World, tuning: Tuning, o: PhysObject): void;
   /** It touched a fighter. Return true to remove the object. */
   onTouch(world: World, tuning: Tuning, o: PhysObject, f: Fighter): boolean;
 }

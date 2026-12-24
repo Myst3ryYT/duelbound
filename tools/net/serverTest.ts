@@ -85,8 +85,8 @@ check('bad name is refused', (await call('POST', '/api/signup', { name: '<b>x</b
 check('wrong password', (await call('POST', '/api/login', { name: A.name, key: key('b') })).status === 401);
 const again = await call('POST', '/api/login', { name: A.name, key: key('a') });
 check('right password', again.status === 200 && again.me.name === A.name, again);
-check('save', (await call('PUT', '/api/save', { trophies: { x: 'clear' } }, A.token)).status === 200);
-check('save comes back', (await call('GET', '/api/me', undefined, A.token)).me.save.trophies.x === 'clear');
+check('save', (await call('PUT', '/api/save', { wins: { 'sheriff.easy': 'clear' } }, A.token)).status === 200);
+check('save comes back', (await call('GET', '/api/me', undefined, A.token)).me.save.wins['sheriff.easy'] === 'clear');
 check('no token', (await call('GET', '/api/me')).status === 401);
 check('huge save is refused', (await call('PUT', '/api/save', { x: 'y'.repeat(20000) }, A.token)).status === 413);
 

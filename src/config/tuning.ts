@@ -576,12 +576,17 @@ export const TUNING = {
   slugger: {
     ball: {
       size: 14, // radius of the baseball
-      damage: 55, // damage when it hits someone (as long as it's faster than minSpeed), times its power
+      damage: 62, // damage when it hits someone (as long as it's faster than minSpeed), times its power
       minSpeed: 380, // slower than this it's harmless and rolls to a stop
-      hitSpeed: 1150, // speed after a bat hit, times its power
-      maxSpeed: 1750, // ...but never faster than this
-      powerPerHit: 0.15, // every bat hit adds this much power (starts at 1; back to 1 when it slows down or hits someone)
-      maxPower: 1.6, // most power it can build up with the bat
+      hitSpeed: 1250, // speed after a bat hit
+      maxSpeed: 1800, // ...but never faster than this
+      powerPerHit: 0.25, // every hit on the enemy adds this much power (starts at 1; back to 1 with a pop or a curveball)
+      maxPower: 2, // most power it can build up (damage is times this)
+      maxSize: 30, // radius at the most power (it grows with every hit)
+      speedPerPower: 450, // extra speed after a bat hit, per 1 extra power
+      returnSpeed: 950, // speed it flies back to you at, after hitting someone or a wall
+      returnStop: 70, // it stops flying this far from you...
+      arriveSpeed: 120, // ...and rolls on at this speed
       restitution: 0.85, // bounciness off walls and structures
       friction: 0.45, // how quickly it slows down while it's fast
       slowFriction: 2.5, // ...and once it's harmless
@@ -594,6 +599,7 @@ export const TUNING = {
       arcDegrees: 140, // LC: how wide a swing is (degrees)
       swingTime: 0.14, // LC: seconds the swing keeps hitting
       cooldown: 0.45, // LC: seconds between swings
+      ballArc: 240, // LC: how wide a swing is for the ball (degrees): it only has to be roughly in front of you
       ballReach: 14, // LC: extra reach for hitting the ball (swung or thrown), so it's never a pixel off
       structureDamage: 60, // LC: damage to enemy structures and furniture
       holdTime: 0.33, // LC: hold at least this long, then let go, to throw it instead
@@ -609,9 +615,8 @@ export const TUNING = {
     },
     pop: {
       time: 0.22, // RC: seconds the ball takes to fly back to you
-      hang: 0.6, // RC: seconds it hangs in front of you, waiting to be hit
-      distance: 62, // RC: how far in front of you it hangs
-      cooldown: 1.8, // RC: seconds before popping it again
+      distance: 62, // RC: how far in front of you it lands
+      cooldown: 1.5, // RC: seconds before popping it again
     },
     glove: {
       time: 3, // C: seconds the glove stays up
@@ -627,12 +632,11 @@ export const TUNING = {
       cooldown: 11, // C: seconds before using it again
     },
     curve: {
-      speed: 1150, // V: speed of the pitch
-      angle: 48, // V: how far to the side it starts out (degrees)
+      speed: 1400, // V: speed of the pitch
+      angle: 68, // V: how far to the side it starts out (degrees)
       minReach: 200, // V: it crosses your line of aim at the crosshair, but never closer than this
       maxReach: 750, // V: ...and never further away
-      power: 1.2, // V: its power (damage is the ball's damage times this)
-      cooldown: 5, // V: seconds before using it again
+      cooldown: 4, // V: seconds before using it again
     },
     dash: {
       distance: 200, // SPACE: how far the dash goes

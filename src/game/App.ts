@@ -5,7 +5,7 @@
  *             -> Host Match  -> (friend joins) -> character select -> online match
  *             -> Join Match  -> character select -> online match
  *             -> Play vs Bot -> character select (+ bot class, difficulty) -> bot match
- *             -> Gauntlet    -> trophy board -> one bot match after another
+ *             -> Gauntlet    -> who to beat -> a bot match -> back to who's left
  *             -> Training    -> character select -> training
  *
  * The simulation ticks at a fixed rate on a timer (so online matches keep
@@ -16,7 +16,7 @@ import type { Keybinds } from '../config/keybinds.ts';
 import type { KeyboardMouseInput } from '../input/KeyboardMouseInput.ts';
 import type { Renderer } from '../render/Renderer.ts';
 import { setSong } from '../audio/music.ts';
-import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
+import { CLASS_ORDER } from '../sim/classes/registry.ts';
 import { BOT_DIFFICULTIES, type BotDifficulty } from '../sim/bot.ts';
 import { PauseMenu } from '../ui/pauseMenu.ts';
 import { setupUiFeel } from '../ui/uiFeel.ts';
@@ -29,7 +29,7 @@ import { clearRoomFromUrl, copyText, roomFromUrl, shareLink } from '../platform/
 import type { Session } from './Session.ts';
 import { TrainingSession } from './TrainingSession.ts';
 import { BotMatchSession } from './BotMatchSession.ts';
-import { gauntletOrder, recordFight, startRun } from './gauntlet.ts';
+import { beatenOn, recordWin, type GauntletFight } from './gauntlet.ts';
 import { BUILD, OnlineGame, type OnlineUi } from './OnlineGame.ts';
 import { RankedGame } from './RankedGame.ts';
 import { Matchmaker, type Result } from '../net/matchmaker.ts';
@@ -91,18 +91,18 @@ export class App {
       gauntlet: () => this.openGauntlet(),
       training: () => this.chooseForTraining(),
     });
-    this.gauntlet = new GauntletScreen(uiRoot, { start: (classId, difficulty) => this.startGauntlet(classId, difficulty), back: () => this.toMenu() });
+    this.gauntlet = new GauntletScreen(uiRoot, { start: (classId, fight) => this.startGauntlet(classId, fight), back: () => this.toMenu() });
     this.hostScreen = new HostScreen(uiRoot, () => this.toMenu());
     this.joinScreen = new JoinScreen(uiRoot, { join: (code) => void this.joinMatch(code), back: () => this.toMenu() });
     this.charSelect = new CharacterSelect(uiRoot, keybinds);
     this.messageScreen = new MessageScreen(uiRoot);
     this.pauseMenu = new PauseMenu(uiRoot, {
       onResume: () => this.setPaused(false),
-      onLeave: () => this.toMenu(),
+      onLeave: () => (this.gauntletFight ? this.openGauntlet() : this.toMenu()),
     });
     this.matchOverMenu = new MatchOverMenu(uiRoot, {
       onRematch: () => (this.online ? this.rematch() : void matchBreak().then(() => this.rematch())),
-      onLeave: () => void matchBreak().then(() => this.toMenu()),
+      onLeave: () => void matchBreak().then(() => (this.gauntletFight ? this.openGauntlet() : this.toMenu())),
     });
     this.devPanel = new DevPanel(uiRoot, tuning, tuningSource, {
       damageOpponent: (n) => this.session?.damageOpponent(n),
@@ -207,13 +207,16 @@ export class App {
     this.showOnly(() => this.gauntlet.open(this.lastClass, this.lastBot.difficulty));
   }
 
-  /** Next fight of this gauntlet run (or the first one). */
-  private startGauntlet(classId: string, difficulty: BotDifficulty): void {
+  private startGauntlet(classId: string, fight: GauntletFight): void {
     this.lastClass = classId;
-    this.lastBot = { ...this.lastBot, difficulty };
-    const run = startRun(classId, difficulty);
+    this.lastBot = { ...this.lastBot, difficulty: fight.difficulty };
     this.showOnly();
-    this.setSession(new BotMatchSession(this.tuning, this.keybinds, this.input, this.renderer, classId, gauntletOrder(classId)[run.stage], difficulty, run));
+    this.setSession(new BotMatchSession(this.tuning, this.keybinds, this.input, this.renderer, classId, fight.enemy, fight.difficulty, fight));
+  }
+
+  /** The gauntlet fight being played, if any. */
+  private get gauntletFight(): GauntletFight | null {
+    return this.session instanceof BotMatchSession ? this.session.gauntlet : null;
   }
 
   private rematch(): void {
@@ -232,10 +235,11 @@ export class App {
     }
     // Back to character select (with the last picks already selected), like online.
     if (this.session instanceof BotMatchSession) {
-      const { run, playerClass, difficulty } = this.session;
-      if (run) {
-        if (run.stage >= gauntletOrder(run.classId).length) this.openGauntlet(); // all done
-        else this.startGauntlet(playerClass, difficulty);
+      const { gauntlet, playerClass } = this.session;
+      if (gauntlet) {
+        // Won: see who's left. Lost: straight back in.
+        if (this.session.world.match?.matchWinner === this.session.player.side) this.openGauntlet();
+        else this.startGauntlet(playerClass, gauntlet);
         return;
       }
       this.setSession(null);
@@ -426,13 +430,15 @@ export class App {
       const winner = rs.world.fighters.find((f) => f.side === m.matchWinner);
       const reason = (s as { endReason?: string | null }).endReason;
       const won = m.matchWinner === s.player.side;
-      const run = s instanceof BotMatchSession ? s.run : null;
-      if (run) {
-        const trophy = recordFight(run, won);
-        const left = gauntletOrder(run.classId).length - run.stage;
-        const name = BOT_DIFFICULTIES.find((d) => d.id === run.difficulty)!.name;
-        const prize = trophy ? { image: TROPHY_FILE(run.difficulty), text: `${getClass(run.classId)?.name} ${name} trophy${trophy === 'flawless' ? ' ★ flawless' : ''}` } : null;
-        this.matchOverMenu.show(won, winner?.classId ?? '', this.renderer.juice.stats, trophy ? 'Gauntlet cleared!' : `${left} to go`, trophy ? 'See trophies' : won ? 'Next fight' : 'Try again', prize);
+      const fight = this.gauntletFight;
+      if (fight) {
+        const flawless = m.wins[1 - s.player.side] === 0;
+        const trophy = won ? recordWin(fight, flawless) : null;
+        const left = CLASS_ORDER.length - beatenOn(fight.difficulty).length;
+        const name = BOT_DIFFICULTIES.find((d) => d.id === fight.difficulty)!.name;
+        const prize = trophy ? { image: TROPHY_FILE(fight.difficulty), text: `${name} trophy${trophy === 'flawless' ? ' ★ flawless' : ''}` } : null;
+        const status = `${won && flawless ? '★ No rounds lost. ' : ''}${name}: ${left ? `${left} to go` : 'everyone beaten'}`;
+        this.matchOverMenu.show(won, winner?.classId ?? '', this.renderer.juice.stats, status, won ? 'Next fight' : 'Try again', prize, 'Back to the gauntlet');
         return;
       }
       const ranked = this.online instanceof RankedGame ? this.online : null;

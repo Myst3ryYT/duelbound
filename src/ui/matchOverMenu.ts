@@ -49,10 +49,11 @@ export class MatchOverMenu {
     return !this.root.hidden;
   }
 
-  /** `again` = what the main button says. `prize` = a trophy that was just won. */
-  show(won: boolean, winnerClass: string, s: MatchStats, status = '', again = 'Rematch', prize: { image: string; text: string } | null = null): void {
+  /** `again` = what the main button says. `prize` = a trophy that was just won. `leave` = what the other one says. */
+  show(won: boolean, winnerClass: string, s: MatchStats, status = '', again = 'Rematch', prize: { image: string; text: string } | null = null, leave = 'Back to menu'): void {
     this.el('title').textContent = won ? 'Clean work' : `${getClass(winnerClass)?.name ?? 'They'} got you`;
     this.el('rematch').textContent = again;
+    this.el('leave').textContent = leave;
     const box = this.el('prize');
     box.hidden = !prize;
     if (prize) {

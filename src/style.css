@@ -366,67 +366,246 @@ body {
   align-self: center;
 }
 
-/* ---------- Gauntlet ---------- */
-.gauntlet {
-  width: calc(430 * var(--u));
-}
-.board {
+/* ---------- Gauntlet (a whole screen of its own) ---------- */
+.gauntlet-screen {
   display: grid;
-  grid-template-columns: calc(120 * var(--u)) repeat(var(--cols), 1fr);
-  gap: calc(3 * var(--u));
+  grid-template: auto 1fr auto / calc(170 * var(--u)) 1fr;
+  align-items: stretch;
+  justify-content: stretch;
+  background: var(--paper);
 }
-.who {
+.gauntlet-screen button {
+  font: inherit;
+  text-transform: uppercase;
+  color: var(--paper);
+  background: var(--ink);
+  border: 0;
+  cursor: pointer;
+}
+.gauntlet-screen button:active {
+  transform: translate(var(--u), var(--u));
+}
+.gauntlet-screen canvas,
+.gauntlet-screen img {
+  image-rendering: pixelated;
+}
+.gauntlet-screen header {
+  grid-column: 1 / 3;
   display: flex;
   align-items: center;
-  gap: calc(5 * var(--u));
+  gap: calc(12 * var(--u));
+  padding: calc(8 * var(--u)) calc(14 * var(--u));
+  background: var(--ink);
+  color: var(--paper);
+}
+.gauntlet-screen header button {
+  padding: calc(5 * var(--u)) calc(10 * var(--u)) calc(4 * var(--u));
+  color: var(--ink);
+  background: var(--paper);
+}
+.gauntlet-screen h1,
+.gauntlet-screen h2 {
+  margin: 0;
+  font: normal calc(24 * var(--u)) / 1 var(--wide);
   text-transform: uppercase;
 }
-.who canvas,
-.order canvas {
-  width: calc(32 * var(--u));
-  height: calc(24 * var(--u));
-  background: var(--theme);
-  image-rendering: pixelated;
-}
-.menu-box .slot {
-  position: relative;
-  padding: calc(3 * var(--u));
-  background: var(--shade);
-  text-align: center;
-  line-height: 0;
-}
-.menu-box .slot.won {
-  background: var(--ink);
-}
-.menu-box .slot:hover {
-  box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--ink);
-}
-.menu-box .slot.selected {
-  box-shadow: 0 0 0 calc(2 * var(--u)) var(--hot);
-}
-.slot img {
-  width: calc(24 * var(--u));
-  height: calc(24 * var(--u));
-  image-rendering: pixelated;
-}
-.slot:not(.won) img {
-  filter: brightness(0);
-  opacity: 0.16;
-}
-.slot i {
-  position: absolute;
-  top: calc(6 * var(--u));
-  right: calc(4 * var(--u));
-  font-style: normal;
+.gauntlet-screen h1 {
   color: var(--lime);
 }
-.order {
+.total {
+  position: relative;
+  flex: 1;
+  height: calc(14 * var(--u));
+  background: #2a2a30;
+}
+.total i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--lime);
+}
+.total b {
+  position: absolute;
+  right: calc(4 * var(--u));
+  top: calc(3 * var(--u));
+  padding: calc(1 * var(--u)) calc(3 * var(--u)) 0;
+  background: var(--ink);
+  font-weight: normal;
+}
+/* The difficulties */
+.gauntlet-screen nav {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: calc(3 * var(--u));
+  padding: calc(10 * var(--u)) 0 calc(10 * var(--u)) calc(14 * var(--u));
+}
+.floor {
+  position: relative;
   display: flex;
-  gap: calc(6 * var(--u));
+  align-items: center;
+  gap: calc(8 * var(--u));
+  padding: 0 calc(8 * var(--u));
+  text-align: left;
+}
+.floor i {
+  font-style: normal;
+  opacity: 0.5;
+}
+.floor > span {
+  flex: 1;
+}
+.floor b {
+  display: block;
+  font: normal calc(8 * var(--u)) / 1 var(--wide);
+}
+.floor img {
+  width: calc(24 * var(--u));
+}
+.floor:not(.won) img {
+  filter: brightness(0) invert(1);
+  opacity: 0.18;
+}
+.floor em {
+  position: absolute;
+  right: calc(5 * var(--u));
+  top: calc(5 * var(--u));
+  font-style: normal;
+}
+.floor:hover {
+  background: #2a2a30;
+}
+.gauntlet-screen .floor.selected {
+  background: var(--lime);
+  color: var(--ink);
+}
+.floor.selected:not(.won) img {
+  filter: brightness(0);
+}
+.pips {
+  display: flex;
+  gap: calc(2 * var(--u));
+  margin-top: calc(5 * var(--u));
+}
+.pips u {
+  width: calc(8 * var(--u));
+  height: calc(4 * var(--u));
+  background: currentColor;
+  opacity: 0.22;
+}
+.pips .clear,
+.pips .flawless {
+  opacity: 1;
+}
+/* Who to beat */
+.gauntlet-screen main {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--u));
+  padding: calc(12 * var(--u)) calc(14 * var(--u)) calc(10 * var(--u));
+  min-width: 0;
+}
+.heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  text-transform: uppercase;
+}
+.heading span {
+  color: var(--dim);
+}
+.enemies {
+  flex: 1;
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: calc(5 * var(--u));
+}
+.enemy {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  text-align: left;
+  min-width: 0;
+  overflow: hidden;
+}
+.gauntlet-screen .enemy {
+  background: var(--theme);
+}
+.enemy canvas {
+  width: calc(64 * var(--u)); /* 4 per art pixel */
+  height: calc(84 * var(--u));
+  margin: auto auto 0;
+}
+.enemy b,
+.enemy > span {
+  background: var(--ink);
+  padding: calc(5 * var(--u)) calc(5 * var(--u)) 0;
+  font-weight: normal;
+}
+.enemy > span {
+  padding: calc(2 * var(--u)) calc(5 * var(--u)) calc(4 * var(--u));
+  color: #8a8982;
+}
+.gauntlet-screen .enemy.beaten {
+  background: var(--shade);
+}
+.enemy.beaten canvas {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.enemy.beaten > span {
+  color: var(--lime);
+}
+.enemy:hover {
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--ink);
+}
+.gauntlet-screen .enemy.selected {
+  box-shadow: 0 0 0 calc(3 * var(--u)) var(--hot);
+}
+/* You, and the big button */
+.gauntlet-screen footer {
+  grid-column: 1 / 3;
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  padding: calc(8 * var(--u)) calc(14 * var(--u));
+  background: var(--shade);
+  text-transform: uppercase;
+}
+.mine-row {
+  display: flex;
+  gap: calc(5 * var(--u));
+}
+.mine-pick {
+  padding: 0;
   line-height: 0;
 }
-.order .beaten {
-  opacity: 0.25;
+.gauntlet-screen .mine-pick canvas {
+  width: calc(32 * var(--u));
+  height: calc(42 * var(--u));
+  background: var(--theme);
+}
+.mine-pick:not(.selected) canvas {
+  opacity: 0.45;
+}
+.mine-pick.selected {
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--ink);
+}
+.gauntlet-screen .fight {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 calc(12 * var(--u));
+  background: var(--hot);
+  color: var(--ink);
+}
+.fight b {
+  font: normal calc(24 * var(--u)) / 1 var(--wide);
+}
+.gauntlet-screen .fight:hover {
+  background: var(--ink);
+  color: var(--lime);
 }
 
 /* ---------- After a match ---------- */

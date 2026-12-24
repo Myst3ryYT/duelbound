@@ -47,7 +47,7 @@ export function drawGlove(ctx: Ctx, f: Fighter, x: number, y: number, angle: num
   }
   const out = 40 - recoil * 14 - (throwing ? 26 : 0); // pulled back before the throw
   stamp(ctx, 'slugger_glove', x + Math.cos(angle) * out, y + 6 + Math.sin(angle) * out, angle, color, throwing && Math.floor(clock * 20) % 2 === 0);
-  if (v.gloveSum > 0) title(ctx, String(Math.round(v.gloveSum * g.giveBack)), x, y - 88, 24, throwing ? '#ffffff' : '#1fc48a', 'center', '#0b0b0e');
+  if (v.gloveSum > 0) title(ctx, String(Math.round(v.gloveSum * g.giveBack)), x, y - 88, 24, throwing ? '#ffffff' : '#ff5fb0', 'center', '#0b0b0e');
 }
 
 /** The ball in their hand (or still on its way there). */
@@ -65,28 +65,32 @@ export function drawHeldBall(ctx: Ctx, f: Fighter, x: number, y: number, angle: 
   ctx.globalAlpha = 1;
 }
 
-/** Both curves, as dotted lines that meet at the crosshair: L = left click, R = right click. */
+/** Both curves, as faint dotted lines that meet at the crosshair: L = left click (blue), R = right click (pink). */
 export function drawCurves(ctx: Ctx, from: Pos, aim: Pos, tuning: Tuning, clock: number): void {
   const c = tuning.slugger.curve;
+  ctx.save();
   for (const side of [-1, 1] as const) {
     const p = curvePath(tuning, from, aim.x, aim.y, side);
+    const color = side < 0 ? '#1d6fd0' : '#e0307e';
     let { x, y } = from;
     let a = p.angle;
     const steps = 120;
     const dt = p.time / steps;
-    const every = Math.max(2, Math.round((P * 4) / (c.speed * dt)));
-    const run = Math.floor(clock * 30) % every;
+    const every = Math.max(2, Math.round((P * 5) / (c.speed * dt)));
+    const run = Math.floor(clock * 24) % every;
+    ctx.fillStyle = color;
     for (let i = 0; i < steps; i++) {
       a += p.turn * dt;
       x += Math.cos(a) * c.speed * dt;
       y += Math.sin(a) * c.speed * dt;
-      if (i % every === run && i * c.speed * dt > 40) {
-        ctx.fillStyle = '#0b0b0e';
-        ctx.fillRect(snap(x) - P, snap(y) - P, P * 3, P * 3);
-        ctx.fillStyle = side < 0 ? '#c8ff00' : '#ffffff';
-        ctx.fillRect(snap(x), snap(y), P, P);
+      ctx.globalAlpha = 0.8 * Math.min(1, i / 25); // (fades in, away from the body)
+      if (i % every === run) ctx.fillRect(x - P / 2, y - P / 2, P, P);
+      if (i === steps / 2) {
+        ctx.globalAlpha = 0.85;
+        title(ctx, side < 0 ? 'L' : 'R', x, y - 26, 16, color, 'center');
+        ctx.fillStyle = color;
       }
-      if (i === steps / 2) title(ctx, side < 0 ? 'L' : 'R', x, y - 34, 24, side < 0 ? '#c8ff00' : '#ffffff', 'center', '#0b0b0e');
     }
   }
+  ctx.restore();
 }

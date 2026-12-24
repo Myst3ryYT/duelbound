@@ -11,7 +11,7 @@ import { getClass } from '../sim/classes/registry.ts';
 import { BOT_DIFFICULTIES, BotBrain, type BotDifficulty } from '../sim/bot.ts';
 import type { Renderer } from '../render/Renderer.ts';
 import { Session } from './Session.ts';
-import { gauntletOrder, type GauntletRun } from './gauntlet.ts';
+import type { GauntletFight } from './gauntlet.ts';
 
 /** Training-only keys: ignored (and cleared) during a match. */
 const TRAINING_KEYS: MenuAction[] = ['resetDummy', 'toggleCooldowns', 'toggleDummyFire', 'nextClass'];
@@ -20,16 +20,16 @@ export class BotMatchSession extends Session {
   readonly playerClass: string;
   readonly botClass: string;
   readonly difficulty: BotDifficulty;
-  /** Playing the gauntlet: which run this match belongs to. */
-  readonly run: GauntletRun | null;
+  /** Playing the gauntlet: which of its fights this is. */
+  readonly gauntlet: GauntletFight | null;
   private brain: BotBrain;
 
-  constructor(tuning: Tuning, keybinds: Keybinds, input: InputSource, renderer: Renderer, playerClass: string, botClass: string, difficulty: BotDifficulty, run: GauntletRun | null = null) {
+  constructor(tuning: Tuning, keybinds: Keybinds, input: InputSource, renderer: Renderer, playerClass: string, botClass: string, difficulty: BotDifficulty, gauntlet: GauntletFight | null = null) {
     super(tuning, keybinds, input, renderer);
     this.playerClass = playerClass;
     this.botClass = botClass;
     this.difficulty = difficulty;
-    this.run = run;
+    this.gauntlet = gauntlet;
     const botName = `Bot (${getClass(botClass)?.name ?? botClass})`;
     this.world = createMatchWorld(tuning, 'bot', [playerClass, botClass], ['You', botName]);
     this.brain = new BotBrain(this.opponent.id, Math.floor(Math.random() * 1e9), difficulty);
@@ -59,6 +59,6 @@ export class BotMatchSession extends Session {
   }
 
   protected helpLines(): string[] {
-    return [this.run ? `GAUNTLET  FIGHT ${Math.min(this.run.stage + 1, gauntletOrder(this.run.classId).length)} / ${gauntletOrder(this.run.classId).length}` : 'BOT MATCH', `${this.key('pause')}  pause`];
+    return [this.gauntlet ? 'GAUNTLET' : 'BOT MATCH', `${this.key('pause')}  pause`];
   }
 }

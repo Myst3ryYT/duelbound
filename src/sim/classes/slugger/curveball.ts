@@ -1,6 +1,6 @@
 /**
  * SLUGGER - V - Curveball (instant, object)
- * The ball is back in your hand right away, wherever it was. Then click: left click pitches it out to the
+ * The ball is back in your hand right away, wherever it was (a fresh one: it loses the size it had grown to). Then click: left click pitches it out to the
  * left, right click to the right, and either way it curves back and crosses your line of aim exactly at the
  * crosshair. So it goes around cover. Pressing V again just drops it.
  * Fighter variables: hand = 1 while holding the ball, handT = seconds held, handX / handY = where the ball was
@@ -65,7 +65,6 @@ export function pitch({ world, tuning, fighter: f }: AbilityContext, side: 1 | -
   o.vy = DMath.sin(p.angle) * c.speed;
   o.curve = p.turn;
   o.curveT = p.time;
-  o.power = c.power;
   o.armed = 1;
   startCooldown(world, f, 'ability2', c.cooldown);
   emitSound(world, 'pitch', f.x, f.y);

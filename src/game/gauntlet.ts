@@ -1,79 +1,94 @@
 /**
- * The Gauntlet: pick a fighter and a difficulty, then beat every fighter on it, one match after
- * another (your own mirror image comes last). Clearing it earns that fighter's trophy for that
- * difficulty, with a star if you never lost a match. Lose one and you just try that fight again.
- * Trophies and the current run are saved in the browser.
+ * The Gauntlet: beat every fighter on every difficulty. Who YOU play doesn't matter, and you can take the
+ * fights in any order. Beating everyone on a difficulty wins its trophy; a fight won without losing a
+ * round gets a star, and a trophy with all the stars gets one too.
+ * Progress is saved in the browser, and with your account (net/account.ts).
  */
 import { CLASS_ORDER } from '../sim/classes/registry.ts';
-import type { BotDifficulty } from '../sim/bot.ts';
+import { BOT_DIFFICULTIES, type BotDifficulty } from '../sim/bot.ts';
 import { loadSetting, saveSetting } from '../platform/storage.ts';
 
-export interface GauntletRun {
-  classId: string;
+/** One square of the gauntlet: who you're up against. */
+export interface GauntletFight {
+  enemy: string;
   difficulty: BotDifficulty;
-  stage: number; // fights won so far
-  losses: number;
 }
-/** 'flawless' = cleared without losing a match. */
-export type Trophy = 'clear' | 'flawless';
+/** 'flawless' = won without losing a round (a star). */
+export type Win = 'clear' | 'flawless';
 
-let trophies = loadSetting<Record<string, Trophy>>('trophies', {});
-let run = loadSetting<GauntletRun | null>('gauntletRun', null);
-
-/** Everything worth keeping: saved in this browser, and with your account (net/account.ts). */
+/** Everything worth keeping: 'enemy.difficulty' -> how it was won. */
 export interface Progress {
-  trophies: Record<string, Trophy>;
-  run: GauntletRun | null;
+  wins: Record<string, Win>;
 }
+
+/** The first gauntlet: a trophy per class you played, for beating everyone in a row. Those wins still count. */
+interface OldProgress {
+  trophies?: Record<string, unknown>;
+  run?: { classId: string; difficulty: string; stage: number } | null;
+}
+const OLD_CLASSES = ['sheriff', 'refractor', 'builder', 'conductor']; // (who was in it back then)
+
+function fromOld({ trophies, run }: OldProgress): Record<string, Win> {
+  const wins: Record<string, Win> = {};
+  for (const k of Object.keys(trophies ?? {})) for (const c of OLD_CLASSES) wins[`${c}.${k.split('.')[1]}`] = 'clear';
+  if (run) for (const c of [...OLD_CLASSES.filter((x) => x !== run.classId), run.classId].slice(0, run.stage)) wins[`${c}.${run.difficulty}`] = 'clear';
+  return wins;
+}
+
+/** Put saves together: every win counts, and the best one of each. */
+export function combine(...saves: (Partial<Progress> & OldProgress)[]): Progress {
+  const wins: Record<string, Win> = {};
+  for (const s of saves) {
+    for (const [k, w] of [...Object.entries(fromOld(s)), ...Object.entries(s.wins ?? {})]) if (wins[k] !== 'flawless') wins[k] = w;
+  }
+  return { wins };
+}
+
+let progress = combine({
+  wins: loadSetting('gauntletWins', {}),
+  trophies: loadSetting('trophies', {}),
+  run: loadSetting('gauntletRun', null),
+});
+
 let changed: () => void = () => {};
 /** Call this whenever there's something new to save. */
 export function onProgress(fn: () => void): void {
   changed = fn;
 }
-export const getProgress = (): Progress => ({ trophies, run });
+export const getProgress = (): Progress => progress;
 export function setProgress(p: Progress): void {
-  trophies = p.trophies;
-  run = p.run;
-  saveSetting('trophies', trophies);
-  saveSetting('gauntletRun', run);
+  progress = p;
+  saveSetting('gauntletWins', p.wins);
+  saveSetting('trophies', {}); // (the old kind has been taken over)
+  saveSetting('gauntletRun', null);
 }
 
-/** Who you fight, in order: everyone else, then yourself. */
-export function gauntletOrder(classId: string): string[] {
-  return [...CLASS_ORDER.filter((c) => c !== classId), classId];
+export const winOf = (enemy: string, difficulty: BotDifficulty): Win | undefined => progress.wins[`${enemy}.${difficulty}`];
+/** Everyone you've beaten on this difficulty. */
+export const beatenOn = (difficulty: BotDifficulty): string[] => CLASS_ORDER.filter((c) => winOf(c, difficulty));
+export const winCount = (): number => BOT_DIFFICULTIES.reduce((n, d) => n + beatenOn(d.id).length, 0);
+export const fightCount = (): number => BOT_DIFFICULTIES.length * CLASS_ORDER.length;
+
+/** The trophy of a difficulty, if you have it. */
+export function trophyOf(difficulty: BotDifficulty): Win | undefined {
+  if (beatenOn(difficulty).length < CLASS_ORDER.length) return undefined;
+  return CLASS_ORDER.every((c) => winOf(c, difficulty) === 'flawless') ? 'flawless' : 'clear';
 }
 
-export function trophyFor(classId: string, difficulty: BotDifficulty): Trophy | undefined {
-  return trophies[`${classId}.${difficulty}`];
-}
-export function trophyCount(): number {
-  return Object.keys(trophies).filter((k) => CLASS_ORDER.includes(k.split('.')[0])).length; // (not those of fighters who left the game)
-}
-
-/** A half-finished run with this pick, if there is one. */
-export function savedRun(classId: string, difficulty: BotDifficulty): GauntletRun | null {
-  return run && run.classId === classId && run.difficulty === difficulty && run.stage > 0 && run.stage < gauntletOrder(classId).length ? run : null;
+/** Who to fight next: someone still standing on this difficulty, or else on the first one that isn't done. */
+export function nextFight(difficulty: BotDifficulty): GauntletFight {
+  for (const d of [difficulty, ...BOT_DIFFICULTIES.map((x) => x.id)]) {
+    const enemy = CLASS_ORDER.find((c) => !winOf(c, d));
+    if (enemy) return { enemy, difficulty: d };
+  }
+  return { enemy: CLASS_ORDER[0], difficulty };
 }
 
-/** Start this gauntlet, or carry on with it. */
-export function startRun(classId: string, difficulty: BotDifficulty): GauntletRun {
-  run = savedRun(classId, difficulty) ?? { classId, difficulty, stage: 0, losses: 0 };
-  saveSetting('gauntletRun', run);
-  return run;
-}
-
-/** A gauntlet match ended. Returns the trophy if that was the last one. */
-export function recordFight(r: GauntletRun, won: boolean): Trophy | null {
-  if (won) r.stage++;
-  else r.losses++;
-  const done = r.stage >= gauntletOrder(r.classId).length;
-  run = done ? null : r;
-  saveSetting('gauntletRun', run);
+/** You won a gauntlet fight. Returns the trophy if this one completed (or perfected) it. */
+export function recordWin(fight: GauntletFight, flawless: boolean): Win | null {
+  const before = trophyOf(fight.difficulty);
+  setProgress(combine(progress, { wins: { [`${fight.enemy}.${fight.difficulty}`]: flawless ? 'flawless' : 'clear' } }));
   queueMicrotask(() => changed());
-  if (!done) return null;
-  const earned: Trophy = r.losses === 0 ? 'flawless' : 'clear';
-  const key = `${r.classId}.${r.difficulty}`;
-  if (trophies[key] !== 'flawless') trophies = { ...trophies, [key]: earned };
-  saveSetting('trophies', trophies);
-  return earned;
+  const now = trophyOf(fight.difficulty);
+  return now && now !== before ? now : null;
 }
