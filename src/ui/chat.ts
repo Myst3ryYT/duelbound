@@ -56,6 +56,10 @@ export class Chat {
     });
   }
 
+  get isOpen(): boolean {
+    return this.send !== null;
+  }
+
   /** Start chatting (with an empty screen), or stop with null. */
   open(send: ((text: string) => void) | null): void {
     this.send = send;

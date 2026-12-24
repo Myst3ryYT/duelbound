@@ -4,6 +4,7 @@
  * seconds it cuts to the next fighter with a glitch.
  */
 import { BLUE, PINK } from '../config/palette.ts';
+import { COMFORT } from '../platform/comfort.ts';
 import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
 import { classInfo } from '../ui/classInfo.ts';
 import { getFacings, outlineOf, washed } from './sprites.ts';
@@ -32,7 +33,7 @@ export class Backdrop {
   draw(ctx: Ctx, dt: number): void {
     this.t += dt;
     this.poster();
-    this.glitch();
+    if (!COMFORT.calm) this.glitch();
 
     // Scale it up to cover the window (whole pixels, no smoothing)
     const cw = ctx.canvas.width;

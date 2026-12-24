@@ -125,7 +125,7 @@ character('builder_sheet', pick(**SKIN, coat='#d8641c', coat2='#f0902a', line='#
     ['.....DYyyYD.....', '....DYYyyYYD....', '...DYYyyyyYYD...', '...DYYyyyyYYD...', '..DDDDDDDDDDDD..', '...RRrRRRRrRR...', '...RRRrRRrRRR...', '....RRRRRRRR....']], hivis)
 
 # Refractor: hooded glass-smith with a glowing visor.
-R_HEAD = {'P': '#2e123e', 'p': '#5a2a72', 'q': '#8a44a8', 'v': '#c57ae0', 'X': '#170c22', 'C': '#5ae0e8', 'c': '#dcfcff', 'e': '#2a7fa0', 'S': '#d9a066', 'H': '#c37f52'}
+R_HEAD = {'P': '#2e123e', 'p': '#5a2a72', 'q': '#8a44a8', 'v': '#c57ae0', 'X': '#3b1c50', 'C': '#5ae0e8', 'c': '#dcfcff', 'e': '#2a7fa0', 'S': '#d9a066', 'H': '#c37f52'}
 character('refractor_sheet', pick(**SKIN, coat='#4c2362', coat2='#6e3488', line='#26102f', shirt='#1a5a74', shirt2='#4fd0dc', belt='#26102f', buckle='#dcfcff',
           pants0='#120c1c', pants1='#1f1530', pants2='#33224c', tie0='#8a2a80', tie='#e05ad0', back='#4c2362', shoe0='#120c1c', shoe1='#26183a', shoe2='#4a3068', head=R_HEAD), [
     ['......PvqP......', '....PPqvvqPP....', '...PpqqvqqqpP...', '...PpXXXXXXpP...', '..PpXCccCCeXpP..', '..PpXeCCCCeXpP..', '..PpXXXXXXXXpP..', '...PpHSSSSHpP...'],
@@ -144,6 +144,20 @@ character('slugger_sheet', pick(**SKIN, coat='#e4e2da', coat2='#ffffff', line='#
     ['.....DGggGD.....', '....DGGggGGD....', '...DGGGWWGGGD...', '...DGGGWWGGGD...', '..DDDDDDDDDDDD..', '...HSiSSSSiSH...', '...HSkSSSSkSH...', '....HSSPpSSH....'],
     ['.....DGggGD.....', '....DGGggGGD....', '...DGGGggGWWD...', '...DGGGGGGWWG...', '...DDDDDDDDDDDD.', '...rrHSSSiSSi...', '...rHSSSSkSSS...', '....HHSSSSPPp...'],
     ['.....DGggGD.....', '....DGGggGGD....', '...DGGGggGGGD...', '...DGGGGGGGGD...', '...DDDHHHHDDD...', '...rrrrrrrrrr...', '...HrrrrrrrrH...', '....HHHHHHHH....']], pinstripes)
+
+# Mage: pointed hat with a teal band, long pink hair, teal robe down to the floor.
+M_HEAD = {'K': '#0e1a24', 't': '#1b3644', 'T': '#2c5866', 'c': '#16c7c0', 'C': '#a8fbf0', 'W': '#e85a94', 'w': '#9c2f62', 'S': '#d9a066', 'H': '#c37f52', 'i': '#241a2c', 'B': '#e0785a', 'r': '#a82840'}
+def robe(px, f, facing):
+    if facing == 0: px.rect(f * 16 + 7, 9, 2, 2, '#a8fbf0'); px.rect(f * 16 + 7, 11, 2, 5, '#0e3a44')     # a clasp, and the robe's fold
+    for y in range(15, 19):                                                                                # down to the floor, with a teal hem
+        for x in range(3, 13):
+            px.p(f * 16 + x, y, '#16c7c0' if y == 18 else '#14525c' if (x * 3 + f) % 5 == 0 or x in (3, 12) else '#1a6a72')
+    for x in (3, 12): px.p(f * 16 + x, 15, None)
+character('mage_sheet', pick(**SKIN, coat='#1a6a72', coat2='#2a9298', line='#0e3a44', shirt='#1a6a72', shirt2='#2a9298', belt='#0e3a44', buckle='#a8fbf0',
+          pants0='#0e3a44', pants1='#14525c', pants2='#1a6a72', tie0='#0e3a44', tie='#14525c', back='#1a6a72', shoe0='#0e1a24', shoe1='#1b3644', shoe2='#2c5866', head=M_HEAD), [
+    ['......KKKK......', '.....KTTtKKK....', '....KTTTTtK.....', '....KcCCcccK....', '.KKTTTTTTTTttKK.', '..wWWWWSSWWWww..', '..wWSiSSSSiSWw..', '..wWSiSSSSiSWw..', '..wWBSSrrSSBWw..', '..wWwHSSSSHwWw..', '...wW......Ww...', '...Ww......wW...'],
+    ['....KKK.........', '...KTTTKK.......', '....KTTTTtK.....', '....KccCCccK....', '..KKTTTTTTTttKK.', '..wWWWWWWWSSS...', '..wWWWWSSiSSi...', '..wWWWWHSiSSi...', '..wWWwWWHBSSr...', '...wWWwWw.......', '....wWWw........'],
+    ['......KKKK......', '....KKKtTTK.....', '.....KtTTTTK....', '....KccccccK....', '.KKttTTTTTTTTKK.', '..wWWWWWWWWWWw..', '..wWwWWWWWWwWw..', '..wWwWWwWWWwWw..', '..wWwWWwWWWwWw..', '...wWwWwWWwWw...', '...wWwWwWWwWw...', '....wWwwWWWw....', '.....w.wW.w.....']], robe)
 
 # Training dummy: a crash-test dummy on a stand.
 def dummy():
@@ -167,7 +181,14 @@ Px(13, 9).art(0, 0, ['........KKKK.', '.......KbbbaK', '.......KbaaaK', 'KKKKKKK
 Px(17, 5).art(0, 0, ['K.......KKKKKKKK.', 'KKKKKKKKWwwwwwwwK', 'KGgGgwwWWWWWwwwbK', 'KKKKKKKKbbbbbbbbK', 'K.......KKKKKKKK.'], {'K': K, 'G': '#8a1024', 'g': '#ff7080', 'w': '#d8a468', 'W': '#f4d0a0', 'b': '#a8703a'}).save('held_slugger')
 Px(11, 11).art(0, 0, ['..KKKKKKK..', '.KlKlKlmmK.', 'KlmKmKmmKmK', 'KlmKmKmKmmK', 'KmmmmmKmmmK', 'KmmddddmmKK', 'KmdddddmKmK', 'KmdddddmmmK', '.KmdddmmmK.', '..KmmmmmK..', '...KKKKK...'], {'K': '#2e160a', 'l': '#d08a50', 'm': '#a05a2c', 'd': '#6e3818'}).save('slugger_glove')
 
+TEAL = {'K': '#0b2a30', 'g': '#d8c890', 'w': '#5a4a6a', 'W': '#8a78a0', 'd': '#0c8a90', 'c': '#16c7c0', 'C': '#a8fbf0', 'x': '#ffffff'}
+Px(16, 7).art(0, 0, ['...........KKK..', '..........KcCcK.', 'KKKKKKKKKKKcxCcK', 'KwWwWwWgggKccCcK', 'KKKKKKKKKKKdccdK', '..........KdccK.', '...........KKK..'], TEAL).save('held_mage')
+
 # ----------------------------------------------------------------- shots ----
+Px(9, 5).art(0, 0, ['...KKKKK.', '.dKcCCCcK', 'dcKCxxxCK', '.dKcCCCcK', '...KKKKK.'], TEAL).save('mage_bolt')
+Px(6, 3).art(0, 0, ['.KKKK.', 'KcCxCK', '.KKKK.'], TEAL).save('mage_shard')
+Px(11, 11).art(0, 0, ['....KKK....', '..KKcCcKK..', '.KcCKKKCcK.', '.KCK...KCK.', 'KcK..C..KcK', 'KCK.CxC.KCK', 'KcK..C..KcK', '.KCK...KCK.', '.KcCKKKCcK.', '..KKcCcKK..', '....KKK....'], TEAL).save('mage_banish')
+Px(12, 15).art(0, 0, ['.....KK.....', '....KCcK....', '...KCCccK...', '...KCxccK...', '..KCCxccdK..', '..KCCcccdK..', '..KCxcccdK..', '..KCCcccdK..', '..KCCccddK..', '..KcCccddK..', '...KCcddK...', '.KKKccdKKKK.', 'KwWWKKKWwWwK', 'KKwwwwwwwwKK', '..KKKKKKKK..'], TEAL).save('mage_crystal')
 Px(8, 8).art(0, 0, ['..KKKK..', '.KwwwwK.', 'KrwwwwrK', 'KwrwwrwK', 'KwrwwrwK', 'KrwwwwrK', '.KgwwgK.', '..KKKK..'], {'K': '#0b0b0e', 'w': '#ffffff', 'g': '#c8c6be', 'r': '#e0203c'}).save('slugger_ball')
 Px(15, 11).art(0, 0, ['.....gggGGG....', '..g.gGGGLLLLG..', '.g.gGLLKKKKLLG.', 'g.gGLLKwwwwKLG.', '..GLLKrwwwwrKLG', '.gGLLKwrwwrwKLG', '..GLLKrwwwwrKLG', 'g.gGLLKwwwwKLG.', '.g.gGLLKKKKLLG.', '..g.gGGGLLLLG..', '.....gggGGG....'], {'K': '#0b0b0e', 'w': '#ffffff', 'r': '#e0203c', 'L': '#ffffff', 'G': '#ff7080', 'g': '#e0203c'}).save('slugger_return')
 Px(8, 5).art(0, 0, ['..KKKKK.', 'oOOyyyyK', 'OyyywwwK', 'oOOyyyyK', '..KKKKK.'], {'K': '#5a2c10', 'o': '#ff8a2a80', 'O': '#ffb347', 'y': '#ffd34d', 'w': '#fffbe0'}).save('sheriff_bullet')
@@ -338,7 +359,7 @@ for name, dark, mid, light in (('easy', '#565668', '#8a8aa0', '#d0d0dc'), ('norm
 # ----------------------------------------------------------------- ability icons (20 x 20) ----
 def icons():
     # Flat two-colour blocks: the class colour with a darker slab cut across the corner.
-    THEME = {'sheriff': ('#ff8a00', '#d86a00'), 'refractor': ('#a34dff', '#7a2ad0'), 'builder': ('#ffd000', '#e0a800'), 'conductor': ('#3d6bff', '#2446cc'), 'slugger': ('#e0203c', '#a81028'), 'all': ('#d0cec6', '#a8a69e')}
+    THEME = {'sheriff': ('#ff8a00', '#d86a00'), 'refractor': ('#a34dff', '#7a2ad0'), 'builder': ('#ffd000', '#e0a800'), 'conductor': ('#3d6bff', '#2446cc'), 'slugger': ('#e0203c', '#a81028'), 'mage': ('#16c7c0', '#0c8a90'), 'all': ('#d0cec6', '#a8a69e')}
     def base(cls):
         a, b = THEME[cls]; p = Px(20, 20, a)
         for y in range(20):
@@ -392,14 +413,36 @@ def icons():
         for i in range(24):
             a = math.pi - i * .125; o.rect(9 + math.cos(a) * 7, 16 - math.sin(a) * 12, 2, 2, '#ffffff' if i % 5 < 3 else '#8a1024')
         blit(o, 'slugger_ball', 11, 10)
+    def mstaff(o): blit(o, 'held_mage', 1, 7); [o.p(x, y, '#ffffff') for x, y in ((17, 4), (18, 8), (17, 14), (11, 4))]
+    def ley(o):
+        for a, b in (((4, 15), (9, 3)), ((9, 3), (16, 13)), ((4, 15), (16, 13))): o.line(*a, *b, '#ffffff')
+        for x, y in ((4, 15), (9, 3), (16, 13)): o.art(x - 1, y - 2, ['.C.', 'CcC', 'CcC', '.d.'], TEAL)
+    def cryst(o): blit(o, 'mage_crystal', 4, 2)
+    def ban(o): blit(o, 'mage_banish', 7, 2); o.line(2, 17, 6, 13, '#ffffff'); o.line(2, 13, 4, 11, '#a8fbf0'); o.line(6, 17, 8, 15, '#a8fbf0')
+    def blk(o): blit(o, 'mage_crystal', 8, 2); [o.rect(x, y, w, 1, '#ffffff') for x, y, w in ((1, 6, 6), (3, 9, 4), (0, 12, 7))]
     def kick(o): o.art(3, 3, ['.bbb.........', '.bBb.........', '.bBb.........', '.bBBb........', '.bBBBbbb.....', '.wBBBBBBbb...', '.wwwwwwwwww..', '.kk....kkkk..'], {'b': WL, 'B': WM, 'w': WD, 'k': '#17131f'}); [o.p(x, y, '#ffe27a') for x, y in ((16, 5), (17, 8), (16, 12), (15, 3), (18, 10))]
     for n, c, f in (('sheriff_gun', 'sheriff', gun), ('sheriff_lasso', 'sheriff', lasso), ('sheriff_bramble', 'sheriff', bram), ('sheriff_horse', 'sheriff', horse), ('sheriff_roll', 'sheriff', roll),
                     ('refractor_shotgun', 'refractor', shotgun), ('refractor_ray', 'refractor', ray), ('refractor_mirror', 'refractor', mirror), ('refractor_dash', 'refractor', dash('#8a44a8', '#e0a8f4')), ('refractor_shatter', 'refractor', shatter),
                     ('builder_nailgun', 'builder', nail), ('builder_hammer', 'builder', hammer), ('builder_wall', 'builder', wall), ('builder_construction', 'builder', build), ('builder_dash', 'builder', dash('#a85a12', '#ffc04d')),
                     ('conductor_coal', 'conductor', coal), ('conductor_tie', 'conductor', tie), ('conductor_track', 'conductor', trk), ('conductor_train', 'conductor', trn), ('conductor_dash', 'conductor', dash('#2c4fc0', '#a8c0ff')), ('kick', 'all', kick),
-                    ('slugger_bat', 'slugger', bbat), ('slugger_pop', 'slugger', popup), ('slugger_glove', 'slugger', mitt), ('slugger_curveball', 'slugger', curve), ('slugger_dash', 'slugger', dash('#8a1024', '#ffffff'))):
+                    ('slugger_bat', 'slugger', bbat), ('slugger_pop', 'slugger', popup), ('slugger_glove', 'slugger', mitt), ('slugger_curveball', 'slugger', curve), ('slugger_dash', 'slugger', dash('#8a1024', '#ffffff')),
+                    ('mage_staff', 'mage', mstaff), ('mage_ley', 'mage', ley), ('mage_crystal', 'mage', cryst), ('mage_banish', 'mage', ban), ('mage_blink', 'mage', blk)):
         put(n, c, f)
 icons()
+
+# ----------------------------------------------------------------- the browser tab's icon, and the picture for shared links ----
+def share():
+    root = os.path.join(ART, '..')
+    def front(name): return Image.open(os.path.join(ART, name + '_sheet.png')).convert('RGBA').crop((0, 0, 16, 20))
+    fav = Px(16, 16, '#ff5fae'); fav.im.alpha_composite(front('sheriff').crop((0, 0, 16, 16)))
+    fav.im.resize((64, 64), 0).save(os.path.join(root, 'favicon.png'))
+    o = Px(400, 210, '#e8e6df')
+    for i, (n, c) in enumerate((('sheriff', '#ff8a00'), ('refractor', '#a34dff'), ('builder', '#ffd000'), ('conductor', '#3d6bff'), ('slugger', '#e0203c'), ('mage', '#16c7c0'))):
+        o.rect(i * 67, 112, 67, 98, c); o.im.alpha_composite(front(n).resize((64, 80), 0), (i * 67 + 1, 124))
+    logo = Image.open(os.path.join(ART, 'logo.png')).convert('RGBA'); logo = logo.crop(logo.getbbox())
+    o.im.alpha_composite(logo, ((400 - logo.width) // 2, (112 - logo.height) // 2))
+    o.im.convert('RGB').resize((1200, 630), 0).save(os.path.join(root, 'share.png'), optimize=True)
+share()
 
 if __name__ == '__main__':
     print('art written to', os.path.normpath(ART))

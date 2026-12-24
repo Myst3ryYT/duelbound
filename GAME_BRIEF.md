@@ -114,7 +114,18 @@ place a mirror down that bullets bounce off. Up to 3 mirrors can be placed at on
 * V, Curveball: a fresh ball is in hand at once. Left click pitches it out to the left, right click to the right; both curve back to the crosshair, around cover.
 * SPACE: a plain dash.
 * The combo: keep the rally going.
-* Colours: blue and pink.
+* Colours: white and red.
+
+**MAGE** (made anew, December 2026; replaces the first design above). Long pink hair, teal robe. Everything is about her crystals.
+
+* LC, Staff: magic bolts; every crystal fires a shard at the crosshair too.
+* RC, Ley Lines: burning lines between her and all her crystals, which follow her.
+* C, Crystal: up to three, breakable.
+* V, Banish: whoever it hits is sent to the crystal nearest her crosshair, dazed.
+* SPACE, Blink: to the crystal she points at, or a quick dash.
+* The combo: banish them to a crystal, then light the lines.
+
+**OPEN QUESTION: FOUR ABILITIES OR THREE?** Being tested with the "One fewer" rules in friendly matches and the test lab. (For example, the Builder's brick wall and furniture do much the same job.)
 
 **MELEE AND PARRY** (December 2026): melee is a commitment, range is the default. The hammer is held to wind up and released to swing, shown on the floor, and a miss leaves the Builder open. Damage never depends on distance: flung furniture and bullets hurt the same everywhere (furniture only while it's flying fast). Every class can parry thrown things and hammers with a well-timed kick (F), and send them back. Dashes are frequent (1.5 s, every class) but you can't attack right after one.
 

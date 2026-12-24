@@ -1,6 +1,5 @@
 ﻿/**
- * Projectiles: spawning, flying, bouncing, turning around (Switch), reflecting
- * off mirrors and shields, and hitting fighters, structures and physics objects.
+ * Projectiles: spawning, flying, bouncing (off mirrors too), and hitting fighters, structures and physics objects.
  *
  * Each tick a projectile moves in small steps (at most STEP units) and checks
  * the whole path of every step, so even very fast shots can't skip through things.
@@ -12,7 +11,6 @@ import { applyDamage } from './damage.ts';
 import { bounceNormal, closestPoint, damagePlaceable, pathHits } from './placeables.ts';
 import { hitPoints, hitRadius } from './hitbox.ts';
 import { emitFx, emitSound } from './events.ts';
-import { cancelSwitch, updateSwitch } from './switching.ts';
 import { getObjectKind, getProjectileHook } from './classes/registry.ts';
 import { damageObject } from './objects.ts';
 import { applyHitstun } from './status.ts';
@@ -32,7 +30,6 @@ export interface ProjectileSpawn {
   // Optional extras (defaults in brackets):
   bounces?: number; // bounces off walls / structures [0]
   behavior?: string; // special on-hit behaviour ['']
-  reflectable?: boolean; // can a Mage shield reflect it [true]
   trail?: number; // seconds of visual trail [0]
   splits?: boolean; // doubles off its owner's mirrors, up to maxDoublings times [false]
   stunnedMultiplier?: number; // damage multiplier against a stunned target [1]
@@ -62,7 +59,6 @@ export function spawnProjectile(world: World, tuning: Tuning, s: ProjectileSpawn
     stunnedMultiplier: s.stunnedMultiplier ?? 1,
     traveled: 0,
     bounces: s.bounces ?? 0,
-    reflectable: s.reflectable ?? true,
     trail: s.trail ?? 0,
     splits: s.splits ?? false,
     doublings: 0,
@@ -71,10 +67,6 @@ export function spawnProjectile(world: World, tuning: Tuning, s: ProjectileSpawn
     physics: s.physics ?? 1,
     slowRange: s.slowRange ?? 0,
     startSpeed: s.speed,
-    switchT: 0,
-    switchTotal: 0,
-    switchVx: 0,
-    switchVy: 0,
   };
   if (s.from) startAtFirstObstacle(world, tuning, p, s.from.x, s.from.y);
   world.projectiles.push(p);
@@ -130,9 +122,8 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
   const survivors: Projectile[] = [];
 
   for (const p of world.projectiles) {
-    updateSwitch(p, dt);
     // Slowing shots (Builder bricks): speed falls steadily to zero over slowRange, then they vanish.
-    if (p.slowRange > 0 && p.switchT <= 0) {
+    if (p.slowRange > 0) {
       const speed = p.startSpeed * (1 - p.traveled / p.slowRange);
       if (speed < p.startSpeed * 0.08) continue;
       const cur = DMath.hypot(p.vx, p.vy) || 1;
@@ -154,12 +145,9 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
       // ---- Structures ----
       //  mirrors:  always bounce the shot. Enemy shots also damage the mirror.
       //            Your own shotgun pellets double off your own mirror.
-      //  shields:  (Mage) like a mirror, but the bounced shot becomes the Mage's,
-      //            and the Mage's own shots pass through.
       //  others:   your own shots pass through; enemy shots damage it and
       //            bounce if they have bounces left, otherwise stop.
-      // Find the structure this step touches FIRST (matters where pieces meet, like the
-      // joints of the Mage's curved shield).
+      // Find the structure this step touches FIRST (matters where two meet).
       let first: { pl: (typeof world.placeables)[number]; t: number; n: { x: number; y: number } } | null = null;
       for (const pl of world.placeables) {
         if (pl.ownerId === p.ownerId && !pl.blocksOwn && (!pl.reflective || pl.ownerPasses)) continue;
@@ -175,20 +163,18 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
         const hx = ox + (nx - ox) * t;
         const hy = oy + (ny - oy) * t;
         if (!own) damagePlaceable(world, pl, p.damage);
-        if ((!pl.reflective && p.bounces <= 0) || (pl.claims && !p.reflectable)) {
-          alive = false; // stopped (e.g. a lasso snaps on a shield)
+        if (!pl.reflective && p.bounces <= 0) {
+          alive = false; // stopped
           break;
         }
         reflect(p, n.x, n.y);
-        cancelSwitch(p);
-        if (pl.claims) p.ownerId = pl.ownerId; // the shield's owner takes over the shot
         if (!pl.reflective) p.bounces--;
         // push the shot back out to just outside the surface
         const c = closestPoint(pl, hx, hy);
         nx = c.x + n.x * (pl.radius + hitR + 1);
         ny = c.y + n.y * (pl.radius + hitR + 1);
         if (pl.reflective && own && p.splits && p.doublings < tuning.refractor.shotgun.maxDoublings) splitPellet(world, p, tuning, nx, ny);
-        emitSound(world, pl.claims ? 'reflect' : pl.reflective ? 'mirror_bounce' : 'bounce', hx, hy);
+        emitSound(world, pl.reflective ? 'mirror_bounce' : 'bounce', hx, hy);
         world.events.push({ type: 'bounce', projectileId: p.id, x: hx, y: hy });
       }
       if (!alive) break;
@@ -212,7 +198,6 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
         const sp = DMath.hypot(p.vx, p.vy) || 1;
         o.vx += (p.vx / sp) * tuning.sheriff.bramble.shotImpulse * p.physics;
         o.vy += (p.vy / sp) * tuning.sheriff.bramble.shotImpulse * p.physics;
-        cancelSwitch(o);
         emitFx(world, 'burst', nx, ny, '#c8a060', 12, 0.2);
         alive = false;
         break;

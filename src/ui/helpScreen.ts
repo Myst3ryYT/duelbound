@@ -1,0 +1,24 @@
+/** How to play, on one page. */
+import type { Keybinds } from '../config/keybinds.ts';
+import { keyLabel } from '../input/keyLabels.ts';
+import { Screen } from './screen.ts';
+
+export class HelpScreen extends Screen {
+  constructor(parent: HTMLElement, private keybinds: Keybinds, back: () => void) {
+    super(parent, `<div class="menu-box help"><h1>How to play</h1><div class="lessons" data-id="lessons"></div><button data-id="back">Got it</button></div>`);
+    this.onClick('back', back);
+  }
+
+  show(): void {
+    const k = (n: keyof Keybinds) => `<kbd>${keyLabel(this.keybinds[n][0])}</kbd>`;
+    this.el('lessons').innerHTML = [
+      ['Win two rounds', 'Bring their health to zero, or have more left when the clock runs out.'],
+      ['Move and aim', `${k('moveUp')} ${k('moveLeft')} ${k('moveDown')} ${k('moveRight')} to walk. You aim at the mouse.`],
+      ['Your abilities', `${k('primary')} is your weapon. ${k('secondary')} ${k('ability1')} ${k('ability2')} are what makes your fighter special, and they work best together.`],
+      ['Dash', `${k('mobility')} gets you out of trouble, then takes a moment to come back.`],
+      ['Kick', `${k('kick')} shoves people away. It works for everyone, and it never runs out for long.`],
+      ['Parry', `Kick something just before it hits you and it flies back, faster. Four pink corners mean: now.`],
+    ].map(([title, text]) => `<div><h2>${title}</h2><p>${text}</p></div>`).join('');
+    super.show();
+  }
+}

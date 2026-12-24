@@ -1,0 +1,208 @@
+/**
+ * Pick your fighter. A grid of small tiles (room for 20 and more), the picked one large underneath, and
+ * everything they can do on the right. Against a bot you also pick who it plays and how good it is; online
+ * it shows what the other player is up to and which rules you're playing with.
+ */
+import { ICON_FILE } from '../config/assets.ts';
+import type { Keybinds } from '../config/keybinds.ts';
+import { allowPath, ruleValue, type Rules } from '../config/rules.ts';
+import { playSound } from '../audio/sfx.ts';
+import { keyLabel } from '../input/keyLabels.ts';
+import { profile } from '../net/account.ts';
+import { BOT_DIFFICULTIES, type BotDifficulty } from '../sim/bot.ts';
+import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
+import { ACTIONS } from '../sim/types.ts';
+import { classInfo } from './classInfo.ts';
+import { Screen } from './screen.ts';
+import { drawHead, drawPortrait } from './uiFeel.ts';
+
+const PER_ROW = 5;
+
+export type CharSelectMode = 'training' | 'bot' | 'online';
+
+export interface CharSelection {
+  classId: string;
+  botClass: string; // 'random' or a class id
+  difficulty: BotDifficulty;
+}
+
+interface Handlers {
+  confirm?: (sel: CharSelection) => void; // training / bot
+  change?: (classId: string, ready: boolean) => void; // online: every new pick and every "ready"
+  rules?: () => void; // the rules strip was clicked (no strip without this)
+  back: () => void;
+}
+
+export class CharacterSelect extends Screen {
+  private mode: CharSelectMode = 'training';
+  private sel: CharSelection = { classId: CLASS_ORDER[0], botClass: 'random', difficulty: 'normal' };
+  private ready = false;
+  private theirs = ''; // the fighter the other player has picked
+  private rules: Rules = {};
+  private handlers: Handlers = { back: () => {} };
+
+  constructor(parent: HTMLElement, private keybinds: Keybinds) {
+    super(
+      parent,
+      `<div class="menu-box select">
+        <h1><span data-id="title">Choose</span> <small data-id="note"></small></h1>
+        <button class="rules-strip" data-id="rules"></button>
+        <div class="select-main">
+          <div class="roster">
+            <div class="tiles" data-id="tiles"></div>
+            <div class="chosen"><canvas data-id="big" width="16" height="21"></canvas><b data-id="name"></b></div>
+          </div>
+          <div class="details" data-id="details"></div>
+        </div>
+        <div class="bot-options" data-id="botOptions">
+          <span class="label">Bot plays</span><div class="tiles small" data-id="botClasses"></div>
+          <span class="label">Skill</span><div class="row" data-id="difficulty"></div>
+        </div>
+        <div class="row bottom">
+          <button data-id="back">Back</button>
+          <div class="status" data-id="opponent"></div>
+          <button class="primary" data-id="confirm"></button>
+        </div>
+      </div>`,
+    );
+    this.onClick('back', () => this.handlers.back());
+    this.onClick('rules', () => this.handlers.rules?.());
+    this.onClick('confirm', () => {
+      if (this.mode === 'online') {
+        this.ready = !this.ready;
+        this.handlers.change?.(this.sel.classId, this.ready);
+        this.refresh();
+      } else this.handlers.confirm?.({ ...this.sel });
+    });
+  }
+
+  open(mode: CharSelectMode, initial: Partial<CharSelection>, handlers: Handlers): void {
+    this.mode = mode;
+    this.sel = { ...this.sel, ...initial };
+    this.ready = false;
+    this.theirs = '';
+    this.rules = {};
+    this.handlers = handlers;
+    this.setNote('');
+    this.el('botOptions').hidden = mode !== 'bot';
+    this.el('rules').hidden = !handlers.rules;
+    this.el('opponent').textContent = mode === 'online' ? 'Waiting for the other player...' : '';
+    this.refresh();
+    this.show();
+    this.animate();
+  }
+
+  /** The picked fighter walks on the spot. */
+  private animate = (): void => {
+    if (!this.isOpen) return;
+    const t = performance.now() / 1000;
+    drawPortrait(this.el<HTMLCanvasElement>('big'), this.sel.classId, t, true, 'front', profile()?.look);
+    requestAnimationFrame(this.animate);
+  };
+
+  /** Online: what the other player (`who`) is doing. */
+  setOpponent(who: string, classId: string, ready: boolean): void {
+    const name = getClass(classId)?.name ?? classId;
+    this.el('opponent').textContent = ready ? `${who} is ready as ${name}.` : `${who} is choosing... (${name})`;
+    if (this.theirs === classId) return;
+    this.theirs = classId;
+    this.refresh();
+  }
+
+  /** Online: we're no longer ready (the rules changed). */
+  setReady(ready: boolean): void {
+    if (this.ready === ready) return;
+    this.ready = ready;
+    this.refresh();
+  }
+
+  /** `words` = the rules in short, `editable` = we may change them. */
+  setRules(rules: Rules, words: string[], editable: boolean): void {
+    this.rules = rules;
+    const strip = this.el('rules');
+    strip.innerHTML = '<b>Rules</b><span></span><i></i>';
+    strip.querySelector('span')!.textContent = words.join(', ') || 'Normal';
+    strip.querySelector('i')!.textContent = editable ? 'Change' : 'Look';
+    this.showDetails();
+  }
+
+  /** A note on the right of the title (the ping, a countdown). */
+  setNote(text: string): void {
+    this.el('note').textContent = text;
+  }
+
+  private tile(id: string, pick: () => void, className: string, label = ''): HTMLButtonElement {
+    const b = document.createElement('button');
+    b.className = `tile ${className}`;
+    b.title = getClass(id)?.name ?? label;
+    b.setAttribute('aria-label', b.title);
+    if (label) b.textContent = label;
+    else {
+      b.style.setProperty('--theme', classInfo(id).color);
+      const c = document.createElement('canvas');
+      c.width = c.height = 16;
+      drawHead(c, id);
+      b.append(c);
+    }
+    b.addEventListener('click', () => {
+      playSound('ui_click');
+      pick();
+      this.refresh();
+    });
+    return b;
+  }
+
+  private refresh(): void {
+    const { classId, botClass, difficulty } = this.sel;
+    const tiles: HTMLElement[] = CLASS_ORDER.map((id) =>
+      this.tile(id, () => {
+        this.sel.classId = id;
+        if (this.mode !== 'online') return;
+        this.ready = false;
+        this.handlers.change?.(id, false);
+      }, `${id === classId ? 'selected' : ''} ${id === this.theirs ? 'theirs' : ''}`),
+    );
+    while (tiles.length % PER_ROW || tiles.length < PER_ROW * 2) tiles.push(Object.assign(document.createElement('i'), { className: 'tile empty' }));
+    this.el('tiles').replaceChildren(...tiles);
+    this.el('name').textContent = getClass(classId)?.name ?? '';
+
+    if (this.mode === 'bot') {
+      this.el('botClasses').replaceChildren(
+        this.tile('random', () => (this.sel.botClass = 'random'), `any ${botClass === 'random' ? 'selected' : ''}`, 'Anyone'),
+        ...CLASS_ORDER.map((id) => this.tile(id, () => (this.sel.botClass = id), id === botClass ? 'selected' : '')),
+      );
+      this.el('difficulty').replaceChildren(
+        ...BOT_DIFFICULTIES.map((d) => {
+          const b = this.tile(d.id, () => (this.sel.difficulty = d.id), '', d.name);
+          b.className = `chip ${d.id === difficulty ? 'selected' : ''}`;
+          return b;
+        }),
+      );
+    }
+    this.showDetails();
+    const confirm = this.el('confirm');
+    confirm.textContent = this.mode === 'online' ? (this.ready ? 'Ready!' : 'Ready up') : 'Start';
+    confirm.classList.toggle('selected', this.ready);
+  }
+
+  /** The right-hand side: ratings and what every button does. */
+  private showDetails(): void {
+    const cls = getClass(this.sel.classId);
+    if (!cls) return;
+    const info = classInfo(cls.id);
+    const blocks = (label: string, value: number) => {
+      const n = Math.max(0, Math.min(5, Math.round(value)));
+      return `<div><span>${label}</span><b class="blocks">${'<u></u>'.repeat(n)}${'<i></i>'.repeat(5 - n)}</b></div>`;
+    };
+    const moves = ACTIONS.map((slot) => {
+      const a = cls.abilities[slot];
+      const off = ruleValue(this.rules, allowPath(cls.id, slot)) === 0;
+      return `<li class="${off ? 'off' : ''}"><img src="${ICON_FILE(a.icon)}" alt=""><div><b>${a.name}</b> <kbd>${off ? 'OFF' : keyLabel(this.keybinds[slot][0])}</kbd><p>${off ? 'Not allowed in this match.' : info.moves[slot]}</p></div></li>`;
+    }).join('');
+    this.root.style.setProperty('--theme', info.color);
+    this.el('details').innerHTML = `<div class="tagline">${info.tagline}</div>
+      <div class="ratings">${blocks('Damage', cls.ratings.damage)}${blocks('Mobility', cls.ratings.mobility)}${blocks('Defense', cls.ratings.defense)}${blocks('Difficulty', cls.ratings.difficulty)}</div>
+      <ul>${moves}</ul>
+      <div class="combo"><b>Try this:</b> ${info.combo}</div>`;
+  }
+}

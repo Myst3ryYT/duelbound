@@ -68,7 +68,7 @@ body {
   pointer-events: none;
   background: url('/art/grain.png') 0 0 / calc(128 * var(--u));
   image-rendering: pixelated;
-  opacity: 0.55;
+  opacity: 0.34;
   animation: grain 0.8s step-end infinite;
 }
 @keyframes grain {
@@ -79,11 +79,31 @@ body {
   67% { background-position: calc(66 * var(--u)) calc(48 * var(--u)); }
   83% { background-position: calc(111 * var(--u)) calc(9 * var(--u)); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .screen::after,
-  .overlay::after {
-    animation: none;
-  }
+.calm *,
+.calm *::before,
+.calm *::after {
+  animation: none !important; /* Settings > Calm menus (starts on if the computer asks for less motion) */
+}
+/* Blocks and squares flying over the menus (ui/menuFx.ts) */
+.menu-fx {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 40;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+/* Pointing at a button: its words come apart into pink and blue for a moment. */
+@keyframes tear {
+  0% { text-shadow: calc(-3 * var(--u)) 0 var(--pink), calc(3 * var(--u)) 0 var(--blue); }
+  35% { text-shadow: calc(4 * var(--u)) var(--u) var(--blue), calc(-2 * var(--u)) 0 var(--paper); }
+  70% { text-shadow: calc(-1 * var(--u)) 0 var(--paper), calc(2 * var(--u)) 0 var(--blue); }
+  100% { text-shadow: none; }
+}
+.screen button:not(:disabled):hover,
+.overlay button:not(:disabled):hover {
+  animation: tear 0.18s step-end;
 }
 .overlay-low {
   align-items: flex-end;
@@ -217,8 +237,7 @@ body {
   flex-direction: column;
   gap: calc(5 * var(--u));
 }
-.menu-box input.link,
-.menu-box input.code-input {
+.menu-box input.link {
   font: inherit;
   padding: calc(4 * var(--u));
   background: #fff;
@@ -228,7 +247,6 @@ body {
   user-select: text;
   min-width: 0;
 }
-.menu-box input.code-input,
 .room-code {
   font: calc(24 * var(--u)) var(--wide);
   letter-spacing: calc(6 * var(--u));
@@ -244,41 +262,230 @@ body {
   flex-direction: column;
   align-items: flex-start;
   gap: calc(3 * var(--u));
-  margin: 0 0 calc(20 * var(--u)) calc(28 * var(--u));
+  margin: 0 0 calc(18 * var(--u)) calc(28 * var(--u));
 }
+/* (the picture has empty room around it for flying pieces: ui/logo.ts) */
 .home .logo {
-  width: calc(232 * var(--u));
+  width: calc(280 * var(--u));
+  margin: calc(-16 * var(--u)) calc(-24 * var(--u));
   image-rendering: pixelated;
-  animation: slide 0.2s steps(4);
 }
 .home .tagline {
-  margin: calc(4 * var(--u)) 0 calc(8 * var(--u));
+  margin: calc(4 * var(--u)) 0 calc(5 * var(--u));
   padding: calc(3 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u));
   background: var(--ink);
   color: var(--paper);
+  animation: unroll 0.2s steps(6) 0.75s backwards;
 }
-.home button {
-  width: calc(210 * var(--u));
-  padding: calc(7 * var(--u)) calc(8 * var(--u)) calc(6 * var(--u));
+@keyframes unroll {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+.home button,
+.corner button {
   border: 0;
-  font: calc(8 * var(--u)) / 1 var(--wide);
   text-transform: uppercase;
   text-align: left;
   color: var(--paper);
   background: var(--ink);
   cursor: pointer;
 }
+.home button {
+  position: relative;
+  width: calc(210 * var(--u));
+  padding: calc(6 * var(--u)) calc(8 * var(--u)) calc(5 * var(--u));
+  font: calc(8 * var(--u)) / 1 var(--wide);
+}
+/* They come in one after the other, once the logo has landed. */
+.home button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--pink);
+  transform-origin: right;
+  transform: scaleX(0);
+  animation: uncover 0.25s steps(5) calc(0.55s + var(--n) * 0.05s) backwards;
+}
+.home button:nth-child(odd)::before {
+  background: var(--blue);
+}
+@keyframes uncover {
+  from { transform: scaleX(1); }
+}
 .home button i {
   font: calc(8 * var(--u)) Duelbound, monospace;
   color: var(--pink);
   margin-right: calc(8 * var(--u));
+}
+.home button em {
+  position: absolute;
+  right: calc(6 * var(--u));
+  font: calc(8 * var(--u)) Duelbound, monospace;
+  color: var(--blue);
 }
 .home button:hover {
   background: var(--pink);
   color: var(--ink);
   width: calc(232 * var(--u));
 }
-.home button:hover i {
+.home button:hover i,
+.home button:hover em {
+  color: var(--ink);
+}
+.corner {
+  position: fixed;
+  top: calc(10 * var(--u));
+  right: calc(12 * var(--u));
+  width: calc(150 * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(3 * var(--u));
+}
+.corner button {
+  font: calc(8 * var(--u)) / 1.25 Duelbound, monospace;
+  padding: calc(5 * var(--u)) calc(7 * var(--u)) calc(4 * var(--u));
+}
+.corner b {
+  display: block;
+  font: normal calc(8 * var(--u)) / 1.4 var(--wide);
+  color: var(--pink);
+}
+.corner button:hover {
+  background: var(--pink);
+  color: var(--ink);
+}
+.corner button:hover b {
+  color: var(--ink);
+}
+
+/* ---------- Parts several screens share ---------- */
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(14 * var(--u));
+}
+.two section {
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--u));
+  min-width: 0;
+}
+.two h2:not(:first-child) {
+  margin-top: calc(6 * var(--u));
+}
+.menu-box form:not([data-id='form']) {
+  flex-direction: row;
+  gap: calc(3 * var(--u));
+}
+.menu-box form:not([data-id='form']) input {
+  flex: 1;
+}
+.menu-box .chip {
+  padding: calc(3 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u));
+}
+.menu-box .rules-strip {
+  display: flex;
+  gap: calc(8 * var(--u));
+  padding: calc(3 * var(--u)) calc(5 * var(--u)) calc(2 * var(--u));
+}
+.rules-strip b {
+  font-weight: normal;
+  color: var(--pink);
+}
+.rules-strip span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rules-strip i {
+  font-style: normal;
+  color: var(--blue);
+}
+.rules-strip:hover * {
+  color: var(--ink);
+}
+/* A list of people (friends, admin) */
+.people {
+  height: calc(150 * var(--u));
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: calc(2 * var(--u));
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  padding: calc(2 * var(--u)) calc(3 * var(--u));
+  border-left: calc(4 * var(--u)) solid var(--shade);
+  background: rgba(11, 11, 14, 0.06);
+}
+.person.online { border-color: var(--blue); }
+.person.busy { border-color: var(--hot); }
+.person.ask { border-color: var(--pink); }
+.person > div {
+  flex: 1;
+  min-width: 0;
+}
+.person b {
+  display: block;
+  font-weight: normal;
+}
+.person span {
+  color: var(--dim);
+}
+.menu-box .person button {
+  padding: calc(3 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u));
+}
+.toasts {
+  position: fixed;
+  top: calc(8 * var(--u));
+  right: calc(8 * var(--u));
+  z-index: 30;
+  width: calc(170 * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--u));
+  font: calc(8 * var(--u)) / 1.25 Duelbound, monospace;
+}
+/* (on the main menu your account is up there) */
+#ui-root:has(.home-screen:not([hidden])) .toasts {
+  top: auto;
+  bottom: calc(24 * var(--u));
+}
+.toasts > div {
+  padding: calc(5 * var(--u)) calc(6 * var(--u));
+  background: var(--pink);
+  color: var(--ink);
+  outline: calc(2 * var(--u)) solid var(--ink);
+  animation: toast 0.2s steps(5);
+}
+@keyframes toast {
+  from { transform: translateX(110%); }
+}
+.toasts b {
+  display: block;
+  font: normal calc(8 * var(--u)) / 1.4 var(--wide);
+  text-transform: uppercase;
+}
+.toasts > div > div {
+  display: flex;
+  gap: calc(4 * var(--u));
+  margin-top: calc(4 * var(--u));
+}
+.toasts button {
+  flex: 1;
+  font: inherit;
+  border: 0;
+  padding: calc(4 * var(--u)) calc(4 * var(--u)) calc(3 * var(--u));
+  background: var(--ink);
+  color: var(--paper);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.toasts button:hover {
+  background: var(--blue);
   color: var(--ink);
 }
 
@@ -290,35 +497,108 @@ body {
 }
 .select-main {
   display: flex;
-  gap: calc(8 * var(--u));
+  gap: calc(10 * var(--u));
 }
-.cards {
-  display: grid;
-  grid-auto-rows: 1fr;
-  gap: calc(3 * var(--u));
-  width: calc(150 * var(--u));
-}
-.menu-box .card {
+.roster {
+  width: calc(184 * var(--u));
   display: flex;
-  align-items: center;
-  gap: calc(6 * var(--u));
+  flex-direction: column;
+  gap: calc(5 * var(--u));
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(5, calc(34 * var(--u)));
+  gap: calc(3 * var(--u));
+}
+.menu-box .tile {
+  position: relative;
+  height: calc(32 * var(--u));
   padding: 0;
   overflow: hidden;
-  font: calc(8 * var(--u)) var(--wide);
-}
-.card canvas {
-  width: calc(32 * var(--u));
-  height: calc(42 * var(--u));
-  padding: 0 calc(3 * var(--u));
+  line-height: 0;
+  text-align: center;
   background: var(--theme);
+}
+.tile canvas {
+  width: calc(32 * var(--u));
+  height: calc(32 * var(--u));
   image-rendering: pixelated;
+}
+.menu-box .tile:hover {
+  background: var(--paper);
+}
+.menu-box .tile.selected {
+  background: var(--theme);
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--ink);
+  z-index: 1;
+}
+.tile.selected::after,
+.tile.theirs::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(4 * var(--u));
+  background: var(--blue);
+}
+.tile.theirs::after {
+  inset: 0 0 auto;
+  background: var(--hot);
+}
+.menu-box .tile.empty {
+  background: repeating-linear-gradient(135deg, var(--shade) 0 var(--u), transparent 0 calc(4 * var(--u)));
+}
+.tiles.small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(2 * var(--u));
+}
+.menu-box .tiles.small .tile {
+  width: calc(20 * var(--u));
+  height: calc(16 * var(--u));
+}
+.tiles.small .tile canvas {
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+}
+.menu-box .tiles.small .tile.any {
+  width: auto;
+  padding: 0 calc(5 * var(--u));
+  background: var(--ink);
+  line-height: 1;
+}
+.menu-box .tiles.small .tile.any.selected {
+  background: var(--blue);
+}
+.chosen {
+  position: relative;
+  flex: 1;
+  min-height: calc(76 * var(--u));
+  overflow: hidden;
+  background: var(--theme);
+}
+.chosen canvas {
+  position: absolute;
+  left: calc(44 * var(--u));
+  top: max(calc(5 * var(--u)), calc(100% - 126 * var(--u)));
+  width: calc(96 * var(--u)); /* 6 per art pixel */
+  image-rendering: pixelated;
+}
+.chosen b {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: calc(4 * var(--u)) calc(6 * var(--u)) calc(2 * var(--u));
+  font: normal calc(16 * var(--u)) / 1 var(--wide);
+  text-transform: uppercase;
+  color: var(--paper);
+  background: var(--ink);
 }
 .details {
   flex: 1;
   border-top: calc(6 * var(--u)) solid var(--theme);
   padding-top: calc(4 * var(--u));
 }
-.tagline {
+.details .tagline {
   color: var(--dim);
 }
 .ratings {
@@ -352,8 +632,11 @@ body {
   display: flex;
   gap: calc(6 * var(--u));
   align-items: flex-start;
-  margin-bottom: calc(3 * var(--u));
-  min-height: calc(30 * var(--u));
+  margin-bottom: calc(2 * var(--u));
+  min-height: calc(29 * var(--u));
+}
+.details li.off {
+  opacity: 0.45;
 }
 .details li img {
   width: calc(20 * var(--u));
@@ -370,7 +653,7 @@ body {
 .details p {
   color: var(--dim);
 }
-.details kbd {
+.menu-box kbd {
   font: inherit;
   color: var(--pink);
   background: var(--ink);
@@ -386,12 +669,182 @@ body {
   gap: calc(2 * var(--u));
   align-items: center;
 }
-.menu-box .chip {
-  padding: calc(3 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u));
-}
 .row.bottom .status {
   flex: 1.5;
   align-self: center;
+}
+
+/* ---------- Friendly match, rules, admin ---------- */
+.menu-box.friendly {
+  width: calc(520 * var(--u));
+}
+.friendly .people {
+  height: calc(170 * var(--u));
+}
+.menu-box.rules {
+  width: calc(600 * var(--u));
+  gap: calc(4 * var(--u));
+}
+.rules .two {
+  grid-template-columns: 1.25fr 1fr;
+}
+.presets {
+  display: flex;
+  gap: calc(3 * var(--u));
+}
+.rules .two section {
+  gap: calc(3 * var(--u));
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: calc(2 * var(--u));
+}
+.option > span {
+  width: calc(76 * var(--u));
+}
+.abilities {
+  max-height: calc(200 * var(--u));
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--u));
+  padding: calc(2 * var(--u));
+}
+.menu-box button.ability {
+  padding: 0;
+  line-height: 0;
+  margin-right: calc(3 * var(--u));
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--blue);
+}
+.ability img {
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+  image-rendering: pixelated;
+}
+.menu-box button.ability.off {
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--shade);
+}
+.ability.off img {
+  filter: grayscale(1);
+  opacity: 0.25;
+}
+.menu-box.admin {
+  width: calc(480 * var(--u));
+}
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: calc(4 * var(--u));
+}
+.figures div {
+  padding: calc(5 * var(--u)) calc(6 * var(--u)) calc(3 * var(--u));
+  background: var(--ink);
+  color: var(--paper);
+}
+.figures b {
+  display: block;
+  font: normal calc(16 * var(--u)) / 1.1 var(--wide);
+  color: var(--pink);
+}
+.person.boss b {
+  color: #b01060;
+}
+
+/* ---------- Shop, settings, how to play ---------- */
+.menu-box.shop {
+  width: calc(520 * var(--u));
+}
+.shop-main {
+  display: grid;
+  grid-template-columns: calc(128 * var(--u)) 1fr;
+  gap: calc(10 * var(--u));
+}
+.mirror canvas {
+  display: block;
+  width: calc(128 * var(--u));
+  image-rendering: pixelated;
+  outline: calc(2 * var(--u)) solid var(--ink);
+}
+.mirror span {
+  display: block;
+  margin-top: calc(6 * var(--u));
+  text-align: center;
+  text-transform: uppercase;
+}
+.items {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: min-content;
+  gap: calc(4 * var(--u));
+  height: calc(176 * var(--u));
+  margin-top: calc(4 * var(--u));
+  overflow-y: auto;
+}
+.menu-box .item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 calc(6 * var(--u));
+}
+.item b {
+  font-weight: normal;
+}
+.item span {
+  grid-column: 2;
+  color: var(--pink);
+}
+.item i {
+  grid-row: 1 / 3;
+  display: flex;
+  height: calc(20 * var(--u));
+}
+.item u {
+  width: calc(6 * var(--u));
+}
+.item.worn span {
+  color: var(--blue);
+}
+.item:hover span,
+.item.selected span {
+  color: var(--ink);
+}
+.coins {
+  align-self: center;
+  font-weight: normal;
+  padding: 0 calc(6 * var(--u));
+}
+.menu-box.settings {
+  width: calc(460 * var(--u));
+}
+.settings label span {
+  width: calc(66 * var(--u));
+}
+.keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(3 * var(--u));
+}
+.keys button {
+  display: flex;
+  justify-content: space-between;
+}
+.keys button:hover kbd,
+.keys button.selected kbd {
+  background: var(--paper);
+  color: var(--ink);
+}
+.menu-box.help {
+  width: calc(480 * var(--u));
+}
+.lessons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(12 * var(--u)) calc(16 * var(--u));
+  margin: calc(4 * var(--u)) 0;
+}
+.lessons h2 {
+  font-size: calc(8 * var(--u));
+  margin-bottom: calc(3 * var(--u));
 }
 
 /* ---------- Gauntlet (a whole screen of its own) ---------- */
@@ -510,11 +963,11 @@ body {
 }
 .pips {
   display: flex;
-  gap: calc(2 * var(--u));
+  gap: var(--u);
   margin-top: calc(5 * var(--u));
 }
 .pips u {
-  width: calc(8 * var(--u));
+  flex: 0 1 calc(8 * var(--u));
   height: calc(4 * var(--u));
   background: currentColor;
   opacity: 0.22;
@@ -543,9 +996,10 @@ body {
 .enemies {
   flex: 1;
   display: grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  grid-auto-rows: 1fr;
   gap: calc(5 * var(--u));
+  min-height: 0;
 }
 .enemy {
   display: flex;
@@ -562,6 +1016,17 @@ body {
   width: calc(64 * var(--u)); /* 4 per art pixel */
   height: calc(84 * var(--u));
   margin: auto auto 0;
+}
+/* More fighters than fit in one row: smaller pictures */
+.enemies[data-rows='2'] canvas {
+  width: calc(48 * var(--u));
+  height: calc(63 * var(--u));
+}
+.enemies[data-rows='3'] canvas {
+  width: calc(32 * var(--u));
+  height: calc(32 * var(--u)); /* (without the feet) */
+  object-fit: cover;
+  object-position: top;
 }
 .enemy b,
 .enemy > span {
@@ -609,8 +1074,20 @@ body {
 }
 .gauntlet-screen .mine-pick canvas {
   width: calc(32 * var(--u));
-  height: calc(42 * var(--u));
+  height: calc(32 * var(--u));
   background: var(--theme);
+}
+.mine-row.many {
+  display: grid;
+  grid-template-columns: repeat(10, auto);
+  gap: calc(3 * var(--u));
+}
+.gauntlet-screen .many .mine-pick canvas {
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+}
+.gauntlet-screen footer:has(.many) {
+  padding-block: calc(4 * var(--u));
 }
 .mine-pick:not(.selected) canvas {
   opacity: 0.45;

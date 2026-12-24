@@ -16,7 +16,10 @@ export type ToServer =
   | { t: 'started'; id: string } // the fight has begun: from now on, leaving is losing
   | { t: 'report'; id: string; r: MatchReport }
   | { t: 'quit'; id: string } // giving up on purpose
-  | { t: 'relay'; id: string; d: string }; // for the other player (when no direct connection works)
+  | { t: 'relay'; id: string; d: string } // for the other player (when no direct connection works)
+  | { t: 'busy'; on: boolean } // in a match (friends see that)
+  | { t: 'invite'; to: string; code: string } // ask a friend into your room
+  | { t: 'uninvite' }; // the room is gone or full: take back my invites
 
 export type FromServer =
   | { t: 'me'; card: PlayerCard }
@@ -24,5 +27,26 @@ export type FromServer =
   | { t: 'queue'; searching: number } // how many people are looking for a match
   | { t: 'match'; id: string; side: 0 | 1; code: string; them: PlayerCard; ping: number } // ping = a guess from the distance
   | { t: 'claim'; id: string } // the other player says it's over: what do you say?
-  | { t: 'result'; id: string; outcome: 'win' | 'loss' | 'void'; change: number; dp: number; why: string }
-  | { t: 'relay'; id: string; d: string };
+  | { t: 'result'; id: string; outcome: 'win' | 'loss' | 'void'; change: number; coins: number; dp: number; why: string }
+  | { t: 'relay'; id: string; d: string }
+  | { t: 'friends' } // something about your friends changed: ask for the list again
+  | { t: 'profile' } // something about your account changed (coins, admin): look it up again
+  | { t: 'invite'; from: PlayerCard; code: string }
+  | { t: 'uninvite'; name: string } // that invite is off
+  | { t: 'notice'; text: string }; // from an admin, to everyone
+
+export type FriendState = 'online' | 'busy' | 'offline';
+/** Answer of /api/friends. */
+export interface FriendList {
+  friends: { name: string; dp: number; state: FriendState }[];
+  asks: string[]; // people who want to be your friend
+  sent: string[]; // people you asked, who haven't answered
+}
+/** Answer of /api/admin. */
+export interface AdminView {
+  players: { name: string; dp: number; coins: number; wins: number; losses: number; role: Role; banned: boolean; online: boolean }[];
+  total: number;
+  online: number;
+  matches: number; // ranked matches in the last 24 hours
+}
+export type Role = '' | 'admin' | 'owner'; // the owner can also make people admin

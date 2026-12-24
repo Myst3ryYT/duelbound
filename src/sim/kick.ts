@@ -15,6 +15,8 @@ import { applyHitstun, applyKnockback } from './status.ts';
 import { emitFx, emitSound } from './events.ts';
 import { clamp, dist, inArc } from './math.ts';
 import { hammerDanger } from './classes/builder/hammer.ts';
+import { pathHits } from './placeables.ts';
+import { getObjectKind } from './classes/registry.ts';
 import { DMath } from './dmath.ts';
 
 /** Shots that count as thrown things, so a kick can parry them. Bullets and beams can't be. */
@@ -30,11 +32,15 @@ export function runKick(world: World, tuning: Tuning, f: Fighter, input: PlayerI
     return;
   }
 
+  if (!tuning.rules.kick) {
+    f.kickCd = 99; // switched off by the match rules
+    return;
+  }
   const pressed = input.buttons.kick && !f.prevButtons.kick;
   if (pressed && f.kickCd <= 0 && f.hitstunT <= 0 && !(v.lockT > 0) && !(v.recoverT > 0)) {
     f.kickCd = k.cooldown;
     v.kickT = k.windup;
-    v.parryT = k.parryWindow;
+    v.parryT = tuning.rules.parry ? k.parryWindow : 0;
     emitSound(world, 'hammer_swing', f.x, f.y);
   }
   if (v.parryT > 0) parryThrown(world, tuning, f);
@@ -94,7 +100,6 @@ function parryThrown(world: World, tuning: Tuning, f: Fighter): void {
     const a = f.aimAngle + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 0.07; // (a volley of bricks fans out a little)
     n++;
     o.ownerId = f.id;
-    o.switchT = 0;
     // It leaves from right in front of us.
     o.x = f.x + DMath.cos(a) * (f.radius + o.radius + 4);
     o.y = f.y + DMath.sin(a) * (f.radius + o.radius + 4);
@@ -136,24 +141,40 @@ export function parryHammer(world: World, tuning: Tuning, f: Fighter, builder: F
   return true;
 }
 
+/** Is there a structure between this thing and `f`? */
+function blocked(world: World, o: PhysObject | Projectile, f: Fighter): boolean {
+  return world.placeables.some((p) => ('behavior' in o ? p.ownerId !== o.ownerId || p.blocksOwn : true) && pathHits(p, o.x, o.y, f.x, f.y, o.radius * 0.5) >= 0);
+}
+
 /** Something `f` could parry soon: the thing's id, and seconds until the kick can reach it. */
 export interface ParryCue {
   id: number;
   t: number;
 }
 
-/** The next thing to parry (within `horizon` seconds), for the warning ring, the rising sound and the bots. */
+/**
+ * The next thing to parry (within `horizon` seconds), for the hint and the bots. Only things that will
+ * really hit: not what flies past, what stops short, or what hits a wall on the way.
+ */
 export function nextParry(world: World, tuning: Tuning, f: Fighter, horizon: number): ParryCue | null {
+  if (!tuning.rules.kick || !tuning.rules.parry) return null;
   let best: ParryCue | null = null;
   const add = (id: number, t: number) => {
     if (t <= horizon && (!best || t < best.t)) best = { id, t };
   };
   for (const o of [...world.objects, ...world.projectiles]) {
     if (!comingAt(f, o)) continue;
-    const speed = DMath.hypot(o.vx, o.vy);
-    const miss = Math.abs((f.x - o.x) * o.vy - (f.y - o.y) * o.vx) / speed; // how far past us it will fly
-    if (miss > f.radius + o.radius + 12) continue;
-    add(o.id, Math.max(0, dist(o.x, o.y, f.x, f.y) - f.radius - tuning.kick.parryReach - o.radius) / speed);
+    // Seen from where we're walking: stepping out of its way counts too.
+    const vx = o.vx - f.vx;
+    const vy = o.vy - f.vy;
+    const speed = DMath.hypot(vx, vy);
+    const d = dist(o.x, o.y, f.x, f.y);
+    if (speed < MIN_SPEED || (f.x - o.x) * vx + (f.y - o.y) * vy <= 0) continue;
+    if (Math.abs((f.x - o.x) * vy - (f.y - o.y) * vx) / speed > f.radius + o.radius) continue; // it flies past
+    if ('behavior' in o && o.slowRange > 0 && o.slowRange - o.traveled < d) continue; // it stops short
+    if ('behavior' in o && o.ownerId !== f.id && blocked(world, o, f)) continue;
+    if (!('behavior' in o) && ((o.kind === 'slugger_ball' && DMath.hypot(o.vx, o.vy) < tuning.slugger.ball.minSpeed) || (!getObjectKind(o.kind)?.flies && blocked(world, o, f)))) continue;
+    add(o.id, Math.max(0, d - f.radius - tuning.kick.parryReach - o.radius) / speed);
   }
   for (const b of world.fighters) {
     const t = b.id === f.id ? null : hammerDanger(world, tuning, b, f);

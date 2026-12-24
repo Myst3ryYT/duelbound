@@ -10,7 +10,7 @@ import { keyLabel } from '../input/keyLabels.ts';
 import { ACTIONS, type Fighter, type GameEvent, type PlayerInput, type World } from '../sim/types.ts';
 import { applyDamage, resetHp, stepWorld } from '../sim/world.ts';
 import { getClass } from '../sim/classes/registry.ts';
-import { buildPreview, isReady } from '../sim/abilities.ts';
+import { buildPreview, isOff, isReady } from '../sim/abilities.ts';
 import type { LocalView, Renderer } from '../render/Renderer.ts';
 import type { HudAbility, HudInfo } from '../render/hud.ts';
 import { playRise, playSound, playSoundByName } from '../audio/sfx.ts';
@@ -132,13 +132,13 @@ export abstract class Session {
     }
   }
 
-  /** Something to parry is coming: when to kick, and which key. Plays the rising sound once for each thing. */
+  /** Something is about to hit us that a kick could send back: the hint, a split second before. Plays its little sound once for each thing. */
   private parryWarning(): LocalView['parry'] {
     const world = this.world;
     const me = world.fighters.find((f) => f.id === this.player.id);
     const { warning, parryWindow } = this.tuning.kick;
     const fighting = !world.match || world.match.phase === 'fight';
-    const cue = me && fighting && me.stunT <= 0 && !(me.vars.gloveT > 0) && me.kickCd < warning / 2 ? nextParry(world, this.tuning, me, warning) : null;
+    const cue = me && fighting && me.stunT <= 0 && !(me.vars.gloveT > 0) && me.kickCd <= 0 && me.invulnT <= 0 ? nextParry(world, this.tuning, me, warning) : null;
     if (!cue) {
       this.risingFor = 0;
       return null;
@@ -147,7 +147,7 @@ export abstract class Session {
       this.risingFor = cue.id;
       playRise(cue.t, me!.x);
     }
-    return { t: cue.t, total: warning, now: cue.t < parryWindow * 0.6, key: this.key('kick') };
+    return { t: cue.t, total: warning, now: cue.t < parryWindow * 0.7, key: this.key('kick') };
   }
 
   hud(): HudInfo {
@@ -171,6 +171,7 @@ export abstract class Session {
     const me = this.player;
     const cls = getClass(me.classId);
     if (!cls) return [];
+    const slow = this.tuning.rules.cooldowns; // (a match rule: longer or shorter cooldowns)
     const kick: HudAbility = {
       basic: true,
       icon: 'icon_kick',
@@ -180,19 +181,20 @@ export abstract class Session {
       total: this.tuning.kick.cooldown,
       active: false,
       ready: me.kickCd <= 0,
+      disabled: !this.tuning.rules.kick,
     };
     return [...ACTIONS.map((slot) => ({
       basic: slot === 'mobility',
       icon: cls.abilities[slot].icon,
       name: cls.abilities[slot].name,
       key: keyLabel(this.keybinds[slot][0]),
-      cooldown: me.cooldowns[slot],
-      total: me.cooldownTotals[slot],
+      cooldown: me.cooldowns[slot] * (slot === 'primary' ? 1 : slow),
+      total: me.cooldownTotals[slot] * (slot === 'primary' ? 1 : slow),
       active: me.placing === slot || (slot === 'secondary' && me.vars.hamT > 0) || (slot === 'ability1' && me.vars.gloveT > 0) || (slot === 'ability2' && me.vars.hand > 0) || ACTIONS[me.vars.holding - 1] === slot,
       count: slot === 'primary' ? cls.ammo?.(me, this.tuning)?.current : undefined,
       charges: me.chargeMax[slot] > 0 ? me.charges[slot] : undefined,
       chargeMax: me.chargeMax[slot] > 0 ? me.chargeMax[slot] : undefined,
-      disabled: cls.abilities[slot].disabled,
+      disabled: isOff(this.tuning, cls.id, slot),
       ready: isReady(me, slot) || (me.chargeMax[slot] === 0 && me.cooldownTotals[slot] < 0.75), // tiny cooldowns (fire rate) don't flash the icon
     })), kick];
   }

@@ -10,6 +10,9 @@ import type { Keybinds } from '../config/keybinds.ts';
 import type { InputSource } from '../input/InputSource.ts';
 import type { Renderer } from '../render/Renderer.ts';
 import { HostRoom, GuestPeer, makeKey, type NetLink } from '../platform/peer.ts';
+import { cleanLook } from '../config/cosmetics.ts';
+import { applyRules, cleanRules, type Rules } from '../config/rules.ts';
+import { TUNING } from '../config/tuning.ts';
 import type { NetMsg, PlayerCard } from '../net/protocol.ts';
 import { DebugLink, NET_STATS } from '../net/netDebug.ts';
 import { getClass, CLASS_ORDER } from '../sim/classes/registry.ts';
@@ -27,7 +30,7 @@ export interface OnlineUi {
   /** Host only: the room is open and waiting for someone to join. */
   showWaiting(code: string): void;
   /** Show / update character select. `fresh` = open it anew. */
-  showLobby(mine: Pick, theirs: Pick, them: PlayerCard, fresh: boolean): void;
+  showLobby(game: OnlineGame, mine: Pick, theirs: Pick, fresh: boolean): void;
   /** A match started: draw and run this session. */
   startSession(session: OnlineSession): void;
   /** Something to say on the screen after a match (e.g. about the rematch). */
@@ -70,6 +73,10 @@ export class OnlineGame {
   private theirs: Pick = { classId: CLASS_ORDER[0], ready: false };
   private votes = { me: false, them: false };
   private matchNo = 0;
+  /** Friend games: the match rules (the host's count), and whether the host changed other numbers too. */
+  rules: Rules = {};
+  tweaked = false;
+  private rulesNo = 0;
   private syncedAt = 0;
   private pings: number[] = [];
   private timer: number;
@@ -83,9 +90,10 @@ export class OnlineGame {
   }
 
   /** Open a room for a friend. Rejects with a readable error if that fails. */
-  static async host(deps: OnlineDeps): Promise<OnlineGame> {
+  static async host(deps: OnlineDeps, rules: Rules): Promise<OnlineGame> {
     const room = await HostRoom.create();
     const g = new OnlineGame(0, room.code, deps);
+    g.rules = rules;
     g.useRoom(room);
     deps.ui.showWaiting(room.code);
     return g;
@@ -130,9 +138,10 @@ export class OnlineGame {
     link.onClose = () => link === this.link && this.lost();
     this.pings = [];
     this.send({ t: 'hello', v: BUILD, card: this.deps.me, key: this.side === 0 ? this.key : undefined });
+    if (this.side === 0) this.sendRules();
     for (let i = 0; i < 4; i++) setTimeout(() => this.ping(), i * 60);
     if (this.phase === 'waiting') this.toLobby();
-    else if (this.phase === 'lobby') this.send({ t: 'pick', ...this.mine });
+    else if (this.phase === 'lobby') this.sendPick();
   }
 
   protected send(m: NetMsg, fast = false): void {
@@ -205,14 +214,14 @@ export class OnlineGame {
     }
     if (this.staysOpen) this.phase = 'waiting';
     else this.close();
-    this.deps.ui.message(title, this.staysOpen ? `${text} Your room is still open: share the code again to play.` : text);
+    this.deps.ui.message(title, this.staysOpen ? `${text} Your room is still open.` : text);
   }
 
   // ------------------------------------------------------------ messages ----
 
   /** They introduced themselves. */
   protected knowThem(card: PlayerCard | undefined): void {
-    this.them = { name: cleanName(card?.name), dp: typeof card?.dp === 'number' ? card.dp : null };
+    this.them = { name: cleanName(card?.name), dp: typeof card?.dp === 'number' ? card.dp : null, look: cleanLook(card?.look) };
   }
 
   /** Does the room stay open for someone new when they leave? */
@@ -222,7 +231,32 @@ export class OnlineGame {
 
   /** The numbers to play with (the host's count). */
   protected numbers(): object {
-    return this.deps.tuning;
+    const t = structuredClone(this.deps.tuning);
+    applyRules(t, this.rules);
+    return t;
+  }
+
+  /** The other player. */
+  get rival(): PlayerCard {
+    return this.them;
+  }
+
+  /** Host, before a match: play by other rules. Both players have to say they're ready again. */
+  setRules(rules: Rules): void {
+    this.rules = rules;
+    this.rulesNo++;
+    this.mine.ready = this.theirs.ready = false;
+    this.sendRules();
+    if (this.phase === 'lobby') this.showLobby(false);
+  }
+
+  protected sendRules(): void {
+    this.tweaked = JSON.stringify(this.deps.tuning) !== JSON.stringify(TUNING);
+    this.send({ t: 'rules', n: this.rulesNo, rules: this.rules, tweaked: this.tweaked });
+  }
+
+  private sendPick(): void {
+    this.send({ t: 'pick', ...this.mine, rules: this.rulesNo });
   }
 
   get myPick(): Pick {
@@ -256,9 +290,17 @@ export class OnlineGame {
         return;
       case 'pick':
         if (this.phase !== 'lobby' || !getClass(m.classId)) return;
-        this.theirs = { classId: m.classId, ready: m.ready === true };
+        this.theirs = { classId: m.classId, ready: m.ready === true && m.rules === this.rulesNo }; // (ready for the old rules doesn't count)
         this.showLobby(false);
         this.maybeStart();
+        return;
+      case 'rules':
+        if (this.side !== 1) return;
+        this.rules = cleanRules(m.rules);
+        this.tweaked = m.tweaked === true;
+        this.rulesNo = Number(m.n);
+        this.mine.ready = this.theirs.ready = false;
+        if (this.phase === 'lobby') this.showLobby(false);
         return;
       case 'start':
         if (this.side === 1 && this.phase === 'lobby') this.start({ matchNo: m.m, side: 1, classes: m.classes, names: m.names, tuning: m.tuning, them: this.them, pingMs: NET_STATS.pingMs });
@@ -290,18 +332,19 @@ export class OnlineGame {
     this.session = null;
     this.votes = { me: false, them: false };
     this.mine.ready = this.theirs.ready = false;
+    if (this.side === 0) this.sendRules(); // (in case the host changed a number since)
     this.showLobby(true);
   }
 
   private showLobby(fresh: boolean): void {
-    this.deps.ui.showLobby(this.mine, this.theirs, this.them, fresh);
+    this.deps.ui.showLobby(this, this.mine, this.theirs, fresh);
   }
 
   /** Local player changed their pick / ready state. */
   pick(classId: string, ready: boolean): void {
     if (this.phase !== 'lobby') return;
     this.mine = { classId, ready };
-    this.send({ t: 'pick', classId, ready });
+    this.sendPick();
     this.maybeStart();
   }
 

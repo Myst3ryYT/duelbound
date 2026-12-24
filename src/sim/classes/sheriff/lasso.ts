@@ -2,7 +2,6 @@
  * SHERIFF - RC - Lasso (instant, projectile/misc)
  * Throws a lasso. If it catches the enemy, it deals a little damage and drags
  * them to the Sheriff. Structures block it; it flies straight through tumbleweeds.
- * A Mage's reflective shield snaps it.
  * Numbers: tuning.sheriff.lasso
  */
 import type { AbilityDef, ProjectileHook } from '../../abilities.ts';
@@ -33,7 +32,6 @@ export const lasso: AbilityDef = {
       speed: l.speed,
       radius: l.size,
       damage: l.damage,
-      reflectable: false,
       life: l.range / Math.max(1, l.speed), // vanishes at max range
       from: { x: f.x, y: f.y },
     });

@@ -3,7 +3,9 @@
  * fits the window), and the little sound when the mouse moves onto a button.
  */
 import { playSound } from '../audio/sfx.ts';
-import { findSprite, getFacings } from '../render/sprites.ts';
+import type { Look } from '../config/cosmetics.ts';
+import { dressed } from '../render/cosmetics.ts';
+import { findSprite } from '../render/sprites.ts';
 import { getClass } from '../sim/classes/registry.ts';
 
 export function setupUiFeel(root: HTMLElement): void {
@@ -21,16 +23,25 @@ export function setupUiFeel(root: HTMLElement): void {
 }
 
 /** Draw a class's little portrait onto a canvas (cleared first). `walking` = step through its walk frames. */
-export function drawPortrait(canvas: HTMLCanvasElement, classId: string, time = 0, walking = false, view: 'front' | 'side' = 'front'): void {
+export function drawPortrait(canvas: HTMLCanvasElement, classId: string, time = 0, walking = false, view: 'front' | 'side' = 'front', look?: Look): void {
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = false;
   const id = getClass(classId)?.sprite ?? '';
-  const set = getFacings(id)?.[view];
+  const set = dressed(classId, look)?.[view];
   const s = set ? set[walking ? 1 + (Math.floor(time * 7) % 2) : 0] : findSprite(id);
   if (!s) return;
   const w = canvas.width;
   const h = Math.round(w * s.aspect);
   const bob = walking ? Math.floor(time * 7) % 2 : Math.floor(time * 1.6) % 2;
   ctx.drawImage(s.image, 0, canvas.height - h + (bob ? 0 : 1), w, h);
+}
+
+/** Just the head and shoulders, for small tiles (a 16 x 16 canvas). */
+export function drawHead(canvas: HTMLCanvasElement, classId: string): void {
+  const s = findSprite(getClass(classId)?.sprite ?? '');
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, 16, 16);
+  if (s) ctx.drawImage(s.image, 0, 1, 16, 16 * s.aspect);
 }

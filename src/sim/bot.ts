@@ -36,7 +36,9 @@ import { hammerDanger } from './classes/builder/hammer.ts';
 import { nextParry } from './kick.ts';
 import { ownTracks } from './classes/conductor/track.ts';
 import { trackLength, trainOn } from './classes/conductor/train.ts';
-import { closestOnSegment } from './math.ts';
+import { crystalsOf } from './classes/mage/crystal.ts';
+import { linesOf } from './classes/mage/leylines.ts';
+import { closestOnSegment, distToSegment } from './math.ts';
 import { distToZone } from './zones.ts';
 import { BALL, nextSpeed, ownBall } from './classes/slugger/ball.ts';
 import { curvePath } from './classes/slugger/curveball.ts';
@@ -354,7 +356,7 @@ export class BotBrain {
   /** Kick now to send something back? It has to have seen it coming, and only tries some of the time. */
   private wantsParry(world: World, tuning: Tuning, me: Fighter, skill: Skill): boolean {
     if (me.kickCd > 0 || me.prevButtons.kick || me.stunT > 0) return false;
-    const cue = nextParry(world, tuning, me, tuning.kick.warning);
+    const cue = nextParry(world, tuning, me, tuning.bot.parryLook);
     if (!cue) {
       if (this.parrySeen.size) {
         this.parrySeen.clear(); // (a hammer is a new decision each time it goes up)
@@ -865,39 +867,61 @@ export class BotBrain {
   }
 
   private playMage(c: Ctx): void {
-    const { world, me, enemy, d, input, tuning, threat } = c;
-    // Staff: keep firing.
-    if (d < 950 && this.canShoot(c)) input.buttons.primary = true;
-    if (threat) {
-      if (isReady(me, 'secondary')) input.buttons.secondary = true; // shield
-      else if (isReady(me, 'mobility')) {
-        // teleport sideways out of the shot's path
-        const size = tuning.world.arenaSize;
-        input.aimX = clamp(me.x + threat.sideX * 220, 40, size - 40);
-        input.aimY = clamp(me.y + threat.sideY * 220, 40, size - 40);
-        input.buttons.mobility = true;
-      }
+    const { world, me, enemy, d, input, tuning, skill } = c;
+    const m = tuning.mage;
+    const crystals = crystalsOf(world, tuning, me);
+    const linesReady = isReady(me, 'secondary') && !me.prevButtons.secondary && !(me.vars.leyT > 0);
+    const jump = (to: Point) => (this.script = [point(to, m.blink.pickRadius * 0.6), (i) => { i.aimX = to.x; i.aimY = to.y; i.buttons.mobility = true; }, ...wait(9)]);
+
+    // Staff: keep firing. (Her crystals can hit someone she can't see.)
+    if (d < 950 && (this.canShoot(c) || (crystals.length > 0 && this.trigger(c)))) input.buttons.primary = true;
+
+    // Lines: when one runs through where they'll be once it burns, or they're stuck on a crystal.
+    if (linesReady && crystals.length) {
+      const stuck = enemy.stunT > m.ley.warning * 0.8;
+      const when = stuck ? 0 : m.ley.warning * skill.leadFactor;
+      const ex = enemy.x + enemy.vx * when;
+      const ey = enemy.y + enemy.vy * when;
+      const reach = enemy.radius + m.ley.width + (this.smart ? 6 : 30);
+      const lined = linesOf(world, tuning, me).some((l) => distToSegment(ex, ey, l.x, l.y, l.x2, l.y2) < reach);
+      if (lined && (stuck || (this.smart && !isReady(me, 'ability2')) || c.tryAbility())) input.buttons.secondary = true;
     }
-    // Switch when several enemy shots are bearing down.
-    const incoming = world.projectiles.filter((p) => p.ownerId !== me.id && (me.x - p.x) * p.vx + (me.y - p.y) * p.vy > 0 && dist(p.x, p.y, me.x, me.y) < 350).length;
-    if (incoming >= 2 && isReady(me, 'ability2')) input.buttons.ability2 = true;
-    // Watchtower: press C, then click a spot between us.
-    if (isReady(me, 'ability1') && d < 650 && c.tryAbility()) {
-      const spotX = me.x + ((enemy.x - me.x) / d) * 110;
-      const spotY = me.y + ((enemy.y - me.y) / d) * 110;
-      this.script = [
-        (i) => { i.buttons.ability1 = true; },
-        point({ x: spotX, y: spotY }),
-        (i) => {
-          i.aimX = spotX;
-          i.aimY = spotY;
-          i.buttons.primary = true;
-        },
-        (i, m) => {
-          if (m.placing) i.buttons.secondary = true; // spot was blocked: cancel
-        },
-        () => {},
-      ];
+
+    // Too close, or about to be hit: off to the crystal that's furthest from them (or just dash).
+    if (isReady(me, 'mobility') && !me.prevButtons.mobility && (c.threat || d < 150)) {
+      const away = [...crystals].sort((a, b) => dist(b.x, b.y, enemy.x, enemy.y) - dist(a.x, a.y, enemy.x, enemy.y))[0];
+      if (away && !c.threat && dist(away.x, away.y, enemy.x, enemy.y) > d + 120) return void jump(away);
+      if (c.threat) input.buttons.mobility = true;
+      return;
+    }
+    // Lines are burning: sweep them across by jumping to another crystal.
+    if (this.smart && me.vars.leyT > 0 && me.vars.leyT < m.ley.time && isReady(me, 'mobility') && c.tryAbility()) {
+      const other = crystals.find((p) => dist(p.x, p.y, me.x, me.y) > 200 && dist(p.x, p.y, enemy.x, enemy.y) > 160);
+      if (other) return void jump(other);
+    }
+
+    // Banish: with a crystal out, best when the lines are ready to follow up.
+    if (isReady(me, 'ability2') && !me.prevButtons.ability2 && crystals.length && c.los && d < m.banish.range * 0.7 && enemy.invulnT <= 0 && enemy.stunT <= 0 && (!this.smart || linesReady) && c.tryAbility()) {
+      const time = (d / m.banish.speed) * skill.leadFactor;
+      input.aimX = c.seen.x + enemy.vx * time;
+      input.aimY = c.seen.y + enemy.vy * time;
+      input.buttons.ability2 = true;
+      return;
+    }
+
+    // Crystals: around them, so the lines between them cross where they're standing.
+    if (isReady(me, 'ability1') && !me.prevButtons.ability1 && d < 760 && (crystals.length < m.crystal.maxCrystals || c.tryAbility()) && c.tryAbility()) {
+      const side = this.rng() < 0.5 ? 1 : -1;
+      const a = Math.atan2(enemy.y - me.y, enemy.x - me.x) + side * (0.35 + this.rng() * 0.5);
+      const far = Math.min(m.crystal.range, d * (0.7 + this.rng() * 0.6));
+      const edge = tuning.world.arenaSize - 60;
+      const at = { x: clamp(me.x + Math.cos(a) * far, 60, edge), y: clamp(me.y + Math.sin(a) * far, 60, edge) };
+      const press: ScriptStep = (i) => {
+        i.aimX = at.x;
+        i.aimY = at.y;
+        i.buttons.ability1 = true;
+      };
+      this.script = [point(at, 40), press, press, press, press, press, press, (i) => { i.aimX = at.x; i.aimY = at.y; }];
     }
   }
 
@@ -1053,7 +1077,7 @@ export class BotBrain {
 }
 
 /** Abilities that take more than one press, so the network can't just press them. */
-const NOT_INSTANT = new Set(['buildersecondary', 'refractorability1', 'builderability1', 'refractorsecondary', 'mageability1', 'frogsecondary', 'conductorability1', 'builderability2', 'sluggerability2', 'sluggersecondary']);
+const NOT_INSTANT = new Set(['buildersecondary', 'refractorability1', 'builderability1', 'refractorsecondary', 'mageability1', 'magesecondary', 'frogsecondary', 'conductorability1', 'builderability2', 'sluggerability2', 'sluggersecondary']);
 
 /** Seconds until an enemy train gets to us (Infinity = it won't hit us). */
 function trainArrival(z: Zone, tuning: Tuning, me: Fighter): number {

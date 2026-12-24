@@ -82,30 +82,21 @@ export interface Fighter {
   vars: Record<string, number>;
 }
 
-/** Things Switch can turn around (projectiles and physics objects). */
-export interface Switchable {
-  vx: number;
-  vy: number;
-  switchT: number; // seconds left of the turn-around (0 = not turning)
-  switchTotal: number;
-  switchVx: number; // velocity when the turn-around started
-  switchVy: number;
-}
-
-/** A flying projectile. Moves in a straight line unless something (like Switch) turns it. */
-export interface Projectile extends Switchable {
+/** A flying projectile. Moves in a straight line. */
+export interface Projectile {
   id: number;
   ownerId: number; // who it belongs to (it never hurts its owner)
   kind: string; // which sprite to draw (see config/assets.ts)
   behavior: string; // special on-hit behaviour ('' = just damage; e.g. 'lasso')
   x: number;
   y: number;
+  vx: number;
+  vy: number;
   radius: number; // visual radius; the hitbox is bigger (tuning.projectiles.hitboxScale)
   damage: number;
   stunnedMultiplier: number; // damage to a stunned enemy, times this
   traveled: number; // distance flown so far
   bounces: number; // walls / structures it can still bounce off (0 = dies on contact)
-  reflectable: boolean; // can a Mage shield reflect it? (if not, the shield just destroys it)
   trail: number; // seconds a visual trail lingers behind it (0 = no trail)
   splits: boolean; // doubles when it bounces off its owner's mirror (Refractor shotgun)
   doublings: number; // how many times it (or the pellet it split from) has doubled so far
@@ -116,7 +107,7 @@ export interface Projectile extends Switchable {
   startSpeed: number; // speed it was fired at (used by slowRange)
 }
 
-/** A structure on the map (watchtower, mirror...). Blocks movement, can be shot down. */
+/** A structure on the map (wall, mirror, crystal...). Blocks movement, can be shot down. */
 export interface Placeable {
   id: number;
   ownerId: number;
@@ -131,9 +122,8 @@ export interface Placeable {
   angle: number;
   radius: number; // circle: its radius. segment: half its thickness
   reflective: boolean; // bounces projectiles instead of stopping them (mirrors)
-  claims: boolean; // a shot bouncing off it becomes the structure owner's (Mage shield)
   blocksOwn: boolean; // the owner's own shots are blocked by it too (Builder wall); normally your shots pass your structures
-  ownerPasses: boolean; // the owner and the owner's shots go straight through it (Mage shield)
+  ownerPasses: boolean; // the owner and the owner's shots go straight through it (Mage crystal)
   vx: number; // drifting speed (most structures stand still: 0)
   vy: number;
   breakT: number; // seconds until it breaks by itself (-1 = never)
@@ -147,12 +137,14 @@ export interface Placeable {
  * A physics object (Bramble tumbleweed, Builder furniture): rolls, bounces, and
  * gets knocked around by shots or blocks them (see ObjectKindDef.solid).
  */
-export interface PhysObject extends Switchable {
+export interface PhysObject {
   id: number;
   ownerId: number;
   kind: string; // which behaviour + sprite
   x: number;
   y: number;
+  vx: number;
+  vy: number;
   radius: number;
   life: number; // seconds left
   spin: number; // rotation, for looks
@@ -218,5 +210,6 @@ export interface World {
   options: {
     cooldownsDisabled: boolean; // training option: abilities have no cooldown
     dummyFires: boolean; // training option: the dummy shoots at the player
+    damage: number; // match rule: all damage times this (copied from tuning.rules every tick)
   };
 }

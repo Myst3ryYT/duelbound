@@ -67,9 +67,21 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
     moves: {
       primary: 'Tap: swing. Smash the ball at your crosshair. Hold, then let go: throw the bat. It comes back.',
       secondary: 'A fresh, slow ball lands in front of you, ready to hit.',
-      ability1: 'Catch everything thrown at you for three seconds, then throw 70% of it back in one go.',
+      ability1: 'Catch everything thrown at you for three seconds, then throw 80% of it back in one go.',
       ability2: 'A fresh ball in your hand. Left or right click: a pitch that curves around that side to your crosshair.',
       mobility: 'A quick dash the way you are walking.',
+    },
+  },
+  mage: {
+    tagline: 'She is already behind you.',
+    color: '#16c7c0',
+    combo: 'Banish them to a crystal, then light the lines. Every line crosses at the crystals.',
+    moves: {
+      primary: 'Hold to fire. Each of your crystals fires a shard at your crosshair too.',
+      secondary: 'Burning lines light up between you and all your crystals. They move when you move.',
+      ability1: 'Place a crystal. Hold to aim it. You can have three, and the enemy can break them.',
+      ability2: 'A heavy charm. Whoever it hits is sent to the crystal nearest your crosshair, dazed.',
+      mobility: 'Point at one of your crystals to shoot across the arena to it. Otherwise, a quick dash.',
     },
   },
 };

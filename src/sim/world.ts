@@ -69,7 +69,7 @@ export function createTrainingWorld(tuning: Tuning, classId: string): World {
     match: null,
     events: [],
     nextId: 1,
-    options: { cooldownsDisabled: false, dummyFires: false },
+    options: { cooldownsDisabled: false, dummyFires: false, damage: 1 },
   };
   const c = tuning.world.arenaSize / 2;
   const d = tuning.player.spawnDistance;
@@ -109,6 +109,7 @@ export function createTrainingWorld(tuning: Tuning, classId: string): World {
 export function stepWorld(world: World, inputs: Map<number, PlayerInput>, tuning: Tuning): void {
   const dt = 1 / tuning.world.tickRate;
   world.events.length = 0;
+  world.options.damage = tuning.rules.damage;
 
   // Match round flow: during the countdown and result screens everything is frozen
   // (players can still turn to aim).
@@ -183,7 +184,7 @@ export function createMatchWorld(tuning: Tuning, mode: 'bot' | 'online', classes
     match: newMatchState(tuning),
     events: [],
     nextId: 1,
-    options: { cooldownsDisabled: false, dummyFires: false },
+    options: { cooldownsDisabled: false, dummyFires: false, damage: 1 },
   };
   for (const side of [0, 1] as const) {
     const p = spawnPoint(tuning, side);

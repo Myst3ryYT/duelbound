@@ -1,11 +1,13 @@
 /**
- * The line to the server while looking for a ranked match or playing one (see server/hub.ts).
+ * The line to the server (see server/hub.ts). It's open the whole time someone is logged in, so friends can
+ * see them and invite them; it also finds ranked matches and carries their results.
  * If it breaks it's opened again by itself, and a result that hasn't been answered yet is sent again.
  */
 import type { FromServer, MatchReport, ToServer } from './serverProtocol.ts';
 import { sessionToken } from './account.ts';
 
 type Found = Extract<FromServer, { t: 'match' }>;
+export type Invite = Extract<FromServer, { t: 'invite' }>;
 export type Result = Extract<FromServer, { t: 'result' }>;
 
 export class Matchmaker {
@@ -13,7 +15,13 @@ export class Matchmaker {
   since: number | null = null;
   searching = 1;
   onMatch: (m: Found) => void = () => {};
-  onDenied: (why: string) => void = () => {};
+  /** Thrown out. `lost` = that ended a search or a ranked match. */
+  onDenied: (why: string, lost: boolean) => void = () => {};
+  onFriends: () => void = () => {};
+  onProfile: () => void = () => {};
+  onInvite: (i: Invite) => void = () => {};
+  onUninvite: (name: string) => void = () => {};
+  onNotice: (text: string) => void = () => {};
   /** For the running match. */
   onResult: (r: Result) => void = () => {};
   onClaim: () => void = () => {};
@@ -21,6 +29,8 @@ export class Matchmaker {
 
   private ws: WebSocket | null = null;
   private ready = false;
+  private wanted = false; // someone is logged in
+  private isBusy = false;
   private match: string | null = null; // the match we're in
   private again: ToServer[] = []; // repeat these if the line had to be opened again
   private timer: number | null = null;
@@ -33,11 +43,27 @@ export class Matchmaker {
   get queueing(): boolean {
     return this.since !== null;
   }
+  get connected(): boolean {
+    return this.ready;
+  }
+
+  /** Someone logged in (open the line) or out (close it). */
+  online(yes: boolean): void {
+    if (yes === this.wanted) return;
+    this.wanted = yes;
+    if (yes) this.open();
+    else {
+      this.since = null;
+      this.match = null;
+      this.close();
+    }
+  }
 
   queue(): void {
     if (this.match) this.finish();
     this.since = performance.now() / 1000;
     this.searching = 1;
+    this.wanted = true;
     this.open();
     this.send({ t: 'queue' });
   }
@@ -46,7 +72,19 @@ export class Matchmaker {
     if (this.since === null) return;
     this.since = null;
     this.send({ t: 'cancel' });
-    this.close();
+  }
+
+  /** In a match, or not: friends see that. */
+  busy(on: boolean): void {
+    if (on === this.isBusy) return;
+    this.isBusy = on;
+    this.send({ t: 'busy', on });
+  }
+  invite(to: string, code: string): void {
+    this.send({ t: 'invite', to, code });
+  }
+  uninvite(): void {
+    this.send({ t: 'uninvite' });
   }
 
   started(): void {
@@ -67,8 +105,6 @@ export class Matchmaker {
     this.match = null;
     this.again = [];
     this.onResult = this.onClaim = this.onRelay = () => {};
-    // (a moment later, so a last message still gets out)
-    setTimeout(() => this.since === null && !this.match && this.close(), 300);
   }
 
   private tellForSure(m: ToServer): void {
@@ -81,6 +117,7 @@ export class Matchmaker {
     if (this.ready) this.ws!.send(JSON.stringify(m));
   }
 
+  private tries = 0;
   private open(): void {
     if (this.ws) return;
     const url = new URL('/api/play', window.location.href);
@@ -92,7 +129,10 @@ export class Matchmaker {
     ws.onclose = () => {
       if (ws !== this.ws) return;
       this.close();
-      if (this.since !== null || this.match) setTimeout(() => (this.since !== null || this.match) && this.open(), 1000 + Math.random() * 1500);
+      // Try again soon in a match or the queue; otherwise slower and slower.
+      const hurry = this.since !== null || this.match;
+      const pause = hurry ? 1000 : Math.min(60_000, 2000 * 2 ** this.tries++);
+      setTimeout(() => this.wanted && this.open(), pause + Math.random() * 1500);
     };
     this.timer = window.setInterval(() => ws.readyState === WebSocket.OPEN && ws.send('ping'), 25_000); // so nothing in between closes a quiet line
   }
@@ -110,15 +150,21 @@ export class Matchmaker {
     switch (m.t) {
       case 'me':
         this.ready = true;
+        this.tries = 0;
+        if (this.isBusy) this.send({ t: 'busy', on: true });
         if (this.since !== null) this.send({ t: 'queue' });
         for (const a of this.again) this.send(a);
+        this.onFriends();
         return;
-      case 'denied':
+      case 'denied': {
+        const lost = this.since !== null || this.match !== null;
         this.since = null;
         this.match = null;
+        this.wanted = false;
         this.close();
-        this.onDenied(m.why);
+        this.onDenied(m.why, lost);
         return;
+      }
       case 'queue':
         this.searching = m.searching;
         return;
@@ -128,6 +174,16 @@ export class Matchmaker {
         this.again = [];
         this.onMatch(m);
         return;
+      case 'friends':
+        return this.onFriends();
+      case 'profile':
+        return this.onProfile();
+      case 'invite':
+        return this.onInvite(m);
+      case 'uninvite':
+        return this.onUninvite(m.name);
+      case 'notice':
+        return this.onNotice(m.text);
       case 'claim':
         if (m.id === this.match) this.onClaim();
         return;

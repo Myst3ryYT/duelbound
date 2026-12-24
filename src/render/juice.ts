@@ -8,6 +8,8 @@
  */
 import { BLUE, PINK } from '../config/palette.ts';
 import { ART_PIXEL } from '../config/assets.ts';
+import { itemOf, type Look } from '../config/cosmetics.ts';
+import { COMFORT } from '../platform/comfort.ts';
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, GameEvent, World } from '../sim/types.ts';
 import { findSprite } from './sprites.ts';
@@ -59,6 +61,7 @@ interface Wave {
 }
 
 const SPARK = ['#ffffff', '#ffd800', '#ff5a1f', '#0b0b0e'] as const;
+const TEALS = ['#ffffff', '#16c7c0', '#a8fbf0'];
 const EMBER = ['#ffd800', '#ff7a1f', '#d8281a', '#0b0b0e'] as const;
 const DUST = ['#d6d7d4', '#c4c6c3', '#98999a'] as const;
 const STEAM = ['#ffffff', '#dfe6ee', '#a8b0c4', '#7a8098'] as const;
@@ -95,6 +98,9 @@ export class Juice {
 
   /** Totals for the end screen (since the match started). */
   stats = { dealt: 0, taken: 0, hits: 0, bestCombo: 0, bestHit: 0 };
+
+  /** What each side is wearing (set by the Renderer). */
+  looks: [Look, Look] = [{}, {}];
 
   private localId = 0;
   private vis: Tuning['visuals'] | null = null;
@@ -223,6 +229,13 @@ export class Juice {
     this.spray(f.x, f.y, 46, SPARK, 620, 0.9);
     this.puffs(f.x, f.y, 18, DUST, 200, 0.9);
     this.blot(f.x, f.y, 16, 'rgba(30,14,28,0.5)');
+    // The winner's own knock-out effect, from the shop.
+    const ko = itemOf(this.looks[1 - f.side]?.ko);
+    if (ko?.colors) {
+      this.spray(f.x, f.y, 70, ko.colors, 760, 1.1);
+      this.debris(f.x, f.y, 60, ko.colors, 520);
+      if (ko.id === 'ko.ink') for (let i = 0; i < 9; i++) this.blot(f.x + rand(-150, 150), f.y + rand(-120, 120), rand(8, 22), 'rgba(11,11,14,0.85)');
+    }
     // Their hat (or hood, or helmet) flies off.
     const front = findSprite(getClass(f.classId)?.sprite ?? '');
     if (front) {
@@ -244,8 +257,8 @@ export class Juice {
       this.recoil.set(who.id, 1);
       const m = muzzle(reach);
       this.spray(m.x, m.y, n, colors, 420, 0.18, who.aimAngle, spread);
-      this.kickX -= Math.cos(who.aimAngle) * kick;
-      this.kickY -= Math.sin(who.aimAngle) * kick;
+      this.kickX -= Math.cos(who.aimAngle) * kick * COMFORT.shake;
+      this.kickY -= Math.sin(who.aimAngle) * kick * COMFORT.shake;
     };
     switch (name) {
       case 'gun_fire': {
@@ -262,7 +275,12 @@ export class Juice {
       case 'nail_fire': fired(['#ffffff', '#ffd34d'], 2, 0.3, 0.8, 48); break;
       case 'coal_fire': fired(EMBER, 5, 0.6, 1.5, 58); break;
       case 'coal_ignite': this.spray(x, y, 10, EMBER, 240, 0.4); break;
-      case 'staff_fire': fired(['#ffffff', '#7fb0ff', '#ffd34d'], 6, 0.8, 1.5); break;
+      case 'staff_fire': fired(TEALS, 5, 0.7, 1.2, 60); break;
+      case 'crystal_place': this.debris(x, y, 8, TEALS, 200); this.waves.push({ x, y, color: TEALS[1], radius: 50, duration: 0.25, age: 0, thick: 1 }); break;
+      case 'ley_fire': case 'ley_hit': this.spray(x, y, 12, TEALS, 420, 0.3); break;
+      case 'banish_fire': fired(TEALS, 10, 0.9, 4, 60); break;
+      case 'banish_hit': this.spray(x, y, 26, TEALS, 560, 0.4); break;
+      case 'blink': case 'blink_land': this.spray(x, y, 16, TEALS, 380, 0.3); break;
       case 'hammer_ready': this.spray(x, y - 30, 8, ['#ffffff', PINK], 260, 0.25); break;
       case 'tie_throw': if (who) this.recoil.set(who.id, 1); break;
       case 'tie_hit': this.spray(x, y, 14, ['#ffffff', '#a8b4cc', '#3d6bff'], 380, 0.35); break;
@@ -292,6 +310,7 @@ export class Juice {
   shake(amount: number, dx = 0, dy = 0): void {
     const v = this.vis;
     if (!v) return;
+    amount *= COMFORT.shake;
     this.shakeAmp = Math.min(v.shakeMax, Math.max(this.shakeAmp, amount * v.shakeScale));
     this.kickX += dx * amount * v.shakeScale;
     this.kickY += dy * amount * v.shakeScale;

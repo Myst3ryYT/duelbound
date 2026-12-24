@@ -7,7 +7,7 @@ import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
 import { BOT_DIFFICULTIES, type BotDifficulty } from '../sim/bot.ts';
 import { beatenOn, fightCount, nextFight, trophyOf, winCount, winOf, type GauntletFight } from '../game/gauntlet.ts';
 import { classInfo } from './classInfo.ts';
-import { drawPortrait } from './uiFeel.ts';
+import { drawHead, drawPortrait } from './uiFeel.ts';
 import { Screen } from './screen.ts';
 
 export const TROPHY_FILE = (d: BotDifficulty): string => `${import.meta.env.BASE_URL}art/trophy_${d}.png`;
@@ -69,6 +69,10 @@ export class GauntletScreen extends Screen {
     const left = CLASS_ORDER.length - beatenOn(difficulty).length;
     this.el('title').textContent = BOT_DIFFICULTIES.find((d) => d.id === difficulty)!.name;
     this.el('left').textContent = left ? `Beat all ${CLASS_ORDER.length} for the trophy. ${left} to go.` : 'Trophy won. Win without losing a round for the stars.';
+    // Everyone in one row while there's room, then two rows, then three.
+    const rows = CLASS_ORDER.length <= 7 ? 1 : CLASS_ORDER.length <= 14 ? 2 : 3;
+    this.el('enemies').dataset.rows = String(rows);
+    this.el('enemies').style.setProperty('--cols', String(Math.ceil(CLASS_ORDER.length / rows)));
     this.el('enemies').replaceChildren(
       ...CLASS_ORDER.map((id) => {
         const won = winOf(id, difficulty);
@@ -78,12 +82,16 @@ export class GauntletScreen extends Screen {
         return b;
       }),
     );
+    this.el('mine').classList.toggle('many', CLASS_ORDER.length > 8);
     this.el('mine').replaceChildren(
       ...CLASS_ORDER.map((id) => {
         const b = this.button(`mine-pick ${id === this.me ? 'selected' : ''}`, () => (this.me = id));
         b.style.setProperty('--theme', classInfo(id).color);
         b.title = nameOf(id);
-        b.append(this.picture(id));
+        const c = document.createElement('canvas');
+        c.width = c.height = 16;
+        drawHead(c, id);
+        b.append(c);
         return b;
       }),
     );
@@ -92,7 +100,7 @@ export class GauntletScreen extends Screen {
 
   /** Whoever is picked walks on the spot. */
   private animate(): void {
-    for (const c of this.root.querySelectorAll<HTMLCanvasElement>('.selected canvas')) drawPortrait(c, c.dataset.who!, performance.now() / 1000, true);
+    for (const c of this.root.querySelectorAll<HTMLCanvasElement>('.enemy.selected canvas')) drawPortrait(c, c.dataset.who!, performance.now() / 1000, true);
   }
 
   private button(className: string, pick: () => void): HTMLButtonElement {

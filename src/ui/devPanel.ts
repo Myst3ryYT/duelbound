@@ -28,6 +28,8 @@ export class DevPanel {
   /** Folders that are open (kept across rebuilds, e.g. after saving). */
   private openFolders = new Set<string>();
   private search = '';
+  /** Numbers that a set of match rules has changed for now: what they really are (never save the changed ones). */
+  held: Record<string, number> = {};
 
   constructor(
     parent: HTMLElement,
@@ -50,6 +52,12 @@ export class DevPanel {
     if (this.isOpen) this.refresh();
   }
 
+  /** Not an admin (any more): close it, and forget what was changed. */
+  lock(): void {
+    this.root.hidden = true;
+    this.revert();
+  }
+
   /** Called when tuning.ts changes on disk (hot reload): rebuild with the new comments/values. */
   fileChanged(fileSource: string): void {
     this.build(fileSource);
@@ -66,6 +74,10 @@ export class DevPanel {
     const h = document.createElement('h2');
     h.textContent = 'Dev panel - tuning';
     this.root.appendChild(h);
+    const close = document.createElement('button');
+    close.textContent = 'Close';
+    close.addEventListener('click', () => this.toggle());
+    h.append(' ', close);
 
     const fileButtons = this.buttonRow();
     if (import.meta.env.DEV) this.button(fileButtons, 'Save to tuning.ts', () => this.save());
@@ -276,7 +288,7 @@ export class DevPanel {
       const res = await fetch('/__dev/save-tuning', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(flattenTuning(this.live)),
+        body: JSON.stringify({ ...flattenTuning(this.live), ...this.held }),
       });
       if (!res.ok) throw new Error(await res.text());
       const { changed } = (await res.json()) as { changed: number };

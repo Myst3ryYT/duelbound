@@ -3,7 +3,7 @@
 A top-down 1v1 arena fighting game for keyboard and mouse, playable in the browser.
 The full design spec is in [GAME_BRIEF.md](GAME_BRIEF.md).
 
-Pixel art with a brutalist Y2K look, five classes (Sheriff, Refractor, Builder, Conductor, Slugger), a training yard, best-of-3 against
+Pixel art with a brutalist Y2K look, six classes (Sheriff, Refractor, Builder, Conductor, Slugger, Mage), a training yard, best-of-3 against
 bots that trained themselves (Easy / Normal / Hard / Expert / Insane), a gauntlet with trophies, and online 1v1
 by room code or link.
 
@@ -27,9 +27,14 @@ Other commands:
 
 ## Playing online
 
-1. One player clicks **Host a duel**. A 5-letter room code and a link appear.
-2. Send the link (or the code) to a friend. They open the link, or click **Join a duel** and type the code.
-3. Both pick a class and click **Ready up**. The match starts when both are ready.
+Click **Friendly match**. Your room is open straight away.
+
+1. **Friends:** add someone by their account name; once they say yes you see each other online. Click **Invite** and they get a pop-up wherever they are in the game.
+2. **No account:** send the link or the 5-letter code. They open the link, or type the code under *Got a code?*.
+3. **Rules:** the host can change them, also between matches: rounds, time, health, damage, cooldowns, walking, dash, kick, parry, and which abilities are allowed. There are ready-made mixes ("One fewer" takes one ability away from everybody). Changing them un-readies both players.
+4. Both pick a class and click **Ready up**.
+
+The rules are listed in `src/config/rules.ts`. They are ordinary numbers from `tuning.ts` (the `rules:`, `allow:`, `match:` and `player:` groups). Ranked always uses the normal ones.
 
 Good to know:
 
@@ -54,11 +59,17 @@ Good to know:
 The server is one small Cloudflare Worker with a database (`server/`, set up by `wrangler.jsonc`); it's deployed together with the website and fits in the free plan.
 To run it on your own computer: `npm run build` once, then `npm run server` next to `npm run dev`. `npm run server:test` tries everything out with made-up players, on a server and database of its own. Local accounts are separate from the real ones.
 
+## Coins, shop, admins
+
+- **Coins:** winning a ranked match gives 30, losing one 10, and every gauntlet win pays once. There's no real money anywhere. The **shop** sells looks only (paint, dash trails, knock-out effects, titles); nothing in it changes a fight. Items and prices: `src/config/cosmetics.ts`. The server keeps the coins and checks every purchase.
+- **Admins:** the account named **GARDNN** (`OWNER` in `server/hub.ts`) is the owner. It sees *Admin panel* and *Test lab* on the main menu. The owner can make other people admins; admins can give coins, ban, and send everyone online a message.
+- **Test lab:** the match rules plus *Every number* (the dev panel), against the dummy, a bot or a friend. Nothing you change there touches ranked or the gauntlet.
+
 **Ads, later:** the one natural break is after a match, when someone leaves the results screen. That spot is `src/platform/breaks.ts`; nothing else would need to change.
 
 ## The gauntlet
 
-Beat every fighter on every difficulty: 25 fights, in any order, playing whoever you like. Beating everyone on a
+Beat every fighter on every difficulty: 30 fights, in any order, playing whoever you like. Beating everyone on a
 difficulty wins its trophy. Win a fight without losing a round and it gets a star; a trophy with all its stars gets one too.
 Your wins are saved in this browser, and with your account if you're logged in. (Trophies from the first version of the
 gauntlet, one per class you played, were turned into wins.)
@@ -80,22 +91,12 @@ The code is in `src/game/gauntlet.ts`, its screen in `src/ui/gauntletScreen.ts`.
 
 **Kick and parry.** F shoves whoever is right in front of you and interrupts a hammer being wound up. Press it just before
 something thrown hits you (flung furniture, bricks, tumbleweeds) and you send it back where you're aiming, faster and harder.
-Parry a hammer swing and the Builder is staggered. A ring closes in on you and a tone rises while something is coming: when the ring
-turns pink, kick. A parry gives you the kick straight back, so you can volley. Kick enemy furniture that's just standing there and
+Parry a hammer swing and the Builder is staggered. Four small corners snap shut around you just before something arrives: when they
+turn pink, kick. A parry gives you the kick straight back, so you can volley. Kick enemy furniture that's just standing there and
 it becomes yours. (To practise: training, G makes the dummy shoot, and those shots can be parried.) Code: `src/sim/kick.ts`.
 
 **Dashes.** Everyone's Space dash is back after 1.5 seconds, but you can't attack until a moment after it: good for getting away,
 risky for going in. The two little bars under your feet show your dash and kick; an ability that comes back pops up over your head with a sound.
-
-**Mage** (taken out of the menus for now; the code is still there, set `hidden: true` to false in `mage/index.ts` to bring it back)
-
-| Key | Does |
-| --- | --- |
-| Left click | Staff: hold to keep firing magic bolts |
-| Right click | Reflective shield: a curved wall that drifts forward for a few seconds. Enemy shots bounce off it and become yours; you and your shots go through it. 2 stored uses. |
-| C | Watchtower: shows an outline, left click to place, right click or C to cancel. While you stand in its glowing ring, your staff fires faster. |
-| V | Switch: switched off for now (shown greyed out) |
-| Space | Teleport to the crosshair |
 
 **Sheriff**
 
@@ -139,6 +140,18 @@ risky for going in. The two little bars under your feet show your dash and kick;
 
 The idea: lay a track, chain them to it, call the train.
 
+**Mage**
+
+| Key | Does |
+| --- | --- |
+| Left click | Staff: hold to keep firing. Each of your crystals fires a small shard at the crosshair too. |
+| Right click | Ley Lines: burning lines light up between you and all your crystals. They move when you move. |
+| C | Crystal: hold to aim, let go or click to place it. Up to three; the enemy can break them. |
+| V | Banish: a slow, heavy charm. Whoever it hits is sent to the crystal nearest your crosshair, dazed. |
+| Space | Blink: point at one of your crystals to shoot across the arena to it. Otherwise a quick dash. |
+
+The idea: banish them to a crystal, then light the lines. Every line crosses at the crystals.
+
 **Frog** (parked: hidden from the menus, set `hidden` to false in `frog/index.ts` to bring him back; the green bar by the crosshair is his slime pool; it refills after a short rest)
 
 | Key | Does |
@@ -150,7 +163,7 @@ The idea: lay a track, chain them to it, call the train.
 | Space | Hop the way you're moving (crosshair if standing still), over structures, objects and slime, and nothing can hit you in the air. Costs a little slime. In goop mode, landing splashes a big puddle. |
 
 Anything that belongs to your **opponent** (shots, walls, mirrors, furniture, beams, rails) has a **red outline**.
-In any placing mode (watchtower, mirrors, walls) the crosshair turns into green corner brackets.
+In any placing mode (crystals, mirrors, walls) the crosshair turns into green corner brackets.
 While your opponent is aiming something they're about to build, you see it as a blinking red outline. Everything built
 takes a moment to go up (`build.time` in tuning.ts), and does nothing special until it's finished.
 
@@ -203,7 +216,7 @@ It carries on from the current weights and prints how each class does against th
 
 ### Keys
 
-**File: `src/config/keybinds.ts`**
+**File: `src/config/keybinds.ts`** (the normal keys; players can change theirs in Settings)
 
 Each action lists the key(s) for it. Key names are explained at the top of the file
 (for example `KeyC`, `Space`, `Mouse0` for left click).
@@ -234,7 +247,7 @@ Screen shake, hit-stop, slow motion, flashes, particles: the numbers are the `vi
 
 ### Abilities and classes
 
-The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` and `conductor:` groups; the kick and parry are `kick:`).
+The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` `conductor:`, `slugger:` and `mage:` groups; the kick and parry are `kick:`).
 
 How an ability *behaves* is in `src/sim/classes/<class>/`, one file per ability, for example
 `src/sim/classes/mage/staff.ts`. Each file starts with a short description. The class's
@@ -245,7 +258,7 @@ To add a class (checklist):
 1. Copy a class folder in `src/sim/classes/` (the `sheriff` one is the simplest), rename it, and write one file per ability.
    Shared building blocks are in `src/sim/classes/shared/` (dash, drag-placed walls).
 2. In the class's `index.ts` set `id`, `name`, `sprite`, `ratings` (the 1-5 stars on the character select), and which ability goes on which key.
-3. Add the class to `CLASSES` in `src/sim/classes/registry.ts` (use `hidden: true` to keep it out of the menus).
+3. Add its id to `src/config/classIds.ts` and the class to `CLASSES` in `src/sim/classes/registry.ts` (use `hidden: true` to keep it out of the menus).
 4. Add its numbers as a new group in `src/config/tuning.ts` (comment every line; the dev panel builds itself from this file).
 5. Add its art and sounds to `src/config/assets.ts`, and its menu text to `src/ui/classInfo.ts`.
    Characters with a sprite sheet are listed in `SHEETS` (see the comment there).
@@ -259,8 +272,8 @@ its own resource, like the Frog's slime.
 
 ### Menus
 
-All menu screens (main menu, host, join, character select) are in `src/ui/menus.ts`: button
-text and titles are near the top of each screen. The gauntlet's screen is `src/ui/gauntletScreen.ts`. The pause menu is `src/ui/pauseMenu.ts` and the
+Every screen has its own file in `src/ui/`: `menus.ts` (main menu), `characterSelect.ts` (room for 20 fighters), `friendlyScreen.ts`,
+`rulesScreen.ts`, `shopScreen.ts`, `settingsScreen.ts`, `helpScreen.ts`, `adminScreen.ts`. The animated logo is `logo.ts`; the wipes and bursts are `menuFx.ts`. The gauntlet's screen is `src/ui/gauntletScreen.ts`. The pause menu is `src/ui/pauseMenu.ts` and the
 end-of-match screen is `src/ui/matchOverMenu.ts`. Their look is in `src/style.css`.
 
 ### Online settings

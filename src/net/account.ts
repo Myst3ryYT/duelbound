@@ -4,6 +4,8 @@
  * The password never leaves this browser: only a scrambled key made from it is sent.
  */
 import { combine, getProgress, onProgress, setProgress, type Progress } from '../game/gauntlet.ts';
+import { cleanLook, type Look } from '../config/cosmetics.ts';
+import type { AdminView, FriendList, Role } from './serverProtocol.ts';
 import { loadSetting, saveSetting } from '../platform/storage.ts';
 
 export interface Profile {
@@ -12,6 +14,10 @@ export interface Profile {
   wins: number;
   losses: number;
   place: number; // on the leaderboard
+  role: Role; // '' = an ordinary player
+  coins: number;
+  owned: string[]; // shop items
+  look: Look; // the ones they're wearing
 }
 export interface BoardRow {
   name: string;
@@ -27,6 +33,14 @@ let saveTimer = 0;
 /** Who's logged in (null = nobody). */
 export const profile = (): Profile | null => me;
 export const sessionToken = (): string => token;
+/** May this player use the admin tools? (The server checks again.) */
+export const isAdmin = (): boolean => !!me?.role;
+
+let changed: () => void = () => {};
+/** Called whenever the profile changes (logged in or out, coins, looks). */
+export function onProfile(fn: () => void): void {
+  changed = fn;
+}
 
 export async function login(name: string, password: string): Promise<void> {
   accept(await call('POST', '/api/login', { name, key: await keyFrom(name, password) }));
@@ -59,6 +73,15 @@ export function setDp(dp: number): void {
   if (me) me.dp = dp;
 }
 
+// ---- Friends, shop, admin (server/hub.ts) ----
+export const friends = async (): Promise<FriendList> => (await call('GET', '/api/friends')) as unknown as FriendList;
+export const changeFriend = async (what: { add: string } | { remove: string }): Promise<FriendList> => (await call('POST', '/api/friends', what)) as unknown as FriendList;
+export async function shop(what: { buy: string } | { wear: string } | { off: string }): Promise<void> {
+  accept(await call('POST', '/api/shop', what));
+}
+export const adminView = async (find: string): Promise<AdminView> => (await call('GET', `/api/admin?find=${encodeURIComponent(find)}`)) as unknown as AdminView;
+export const adminDo = async (what: { do: string; name?: string; n?: number; text?: string }): Promise<void> => void (await call('POST', '/api/admin', what));
+
 export async function leaderboard(): Promise<BoardRow[]> {
   return (await call('GET', '/api/leaderboard')).top as BoardRow[];
 }
@@ -69,14 +92,16 @@ function accept(answer: Record<string, unknown>): void {
     saveSetting('token', token);
   }
   const { save, ...rest } = answer.me as Profile & { save: Partial<Progress> };
-  me = rest;
+  me = { ...rest, look: cleanLook(rest.look) };
   mergeProgress(save);
+  changed();
 }
 
 function forget(): void {
   token = '';
   me = null;
   saveSetting('token', '');
+  changed();
 }
 
 /** Put the server's progress and this browser's together: every win counts. */
@@ -91,7 +116,12 @@ function queueSave(): void {
   clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => void pushProgress().catch(() => {}), 1500);
 }
-const pushProgress = () => call('PUT', '/api/save', getProgress());
+async function pushProgress(): Promise<void> {
+  const { coins } = await call('PUT', '/api/save', getProgress());
+  if (!me || typeof coins !== 'number' || coins === me.coins) return;
+  me.coins = coins; // (a first gauntlet win pays)
+  changed();
+}
 onProgress(queueSave);
 
 /** Talk to the server. Throws an Error with a readable message. */

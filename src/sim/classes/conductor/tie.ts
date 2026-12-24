@@ -36,7 +36,6 @@ export const tie: AbilityDef = {
       speed: c.speed,
       radius: c.size,
       damage: c.damage,
-      reflectable: false,
       life: c.range / Math.max(1, c.speed), // vanishes at max range
       from: { x: f.x, y: f.y },
     });

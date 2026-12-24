@@ -32,6 +32,7 @@ export const SHEETS = {
   class_builder: { file: 'builder_sheet.png', frames: 9 },
   class_conductor: { file: 'conductor_sheet.png', frames: 9 },
   class_slugger: { file: 'slugger_sheet.png', frames: 9 },
+  class_mage: { file: 'mage_sheet.png', frames: 9 },
 } as const;
 export const ART_PIXEL = 4; // world units per art pixel (arena art is 270 px wide for the 1080-unit arena)
 
@@ -44,13 +45,13 @@ export const SPRITES = {
   // ---- Characters ----
   fighter_default: { file: 'fighter_default.png', size: 60 }, // a player with no class
   dummy: { file: 'dummy.png', size: 64 }, // training dummy
-  class_mage: { file: 'mage.png', size: 64 }, // the Mage
 
   // ---- Mage ----
+  held_mage: { file: 'held_mage.png', size: 0 }, // her staff
   mage_bolt: { file: 'mage_bolt.png', size: 0 }, // staff shot
-  mage_watchtower: { file: 'mage_watchtower.png', size: 80 }, // the watchtower structure
-  mage_shield: { file: 'mage_shield.png', size: 0 }, // one piece of the curved shield wall (stretched like the mirror; draw it lying flat)
-  teleport_marker: { file: 'teleport_marker.png', size: 56 }, // where a teleport will land
+  mage_shard: { file: 'mage_shard.png', size: 0 }, // what her crystals shoot
+  mage_banish: { file: 'mage_banish.png', size: 0 }, // the charm that sends you to a crystal
+  mage_crystal: { file: 'mage_crystal.png', size: 0 }, // a crystal
 
   // ---- Sheriff ----
   held_sheriff: { file: 'held_sheriff.png', size: 0 }, // the gun in his hand (points right, held at its left end)
@@ -98,11 +99,11 @@ export const SPRITES = {
   dummy_shot: { file: 'dummy_shot.png', size: 0 }, // what the dummy shoots
 
   // ---- Ability icons (HUD, screen pixels) ----
-  icon_mage_staff: { file: 'icon_mage_staff.png', size: 64 },
-  icon_mage_shield: { file: 'icon_mage_shield.png', size: 64 },
-  icon_mage_watchtower: { file: 'icon_mage_watchtower.png', size: 64 },
-  icon_mage_switch: { file: 'icon_mage_switch.png', size: 64 },
-  icon_mage_teleport: { file: 'icon_mage_teleport.png', size: 64 },
+  icon_mage_staff: { file: 'icon_mage_staff.png', size: 80 },
+  icon_mage_ley: { file: 'icon_mage_ley.png', size: 80 },
+  icon_mage_crystal: { file: 'icon_mage_crystal.png', size: 80 },
+  icon_mage_banish: { file: 'icon_mage_banish.png', size: 80 },
+  icon_mage_blink: { file: 'icon_mage_blink.png', size: 80 },
   icon_sheriff_gun: { file: 'icon_sheriff_gun.png', size: 64 },
   icon_sheriff_lasso: { file: 'icon_sheriff_lasso.png', size: 64 },
   icon_sheriff_bramble: { file: 'icon_sheriff_bramble.png', size: 64 },
@@ -141,14 +142,16 @@ export const SOUNDS = {
   reset: { file: 'reset.wav' }, // training dummy HP reset
   ui_click: { file: 'ui_click.wav' }, // menu button pressed
   structure_destroyed: { file: 'structure_destroyed.wav' }, // a placeable was shot down
-  fizzle: { file: 'fizzle.wav' }, // an ability failed (e.g. teleport spot got blocked)
-  reflect: { file: 'reflect.wav' }, // a projectile bounced off a shield
+  fizzle: { file: 'fizzle.wav' }, // an ability failed (e.g. no room there)
   staff_fire: { file: 'staff_fire.wav' }, // Mage LC
-  shield_up: { file: 'shield_up.wav' }, // Mage RC
-  tower_build: { file: 'tower_build.wav' }, // Mage C placed
-  switch: { file: 'switch.wav' }, // Mage V
-  teleport_start: { file: 'teleport_start.wav' }, // Mage SPACE begins
-  teleport: { file: 'teleport.wav' }, // Mage SPACE arrives
+  crystal_place: { file: 'crystal_place.wav' }, // Mage C
+  ley_charge: { file: 'ley_charge.wav' }, // Mage RC: the warning
+  ley_fire: { file: 'ley_fire.wav' }, // Mage RC: the lines burn
+  ley_hit: { file: 'ley_hit.wav' }, // Mage RC: someone touched one
+  banish_fire: { file: 'banish_fire.wav' }, // Mage V
+  banish_hit: { file: 'banish_hit.wav' }, // Mage V: someone was sent to a crystal
+  blink: { file: 'blink.wav' }, // Mage SPACE to a crystal
+  blink_land: { file: 'blink_land.wav' }, // ...and there she is
   bounce: { file: 'bounce.wav' }, // a shot bounced off a wall or structure
   gun_fire: { file: 'gun_fire.wav' }, // Sheriff LC
   lasso_throw: { file: 'lasso_throw.wav' }, // Sheriff RC thrown

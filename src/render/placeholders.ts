@@ -53,12 +53,6 @@ class Pixels {
   }
 }
 
-/** Deterministic "random" so placeholder textures look the same every time. */
-function noise(x: number, y: number, seed: number): number {
-  const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453;
-  return n - Math.floor(n);
-}
-
 function fighterDefault(): HTMLCanvasElement {
   const p = new Pixels(20, 20);
   p.rect(13, 9, 7, 2, '#2a2a33'); // arm / weapon pointing right
@@ -70,70 +64,7 @@ function fighterDefault(): HTMLCanvasElement {
   return p.canvas;
 }
 
-// ------------------------------------------------------------------ MAGE ----
-const GOLD = '#ffd34d';
-const GOLD_DARK = '#b8860b';
-const BLUE = '#3d6fe0';
-const BLUE_DARK = '#1f3a8a';
-const BLUE_LIGHT = '#7fb0ff';
 const OUTLINE = '#10121c';
-
-function mage(): HTMLCanvasElement {
-  const p = new Pixels(20, 20);
-  p.rect(9, 15, 10, 1, '#7a4b22'); // staff held forward
-  p.disc(18.5, 15.5, 1.8, GOLD); // staff orb
-  p.disc(10, 10, 8, OUTLINE);
-  p.disc(10, 10, 7, BLUE); // robe / shoulders
-  p.ring(10, 10, 7, 1, GOLD_DARK); // gold trim
-  p.disc(10, 10, 4.5, BLUE_DARK); // hood
-  p.disc(11, 10, 2.5, '#f0d0a8'); // face peeking out, looking right
-  p.px(12, 9, OUTLINE);
-  p.px(12, 11, OUTLINE);
-  p.rect(4, 9, 3, 2, GOLD); // emblem on the back
-  return p.canvas;
-}
-
-function mageBolt(): HTMLCanvasElement {
-  const p = new Pixels(10, 10);
-  p.disc(5, 5, 5, 'rgba(61,111,224,0.55)'); // glow
-  p.disc(5, 5, 3.6, BLUE_LIGHT);
-  p.disc(5, 5, 2.2, GOLD);
-  p.disc(5, 5, 1, '#ffffff');
-  return p.canvas;
-}
-
-function mageWatchtower(): HTMLCanvasElement {
-  const p = new Pixels(20, 20);
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
-    p.disc(10 + Math.cos(a) * 8, 10 + Math.sin(a) * 8, 1.6, GOLD_DARK); // 8 turrets
-  }
-  p.disc(10, 10, 8, OUTLINE);
-  p.disc(10, 10, 7, '#5b5e70'); // stone
-  for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if (noise(x, y, 3) > 0.8 && Math.hypot(x - 9.5, y - 9.5) < 6.5) p.px(x, y, '#4b4e5e');
-  p.disc(10, 10, 4.5, BLUE_DARK);
-  p.disc(10, 10, 3, BLUE);
-  p.disc(10, 10, 1.6, GOLD); // crystal
-  return p.canvas;
-}
-
-function mageShield(): HTMLCanvasElement {
-  // One piece of the curved wall, lying flat (stretched along its length in game).
-  const p = new Pixels(24, 4);
-  p.rect(0, 0, 24, 4, 'rgba(90,160,255,0.55)');
-  p.rect(0, 1, 24, 2, 'rgba(170,210,255,0.95)');
-  for (let x = 3; x < 24; x += 8) p.px(x, 1, GOLD);
-  return p.canvas;
-}
-
-function teleportMarker(): HTMLCanvasElement {
-  const p = new Pixels(14, 14);
-  p.ring(7, 7, 7, 1, BLUE_LIGHT);
-  p.ring(7, 7, 4, 1, GOLD);
-  p.px(6, 6, '#fff');
-  p.px(7, 7, '#fff');
-  return p.canvas;
-}
 
 // ---- Ability icons (16 x 16) ----
 function iconBase(bg: string): Pixels {
@@ -142,48 +73,6 @@ function iconBase(bg: string): Pixels {
   p.rect(1, 1, 14, 14, bg);
   return p;
 }
-function iconStaff(): HTMLCanvasElement {
-  const p = iconBase(BLUE_DARK);
-  p.line(3, 13, 11, 5, '#a0703a');
-  p.disc(12, 4, 2.2, GOLD);
-  p.px(12, 3, '#fff');
-  return p.canvas;
-}
-function iconShield(): HTMLCanvasElement {
-  const p = iconBase(BLUE_DARK);
-  p.ring(8, 8, 6, 1.5, BLUE_LIGHT);
-  p.line(3, 3, 6, 6, GOLD); // incoming arrow bouncing off
-  p.line(6, 6, 3, 9, GOLD);
-  return p.canvas;
-}
-function iconWatchtower(): HTMLCanvasElement {
-  const p = iconBase(BLUE_DARK);
-  p.line(8, 2, 8, 14, GOLD_DARK);
-  p.line(2, 8, 14, 8, GOLD_DARK);
-  p.line(3, 3, 13, 13, GOLD_DARK);
-  p.line(13, 3, 3, 13, GOLD_DARK);
-  p.disc(8, 8, 3.5, '#5b5e70');
-  p.disc(8, 8, 1.6, GOLD);
-  return p.canvas;
-}
-function iconSwitch(): HTMLCanvasElement {
-  const p = iconBase(BLUE_DARK);
-  p.line(3, 5, 12, 5, GOLD); // arrow right
-  p.line(10, 3, 12, 5, GOLD);
-  p.line(10, 7, 12, 5, GOLD);
-  p.line(4, 11, 13, 11, BLUE_LIGHT); // arrow left
-  p.line(4, 11, 6, 9, BLUE_LIGHT);
-  p.line(4, 11, 6, 13, BLUE_LIGHT);
-  return p.canvas;
-}
-function iconTeleport(): HTMLCanvasElement {
-  const p = iconBase(BLUE_DARK);
-  p.ring(5, 10, 3, 1, BLUE_LIGHT);
-  p.ring(11, 5, 3, 1, GOLD);
-  for (const [x, y] of [[7, 8], [8, 7], [9, 6]]) p.px(x, y, '#fff');
-  return p.canvas;
-}
-
 // ---- Frog ----
 const FROG_GREEN = '#5aa84a';
 const FROG_DARK = '#2f6a2a';
@@ -257,16 +146,6 @@ function iconHop(): HTMLCanvasElement {
 /** Only sprites without a PNG in public/art/ need one (the parked classes, mostly). */
 export const PLACEHOLDERS: Partial<Record<SpriteId, () => HTMLCanvasElement>> = {
   fighter_default: fighterDefault,
-  class_mage: mage,
-  mage_bolt: mageBolt,
-  mage_watchtower: mageWatchtower,
-  mage_shield: mageShield,
-  teleport_marker: teleportMarker,
-  icon_mage_staff: iconStaff,
-  icon_mage_shield: iconShield,
-  icon_mage_watchtower: iconWatchtower,
-  icon_mage_switch: iconSwitch,
-  icon_mage_teleport: iconTeleport,
   class_frog: frog,
   frog_belch: frogBelch,
   frog_glob: frogGlob,

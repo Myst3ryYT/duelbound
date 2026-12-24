@@ -3,9 +3,9 @@
  * and can't be placed on top of players or each other.
  *
  * Two shapes:
- *  - circle  (watchtower): centre + radius
+ *  - circle  (crystal): centre + radius
  *  - segment (mirror):     a line from (x1, y1) to (x2, y2), `radius` = half its thickness
- * Most stand still; some drift (vx, vy), like the Mage's shield.
+ * Most stand still, but they can drift (vx, vy).
  */
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, Placeable, World } from './types.ts';
@@ -109,7 +109,7 @@ export function canStandAt(world: World, tuning: Tuning, self: Fighter, x: numbe
   return true;
 }
 
-/** Can this fighter walk straight through this structure? (the Mage through their own shield) */
+/** Can this fighter walk straight through this structure? (the Mage through her own crystals) */
 export function passes(p: Placeable, fighterId: number): boolean {
   return p.ownerPasses && p.ownerId === fighterId;
 }
@@ -121,7 +121,7 @@ export function isBuilt(p: Placeable, tuning: Tuning): boolean {
   return p.age >= tuning.build.time;
 }
 
-type Optional = 'shape' | 'x1' | 'y1' | 'x2' | 'y2' | 'reflective' | 'claims' | 'ownerPasses' | 'blocksOwn' | 'breakT' | 'vx' | 'vy';
+type Optional = 'shape' | 'x1' | 'y1' | 'x2' | 'y2' | 'reflective' | 'ownerPasses' | 'blocksOwn' | 'breakT' | 'vx' | 'vy';
 type NewPlaceable = Omit<Placeable, 'id' | 'age' | 'timer' | Optional> & Partial<Pick<Placeable, Optional>>;
 
 export function spawnPlaceable(world: World, props: NewPlaceable): Placeable {
@@ -135,7 +135,6 @@ export function spawnPlaceable(world: World, props: NewPlaceable): Placeable {
     x2: 0,
     y2: 0,
     reflective: false,
-    claims: false,
     ownerPasses: false,
     blocksOwn: false,
     breakT: -1,

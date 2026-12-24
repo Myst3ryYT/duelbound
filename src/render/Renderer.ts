@@ -19,14 +19,17 @@ import { buildPreview, type PlacementPreview } from '../sim/abilities.ts';
 import { getClass } from '../sim/classes/registry.ts';
 import { traceRay } from '../sim/classes/refractor/ray.ts';
 import { ART_PIXEL, type SpriteId } from '../config/assets.ts';
-import { findSprite, getFacings, getSprite, outlineOf, washed, type Facings, type Sprite } from './sprites.ts';
+import type { Look } from '../config/cosmetics.ts';
+import { dressed, trailColor } from './cosmetics.ts';
+import { findSprite, getSprite, outlineOf, washed, type Facings, type Sprite } from './sprites.ts';
 import { SCREEN_H, View } from './view.ts';
 import { drawBigText, drawHud, type HudInfo } from './hud.ts';
 import { drawRails, drawTrack, drawTrain, trainNose } from './railway.ts';
-import { pixelBar, pixelDisc, pixelRing, snap, text, textWidth } from './pixels.ts';
+import { pixelBar, pixelDisc, pixelRing, snap, text } from './pixels.ts';
 import { flingable } from '../sim/classes/builder/hammer.ts';
 import { Juice } from './juice.ts';
 import { drawCurves, drawGlove, drawHeldBall } from './baseball.ts';
+import { drawBlink, drawBlinkTarget, drawLeyLines } from './magic.ts';
 import { Backdrop } from './backdrop.ts';
 
 /** A fading line left behind a fast projectile (looks only). */
@@ -62,7 +65,9 @@ const STREAK: Record<string, string> = {
   sheriff_bullet: '#ff8a00',
   refractor_pellet: '#1aa8d0',
   conductor_ember: '#ff5a1f',
-  mage_bolt: '#7fb0ff',
+  mage_bolt: '#16c7c0',
+  mage_shard: '#16c7c0',
+  mage_banish: '#16c7c0',
   slugger_return: '#ffffff',
   frog_belch: '#a8d05a',
   frog_glob: '#7ad05a',
@@ -70,6 +75,8 @@ const STREAK: Record<string, string> = {
 
 export class Renderer {
   readonly juice = new Juice();
+  /** What each side is wearing (config/cosmetics.ts). */
+  looks: [Look, Look] = [{}, {}];
   private ctx: CanvasRenderingContext2D;
   private backdrop = new Backdrop();
   private born = new Map<number, number>(); // when each structure / object was first drawn, for its build animation
@@ -90,6 +97,7 @@ export class Renderer {
   /** React to simulation events with visual effects. */
   onEvent(e: GameEvent, world: World): void {
     if (!this.vis) return;
+    this.juice.looks = this.looks;
     this.juice.onEvent(e, world, this.localId, this.vis);
     if (e.type === 'damage') {
       const fx = this.fx.get(e.targetId);
@@ -182,6 +190,7 @@ export class Renderer {
     }
     this.drawRopes(world, at, pos);
     juice.drawParryBurst(ctx);
+    for (const f of world.fighters) if (f.vars.leyT > 0) drawLeyLines(ctx, world, tuning, f, at.get(f.id)!, this.isEnemy(f.id) ? ENEMY : '', this.clock);
     for (const f of world.fighters) if (f.vars.hamT > 0 || f.vars.strikeT > 0) this.drawHammerArea(world, f, at.get(f.id)!, f.id === local.playerId && local.aim ? local.aim : null, tuning);
     // Whoever stands lower on the screen is in front.
     for (const f of [...world.fighters].sort((a, b) => a.y - b.y)) {
@@ -195,7 +204,7 @@ export class Renderer {
     for (const p of world.projectiles) {
       // Trail shots are too fast to blend between ticks (they may have bounced in between).
       const pp = p.trail > 0 ? { x: p.x, y: p.y } : pos(p.id, p.x, p.y);
-      this.drawProjectile(p, pp.x, pp.y, tuning);
+      this.drawProjectile(p, pp.x, pp.y);
     }
     for (const z of world.zones) {
       if (z.kind !== 'conductor_track') continue;
@@ -206,6 +215,7 @@ export class Renderer {
     if (local.preview) this.drawPreview(local.preview);
     const you = world.fighters.find((f) => f.id === local.playerId);
     if (you && you.vars.hand > 0) drawCurves(ctx, at.get(you.id)!, local.aim ?? { x: you.aimX, y: you.aimY }, tuning, this.clock);
+    if (you?.classId === 'mage' && local.aim) drawBlinkTarget(ctx, world, tuning, you, local.aim, this.clock);
     if (you && you.hp > 0) this.drawReadiness(you, at.get(you.id)!, tuning);
     if (local.parry) this.drawParryCue(at.get(local.playerId)!, local.parry);
     juice.drawParticles(ctx, dt);
@@ -216,7 +226,7 @@ export class Renderer {
 
     // ---- Screen space (HUD) ----
     this.updateHpTrails(world, tuning, dt);
-    drawHud(ctx, world, hud, { trailHp: (id) => this.fx.get(id)?.trailHp ?? 0, juice, clock: this.clock, localId: this.localId });
+    drawHud(ctx, world, hud, { trailHp: (id) => this.fx.get(id)?.trailHp ?? 0, juice, clock: this.clock, localId: this.localId, looks: this.looks });
     drawBigText(ctx, world, hud, juice);
 
     if (crosshair) {
@@ -246,7 +256,7 @@ export class Renderer {
     ctx.restore();
 
     // Frog hop: drawn higher up during the hop (an arc), so it reads as a jump.
-    if (v.airT > 0) y -= Math.sin(Math.PI * (1 - v.airT / Math.max(0.001, tuning.frog.hop.duration))) * tuning.frog.hop.height;
+    if (f.classId === 'frog' && v.airT > 0) y -= Math.sin(Math.PI * (1 - v.airT / Math.max(0.001, tuning.frog.hop.duration))) * tuning.frog.hop.height;
 
     if (v.mountT > 0) {
       this.drawHorse(f, x, y);
@@ -254,13 +264,8 @@ export class Renderer {
     }
     if (v.rayOn) this.drawBeam(world, tuning, f, angle, enemy);
 
-    // Mage teleport: show the landing marker, and fade while casting.
+    drawBlink(ctx, f, { x, y }, enemy ? ENEMY : '');
     let alpha = 1;
-    if (v.tpActive) {
-      const k = 1 - Math.max(0, v.tpTime) / Math.max(0.001, tuning.mage.teleport.castTime);
-      this.drawSprite(getSprite('teleport_marker'), v.tpX, v.tpY, this.clock * 4, 0.5 + 0.5 * k);
-      alpha = 1 - k * 0.8;
-    }
     // Marked by Frog slime
     if ((v.markUntil ?? 0) > world.time) pixelRing(ctx, x, y, f.radius + 8, '#7ad05a', 1, 2);
 
@@ -275,14 +280,14 @@ export class Renderer {
     const jx = stunned ? (Math.random() < 0.5 ? -P : P) : 0; // rattled
     const moving = Math.hypot(f.vx, f.vy) > 20 && !(v.mountT > 0);
     const sprite = f.kind === 'dummy' ? 'dummy' : (getClass(f.classId)?.sprite ?? 'fighter_default');
-    const dirs = f.kind === 'dummy' ? undefined : getFacings(sprite);
+    const dirs = f.kind === 'dummy' ? undefined : dressed(f.classId, this.looks[f.side]);
 
     if (dirs) {
       // Dash: solid-colour after-images behind.
       if (v.dashT > 0 || v.rollT > 0) {
         const vx = v.rollT > 0 ? v.rollDX : v.dashDX;
         const vy = v.rollT > 0 ? v.rollDY : v.dashDY;
-        for (let i = 3; i >= 1; i--) this.drawCharacter(dirs, f, x - (vx || 0) * i * 24, y - (vy || 0) * i * 24, angle, spin, 0.4 / i, false, enemy ? ENEMY : INK);
+        for (let i = 3; i >= 1; i--) this.drawCharacter(dirs, f, x - (vx || 0) * i * 24, y - (vy || 0) * i * 24, angle, spin, 0.4 / i, false, trailColor(this.looks[f.side], i, this.clock) ?? (enemy ? ENEMY : INK));
       }
       this.drawCharacter(dirs, f, x + jx, y, angle, spin, alpha, moving, white ? '#ffffff' : null, enemy, tuning, down);
     } else {
@@ -500,20 +505,21 @@ export class Renderer {
     });
   }
 
-  /** Something you can parry is coming: a ring closes in on you. When it reaches you and turns pink: kick! */
+  /** Something is about to hit you that a kick could send back: four corners snap shut around you. Pink = kick now. */
   private drawParryCue(at: Pos, cue: NonNullable<LocalView['parry']>): void {
     const { ctx } = this;
-    const r = 34 + Math.max(0, cue.t / cue.total) * 110;
+    const r = snap(44 + Math.max(0, cue.t / cue.total) * 28);
     const color = cue.now ? PINK : '#ffffff';
-    pixelRing(ctx, at.x, at.y, r + P, INK, cue.now ? 4 : 2);
-    pixelRing(ctx, at.x, at.y, r, color, cue.now ? 3 : 1);
-    const w = textWidth(ctx, cue.key, 24) + 20;
-    const y = at.y - 104 - (cue.now ? 6 : 0);
-    ctx.fillStyle = INK;
-    ctx.fillRect(at.x - w / 2 - 4, y - 4, w + 8, 40);
-    ctx.fillStyle = color;
-    ctx.fillRect(at.x - w / 2, y, w, 32);
-    text(ctx, cue.key, at.x + 1, y + 5, 24, INK, 'center');
+    const x = snap(at.x);
+    const y = snap(at.y);
+    for (const [c, pad] of [[INK, P / 2], [color, 0]] as const) {
+      ctx.fillStyle = c;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        ctx.fillRect(Math.min(x + sx * r, x + sx * (r - 12)) - pad, y + sy * r - pad, 12 + P + pad * 2, P + pad * 2);
+        ctx.fillRect(x + sx * r - pad, Math.min(y + sy * r, y + sy * (r - 12)) - pad, P + pad * 2, 12 + P + pad * 2);
+      }
+    }
+    if (cue.now) text(ctx, cue.key, at.x + r + 18, at.y - r - 4, 16, color, 'center', INK);
   }
 
   /** A chunky slash that sweeps round, for melee hits. `k` = 0..1 through the swing. */
@@ -559,7 +565,7 @@ export class Renderer {
 
   // ------------------------------------------------- shots and structures ----
 
-  private drawProjectile(p: Projectile, x: number, y: number, tuning: Tuning): void {
+  private drawProjectile(p: Projectile, x: number, y: number): void {
     const { ctx } = this;
     const enemy = this.isEnemy(p.ownerId);
     const speed = Math.hypot(p.vx, p.vy) || 1;
@@ -581,7 +587,7 @@ export class Renderer {
     const sprite = findSprite(p.kind);
     // Code-drawn placeholders are scaled to the hitbox; real art keeps its own size.
     const scale = sprite && sprite.size === 0 ? p.radius * 2.5 : undefined;
-    const turn = loop ? this.clock * 14 : p.kind === 'builder_brick' || p.kind === 'conductor_coal' ? this.clock * 16 + p.id : Math.atan2(p.vy, p.vx);
+    const turn = loop ? this.clock * 14 : p.kind === 'builder_brick' || p.kind === 'conductor_coal' || p.kind === 'mage_banish' ? this.clock * 16 + p.id : Math.atan2(p.vy, p.vx);
     if (sprite) this.drawSprite(sprite, x, y, turn, 1, enemy, false, scale, INK);
 
     // Frog belch: a few flies buzzing around it.
@@ -592,8 +598,6 @@ export class Renderer {
         ctx.fillRect(x + Math.cos(a) * (p.radius + 8) - 2, y + Math.sin(a) * (p.radius + 8) - 2, P, P);
       }
     }
-    // Projectiles that are being Switched get a gold outline so players can react.
-    if (p.switchT > 0) pixelRing(ctx, x, y, p.radius * tuning.projectiles.hitboxScale + 6, '#ffd34d');
   }
 
   private drawObject(o: PhysObject, x: number, y: number, tuning: Tuning): void {
@@ -624,7 +628,6 @@ export class Renderer {
     // Rolling things turn; standing furniture stays square to the arena.
     this.drawSprite(sprite, x, y - (o.kind === 'sheriff_bramble' ? Math.abs(Math.sin(o.spin * 1.5)) * Math.min(12, speed * 0.03) : 0), turn, blink ? 0.45 : 1, enemy, false, scale, sport ? INK : '');
     if (o.maxHp > 0 && o.hp < o.maxHp) pixelBar(ctx, x, y - o.radius - 14, 48, o.hp / o.maxHp, enemy ? ENEMY : BLUE);
-    if (o.switchT > 0) pixelRing(ctx, x, y, o.radius + 6, '#ffd34d');
   }
 
   /** 0..1: how far along something's build animation is (it starts when we first see it). */
@@ -716,17 +719,12 @@ export class Renderer {
       if (p.hp < p.maxHp) pixelBar(ctx, p.x, p.y - 26, 48, p.hp / p.maxHp, enemy ? ENEMY : BLUE);
       return;
     }
-    // Watchtower build-up: fades in while building, with a progress ring.
-    let alpha = 1;
-    if (p.kind === 'mage_watchtower') {
-      const progress = Math.min(1, p.age / Math.max(0.001, tuning.mage.watchtower.startup));
-      alpha = 0.35 + 0.65 * progress;
-      if (progress >= 1) pixelRing(ctx, p.x, p.y, tuning.mage.watchtower.auraRadius, enemy ? '#ff5050' : '#ffd34d', 1, 3);
-      else pixelRing(ctx, p.x, p.y, (p.radius + 40) * (1 - progress) + p.radius, '#ffd34d');
-    }
-    if (sprite && built < 1 && p.kind !== 'mage_watchtower') this.drawUnbuilt(sprite, p.x, p.y, built, enemy);
-    else if (sprite) this.drawSprite(sprite, p.x, p.y, p.angle, p.breakT >= 0 && p.breakT < 1.5 && Math.floor(p.breakT * 10) % 2 ? 0.45 : alpha, enemy);
-    if (p.hp < p.maxHp) pixelBar(ctx, p.x, p.y - p.radius - 16, 56, p.hp / p.maxHp, enemy ? ENEMY : BLUE);
+    // A crystal: it hovers a little over its shadow, and blinks before it goes.
+    pixelDisc(ctx, p.x, p.y + 28, p.radius * 0.9, 8, 'rgba(11,11,14,0.3)');
+    const y = p.y - 6 - (Math.floor(this.clock * 2 + p.id) % 2) * P;
+    if (sprite && built < 1) this.drawUnbuilt(sprite, p.x, y, built, enemy);
+    else if (sprite) this.drawSprite(sprite, p.x, y, p.angle, p.breakT >= 0 && p.breakT < 1.5 && Math.floor(p.breakT * 10) % 2 ? 0.45 : 1, enemy, false, undefined, INK);
+    if (p.hp < p.maxHp) pixelBar(ctx, p.x, p.y - p.radius - 24, 56, p.hp / p.maxHp, enemy ? ENEMY : BLUE);
   }
 
   /**

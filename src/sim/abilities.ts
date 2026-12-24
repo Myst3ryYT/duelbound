@@ -47,7 +47,6 @@ export interface AbilityDef {
   type: AbilityType;
   activation: 'instant' | 'variable';
   icon: string; // sprite id for the HUD icon (config/assets.ts)
-  disabled?: boolean; // switched off for now: the HUD shows it greyed out and it does nothing
   /** Cooldown length in seconds (read from tuning so it can be tweaked live). */
   cooldown(t: Tuning): number;
   /** Runs every tick for the fighter that has this ability. */
@@ -129,7 +128,7 @@ export interface ClassDef {
   /** Optional: runs once per tick before the abilities (e.g. refilling a class resource like the Frog's slime). */
   tick?(world: World, tuning: Tuning, f: Fighter, dt: number): void;
   projectileHooks?: Record<string, ProjectileHook>;
-  /** Optional bar next to the crosshair, e.g. the Mage's staff charge. */
+  /** Optional bar next to the crosshair, e.g. how far a bat is wound up. */
   crosshairBar?(f: Fighter, t: Tuning): CrosshairBar | null;
   /** Optional: show this ability's stored uses next to the crosshair (e.g. Refractor mirrors). */
   crosshairCharges?: ActionName;
@@ -162,6 +161,11 @@ export function holdToPlace({ fighter: f, slot, pressed, released, stunned }: Ab
 export function buildPreview(world: World, tuning: Tuning, f: Fighter, cls: ClassDef | undefined, x: number, y: number): PlacementPreview | null {
   const slot = f.placing ?? (f.vars.holding > 0 ? ACTIONS[f.vars.holding - 1] : null);
   return (slot && cls?.abilities[slot].preview?.(world, tuning, f, x, y)) || null;
+}
+
+/** Is this ability switched off by the match rules (tuning.allow)? Then it's never ready, and the HUD shows it greyed out. */
+export function isOff(tuning: Tuning, classId: string, slot: ActionName): boolean {
+  return (tuning.allow as Record<string, Partial<Record<ActionName, number>>>)[classId]?.[slot] === 0;
 }
 
 export function isReady(f: Fighter, slot: ActionName): boolean {
@@ -208,7 +212,7 @@ function updateCharges(world: World, tuning: Tuning, f: Fighter, slot: ActionNam
   }
 }
 
-/** Give a cooldown back (e.g. a teleport that turned out to be blocked). */
+/** Give a cooldown back (e.g. it turned out to be blocked). */
 export function refundCooldown(f: Fighter, slot: ActionName): void {
   f.cooldowns[slot] = 0;
 }
@@ -217,7 +221,13 @@ export function refundCooldown(f: Fighter, slot: ActionName): void {
 export function runAbilities(world: World, tuning: Tuning, f: Fighter, input: PlayerInput, cls: ClassDef, dt: number): void {
   cls.tick?.(world, tuning, f, dt);
   for (const a of ACTIONS) {
-    f.cooldowns[a] = Math.max(0, f.cooldowns[a] - dt);
+    if (isOff(tuning, cls.id, a)) {
+      f.cooldowns[a] = 99; // never ready
+      f.cooldownTotals[a] = f.chargeMax[a] = f.charges[a] = 0;
+      continue;
+    }
+    const rate = a === 'primary' ? 1 : 1 / Math.max(0.05, tuning.rules.cooldowns);
+    f.cooldowns[a] = Math.max(0, f.cooldowns[a] - dt * rate);
     updateCharges(world, tuning, f, a, cls.abilities[a]);
   }
   const stunned = f.stunT > 0 || f.hitstunT > 0;
@@ -298,6 +308,6 @@ export function runAbilities(world: World, tuning: Tuning, f: Fighter, input: Pl
       f.vars.placeDrag = 0;
       continue;
     }
-    if (!def.disabled) def.update?.(ctx(slot, e));
+    if (!isOff(tuning, cls.id, slot)) def.update?.(ctx(slot, e));
   }
 }

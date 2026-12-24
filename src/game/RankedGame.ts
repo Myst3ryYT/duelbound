@@ -96,6 +96,7 @@ export class RankedGame extends OnlineGame {
 
   // --------------------------------------------------------------- match ----
 
+  protected sendRules(): void {} // ranked is always the normal game
   protected knowThem(): void {} // the server already told us who they are
   protected get staysOpen(): boolean {
     return false;

@@ -2,11 +2,12 @@
  * The App: which screen is showing, which session is running, and the main loop.
  *
  *   Main menu -> Ranked     -> (log in) -> find a duel (fight bots meanwhile) -> character select -> online match
- *             -> Host Match  -> (friend joins) -> character select -> online match
- *             -> Join Match  -> character select -> online match
+ *             -> Friendly match -> (invite, or a code) -> character select + rules -> online match
  *             -> Play vs Bot -> character select (+ bot class, difficulty) -> bot match
  *             -> Gauntlet    -> who to beat -> a bot match -> back to who's left
  *             -> Training    -> character select -> training
+ *             -> Shop, Settings, How to play, Account
+ *             -> Test lab, Admin panel (admins only) -> any rules you like, against a bot or the dummy
  *
  * The simulation ticks at a fixed rate on a timer (so online matches keep
  * running even if the window is in the background); drawing happens every frame.
@@ -24,7 +25,20 @@ import { GauntletScreen, TROPHY_FILE } from '../ui/gauntletScreen.ts';
 import { DevPanel } from '../ui/devPanel.ts';
 import { NetOverlay } from '../ui/netOverlay.ts';
 import { MatchOverMenu } from '../ui/matchOverMenu.ts';
-import { CharacterSelect, HostScreen, JoinScreen, MainMenu, MessageScreen, type CharSelection } from '../ui/menus.ts';
+import { MainMenu, MessageScreen } from '../ui/menus.ts';
+import { CharacterSelect, type CharSelection } from '../ui/characterSelect.ts';
+import { FriendlyScreen } from '../ui/friendlyScreen.ts';
+import { RulesScreen } from '../ui/rulesScreen.ts';
+import { AdminScreen } from '../ui/adminScreen.ts';
+import { ShopScreen } from '../ui/shopScreen.ts';
+import { SettingsScreen } from '../ui/settingsScreen.ts';
+import { HelpScreen } from '../ui/helpScreen.ts';
+import { Toasts } from '../ui/toasts.ts';
+import { MenuFx } from '../ui/menuFx.ts';
+import type { Screen } from '../ui/screen.ts';
+import { applyRules, cleanRules, ruleWords, type Rules } from '../config/rules.ts';
+import { deepAssignNumbers } from '../dev/tuningFile.ts';
+import { loadSetting, saveSetting } from '../platform/storage.ts';
 import { clearRoomFromUrl, copyText, roomFromUrl, shareLink } from '../platform/url.ts';
 import type { Session } from './Session.ts';
 import { TrainingSession } from './TrainingSession.ts';
@@ -33,13 +47,14 @@ import { beatenOn, recordWin, type GauntletFight } from './gauntlet.ts';
 import { BUILD, OnlineGame, type OnlineUi } from './OnlineGame.ts';
 import { RankedGame } from './RankedGame.ts';
 import { Matchmaker, type Result } from '../net/matchmaker.ts';
-import { profile, refreshProfile, setDp } from '../net/account.ts';
+import { friends, isAdmin, onProfile, profile, refreshProfile, setDp } from '../net/account.ts';
 import { rankOf } from '../config/ranks.ts';
 import { AccountScreen, QueuePill, RankedScreen } from '../ui/rankedScreens.ts';
 import { playSound } from '../audio/sfx.ts';
 import { NET_STATS } from '../net/netDebug.ts';
 import { Chat } from '../ui/chat.ts';
 import { matchBreak } from '../platform/breaks.ts';
+import { COMFORT, setComfort } from '../platform/comfort.ts';
 
 export class App {
   private session: Session | null = null;
@@ -58,10 +73,22 @@ export class App {
   private matchOverMenu: MatchOverMenu;
   private mainMenu: MainMenu;
   private gauntlet: GauntletScreen;
-  private hostScreen: HostScreen;
-  private joinScreen: JoinScreen;
+  private friendly: FriendlyScreen;
+  private rulesScreen: RulesScreen;
+  private adminScreen: AdminScreen;
+  private shopScreen: ShopScreen;
+  private settingsScreen: SettingsScreen;
+  private helpScreen: HelpScreen;
   private charSelect: CharacterSelect;
   private messageScreen: MessageScreen;
+  private screens: Screen[];
+  private toasts: Toasts;
+  private fx: MenuFx;
+
+  /** The rules for friendly matches and the test lab (config/rules.ts). */
+  private rules: Rules = cleanRules(loadSetting('rules', {}));
+  /** In the test lab: training and bot matches use those rules too. */
+  private lab = false;
 
   private tuning: Tuning;
   private keybinds: Keybinds;
@@ -81,19 +108,47 @@ export class App {
     this.rankedScreen = new RankedScreen(uiRoot, { find: () => this.findDuel(), back: () => this.toMenu() });
     this.accountScreen = new AccountScreen(uiRoot, () => this.toMenu());
     this.matchmaker.onMatch = (m) => this.startRanked(m);
-    this.matchmaker.onDenied = (why) => this.showOnly(() => this.accountScreen.open(() => this.openRanked(), why));
+    this.toasts = new Toasts(uiRoot);
+    this.matchmaker.onDenied = (why, lost) => {
+      if (lost) this.showOnly(() => this.accountScreen.open(() => this.openRanked(), why));
+      else this.toasts.show('denied', 'Offline', `${why}. Friends can't see you here.`, [{ label: 'Play here', go: () => this.matchmaker.online(!!profile()) }], 12);
+    };
+    this.matchmaker.onFriends = () => this.friendsChanged();
+    this.matchmaker.onProfile = () => void refreshProfile();
+    this.matchmaker.onNotice = (text) => this.toasts.show('notice', 'Message from Duelbound', text, [], 15);
+    this.matchmaker.onInvite = (i) => {
+      if (this.online && this.online.phase !== 'waiting') return; // (they're playing someone else)
+      playSound('fight_start');
+      this.toasts.show(`invite ${i.from.name}`, `${i.from.name} wants to duel`, `${rankOf(i.from.dp ?? 0).name}, friendly match`, [{ label: 'Join', go: () => void this.joinMatch(i.code) }, { label: 'Not now', go: () => {} }], 45);
+    };
+    this.matchmaker.onUninvite = (name) => this.toasts.hide(`invite ${name}`);
     this.mainMenu = new MainMenu(uiRoot, {
       ranked: () => this.openRanked(),
       account: () => this.showOnly(() => this.accountScreen.open(() => this.toMenu())),
-      host: () => void this.hostMatch(),
-      join: () => this.showOnly(() => this.joinScreen.open()),
+      friendly: () => void this.openFriendly(),
+      shop: () => this.showOnly(() => this.shopScreen.open(this.lastClass)),
+      settings: () => this.showOnly(() => this.settingsScreen.show()),
+      help: () => this.showOnly(() => this.helpScreen.show()),
+      admin: () => this.showOnly(() => this.adminScreen.open()),
+      lab: () => this.openLab(),
       bot: () => this.chooseForBot(),
       gauntlet: () => this.openGauntlet(),
       training: () => this.chooseForTraining(),
     });
     this.gauntlet = new GauntletScreen(uiRoot, { start: (classId, fight) => this.startGauntlet(classId, fight), back: () => this.toMenu() });
-    this.hostScreen = new HostScreen(uiRoot, () => this.toMenu());
-    this.joinScreen = new JoinScreen(uiRoot, { join: (code) => void this.joinMatch(code), back: () => this.toMenu() });
+    this.friendly = new FriendlyScreen(uiRoot, {
+      invite: (name) => this.online && this.matchmaker.invite(name, this.online.code),
+      join: (code) => void this.joinMatch(code),
+      rules: () => this.editRules(() => this.friendly.show()),
+      login: () => this.leaveRoom(() => this.accountScreen.open(() => void this.openFriendly())),
+      back: () => this.toMenu(),
+      copy: copyText,
+    });
+    this.rulesScreen = new RulesScreen(uiRoot, () => this.devPanel.toggle());
+    this.adminScreen = new AdminScreen(uiRoot, { lab: () => this.openLab(), numbers: () => this.devPanel.toggle(), back: () => this.toMenu() });
+    this.shopScreen = new ShopScreen(uiRoot, { login: () => this.showOnly(() => this.accountScreen.open(() => this.showOnly(() => this.shopScreen.open(this.lastClass)))), back: () => this.toMenu() });
+    this.settingsScreen = new SettingsScreen(uiRoot, keybinds, () => this.toMenu());
+    this.helpScreen = new HelpScreen(uiRoot, keybinds, () => this.toMenu());
     this.charSelect = new CharacterSelect(uiRoot, keybinds);
     this.messageScreen = new MessageScreen(uiRoot);
     this.pauseMenu = new PauseMenu(uiRoot, {
@@ -110,15 +165,19 @@ export class App {
       healAll: () => this.session?.healAll(),
     });
 
+    this.screens = [this.mainMenu, this.gauntlet, this.rankedScreen, this.accountScreen, this.friendly, this.rulesScreen, this.adminScreen, this.shopScreen, this.settingsScreen, this.helpScreen, this.charSelect, this.messageScreen];
+    this.fx = new MenuFx(uiRoot);
+    if (COMFORT.calm) setComfort({});
+
+    onProfile(() => this.profileChanged());
+    this.profileChanged();
+
     // Opened from a shared link? Go straight to joining that room.
     const code = roomFromUrl();
     clearRoomFromUrl();
-    if (code) {
-      this.showOnly(() => this.joinScreen.open(code));
-      void this.joinMatch(code);
-    } else this.showOnly(() => this.mainMenu.show());
-    this.showAccount();
-    void refreshProfile().then(() => this.showAccount());
+    if (code) void this.joinMatch(code);
+    else this.showOnly(() => this.mainMenu.show());
+    void refreshProfile();
 
     this.startLoop();
   }
@@ -127,10 +186,11 @@ export class App {
 
   /** Hide every menu screen, then run `show` to open one. */
   private showOnly(show?: () => void): void {
-    for (const s of [this.mainMenu, this.gauntlet, this.rankedScreen, this.accountScreen, this.hostScreen, this.joinScreen, this.charSelect, this.messageScreen]) s.hide();
+    for (const s of this.screens) s.hide();
     this.matchOverMenu.hide();
     this.pauseMenu.setOpen(false);
     show?.();
+    this.fx.wipe();
   }
 
   /** Back to the main menu, leaving any online game. */
@@ -138,25 +198,56 @@ export class App {
     this.online?.leave();
     this.setOnline(null);
     this.setSession(null);
-    this.showAccount();
+    this.lab = false;
     this.showOnly(() => this.mainMenu.show());
   }
 
-  private showAccount(): void {
+  /** Someone logged in or out, or has more coins, or became admin. */
+  private coins: number | null = null;
+  private profileChanged(): void {
     const me = profile();
-    this.mainMenu.setAccount(me ? `${me.name}, ${rankOf(me.dp).name}` : 'Log in');
+    if (me && this.coins !== null && me.coins > this.coins) this.toasts.show('coins', `+${me.coins - this.coins} coins`, `You have ${me.coins}. Spend them in the shop.`);
+    this.coins = me?.coins ?? null;
+    this.matchmaker.online(!!me);
+    this.mainMenu.refresh();
+    this.friendsChanged();
+    if (!this.mayTune && this.devPanel) this.devPanel.lock();
+  }
+
+  private friendsChanged(): void {
+    if (this.matchmaker.connected) this.toasts.hide('denied');
+    if (!profile()) return this.mainMenu.setFriends('');
+    void friends()
+      .then((l) => {
+        this.friendly.setList(l);
+        const on = l.friends.filter((f) => f.state !== 'offline').length;
+        this.mainMenu.setFriends(l.asks.length ? `${l.asks.length} new` : on ? `${on} online` : '');
+      })
+      .catch(() => {});
+  }
+
+  /** The panel with every number in the game: for admins (and while developing). */
+  private get mayTune(): boolean {
+    return import.meta.env.DEV || isAdmin();
+  }
+  private devPanelKey(): void {
+    if (this.input.consumeMenu('devPanel') && this.mayTune) this.devPanel.toggle();
   }
 
   private setOnline(g: OnlineGame | null): void {
     if (this.online instanceof RankedGame) this.matchmaker.finish();
-    if (g && !(g instanceof RankedGame)) this.matchmaker.cancel();
+    if (!g && this.online) this.matchmaker.uninvite();
     this.online = g;
-    this.chat.open(g ? (text) => g.chat(text) : null);
+    if (!g) this.chat.open(null);
   }
 
   private setSession(s: Session | null): void {
     this.session?.dispose();
     this.session = s;
+    const mine = profile()?.look ?? {};
+    const theirs = this.online?.rival.look ?? {};
+    this.renderer.looks = s?.player.side === 1 ? [theirs, mine] : [mine, theirs];
+    if (!s) this.labRules(false);
     this.input.releaseAll();
     this.accumulator = 0;
   }
@@ -167,6 +258,48 @@ export class App {
     this.input.releaseAll();
   }
 
+  // ---------------------------------------------------- rules and test lab ----
+
+  private setRules(rules: Rules): void {
+    this.rules = rules;
+    saveSetting('rules', rules);
+    if (this.online?.side === 0) this.online.setRules(rules);
+  }
+
+  /** Change the rules, then go back to where we were. (A guest can only look.) */
+  private editRules(back: () => void): void {
+    const guest = this.online?.side === 1;
+    this.showOnly(() => this.rulesScreen.open('Match rules', guest ? this.online!.rules : this.rules, guest ? null : (r) => this.setRules(r), [{ label: 'Done', go: () => this.showOnly(back) }], this.mayTune));
+    this.friendly.setRules(ruleWords(this.rules));
+  }
+
+  /** Admins: try any rules, against the dummy, a bot, or a friend. */
+  private openLab(): void {
+    this.lab = true;
+    this.showOnly(() =>
+      this.rulesScreen.open('Test lab', this.rules, (r) => this.setRules(r), [
+        { label: 'Back', go: () => this.toMenu() },
+        { label: 'With a friend', go: () => void this.openFriendly() },
+        { label: 'Training', go: () => this.chooseForTraining() },
+        { label: 'Fight a bot', go: () => this.chooseForBot() },
+      ], true),
+    );
+  }
+
+  /** Test lab: put the rules into the game's own numbers, or take them out again. */
+  private labRules(on: boolean): void {
+    deepAssignNumbers(this.tuning, nest(this.devPanel.held));
+    this.devPanel.held = on && this.lab ? applyRules(this.tuning, this.rules) : {};
+    if (this.devPanel.isOpen) this.devPanel.refresh();
+  }
+
+  private labStrip() {
+    return this.lab ? { rules: () => this.openLab() } : {};
+  }
+  private showLabRules(): void {
+    if (this.lab) this.charSelect.setRules(this.rules, ruleWords(this.rules), true);
+  }
+
   // -------------------------------------------------------- training / bot ----
 
   private chooseForTraining(): void {
@@ -175,11 +308,14 @@ export class App {
         confirm: (sel) => {
           this.lastClass = sel.classId;
           this.showOnly();
+          this.labRules(true);
           this.setSession(new TrainingSession(this.tuning, this.keybinds, this.input, this.renderer, sel.classId));
         },
-        back: () => this.toMenu(),
+        back: () => (this.lab ? this.openLab() : this.toMenu()),
+        ...this.labStrip(),
       }),
     );
+    this.showLabRules();
   }
 
   private chooseForBot(): void {
@@ -191,14 +327,17 @@ export class App {
           this.showOnly();
           this.startBotMatch(sel.classId, sel.botClass, sel.difficulty);
         },
-        back: () => this.toMenu(),
+        back: () => (this.lab ? this.openLab() : this.toMenu()),
+        ...this.labStrip(),
       }),
     );
+    this.showLabRules();
   }
 
   private startBotMatch(playerClass: string, botClass: string, difficulty: BotDifficulty): void {
     const bot = botClass === 'random' ? CLASS_ORDER[Math.floor(Math.random() * CLASS_ORDER.length)] : botClass;
     this.showOnly();
+    this.labRules(true);
     this.setSession(new BotMatchSession(this.tuning, this.keybinds, this.input, this.renderer, playerClass, bot, difficulty));
   }
 
@@ -267,13 +406,14 @@ export class App {
     playSound('fight_start');
     this.showOnly(() => this.messageScreen.open('Opponent found', `${m.them.name}, ${rankOf(m.them.dp ?? 0).name} (${m.them.dp} DP). Connecting...`, null));
     const me = profile();
-    const game = new RankedGame({ ...this.deps(), me: { name: me?.name ?? 'Guest', dp: me?.dp ?? null } }, this.matchmaker, m);
+    const game = new RankedGame({ ...this.deps(), me: { name: me?.name ?? 'Guest', dp: me?.dp ?? null, look: me?.look } }, this.matchmaker, m);
     game.onResult = (r) => this.showResult(r);
     this.setOnline(game);
   }
 
   private showResult(r: Result): void {
     setDp(r.dp);
+    void refreshProfile(); // (coins too)
     if (!this.matchOverMenu.isOpen) return;
     this.matchOverMenu.setDp(`${r.change ? `${r.change > 0 ? '+' : ''}${r.change} DP` : 'No change'}: ${rankOf(r.dp).name} ${r.dp}`);
     if (r.why) this.matchOverMenu.setStatus(`${r.why}.`);
@@ -285,11 +425,17 @@ export class App {
     return {
       showWaiting: (code) => {
         this.setSession(null);
-        this.showOnly(() => this.hostScreen.showRoom(code, shareLink(code), copyText));
+        this.chat.open(null);
+        if (!this.friendly.isOpen) this.showOnly(() => this.friendly.open(ruleWords(this.rules)));
+        this.friendly.setRoom({ code, link: shareLink(code) });
       },
-      showLobby: (mine, theirs, them, fresh) => {
-        if (fresh || !this.charSelect.isOpen) {
+      showLobby: (game, mine, theirs, fresh) => {
+        const ranked = game instanceof RankedGame;
+        if (fresh || !(this.charSelect.isOpen || this.rulesScreen.isOpen)) {
           this.setSession(null);
+          if (!ranked) this.matchmaker.cancel(); // (they found their duel)
+          if (game.side === 0) this.matchmaker.uninvite();
+          if (!this.chat.isOpen) this.chat.open((text) => game.chat(text));
           this.showOnly(() =>
             this.charSelect.open('online', { classId: this.lastClass }, {
               change: (classId, ready) => {
@@ -297,11 +443,15 @@ export class App {
                 this.online?.pick(classId, ready);
               },
               back: () => this.toMenu(),
+              rules: ranked ? undefined : () => this.editRules(() => this.charSelect.show()),
             }),
           );
           if (mine.classId !== this.lastClass) setTimeout(() => this.online?.pick(this.lastClass, false)); // show them our usual fighter
         }
-        this.charSelect.setOpponent(them.name, theirs.classId, theirs.ready);
+        this.charSelect.setReady(mine.ready);
+        this.charSelect.setOpponent(game.rival.name, theirs.classId, theirs.ready);
+        if (!ranked) this.charSelect.setRules(game.rules, [...ruleWords(game.rules), ...(game.tweaked ? ["the host's own numbers"] : [])], game.side === 0);
+        if (this.rulesScreen.isOpen && game.side === 1) this.editRules(() => this.charSelect.show()); // the host just changed something
       },
       startSession: (s) => {
         this.showOnly();
@@ -326,30 +476,60 @@ export class App {
   }
 
   private deps() {
-    return { tuning: this.tuning, keybinds: this.keybinds, input: this.input, renderer: this.renderer, ui: this.onlineUi(), me: { name: profile()?.name ?? 'Guest', dp: profile()?.dp ?? null } };
+    return { tuning: this.tuning, keybinds: this.keybinds, input: this.input, renderer: this.renderer, ui: this.onlineUi(), me: { name: profile()?.name ?? 'Guest', dp: profile()?.dp ?? null, look: profile()?.look } };
   }
 
-  private async hostMatch(): Promise<void> {
-    this.showOnly(() => this.hostScreen.showOpening());
+  /** The friendly match screen, with a room of our own. */
+  private async openFriendly(): Promise<void> {
+    this.online?.leave();
+    this.setOnline(null);
+    this.setSession(null);
+    this.lab = false;
+    this.showOnly(() => this.friendly.open(ruleWords(this.rules)));
+    this.friendly.setRoom(null);
+    await this.openRoom();
+  }
+
+  private roomNo = 0; // (so a room that took too long to open can't come back to haunt us)
+  private async openRoom(): Promise<void> {
+    const no = ++this.roomNo;
+    const { showWaiting } = this.onlineUi();
     try {
-      const host = await OnlineGame.host(this.deps());
-      if (!this.hostScreen.isOpen) host.leave(); // cancelled while opening
-      else this.setOnline(host);
+      // (quietly: whether anyone still wants to see it is decided below)
+      const host = await OnlineGame.host({ ...this.deps(), ui: { ...this.onlineUi(), showWaiting: () => {} } }, this.rules);
+      if (no !== this.roomNo || !(this.friendly.isOpen || this.rulesScreen.isOpen)) return host.leave();
+      this.setOnline(host);
+      host.setRules(this.rules); // (they may have changed meanwhile)
+      if (this.friendly.isOpen) showWaiting(host.code);
+      else this.friendly.setRoom({ code: host.code, link: shareLink(host.code) });
     } catch (err) {
-      this.hostScreen.showError((err as Error).message);
+      if (no === this.roomNo) this.friendly.setStatus((err as Error).message, true);
     }
   }
 
+  /** Close our room (if any), then show something else. */
+  private leaveRoom(show: () => void): void {
+    this.roomNo++;
+    this.online?.leave();
+    this.setOnline(null);
+    this.showOnly(show);
+  }
+
   private async joinMatch(code: string): Promise<void> {
-    this.joinScreen.setBusy(true);
-    this.joinScreen.setStatus('Connecting...');
+    this.leaveRoom(() => this.friendly.open(ruleWords(this.rules)));
+    this.setSession(null);
+    this.lab = false;
+    this.friendly.setRoom(null);
+    this.friendly.setStatus(`Joining ${code.toUpperCase()}...`);
+    const no = this.roomNo;
     try {
       const guest = await OnlineGame.join(code, this.deps());
-      if (!this.joinScreen.isOpen && !this.charSelect.isOpen) guest.leave(); // backed out meanwhile
+      if (no !== this.roomNo || !(this.friendly.isOpen || this.charSelect.isOpen)) guest.leave(); // backed out meanwhile
       else this.setOnline(guest);
     } catch (err) {
-      this.joinScreen.setBusy(false);
-      this.joinScreen.setStatus((err as Error).message, true);
+      if (no !== this.roomNo || !this.friendly.isOpen) return;
+      this.toasts.show('join', "Couldn't join", (err as Error).message);
+      await this.openRoom(); // back to waiting in our own
     }
   }
 
@@ -380,7 +560,7 @@ export class App {
     if (!s || !s.ready) return;
 
     if (this.input.consumeMenu('pause')) this.setPaused(!this.pauseMenu.isOpen);
-    if (this.input.consumeMenu('devPanel')) this.devPanel.toggle();
+    this.devPanelKey();
 
     const paused = this.pauseMenu.isOpen && !s.online; // online games never pause
     if (paused) return;
@@ -407,11 +587,12 @@ export class App {
     this.lastFrame = now;
     const s = this.session;
     this.netOverlay.update(!!s?.online && s.ready);
+    this.matchmaker.busy(!!this.online && this.online.phase !== 'waiting');
     const { since, searching } = this.matchmaker;
     this.queuePill.update(since === null ? null : now / 1000 - since, searching, !!s && !this.matchOverMenu.isOpen);
     if (!s || !s.ready) {
       // Menus: also let the dev panel key work here.
-      if (this.input.consumeMenu('devPanel')) this.devPanel.toggle();
+      this.devPanelKey();
       this.input.consumeMenu('pause');
       if (this.online && this.charSelect.isOpen) this.charSelect.setNote(`${this.online instanceof RankedGame ? `${this.online.pickLeft} s left. ` : ''}${Math.round(NET_STATS.pingMs)} ms, ${pingWord(NET_STATS.pingMs)}`);
       this.renderer.drawMenuBackground();
@@ -447,6 +628,18 @@ export class App {
       else if (ranked) this.matchOverMenu.setDp('Counting points...');
     }
   }
+}
+
+/** { 'player.maxHp': 500 } -> { player: { maxHp: 500 } } */
+function nest(flat: Record<string, number>): object {
+  const out: Record<string, unknown> = {};
+  for (const [path, v] of Object.entries(flat)) {
+    const keys = path.split('.');
+    let o = out;
+    for (const k of keys.slice(0, -1)) o = (o[k] ??= {}) as Record<string, unknown>;
+    o[keys[keys.length - 1]] = v;
+  }
+  return out;
 }
 
 /** What a ping means in plain words. */

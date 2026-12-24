@@ -1,6 +1,6 @@
 /**
  * Training dummy behaviour: stands still, and (if switched on) shoots at the player.
- * Its shots are ordinary projectiles, so shields, Switch and rolls all work on them.
+ * Its shots are ordinary projectiles, so mirrors, parries and rolls all work on them.
  * Numbers: tuning.training
  */
 import type { Tuning } from '../config/tuning.ts';

@@ -9,7 +9,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import { lossCost, SAME_OPPONENT_LIMIT, winGain } from '../src/config/ranks.ts';
 import { isRude, NAME_RULE } from '../src/config/names.ts';
-import type { FromServer, MatchReport, ToServer } from '../src/net/serverProtocol.ts';
+import { cleanLook, COINS, itemOf, SLOTS, type Look } from '../src/config/cosmetics.ts';
+import { CLASS_IDS } from '../src/config/classIds.ts';
+import type { AdminView, FriendList, FriendState, FromServer, MatchReport, Role, ToServer } from '../src/net/serverProtocol.ts';
 import type { Env } from './worker.ts';
 
 const MINUTE = 60_000;
@@ -17,17 +19,26 @@ const DAY = 24 * 60 * MINUTE;
 const TOKEN_LIFE = 90 * DAY;
 const MAX_SAVE = 8000; // characters of saved progress per player
 const CLAIM_WAIT = 25_000; // someone says they won and the other says nothing: how long until we believe it
+const OWNER = 'gardnn'; // this account (in small letters) is always admin, and the only one who can make others admin
+const MAX_FRIENDS = 100;
 const MATCH_LIMIT = 20 * MINUTE; // nobody reported anything after this: forget the match
 
 interface Player {
   id: number;
   name: string;
+  lower: string;
   salt: string;
   hash: string;
   dp: number;
   wins: number;
   losses: number;
   save: string;
+  admin: number;
+  banned: number;
+  coins: number;
+  owned: string; // JSON list of shop items
+  look: string; // JSON: what they're wearing
+  paid: string; // JSON list of gauntlet wins that already gave coins
 }
 interface Match {
   id: string;
@@ -46,6 +57,8 @@ interface Seat {
   lat: number | null;
   lon: number | null;
   since: number; // queueing since (0 = not queueing)
+  busy?: boolean; // in a match
+  invited?: number[]; // friends they invited into their room
 }
 
 export class Hub extends DurableObject<Env> {
@@ -66,7 +79,13 @@ export class Hub extends DurableObject<Env> {
       CREATE INDEX IF NOT EXISTS open_matches ON matches (settled, deadline);
       CREATE INDEX IF NOT EXISTS by_a ON matches (a, made);
       CREATE INDEX IF NOT EXISTS by_b ON matches (b, made);
-      CREATE TABLE IF NOT EXISTS tries (who TEXT NOT NULL, at INTEGER NOT NULL);`);
+      CREATE TABLE IF NOT EXISTS tries (who TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS friends (a INTEGER NOT NULL, b INTEGER NOT NULL, ok INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (a, b)); -- a asked b; ok = b said yes
+      CREATE INDEX IF NOT EXISTS friends_b ON friends (b);`);
+    // Columns that came later: add them to databases from before.
+    const have = new Set(this.sql.exec<{ name: string }>('PRAGMA table_info(players)').toArray().map((c) => c.name));
+    for (const [name, type] of [['admin', 'INTEGER NOT NULL DEFAULT 0'], ['banned', 'INTEGER NOT NULL DEFAULT 0'], ['coins', 'INTEGER NOT NULL DEFAULT 0'], ['owned', "TEXT NOT NULL DEFAULT '[]'"], ['look', "TEXT NOT NULL DEFAULT '{}'"], ['paid', "TEXT NOT NULL DEFAULT '[]'"]])
+      if (!have.has(name)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${name} ${type}`);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); // answered without waking up
   }
 
@@ -83,6 +102,11 @@ export class Hub extends DurableObject<Env> {
         case 'GET /api/me': return await this.me(request);
         case 'PUT /api/save': return await this.saveProgress(request);
         case 'GET /api/leaderboard': return this.leaderboard();
+        case 'GET /api/friends': return Response.json(this.friendList(await this.byToken(bearer(request))));
+        case 'POST /api/friends': return await this.changeFriend(request);
+        case 'POST /api/shop': return await this.shop(request);
+        case 'GET /api/admin': return await this.adminView(request);
+        case 'POST /api/admin': return await this.adminAction(request);
       }
       return fail(404, 'No such thing');
     } catch (err) {
@@ -116,6 +140,7 @@ export class Hub extends DurableObject<Env> {
       who.forEach((w) => this.note(w));
       return fail(401, 'Wrong name or password');
     }
+    if (p.banned) return fail(403, 'This account has been banned');
     return this.welcome(p);
   }
 
@@ -132,7 +157,9 @@ export class Hub extends DurableObject<Env> {
   }
 
   private async me(request: Request): Promise<Response> {
-    return Response.json({ me: this.profile(await this.byToken(bearer(request))) });
+    const p = await this.byToken(bearer(request));
+    this.payGauntlet(p, p.save); // (wins from before there were coins)
+    return Response.json({ me: this.profile(this.byId(p.id)!) });
   }
 
   private async saveProgress(request: Request): Promise<Response> {
@@ -141,17 +168,196 @@ export class Hub extends DurableObject<Env> {
     const save: unknown = parse(text);
     if (!save || typeof save !== 'object' || Array.isArray(save)) return fail(400, 'Not a save');
     this.sql.exec('UPDATE players SET save = ? WHERE id = ?', JSON.stringify(save), p.id);
-    return Response.json({});
+    const coins = this.payGauntlet(p, text);
+    return Response.json({ coins });
   }
 
   private leaderboard(): Response {
-    const top = this.sql.exec('SELECT name, dp, wins, losses FROM players WHERE wins + losses > 0 ORDER BY dp DESC, wins DESC LIMIT 50').toArray();
+    const top = this.sql.exec('SELECT name, dp, wins, losses FROM players WHERE wins + losses > 0 AND banned = 0 ORDER BY dp DESC, wins DESC LIMIT 50').toArray();
     return Response.json({ top }, { headers: { 'Cache-Control': 'public, max-age=20' } });
   }
 
   private profile(p: Player) {
     const place = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM players WHERE dp > ? AND wins + losses > 0', p.dp).one().n + 1;
-    return { name: p.name, dp: p.dp, wins: p.wins, losses: p.losses, place, save: parse(p.save) ?? {} };
+    return { name: p.name, dp: p.dp, wins: p.wins, losses: p.losses, place, save: parse(p.save) ?? {}, role: roleOf(p), coins: p.coins, owned: parse(p.owned) ?? [], look: this.lookOf(p) };
+  }
+
+  // -------------------------------------------------------- coins and shop ----
+
+  /** Coins for gauntlet wins that haven't paid yet. (The game says what was won; each fight only ever pays once.) Returns their coins. */
+  private payGauntlet(who: Player, save: string): number {
+    const p = this.byId(who.id)!; // (fresh, so two saves at once can't both be paid)
+    const wins = (parse(save) as { wins?: Record<string, unknown> } | null)?.wins ?? {};
+    const paid = new Set((parse(p.paid) as string[] | null) ?? []);
+    let coins = 0;
+    for (const id of CLASS_IDS)
+      for (const [difficulty, worth] of Object.entries(COINS.gauntlet)) {
+        const fight = `${id}.${difficulty}`;
+        if (!wins[fight] || paid.has(fight)) continue;
+        paid.add(fight);
+        coins += worth;
+      }
+    if (coins) this.sql.exec('UPDATE players SET coins = coins + ?, paid = ? WHERE id = ?', coins, JSON.stringify([...paid]), p.id);
+    return p.coins + coins;
+  }
+
+  /** What they're wearing (only things they own). */
+  private lookOf(p: Player): Look {
+    const owned = (parse(p.owned) as string[] | null) ?? [];
+    const look = cleanLook(parse(p.look));
+    for (const s of SLOTS) if (look[s.id] && !owned.includes(look[s.id]!)) delete look[s.id];
+    return look;
+  }
+
+  /** { buy: item } or { wear: item } or { off: slot } */
+  private async shop(request: Request): Promise<Response> {
+    const p = await this.byToken(bearer(request));
+    const b = parse(await readText(request, 300)) as { buy?: string; wear?: string; off?: string } | null;
+    const p2 = this.byId(p.id)!; // (fresh: something may have changed while we waited for the text)
+    const owned = (parse(p2.owned) as string[] | null) ?? [];
+    const look = this.lookOf(p2);
+    const item = itemOf(b?.buy ?? b?.wear);
+    if (b?.buy) {
+      if (!item) return fail(404, 'No such item');
+      if (owned.includes(item.id)) return fail(409, 'You already have that');
+      if (p2.coins < item.price) return fail(402, `You need ${item.price - p2.coins} more coins`);
+      owned.push(item.id);
+      this.sql.exec('UPDATE players SET coins = coins - ?, owned = ? WHERE id = ?', item.price, JSON.stringify(owned), p.id);
+    }
+    if (item && owned.includes(item.id)) look[item.slot] = item.id;
+    const off = SLOTS.find((s) => s.id === b?.off);
+    if (off) delete look[off.id];
+    this.sql.exec('UPDATE players SET look = ? WHERE id = ?', JSON.stringify(look), p.id);
+    return Response.json({ me: this.profile(this.byId(p.id)!) });
+  }
+
+  // ------------------------------------------------------------- friends ----
+
+  private friendIds(id: number): number[] {
+    return this.sql.exec<{ f: number }>('SELECT CASE WHEN a = ? THEN b ELSE a END AS f FROM friends WHERE ok = 1 AND (a = ? OR b = ?)', id, id, id).toArray().map((r) => r.f);
+  }
+
+  /** Everyone who's connected right now, and whether they're in a match. */
+  private present(except?: WebSocket): Map<number, FriendState> {
+    const here = new Map<number, FriendState>();
+    for (const ws of this.ctx.getWebSockets()) {
+      const seat = ws !== except && ws.readyState === WebSocket.OPEN ? getSeat(ws) : null;
+      if (seat?.player) here.set(seat.player, seat.busy ? 'busy' : 'online');
+    }
+    return here;
+  }
+
+  private friendList(p: Player): FriendList {
+    const here = this.present();
+    const names = (sql: string) => this.sql.exec<{ name: string }>(sql, p.id).toArray().map((r) => r.name);
+    const order = { online: 0, busy: 1, offline: 2 };
+    return {
+      friends: this.friendIds(p.id).map((id) => this.byId(id)!).filter(Boolean).map((f) => ({ name: f.name, dp: f.dp, state: here.get(f.id) ?? 'offline' as FriendState }))
+        .sort((x, y) => order[x.state] - order[y.state] || x.name.localeCompare(y.name)),
+      asks: names('SELECT name FROM friends JOIN players ON players.id = a WHERE b = ? AND ok = 0'),
+      sent: names('SELECT name FROM friends JOIN players ON players.id = b WHERE a = ? AND ok = 0'),
+    };
+  }
+
+  /** { add: name } asks someone (or says yes to them), { remove: name } says no, takes it back, or ends it. */
+  private async changeFriend(request: Request): Promise<Response> {
+    const p = await this.byToken(bearer(request));
+    const b = parse(await readText(request, 200)) as { add?: string; remove?: string } | null;
+    const other = this.byName(String(b?.add ?? b?.remove ?? '').trim());
+    if (!other) return fail(404, 'Nobody has that name');
+    if (other.id === p.id) return fail(400, "That's you");
+    if (b?.add) {
+      const asked = this.sql.exec('SELECT 1 FROM friends WHERE a = ? AND b = ?', other.id, p.id).toArray().length > 0;
+      if (asked) this.sql.exec('UPDATE friends SET ok = 1 WHERE a = ? AND b = ?', other.id, p.id);
+      else {
+        this.limit(`friend ${p.id}`, 30, 60 * MINUTE, 'Too many friend requests. Try again later.');
+        const n = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM friends WHERE a = ? OR b = ?', p.id, p.id).one().n;
+        if (n >= MAX_FRIENDS) return fail(400, 'Your list is full');
+        this.note(`friend ${p.id}`);
+        this.sql.exec('INSERT OR IGNORE INTO friends (a, b) VALUES (?, ?)', p.id, other.id);
+      }
+    } else this.sql.exec('DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', p.id, other.id, other.id, p.id);
+    this.tell(other.id, { t: 'friends' });
+    return Response.json(this.friendList(p));
+  }
+
+  /** Let someone's friends know that they came or went. */
+  private tellFriends(id: number, except?: WebSocket): void {
+    const here = this.present(except);
+    for (const f of this.friendIds(id)) if (here.has(f)) this.tell(f, { t: 'friends' });
+  }
+
+  private invite(p: Player, ws: WebSocket, seat: Seat, to: string, code: string): void {
+    const other = this.byName(to);
+    if (!other || !/^[A-Z0-9]{4,12}$/.test(code) || !this.friendIds(p.id).includes(other.id)) return;
+    setSeat(ws, { ...seat, invited: [...new Set([...(seat.invited ?? []), other.id])].slice(-20) });
+    this.tell(other.id, { t: 'invite', from: { name: p.name, dp: p.dp }, code });
+  }
+
+  private uninvite(ws: WebSocket, seat: Seat): void {
+    if (!seat.invited?.length) return;
+    const name = this.byId(seat.player)?.name ?? '';
+    for (const id of seat.invited) this.tell(id, { t: 'uninvite', name });
+    if (ws.readyState === WebSocket.OPEN) setSeat(ws, { ...seat, invited: [] });
+  }
+
+  // -------------------------------------------------------------- admins ----
+
+  private async adminOnly(request: Request): Promise<Player> {
+    const p = await this.byToken(bearer(request));
+    if (!roleOf(p)) throw new Refusal(403, 'Admins only');
+    return p;
+  }
+
+  private async adminView(request: Request): Promise<Response> {
+    await this.adminOnly(request);
+    const find = (new URL(request.url).searchParams.get('find') ?? '').toLowerCase().replace(/[^a-z0-9_-]/g, '').replace(/_/g, '\\_');
+    const here = this.present();
+    const rows = this.sql.exec("SELECT * FROM players WHERE lower LIKE ? ESCAPE '\\' ORDER BY admin DESC, id DESC LIMIT 60", `%${find}%`).toArray() as unknown as Player[];
+    return Response.json({
+      players: rows.map((r) => ({ name: r.name, dp: r.dp, coins: r.coins, wins: r.wins, losses: r.losses, role: roleOf(r), banned: !!r.banned, online: here.has(r.id) })),
+      total: this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM players').one().n,
+      online: here.size,
+      matches: this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM matches WHERE made > ? AND started = 1', Date.now() - DAY).one().n,
+    } satisfies AdminView);
+  }
+
+  /** { do: 'admin' | 'unadmin' | 'coins' | 'ban' | 'unban', name, n } or { do: 'notice', text } */
+  private async adminAction(request: Request): Promise<Response> {
+    const me = await this.adminOnly(request);
+    const b = (parse(await readText(request, 500)) ?? {}) as { do?: string; name?: string; n?: number; text?: string };
+    if (b.do === 'notice') {
+      const text = String(b.text ?? '').trim().slice(0, 160);
+      if (text) for (const id of this.present().keys()) this.tell(id, { t: 'notice', text });
+      return Response.json({});
+    }
+    const p = this.byName(String(b.name ?? ''));
+    if (!p) return fail(404, 'Nobody has that name');
+    const owner = roleOf(me) === 'owner';
+    if ((b.do === 'admin' || b.do === 'unadmin') && !owner) return fail(403, 'Only the owner can do that');
+    if ((b.do === 'ban' || b.do === 'unadmin') && (roleOf(p) === 'owner' || (roleOf(p) && !owner))) return fail(403, "You can't do that to them");
+    switch (b.do) {
+      case 'admin': case 'unadmin':
+        this.sql.exec('UPDATE players SET admin = ? WHERE id = ?', b.do === 'admin' ? 1 : 0, p.id);
+        break;
+      case 'coins':
+        this.sql.exec('UPDATE players SET coins = MAX(0, coins + ?) WHERE id = ?', Math.max(-100_000, Math.min(100_000, Math.trunc(Number(b.n) || 0))), p.id);
+        break;
+      case 'unban':
+        this.sql.exec('UPDATE players SET banned = 0 WHERE id = ?', p.id);
+        break;
+      case 'ban': {
+        this.sql.exec('UPDATE players SET banned = 1, admin = 0 WHERE id = ?', p.id);
+        this.sql.exec('DELETE FROM tokens WHERE player = ?', p.id);
+        this.tell(p.id, { t: 'denied', why: 'This account has been banned' });
+        for (const ws of this.ctx.getWebSockets()) if (getSeat(ws)?.player === p.id) ws.close(1000, 'Banned');
+        break;
+      }
+      default:
+        return fail(400, 'No such thing');
+    }
+    this.tell(p.id, { t: 'profile' });
+    return Response.json({});
   }
 
   private byName(name: string): Player | undefined {
@@ -214,6 +420,14 @@ export class Hub extends DurableObject<Env> {
       case 'quit':
         this.quit(seat.player, String(m.id));
         break;
+      case 'busy':
+        if (!!seat.busy === (m.on === true)) return;
+        setSeat(ws, { ...seat, busy: m.on === true });
+        return this.tellFriends(seat.player);
+      case 'invite':
+        return this.invite(this.byId(seat.player)!, ws, seat, String(m.to), String(m.code));
+      case 'uninvite':
+        return this.uninvite(ws, seat);
       case 'relay': {
         const match = this.openMatch(seat.player);
         if (match && match.id === m.id && typeof m.d === 'string') this.tell(match.a === seat.player ? match.b : match.a, { t: 'relay', id: match.id, d: m.d });
@@ -227,6 +441,9 @@ export class Hub extends DurableObject<Env> {
     const seat = getSeat(ws);
     if (seat && this.seats.get(seat.player) === ws) this.seats.delete(seat.player);
     if (seat?.since) this.tellQueue(ws);
+    if (!seat?.player) return;
+    this.uninvite(ws, seat);
+    this.tellFriends(seat.player, ws);
   }
 
   private async hello(ws: WebSocket, seat: Seat, token: string, v: string): Promise<void> {
@@ -238,6 +455,7 @@ export class Hub extends DurableObject<Env> {
     }
     for (const other of this.ctx.getWebSockets()) {
       if (other === ws || getSeat(other)?.player !== p.id) continue;
+      this.uninvite(other, getSeat(other)!);
       setSeat(other, { ...getSeat(other)!, player: 0, since: 0 });
       send(other, { t: 'denied', why: 'You opened the game somewhere else' });
       other.close(1000, 'Opened somewhere else');
@@ -245,6 +463,7 @@ export class Hub extends DurableObject<Env> {
     setSeat(ws, { ...seat, player: p.id, v });
     this.seats.set(p.id, ws);
     send(ws, { t: 'me', card: { name: p.name, dp: p.dp } });
+    this.tellFriends(p.id);
   }
 
   private tooFast(ws: WebSocket): boolean {
@@ -302,7 +521,7 @@ export class Hub extends DurableObject<Env> {
       this.sql.exec('INSERT INTO matches (id, a, b, made, deadline) VALUES (?, ?, ?, ?, ?)', id, host.p.id, guest.p.id, Date.now(), Date.now() + MATCH_LIMIT);
       for (const [me, them, side] of [[host, guest, 0], [guest, host, 1]] as const) {
         setSeat(me.ws, { ...me.seat, since: 0 });
-        send(me.ws, { t: 'match', id, side, code, them: { name: them.p.name, dp: them.p.dp }, ping: Math.round(ping) });
+        send(me.ws, { t: 'match', id, side, code, them: { name: them.p.name, dp: them.p.dp, look: this.lookOf(them.p) }, ping: Math.round(ping) });
       }
     }
     if (taken.size) this.tellQueue();
@@ -373,14 +592,14 @@ export class Hub extends DurableObject<Env> {
       else {
         gain = winGain(w.dp, l.dp);
         cost = lossCost(l.dp, w.dp);
-        this.sql.exec('UPDATE players SET dp = dp + ?, wins = wins + 1 WHERE id = ?', gain, w.id);
-        this.sql.exec('UPDATE players SET dp = MAX(0, dp - ?), losses = losses + 1 WHERE id = ?', cost, l.id);
+        this.sql.exec('UPDATE players SET dp = dp + ?, wins = wins + 1, coins = coins + ? WHERE id = ?', gain, COINS.rankedWin, w.id);
+        this.sql.exec('UPDATE players SET dp = MAX(0, dp - ?), losses = losses + 1, coins = coins + ? WHERE id = ?', cost, COINS.rankedLoss, l.id);
       }
     }
     this.sql.exec('UPDATE matches SET settled = 1, outcome = ?, points = ? WHERE id = ?', String(winner), gain ? 1 : 0, m.id);
     for (const [p, side] of [[a, 0], [b, 1]] as const) {
       const outcome = winner < 0 ? 'void' : winner === side ? 'win' : 'loss';
-      this.tell(p.id, { t: 'result', id: m.id, outcome, change: outcome === 'win' ? gain : outcome === 'loss' ? -cost : 0, dp: this.byId(p.id)!.dp, why });
+      this.tell(p.id, { t: 'result', id: m.id, outcome, change: outcome === 'win' ? gain : outcome === 'loss' ? -cost : 0, coins: !gain || winner < 0 ? 0 : outcome === 'win' ? COINS.rankedWin : COINS.rankedLoss, dp: this.byId(p.id)!.dp, why });
     }
   }
 
@@ -417,6 +636,7 @@ class Refusal extends Error {
   }
 }
 
+const roleOf = (p: Player): Role => (p.lower === OWNER ? 'owner' : p.admin ? 'admin' : '');
 const fail = (status: number, error: string) => Response.json({ error }, { status });
 const send = (ws: WebSocket, m: FromServer) => {
   try {

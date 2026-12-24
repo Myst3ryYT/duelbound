@@ -1,8 +1,9 @@
 ﻿/**
  * The list of playable classes. To add a class: make a folder like ./mage/,
- * then add it to CLASSES below.
+ * then add it to CLASSES below, and to config/classIds.ts to put it in the menus.
  */
 import type { ClassDef, ObjectKindDef, PlaceableKindDef, ProjectileHook, ZoneKindDef } from '../abilities.ts';
+import { CLASS_IDS } from '../../config/classIds.ts';
 import { MAGE } from './mage/index.ts';
 import { SHERIFF } from './sheriff/index.ts';
 import { REFRACTOR } from './refractor/index.ts';
@@ -12,17 +13,17 @@ import { CONDUCTOR } from './conductor/index.ts';
 import { SLUGGER } from './slugger/index.ts';
 
 export const CLASSES: Record<string, ClassDef> = {
-  mage: MAGE,
   sheriff: SHERIFF,
   refractor: REFRACTOR,
   builder: BUILDER,
   conductor: CONDUCTOR,
   slugger: SLUGGER,
+  mage: MAGE,
   frog: FROG,
 };
 
 /** Class ids in menu order. */
-export const CLASS_ORDER = Object.keys(CLASSES).filter((id) => !CLASSES[id].hidden);
+export const CLASS_ORDER: string[] = [...CLASS_IDS];
 
 export function getClass(id: string): ClassDef | undefined {
   return CLASSES[id];

@@ -9,6 +9,8 @@ import { BLUE, PINK } from '../config/palette.ts';
 import type { Fighter, World } from '../sim/types.ts';
 import { getClass } from '../sim/classes/registry.ts';
 import { classInfo } from '../ui/classInfo.ts';
+import { itemOf, type Look } from '../config/cosmetics.ts';
+import { dressed } from './cosmetics.ts';
 import { findSprite, getSprite, outlineOf, washed } from './sprites.ts';
 import { barcode, text, textWidth, title } from './pixels.ts';
 import type { Juice } from './juice.ts';
@@ -49,6 +51,7 @@ interface HudState {
   juice: Juice;
   clock: number;
   localId: number;
+  looks: [Look, Look]; // what each side is wearing
 }
 
 const PANEL = 420; // width of each side panel
@@ -108,6 +111,8 @@ function drawFighterCard(ctx: Ctx, world: World, f: Fighter, info: HudInfo, st: 
       ctx.fillStyle = i < world.match.wins[f.side] ? team : DARK;
       ctx.fillRect(tx + i * 48, 64, 40, 40);
     }
+  const worn = f.kind === 'player' ? itemOf(st.looks[f.side]?.title) : undefined;
+  if (worn) text(ctx, worn.name.toUpperCase(), tx, 122, 16, PINK);
   // What's wrong with them right now
   const state = f.hp <= 0 ? 'KNOCKED OUT' : f.stunT > 0 ? 'STUNNED' : f.pullById ? 'ROPED' : f.vars.reloading > 0 ? 'RELOADING' : f.vars.mountT > 0 ? 'RIDING' : f.invulnT > 0 ? 'UNTOUCHABLE' : '';
   if (state) {
@@ -145,7 +150,7 @@ function portrait(ctx: Ctx, f: Fighter, x: number, y: number, w: number, h: numb
   ctx.fillRect(x, y, w, h);
   ctx.fillStyle = 'rgba(11,11,14,0.18)';
   for (let i = 0; i < h; i += 4) ctx.fillRect(x + w - Math.max(0, i - h * 0.3), y + i, w, 4); // a darker corner, cut on the diagonal
-  const s = findSprite(f.kind === 'dummy' ? 'dummy' : (getClass(f.classId)?.sprite ?? 'fighter_default'));
+  const s = f.kind === 'dummy' ? findSprite('dummy') : (dressed(f.classId, st.looks[f.side])?.front[0] ?? findSprite(getClass(f.classId)?.sprite ?? 'fighter_default'));
   if (s) {
     const bob = f.hp > 0 && Math.floor(st.clock * 2 + f.side) % 2 ? 0 : u;
     const pw = (s.size / 4) * u;
@@ -259,13 +264,13 @@ function drawBasics(ctx: Ctx, basics: HudAbility[]): void {
     const x = PAD + i * 188;
     const y = 880;
     const w = 176;
-    const fill = a.ready || a.total <= 0 ? 1 : 1 - Math.min(1, a.cooldown / a.total);
+    const fill = a.disabled ? 0 : a.ready || a.total <= 0 ? 1 : 1 - Math.min(1, a.cooldown / a.total);
     ctx.fillStyle = DARK;
     ctx.fillRect(x, y, w, 32);
     ctx.fillStyle = a.ready ? BLUE : DIM;
     ctx.fillRect(x, y, Math.round((w * fill) / 4) * 4, 32);
-    text(ctx, a.name, x + 8, y + 9, 16, INK);
-    text(ctx, a.key, x + w - 8, y + 9, 16, a.ready ? INK : PAPER, 'right');
+    text(ctx, a.name, x + 8, y + 9, 16, a.disabled ? DIM : INK);
+    text(ctx, a.disabled ? 'OFF' : a.key, x + w - 8, y + 9, 16, a.ready ? INK : PAPER, 'right');
   });
 }
 

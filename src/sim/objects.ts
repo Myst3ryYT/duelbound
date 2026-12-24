@@ -7,7 +7,6 @@
 import type { Tuning } from '../config/tuning.ts';
 import type { PhysObject, World } from './types.ts';
 import { dist } from './math.ts';
-import { updateSwitch } from './switching.ts';
 import { getObjectKind } from './classes/registry.ts';
 import { closestPoint, distanceTo, surfaceNormal } from './placeables.ts';
 import { hitPoints } from './hitbox.ts';
@@ -16,10 +15,10 @@ import { DMath } from './dmath.ts';
 
 const STEP = 12; // world units per collision sub-step
 
-type Defaults = 'id' | 'switchT' | 'switchTotal' | 'switchVx' | 'switchVy' | 'spin' | 'hp' | 'maxHp' | 'armed' | 'power' | 'air' | 'curve' | 'curveT';
+type Defaults = 'id' | 'spin' | 'hp' | 'maxHp' | 'armed' | 'power' | 'air' | 'curve' | 'curveT';
 
 export function spawnObject(world: World, props: Omit<PhysObject, Defaults> & Partial<Pick<PhysObject, 'hp' | 'maxHp'>>): PhysObject {
-  const o: PhysObject = { id: world.nextId++, switchT: 0, switchTotal: 0, switchVx: 0, switchVy: 0, spin: 0, hp: 0, maxHp: 0, armed: 0, power: 1, air: 0, curve: 0, curveT: 0, ...props };
+  const o: PhysObject = { id: world.nextId++, spin: 0, hp: 0, maxHp: 0, armed: 0, power: 1, air: 0, curve: 0, curveT: 0, ...props };
   world.objects.push(o);
   return o;
 }
@@ -36,13 +35,9 @@ export function updateObjects(world: World, tuning: Tuning, dt: number): void {
     const kind = getObjectKind(o.kind);
     const restitution = kind?.restitution(tuning) ?? 0.8;
 
-    updateSwitch(o, dt);
-    if (o.switchT <= 0) {
-      const friction = kind?.friction(tuning, o) ?? 0;
-      const drag = DMath.exp(-friction * dt);
-      o.vx *= drag;
-      o.vy *= drag;
-    }
+    const drag = DMath.exp(-(kind?.friction(tuning, o) ?? 0) * dt);
+    o.vx *= drag;
+    o.vy *= drag;
 
     if (o.curveT > 0) {
       const a = o.curve * Math.min(dt, o.curveT);

@@ -1,14 +1,13 @@
-﻿/**
+/**
  * MAGE - LC - Staff (instant, projectile)
- * Hold to keep firing a steady, middle-of-the-road magic bolt.
- * Fires faster while the Mage stands inside one of their Watchtowers' aura.
- * Numbers: tuning.mage.staff (fire-rate bonus: tuning.mage.watchtower)
+ * Hold to keep firing. Every one of her crystals fires a small shard along with her, at the same spot: her crosshair.
+ * Numbers: tuning.mage.staff
  */
 import type { AbilityDef } from '../../abilities.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { spawnProjectile } from '../../projectiles.ts';
 import { emitSound } from '../../events.ts';
-import { inWatchtowerAura } from './watchtower.ts';
+import { crystalsOf } from './crystal.ts';
 import { DMath } from '../../dmath.ts';
 
 export const staff: AbilityDef = {
@@ -22,20 +21,22 @@ export const staff: AbilityDef = {
   update({ world, tuning, fighter: f, slot, held }) {
     if (!held || !isReady(f, slot)) return;
     const s = tuning.mage.staff;
-    spawnProjectile(world, tuning, {
-      ownerId: f.id,
-      kind: 'mage_bolt',
-      physics: tuning.mage.staff.physics,
-      x: f.x + DMath.cos(f.aimAngle) * (f.radius + s.size),
-      y: f.y + DMath.sin(f.aimAngle) * (f.radius + s.size),
-      angle: f.aimAngle,
-      speed: s.speed,
-      radius: s.size,
-      damage: s.damage,
-      from: { x: f.x, y: f.y },
-    });
-    const buffed = inWatchtowerAura(world, tuning, f);
-    startCooldown(world, f, slot, buffed ? s.fireInterval / tuning.mage.watchtower.fireRateBonus : s.fireInterval);
+    const shoot = (from: { x: number; y: number; radius: number }, kind: string, angle: number, size: number, speed: number, damage: number) =>
+      spawnProjectile(world, tuning, {
+        ownerId: f.id,
+        kind,
+        x: from.x + DMath.cos(angle) * (from.radius + size),
+        y: from.y + DMath.sin(angle) * (from.radius + size),
+        angle,
+        speed,
+        radius: size,
+        damage,
+        physics: s.physics,
+        from: { x: from.x, y: from.y },
+      });
+    shoot(f, 'mage_bolt', f.aimAngle, s.size, s.speed, s.damage);
+    for (const c of crystalsOf(world, tuning, f)) shoot(c, 'mage_shard', DMath.atan2(f.aimY - c.y, f.aimX - c.x), s.shardSize, s.shardSpeed, s.shardDamage);
+    startCooldown(world, f, slot, s.fireInterval);
     emitSound(world, 'staff_fire', f.x, f.y);
   },
 };

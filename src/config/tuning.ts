@@ -60,6 +60,7 @@ export const TUNING = {
     tie: 4, // Conductor RC: caught by the chain
     train: 14, // Conductor V: hit by a train
     bat: 4, // Slugger LC: hit by the bat, swung or thrown
+    ley: 3, // Mage RC: burned by a line
     ball: 6, // Slugger: hit by the baseball, or by what the glove throws back
   },
 
@@ -73,7 +74,7 @@ export const TUNING = {
     cooldown: 1, // seconds between kicks
     shoveSpeed: 520, // speed of furniture and tumbleweeds you kick while they're just standing there
     shovePower: 0.5, // ...how much of its normal damage such a piece of enemy furniture does to its old owner
-    parryWindow: 0.2, // PARRY: seconds after pressing during which thrown things and hammers bounce off you
+    parryWindow: 0.14, // PARRY: seconds after pressing during which thrown things and hammers bounce off you
     parryReach: 55, // PARRY: how far from your body it catches things
     parrySpeedup: 1.2, // PARRY: speed of the returned thing, times how fast it came in
     parryMinSpeed: 1100, // PARRY: ...but at least this fast
@@ -83,7 +84,61 @@ export const TUNING = {
     parryCooldown: 0.25, // PARRY: seconds before you can kick again after a parry (so you can rally)
     parrySafe: 0.2, // PARRY: seconds nothing can hit you after one
     stagger: 0.7, // PARRY: seconds a Builder is stunned when his hammer is parried
-    warning: 0.55, // PARRY: the ring and the rising sound start this many seconds before the moment to kick
+    warning: 0.24, // PARRY: the hint shows this many seconds before the moment to kick (only for things that are really going to hit you)
+  },
+
+  // Match rules. Friendly matches and the admin's test lab change these. 1 = the normal game.
+  rules: {
+    damage: 1, // all damage, times this
+    cooldowns: 1, // length of every cooldown, times this (not the main weapon)
+    kick: 1, // 0 = nobody can kick
+    parry: 1, // 0 = kicks can't parry
+  },
+
+  // Which abilities each class may use (0 = switched off, 1 = allowed).
+  allow: {
+    sheriff: {
+      primary: 1, // LC
+      secondary: 1, // RC
+      ability1: 1, // C
+      ability2: 1, // V
+      mobility: 1, // SPACE
+    },
+    refractor: {
+      primary: 1, // LC
+      secondary: 1, // RC
+      ability1: 1, // C
+      ability2: 1, // V
+      mobility: 1, // SPACE
+    },
+    builder: {
+      primary: 1, // LC
+      secondary: 1, // RC
+      ability1: 1, // C
+      ability2: 1, // V
+      mobility: 1, // SPACE
+    },
+    conductor: {
+      primary: 1, // LC
+      secondary: 1, // RC
+      ability1: 1, // C
+      ability2: 1, // V
+      mobility: 1, // SPACE
+    },
+    slugger: {
+      primary: 1, // LC
+      secondary: 1, // RC
+      ability1: 1, // C
+      ability2: 1, // V
+      mobility: 1, // SPACE
+    },
+    mage: {
+      primary: 1, // LC
+      secondary: 1, // RC
+      ability1: 1, // C
+      ability2: 1, // V
+      mobility: 1, // SPACE
+    },
   },
 
   training: {
@@ -231,7 +286,7 @@ export const TUNING = {
     panicDamage: 70, // all difficulties: losing this much HP within about a second can rattle it (see nerves)
     strafeMin: 0.8, // all difficulties: shortest time (s) before it changes strafing direction
     strafeMax: 2.2, // all difficulties: longest time (s) before it changes strafing direction
-    rangeMage: 460, // all difficulties: distance it likes to keep as a Mage
+    rangeMage: 420, // all difficulties: distance it likes to keep as a Mage
     rangeSheriff: 380, // all difficulties: distance it likes to keep as a Sheriff
     rangeRefractor: 320, // all difficulties: distance it likes to keep as a Refractor
     rangeBuilder: 430, // all difficulties: distance it likes to keep as a Builder
@@ -239,6 +294,7 @@ export const TUNING = {
     rangeConductor: 340, // all difficulties: distance it likes to keep as a Conductor
     rangeSlugger: 270, // all difficulties: distance it likes to keep as a Slugger
     campRange: 520, // all difficulties: further away than this it never backs off, so it can't hide in a corner
+    parryLook: 0.5, // all difficulties: how many seconds ahead it looks for something to parry
     trackFear: 90, // when avoiding hazards: how far it stays from your rails while a train is coming
     wallMargin: 140, // all difficulties: how close to a wall it gets before steering back to the middle
     reloadRetreat: 200, // when playing smart: extra distance it keeps while its gun is reloading
@@ -249,39 +305,49 @@ export const TUNING = {
   // ---------------------------------------------------------------- MAGE ----
   mage: {
     staff: {
-      damage: 45, // LC: damage per bolt
-      physics: 1, // LC: how hard bolts shove physics objects (1 = normal)
-      speed: 650, // LC: bolt speed
-      size: 10, // LC: bolt radius
-      fireInterval: 0.45, // LC: seconds between bolts (hold to keep firing)
+      damage: 30, // LC: damage per bolt
+      physics: 0.6, // LC: how hard bolts and shards shove physics objects (1 = normal)
+      speed: 850, // LC: bolt speed
+      size: 9, // LC: bolt radius
+      fireInterval: 0.42, // LC: seconds between bolts (hold to keep firing)
+      shardDamage: 9, // LC: damage of the shard each crystal fires along with her
+      shardSpeed: 700, // LC: shard speed
+      shardSize: 6, // LC: shard radius
     },
-    shield: {
-      charges: 2, // RC: shields stored up
-      chargeTime: 10, // RC: seconds for one stored shield to come back
-      duration: 3, // RC: seconds before the shield breaks by itself
-      speed: 110, // RC: how fast it drifts forward
-      distance: 60, // RC: how far in front of the Mage it appears
-      arcDegrees: 110, // RC: how far it curves around the Mage (degrees)
-      pieces: 5, // RC: straight pieces the curve is made of (more = smoother)
-      thickness: 10, // RC: thickness of the wall
-      hp: 120, // RC: health of each piece (enemy hits wear it down)
+    ley: {
+      warning: 0.35, // RC: seconds the lines are only a warning
+      time: 0.9, // RC: seconds they burn after that
+      damage: 36, // RC: damage of a burn
+      hitGap: 0.4, // RC: seconds before they can burn the same person again
+      width: 14, // RC: how thick the lines are
+      cooldown: 6.5, // RC: seconds before using it again
     },
-    watchtower: {
-      startup: 1, // C: seconds to build before its aura switches on
-      hp: 200, // C: health of the tower
-      life: 10, // C: seconds it lasts once built
-      auraRadius: 220, // C: size of the area around it where the Mage fires faster
-      fireRateBonus: 1.6, // C: staff fire rate multiplier inside the aura (1.6 = 60% faster)
-      radius: 34, // C: size of the tower (for collisions and placement)
-      cooldown: 18, // C: seconds before another tower can be placed (counts from placement)
+    crystal: {
+      maxCrystals: 3, // C: crystals she can have at once (placing another removes the oldest)
+      charges: 2, // C: crystals stored up
+      chargeTime: 4.5, // C: seconds for one stored crystal to come back
+      range: 480, // C: how far away she can place one
+      radius: 20, // C: size of a crystal
+      hp: 90, // C: health of a crystal
+      life: 18, // C: seconds a crystal lasts
     },
-    switch: {
-      turnTime: 1, // V: seconds a projectile takes to slow to a stop and fly back at full speed
-      cooldown: 0, // V: seconds before Switch can be used again
+    banish: {
+      damage: 20, // V: damage
+      speed: 720, // V: how fast it flies
+      range: 760, // V: how far it flies
+      size: 15, // V: radius
+      daze: 0.55, // V: seconds whoever is sent to a crystal can't do anything
+      shove: 900, // V: without a crystal: how hard it shoves them instead
+      cooldown: 9, // V: seconds before using it again
     },
-    teleport: {
-      castTime: 0.35, // SPACE: seconds of animation before you arrive (you can't walk during it)
-      cooldown: 8, // SPACE: seconds before teleport can be used again
+    blink: {
+      pickRadius: 80, // SPACE: how close to a crystal the crosshair has to be to jump to it
+      time: 0.13, // SPACE: seconds the trip takes (nothing can hit her)
+      cooldown: 3, // SPACE: seconds before the next one (an ordinary dash uses player.dashCooldown)
+    },
+    dash: {
+      distance: 200, // SPACE: how far the ordinary dash goes
+      duration: 0.14, // SPACE: seconds it takes
     },
   },
 
@@ -576,12 +642,12 @@ export const TUNING = {
   slugger: {
     ball: {
       size: 14, // radius of the baseball
-      damage: 64, // damage when it hits someone, per 1000 of its speed at that moment
+      damage: 72, // damage when it hits someone, per 1000 of its speed at that moment
       minSpeed: 380, // slower than this it's harmless and rolls to a stop
       hitSpeed: 900, // speed after the first bat hit
       speedPerHit: 250, // ...and every hit after that sends it off this much faster (a pop or a curveball starts over)
       maxHits: 5, // how many times it can get faster
-      homeward: 0.7, // how much a bounce bends towards you (0 = an ordinary bounce, 1 = straight at you)
+      homeward: 0.78, // how much a bounce bends towards you (0 = an ordinary bounce, 1 = straight at you)
       hitKeep: 0.65, // share of its speed it keeps when it bounces off someone
       minReturn: 620, // ...but it always comes back at least this fast
       restitution: 0.88, // bounciness off walls and structures
@@ -590,9 +656,9 @@ export const TUNING = {
       respawn: 1.5, // seconds until you get a new ball after someone's glove caught it
     },
     bat: {
-      damage: 45, // LC: damage of a swing
+      damage: 50, // LC: damage of a swing
       knockback: 700, // LC: how hard a swing shoves them away
-      range: 75, // LC: reach of a swing, from the edge of your body
+      range: 82, // LC: reach of a swing, from the edge of your body
       arcDegrees: 140, // LC: how wide a swing is (degrees)
       swingTime: 0.14, // LC: seconds the swing keeps hitting
       cooldown: 0.45, // LC: seconds between swings
@@ -613,20 +679,20 @@ export const TUNING = {
     pop: {
       time: 0.22, // RC: seconds the ball takes to fly back to you
       distance: 62, // RC: how far in front of you it lands
-      cooldown: 1.5, // RC: seconds before popping it again
+      cooldown: 1.2, // RC: seconds before popping it again
     },
     glove: {
       time: 3, // C: seconds the glove stays up
       range: 60, // C: how far from the edge of your body it catches things
       arcDegrees: 150, // C: how wide it covers the front (degrees)
       slow: 0.55, // C: your walking speed while it's up (1 = normal)
-      giveBack: 0.7, // C: the throw does this share of all the damage it caught
+      giveBack: 0.8, // C: the throw does this share of all the damage it caught
       throwWarning: 0.35, // C: seconds it flashes before the throw
       throwSpeed: 1050, // C: speed of the throw
       minSize: 18, // C: radius of the throw when little was caught
       maxSize: 28, // C: ...and when a lot was
       fullSizeAt: 200, // C: damage at which it's that big
-      cooldown: 11, // C: seconds before using it again
+      cooldown: 9, // C: seconds before using it again
     },
     curve: {
       speed: 1150, // V: speed of the pitch

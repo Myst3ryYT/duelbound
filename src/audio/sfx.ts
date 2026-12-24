@@ -22,7 +22,6 @@ const RECIPES: Record<SoundId, Layer[]> = {
   big_hit: [rumble(420, 60, 0.26, 0.9), tone('square', 190, 45, 0.18, 0.35), noise(5000, 500, 0.12, 0.4)],
   ko: [rumble(700, 40, 0.9, 1), tone('sawtooth', 320, 30, 0.7, 0.4), noise(7000, 200, 0.5, 0.5), tone('square', 90, 40, 0.5, 0.4, 0.12)],
   bounce: [tone('square', 1500, 900, 0.04, 0.12)],
-  reflect: [tone('triangle', 900, 1400, 0.08, 0.35)],
   structure_destroyed: [rumble(500, 80, 0.25, 0.6), noise(2400, 300, 0.22, 0.4), tone('square', 180, 60, 0.12, 0.2)],
   fizzle: [tone('sawtooth', 150, 95, 0.12, 0.16), tone('sawtooth', 120, 80, 0.12, 0.16, 0.09)],
   // rounds and menus
@@ -90,13 +89,17 @@ const RECIPES: Record<SoundId, Layer[]> = {
   glove_throw: [noise(1200, 5200, 0.22, 0.5), rumble(500, 60, 0.26, 0.9), tone('sawtooth', 220, 700, 0.14, 0.14)],
   // training dummy
   dummy_fire: [tone('square', 500, 300, 0.06, 0.12)],
-  // parked: mage and frog
-  staff_fire: [tone('triangle', 600, 300, 0.1, 0.3)],
-  shield_up: [tone('sine', 300, 900, 0.2, 0.4)],
-  tower_build: [tone('square', 120, 240, 0.25, 0.25)],
-  switch: [tone('sine', 1000, 200, 0.4, 0.4)],
-  teleport_start: [tone('sine', 400, 1200, 0.3, 0.3)],
-  teleport: [tone('sine', 1200, 500, 0.15, 0.35)],
+  // mage
+  staff_fire: [tone('triangle', 1480, 880, 0.09, 0.26), tone('sine', 740, 440, 0.1, 0.2), noise(5200, 2600, 0.04, 0.14)],
+  crystal_place: [tone('triangle', 1568, 1560, 0.3, 0.2), tone('triangle', 2093, 2085, 0.34, 0.14, 0.06), rumble(500, 160, 0.08, 0.55), noise(6000, 3500, 0.05, 0.22)],
+  ley_charge: [tone('sawtooth', 110, 440, 0.34, 0.12), tone('square', 220, 880, 0.34, 0.05)],
+  ley_fire: [noise(7000, 1800, 0.2, 0.42), tone('sawtooth', 880, 220, 0.3, 0.16), rumble(600, 90, 0.2, 0.6)],
+  ley_hit: [noise(6500, 1200, 0.1, 0.45), tone('square', 660, 180, 0.12, 0.2)],
+  banish_fire: [tone('sine', 300, 900, 0.22, 0.34), tone('triangle', 604, 1790, 0.2, 0.12), noise(900, 2600, 0.14, 0.2)],
+  banish_hit: [tone('sine', 1400, 180, 0.26, 0.4), tone('square', 700, 90, 0.2, 0.12), rumble(500, 60, 0.24, 0.8, 0.1)],
+  blink: [noise(1500, 7500, 0.13, 0.36), tone('sine', 420, 1500, 0.13, 0.26)],
+  blink_land: [tone('triangle', 1976, 1970, 0.16, 0.18), rumble(420, 120, 0.09, 0.6)],
+  // parked: frog
   frog_tongue: [tone('triangle', 900, 300, 0.1, 0.25)],
   frog_tongue_hit: [tone('square', 400, 120, 0.15, 0.35)],
   frog_belch: [tone('sawtooth', 140, 60, 0.3, 0.4)],
@@ -194,7 +197,7 @@ export function playSound(id: SoundId, opt: PlayOptions = {}): void {
   for (const l of RECIPES[id]) playLayer(ac, bus, l, now + l.at, pitch);
 }
 
-/** The "get ready to parry" sound: a tone that climbs for `seconds` and peaks exactly when you should kick. */
+/** The "you could parry this" sound: a short, quiet tone that climbs for `seconds` and peaks when you should kick. */
 export function playRise(seconds: number, x: number): void {
   if (!ctx) return; // (nothing has made a sound yet)
   const { ac, out } = audio();
@@ -203,7 +206,7 @@ export function playRise(seconds: number, x: number): void {
   const pan = ac.createStereoPanner();
   pan.pan.value = Math.max(-0.6, Math.min(0.6, ((x - 540) / 540) * 0.6));
   pan.connect(out);
-  for (const [wave, from, to, vol] of [['triangle', 330, 1320, 0.3], ['square', 165, 660, 0.07]] as const) {
+  for (const [wave, from, to, vol] of [['triangle', 520, 1180, 0.13]] as const) {
     const osc = ac.createOscillator();
     const gain = ac.createGain();
     osc.type = wave;

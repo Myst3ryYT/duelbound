@@ -12,11 +12,13 @@ import { View } from './render/view.ts';
 import { Renderer } from './render/Renderer.ts';
 import { loadSprites } from './render/sprites.ts';
 import { App } from './game/App.ts';
+import { loadKeys } from './ui/settingsScreen.ts';
 
 // Live copies of the config. The dev panel and hot reload change these in place,
 // so every part of the game always sees the current numbers.
 const tuning: Tuning = structuredClone(TUNING);
 const keybinds: Keybinds = structuredClone(KEYBINDS);
+loadKeys(keybinds);
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const uiRoot = document.getElementById('ui-root')!;
@@ -42,5 +44,6 @@ if (import.meta.hot) {
   });
   import.meta.hot.accept('./config/keybinds.ts', (mod) => {
     if (mod) Object.assign(keybinds, structuredClone(mod.KEYBINDS));
+    loadKeys(keybinds);
   });
 }

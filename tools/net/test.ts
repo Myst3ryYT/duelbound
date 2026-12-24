@@ -18,7 +18,7 @@ const CASES = [
   { name: 'terrible', ping: 220, jitter: 60, loss: 15 },
   { name: 'drops 4 secs', ping: 60, jitter: 8, loss: 1, gone: [20000, 24000] },
 ];
-const PAIRS: [string, string][] = [['sheriff', 'refractor'], ['builder', 'conductor'], ['refractor', 'builder'], ['conductor', 'sheriff'], ['slugger', 'slugger'], ['builder', 'slugger'], ['mage', 'frog']];
+const PAIRS: [string, string][] = [['sheriff', 'refractor'], ['builder', 'conductor'], ['refractor', 'builder'], ['conductor', 'sheriff'], ['slugger', 'slugger'], ['builder', 'slugger'], ['mage', 'frog'], ['slugger', 'mage'], ['mage', 'sheriff']];
 let seed = 1;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
