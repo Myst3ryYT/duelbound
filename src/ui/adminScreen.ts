@@ -85,6 +85,7 @@ export class AdminScreen extends Screen {
         s.textContent = `${p.dp} DP, ${p.wins} won, ${p.losses} lost, ${p.coins} coins`;
         who.append(b, s);
         row.append(who, this.button('+100', 'Give 100 coins', () => this.run({ do: 'coins', name: p.name, n: 100 }, `${p.name} got 100 coins.`)));
+        row.append(this.button('Pardon', 'Let them play ranked again right away', () => this.run({ do: 'pardon', name: p.name }, `${p.name} may play ranked again.`)));
         if (owner && p.role !== 'owner')
           row.append(p.role ? this.button('Unadmin', '', () => this.run({ do: 'unadmin', name: p.name }, `${p.name} is no longer admin.`), true) : this.button('Make admin', '', () => this.run({ do: 'admin', name: p.name }, `${p.name} is admin now.`), true));
         if (p.role !== 'owner' && (owner || !p.role))

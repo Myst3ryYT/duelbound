@@ -27,7 +27,7 @@ export class View {
       this.canvas.style.width = w + 'px';
       this.canvas.style.height = h + 'px';
     }
-    // Zoom in whole steps, so one art pixel (4 world units) is always a whole number of screen pixels.
+    // Zoom in whole steps, so one art pixel (3 world units) is always a whole number of screen pixels.
     // The leftover window space becomes black bars.
     const fit = Math.min(w / SCREEN_W, h / SCREEN_H);
     const step = 1 / (ART_PIXEL * dpr);

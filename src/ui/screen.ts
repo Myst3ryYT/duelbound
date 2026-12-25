@@ -1,5 +1,4 @@
 import { playSound } from '../audio/sfx.ts';
-import { decodeTitles } from './menuFx.ts';
 
 /** Base for a full-screen menu layer. */
 export class Screen {
@@ -21,7 +20,6 @@ export class Screen {
     });
   }
   show(): void {
-    if (!this.isOpen) decodeTitles(this.root);
     this.root.hidden = false;
   }
   hide(): void {

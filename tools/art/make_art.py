@@ -1,14 +1,17 @@
 """
 Draws Duelbound's pixel art into public/art/.   Run:  python tools/art/make_art.py
 
-Everything is based on the Sheriff's sheet (public/art/sheriff_sheet.png, drawn by hand, never
-overwritten): the other characters reuse his body and walk with their own clothes and heads.
-The places and interface are flat and graphic: concrete, black, bone white, blue, pink, hot red. 1 pixel here = 4 world units in the game.
+The fighters are in characters.py, everything else is here. The places and interface are flat and graphic:
+concrete, black, bone white, blue, pink, hot red. 1 pixel here = 3 world units in the game (ART_PIXEL in
+src/config/assets.ts), so the arena is 360 pixels wide and a fighter is 21 x 27.
 To replace any picture with your own, just save over the PNG (and don't run this script again,
-or delete its line at the bottom).
+or delete its line here).
 """
-import math, os, random
-from PIL import Image
+import math, os, random, sys
+from collections import Counter
+from PIL import Image, ImageDraw
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import characters
 
 ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'art')
 
@@ -73,201 +76,202 @@ def noise2(seed, w, h, cell):
         return a * (1 - ty) + b * ty
     return at
 
+class Big:
+    """Shapes drawn eight times too large and then squeezed: every pixel takes the colour that fills most of it. No blur."""
+    K = 8
+    def __init__(s, w, h):
+        s.w, s.h = w, h; s.im = Image.new('RGBA', (w * s.K, h * s.K), (0, 0, 0, 0)); s.d = ImageDraw.Draw(s.im)
+    def _c(s, c): return rgb(c) if c else (0, 0, 0, 0)          # None = cut a hole
+    def poly(s, pts, c): s.d.polygon([(x * s.K, y * s.K) for x, y in pts], fill=s._c(c)); return s
+    def oval(s, cx, cy, rx, ry, c): s.d.ellipse([(cx - rx) * s.K, (cy - ry) * s.K, (cx + rx) * s.K - 1, (cy + ry) * s.K - 1], fill=s._c(c)); return s
+    def rect(s, x, y, w, h, c): s.d.rectangle([x * s.K, y * s.K, (x + w) * s.K - 1, (y + h) * s.K - 1], fill=s._c(c)); return s
+    def path(s, pts, t, c):
+        """A thick line with round joints."""
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]): s.d.line([x0 * s.K, y0 * s.K, x1 * s.K, y1 * s.K], fill=s._c(c), width=round(t * s.K))
+        for x, y in pts: s.oval(x, y, t / 2, t / 2, c)
+        return s
+    def arc(s, cx, cy, r, t, a0, a1, c, ry=None):
+        n = max(4, int(abs(a1 - a0) / 6))
+        return s.path([(cx + math.cos(math.radians(a0 + (a1 - a0) * i / n)) * r, cy + math.sin(math.radians(a0 + (a1 - a0) * i / n)) * (ry or r)) for i in range(n + 1)], t, c)
+    def px(s):
+        out = Px(s.w, s.h); src = s.im.load()
+        for y in range(s.h):
+            for x in range(s.w):
+                c = Counter(src[x * s.K + i, y * s.K + j] for j in range(s.K) for i in range(s.K)).most_common(1)[0][0]
+                if c[3]: out.im.putpixel((x, y), c)
+        return out
+
 # ----------------------------------------------------------------- characters ----
-SHERIFF = Image.open(os.path.join(ART, 'sheriff_sheet.png')).convert('RGBA')
-# The Sheriff's colours by role
-ROLE = {'d9a066': 'skin', 'c37f52': 'skin2', '6d4334': 'coat', '8f563b': 'coat2', '4d1f25': 'line', '14521c': 'shirt', '4b692f': 'shirt2',
-        '392132': 'belt', 'fba050': 'buckle', '100f20': 'pants0', '222034': 'pants1', '222953': 'pants2', '6a2335': 'tie0', 'ac3232': 'tie',
-        '663931': 'coat', '3c1410': 'back', '5c322a': 'back', '45283c': 'line'}
-
-def character(name, colors, heads, extra=None):
-    out = Px(144, 20)
-    for f in range(9):
-        facing = f // 3
-        head = heads[facing]
-        for y in range(20):
-            for x in range(16):
-                r, g, b, a = SHERIFF.getpixel((f * 16 + x, y))
-                if not a or y < 8: continue
-                key = '%02x%02x%02x' % (r, g, b)
-                role = ROLE.get(key, 'line')
-                if y >= 16 and role in ('line', 'coat', 'coat2', 'skin2') and key in ('4d1f25', '663931', '8f563b'):
-                    role = {'4d1f25': 'shoe0', '663931': 'shoe1', '8f563b': 'shoe2'}[key]
-                out.p(f * 16 + x, y, colors[role])
-        if extra: extra(out, f, facing)
-        out.art(f * 16, 0, head, colors['head'])
-    out.save(name)
-
-SKIN = dict(skin='#d9a066', skin2='#c37f52')
-def pick(**k): return k
-
-# Conductor: navy coat, brass buttons, peaked cap, big white moustache.
-C_HEAD = {'O': '#141a38', 'N': '#26346a', 'n': '#3d529c', 'G': '#d8962c', 'g': '#ffe27a', 'B': '#0d0c18', 'S': '#d9a066', 'H': '#c37f52', 'i': '#241a2c', 'W': '#f0ece0', 'w': '#b8b0a8', 'b': '#5a7ad0'}
-def conductor_buttons(px, f, facing):
-    if facing == 0:
-        for y in (10, 12): px.p(f * 16 + 5, y, '#ffd34d'); px.p(f * 16 + 10, y, '#ffd34d')
-    if facing == 2: px.rect(f * 16 + 7, 9, 2, 5, '#1c2750')
-character('conductor_sheet', pick(**SKIN, coat='#26346a', coat2='#364a8e', line='#141a38', shirt='#e4dcc8', shirt2='#b8b0a0', belt='#141a38', buckle='#ffd34d',
-          pants0='#0f1022', pants1='#191b36', pants2='#262b52', tie0='#8a2430', tie='#d0403c', back='#26346a', shoe0='#0d0c18', shoe1='#1c1a2a', shoe2='#332f48', head=C_HEAD), [
-    ['....ONbbbbNO....', '...ONnnGGnnNO...', '...ONnnGgnnNO...', '...OGGGgGGGGO...', '..BBBBBBBBBBBB..', '...HSiSSSSiSH...', '...HSSSHHSSSH...', '...wWWWWWWWWw...'],
-    ['.....NbbbbN.....', '....ONnnnGGNO...', '....ONnnnGgNO...', '....OGGGGGGGO...', '....ONNNBBBBBB..', '....wHSSSiSSi...', '....HHSSSSSSS...', '.....HSwWWWWW...'],
-    ['....ONbbbbNO....', '...ONnnnnnnNO...', '...ONnnnnnnNO...', '...OGGGGGGGGO...', '...ONNNNNNNNO...', '...wHHHHHHHHw...', '...wwHHHHHHww...', '....wwwwwwww....']], conductor_buttons)
-
-# Builder: hard hat with a lamp, big beard, hi-vis vest.
-B_HEAD = {'D': '#a85a12', 'Y': '#f0902a', 'y': '#ffc04d', 'L': '#fff6c8', 'K': '#3b3440', 'S': '#d9a066', 'H': '#c37f52', 'i': '#241a2c', 'R': '#6e2a1c', 'r': '#a04a28'}
-def hivis(px, f, facing):
-    for x in range(16):
-        if px.get(f * 16 + x, 11) in (rgb('#d8641c'), rgb('#f0902a')): px.p(f * 16 + x, 11, '#ffee9a')
-character('builder_sheet', pick(**SKIN, coat='#d8641c', coat2='#f0902a', line='#7a3216', shirt='#34507e', shirt2='#5276a8', belt='#4a2c12', buckle='#ffd34d',
-          pants0='#16213c', pants1='#22345a', pants2='#34507e', tie0='#6e2a1c', tie='#a04a28', back='#d8641c', shoe0='#4a2c12', shoe1='#7a4b22', shoe2='#a8703a', head=B_HEAD), [
-    ['.....DYyyYD.....', '....DYYyyYYD....', '...DYYyLLyYYD...', '...DYYyKKyYYD...', '..DDDDDDDDDDDD..', '...HSiSSSSiSH...', '...RSSrrrrSSR...', '...RrrrRRrrrR...', '....RrrrrrrR....'],
-    ['.....DYyyYD.....', '....DYYyyYYD....', '....DYyyyyYLL...', '....DYYyyYYKK...', '....DDDDDDDDDD..', '....RHSSSiSSi...', '....RrSSSrrrr...', '.....RrrrrrRr...', '.....Rrrrrrr....'],
-    ['.....DYyyYD.....', '....DYYyyYYD....', '...DYYyyyyYYD...', '...DYYyyyyYYD...', '..DDDDDDDDDDDD..', '...RRrRRRRrRR...', '...RRRrRRrRRR...', '....RRRRRRRR....']], hivis)
-
-# Refractor: hooded glass-smith with a glowing visor.
-R_HEAD = {'P': '#2e123e', 'p': '#5a2a72', 'q': '#8a44a8', 'v': '#c57ae0', 'X': '#3b1c50', 'C': '#5ae0e8', 'c': '#dcfcff', 'e': '#2a7fa0', 'S': '#d9a066', 'H': '#c37f52'}
-character('refractor_sheet', pick(**SKIN, coat='#4c2362', coat2='#6e3488', line='#26102f', shirt='#1a5a74', shirt2='#4fd0dc', belt='#26102f', buckle='#dcfcff',
-          pants0='#120c1c', pants1='#1f1530', pants2='#33224c', tie0='#8a2a80', tie='#e05ad0', back='#4c2362', shoe0='#120c1c', shoe1='#26183a', shoe2='#4a3068', head=R_HEAD), [
-    ['......PvqP......', '....PPqvvqPP....', '...PpqqvqqqpP...', '...PpXXXXXXpP...', '..PpXCccCCeXpP..', '..PpXeCCCCeXpP..', '..PpXXXXXXXXpP..', '...PpHSSSSHpP...'],
-    ['.....PPvqP......', '....PpqvvqPP....', '...PpqqvqqqqP...', '...PpppqXXXXX...', '...PpppXCccCC...', '...PpppXeCCCe...', '...PpppXXXXXX...', '....PppHSSSS....'],
-    ['......PvqP......', '....PPqvvqPP....', '...PpqqvvqqpP...', '...PppqvvqppP...', '..PpppqvvqpppP..', '..PppppqqppppP..', '..PppppppppppP..', '...PPppppppPP...']])
-
-# Slugger: red cap, white jersey with red pinstripes, eye black, chewing gum.
-S_HEAD = {'D': '#8a1024', 'G': '#e0203c', 'g': '#ff7080', 'W': '#ffffff', 'S': '#d9a066', 'H': '#c37f52', 'i': '#241a2c', 'k': '#1a1420', 'r': '#4a2418', 'P': '#ff7ab0', 'p': '#ffc0da'}
-def pinstripes(px, f, facing):
-    for x in range(1, 16, 3):
-        for y in range(9, 16):
-            if px.get(f * 16 + x, y) in (rgb('#e4e2da'), rgb('#ffffff')): px.p(f * 16 + x, y, '#f08a94')
-    if facing == 2: px.rect(f * 16 + 7, 10, 2, 4, '#e0203c'); px.p(f * 16 + 6, 10, '#e0203c')     # number 1 on the back
-character('slugger_sheet', pick(**SKIN, coat='#e4e2da', coat2='#ffffff', line='#a8a89c', shirt='#e0203c', shirt2='#ff7080', belt='#8a1024', buckle='#ffffff',
-          pants0='#a8a89c', pants1='#cfcdc4', pants2='#e9e7df', tie0='#8a1024', tie='#ff7080', back='#e4e2da', shoe0='#8a1024', shoe1='#e0203c', shoe2='#ff7080', head=S_HEAD), [
-    ['.....DGggGD.....', '....DGGggGGD....', '...DGGGWWGGGD...', '...DGGGWWGGGD...', '..DDDDDDDDDDDD..', '...HSiSSSSiSH...', '...HSkSSSSkSH...', '....HSSPpSSH....'],
-    ['.....DGggGD.....', '....DGGggGGD....', '...DGGGggGWWD...', '...DGGGGGGWWG...', '...DDDDDDDDDDDD.', '...rrHSSSiSSi...', '...rHSSSSkSSS...', '....HHSSSSPPp...'],
-    ['.....DGggGD.....', '....DGGggGGD....', '...DGGGggGGGD...', '...DGGGGGGGGD...', '...DDDHHHHDDD...', '...rrrrrrrrrr...', '...HrrrrrrrrH...', '....HHHHHHHH....']], pinstripes)
-
-# Mage: pointed hat with a teal band, long pink hair, teal robe down to the floor.
-M_HEAD = {'K': '#0e1a24', 't': '#1b3644', 'T': '#2c5866', 'c': '#16c7c0', 'C': '#a8fbf0', 'W': '#e85a94', 'w': '#9c2f62', 'S': '#d9a066', 'H': '#c37f52', 'i': '#241a2c', 'B': '#e0785a', 'r': '#a82840'}
-def robe(px, f, facing):
-    if facing == 0: px.rect(f * 16 + 7, 9, 2, 2, '#a8fbf0'); px.rect(f * 16 + 7, 11, 2, 5, '#0e3a44')     # a clasp, and the robe's fold
-    for y in range(15, 19):                                                                                # down to the floor, with a teal hem
-        for x in range(3, 13):
-            px.p(f * 16 + x, y, '#16c7c0' if y == 18 else '#14525c' if (x * 3 + f) % 5 == 0 or x in (3, 12) else '#1a6a72')
-    for x in (3, 12): px.p(f * 16 + x, 15, None)
-character('mage_sheet', pick(**SKIN, coat='#1a6a72', coat2='#2a9298', line='#0e3a44', shirt='#1a6a72', shirt2='#2a9298', belt='#0e3a44', buckle='#a8fbf0',
-          pants0='#0e3a44', pants1='#14525c', pants2='#1a6a72', tie0='#0e3a44', tie='#14525c', back='#1a6a72', shoe0='#0e1a24', shoe1='#1b3644', shoe2='#2c5866', head=M_HEAD), [
-    ['......KKKK......', '.....KTTtKKK....', '....KTTTTtK.....', '....KcCCcccK....', '.KKTTTTTTTTttKK.', '..wWWWWSSWWWww..', '..wWSiSSSSiSWw..', '..wWSiSSSSiSWw..', '..wWBSSrrSSBWw..', '..wWwHSSSSHwWw..', '...wW......Ww...', '...Ww......wW...'],
-    ['....KKK.........', '...KTTTKK.......', '....KTTTTtK.....', '....KccCCccK....', '..KKTTTTTTTttKK.', '..wWWWWWWWSSS...', '..wWWWWSSiSSi...', '..wWWWWHSiSSi...', '..wWWwWWHBSSr...', '...wWWwWw.......', '....wWWw........'],
-    ['......KKKK......', '....KKKtTTK.....', '.....KtTTTTK....', '....KccccccK....', '.KKttTTTTTTTTKK.', '..wWWWWWWWWWWw..', '..wWwWWWWWWwWw..', '..wWwWWwWWWwWw..', '..wWwWWwWWWwWw..', '...wWwWwWWwWw...', '...wWwWwWWwWw...', '....wWwwWWWw....', '.....w.wW.w.....']], robe)
+characters.draw_all(Px)
 
 # Training dummy: a crash-test dummy on a stand.
 def dummy():
-    d = Px(18, 20); Y, y, k, W = '#ffd800', '#c8a000', '#0b0b0e', '#ffffff'
-    d.disc(9, 5, 4.6, Y); d.rect(9, 1, 4, 4, k); d.rect(5, 5, 4, 4, k); d.disc(9, 5, 1.3, W)
-    d.rect(4, 10, 10, 6, Y); d.rect(4, 14, 10, 2, y); d.rect(1, 10, 3, 5, y); d.rect(14, 10, 3, 5, y)
-    for i in range(5): d.p(5 + i * 2, 12, k); d.p(6 + i * 2, 13, k)
-    d.rect(8, 16, 2, 3, '#74748a'); d.rect(4, 18, 10, 2, k); d.outline(k).save('dummy')
+    d = Px(24, 27); Y, H, y, k, W = '#ffd800', '#ffee7a', '#c8a000', '#0b0b0e', '#ffffff'
+    d.disc(12, 7, 6, k)
+    for j in range(1, 13):
+        for i in range(6, 18):
+            if (i + .5 - 12) ** 2 + (j + .5 - 7) ** 2 <= 27: d.p(i, j, k if (i < 12) != (j < 7) else (H if i > 14 and j < 5 else Y))
+    d.disc(12, 7, 1.6, W)
+    d.rect(6, 13, 12, 9, Y); d.rect(15, 13, 3, 9, H); d.rect(6, 19, 12, 3, y); d.rect(2, 13, 3, 7, y); d.rect(19, 13, 3, 7, Y); d.rect(2, 20, 3, 1, k); d.rect(19, 20, 3, 1, k)
+    for i in range(12): d.p(6 + i, 16 + (i // 2) % 2, k); d.p(6 + i, 17 + (i // 2) % 2, k)
+    d.rect(11, 22, 2, 3, '#74748a'); d.rect(6, 24, 12, 2, '#3a3a44'); d.rect(6, 24, 12, 1, '#74748a'); d.outline(k).save('dummy')
 dummy()
 
 # ----------------------------------------------------------------- held weapons (point right; held at the left end) ----
 K, K1, K2, K3 = '#17131f', '#3a3a4a', '#6a7088', '#a8b0c4'
 WD, WM, WL = '#4a2c12', '#7a4b22', '#a8703a'
-Px(11, 6).art(0, 0, ['.K.KKKKKKKK', 'KKKaabbbbcK', '.KdaaaKKKKK', '.KwwKK.....', 'KwWK.......', 'KKK........'], {'K': K, 'a': K2, 'b': K3, 'c': '#ffffff', 'd': K1, 'w': WM, 'W': WL}).save('held_sheriff')
-Px(13, 6).art(0, 0, ['..KKKKKKKKKKK', '.KppvCCCCCcCK', 'KKpppKKKKKKKK', 'KwPPvCCCCCcCK', 'KwKKKKKKKKKKK', 'KK...........'], {'K': K, 'p': '#6e3488', 'P': '#4c2362', 'v': '#c57ae0', 'C': '#5ae0e8', 'c': '#ffffff', 'w': '#33224c'}).save('held_refractor')
-Px(12, 7).art(0, 0, ['.KKKKKKK....', 'KyYYYYYKKKKK', 'KYYYYYYbbbcK', 'KKKYYKKKKKKK', '.KwK KaK....', '.KwK KaK....', '.KKK KKK....'], {'K': K, 'Y': '#f0902a', 'y': '#ffc04d', 'b': K2, 'c': K3, 'w': K1, 'a': '#5a5a68'}).save('held_builder')
-Px(15, 7).art(0, 0, ['.........KKKK..', '.KKKKKKKKgabbK.', 'KwWwWwWwWgabbbK', 'KwWwWwWwWgabcbK', '.KKKKKKKKgabbK.', '.........KKKK..', '...............'], {'K': K, 'w': WM, 'W': WL, 'a': K1, 'b': K2, 'c': '#ff9a3a', 'g': '#d8962c'}).save('held_conductor')
-
-Px(13, 9).art(0, 0, ['........KKKK.', '.......KbbbaK', '.......KbaaaK', 'KKKKKKKKbaaaK', 'KwWWwWWwbaaaK', 'KKKKKKKKbaaaK', '.......KbaaaK', '.......KaaaaK', '........KKKK.'], {'K': K, 'w': WM, 'W': WL, 'a': K2, 'b': K3}).save('held_hammer')
-
-Px(17, 5).art(0, 0, ['K.......KKKKKKKK.', 'KKKKKKKKWwwwwwwwK', 'KGgGgwwWWWWWwwwbK', 'KKKKKKKKbbbbbbbbK', 'K.......KKKKKKKK.'], {'K': K, 'G': '#8a1024', 'g': '#ff7080', 'w': '#d8a468', 'W': '#f4d0a0', 'b': '#a8703a'}).save('held_slugger')
-Px(11, 11).art(0, 0, ['..KKKKKKK..', '.KlKlKlmmK.', 'KlmKmKmmKmK', 'KlmKmKmKmmK', 'KmmmmmKmmmK', 'KmmddddmmKK', 'KmdddddmKmK', 'KmdddddmmmK', '.KmdddmmmK.', '..KmmmmmK..', '...KKKKK...'], {'K': '#2e160a', 'l': '#d08a50', 'm': '#a05a2c', 'd': '#6e3818'}).save('slugger_glove')
-
+def drawn(name, rows, pal):
+    assert len({len(r) for r in rows}) == 1, (name, [len(r) for r in rows])
+    return Px(len(rows[0]), len(rows)).art(0, 0, rows, pal).save(name)
+drawn('held_sheriff', ['.KK..KKKKKKKKKK', 'KdaKKabbbbbbbcK', 'KaaabKaaaaaaadK', 'KdaaKbKKKKKKKKK', '.KaaabKK.......', '.KwwKKK........', 'KwWwK..........', 'KWwK...........', '.KK............'],
+      {'K': K, 'a': K2, 'b': K3, 'c': '#ffffff', 'd': K1, 'w': WM, 'W': WL})
+drawn('held_refractor', ['..KKKKKKKKKKKKKKK', '.KpvvCCCCCCCCCcxK', 'KppppKKKKKKKKKKKK', 'KpPPpvCCCCCCCCcxK', 'KwPPpKKKKKKKKKKKK', 'KwwKKPpKKK.......', 'KwwK.KKK.........', '.KK..............'],
+      {'K': K, 'p': '#6e3488', 'P': '#4c2362', 'v': '#c57ae0', 'C': '#5ae0e8', 'c': '#a8f4f8', 'x': '#ffffff', 'w': '#33224c'})
+drawn('held_builder', ['.KKKKKKKKK......', 'KyyYYYYYYYKKKKK.', 'KyYYYYYYYYbbbbcK', 'KDYYYDDDYYaaaacK', 'KKKDYYKKKKKKKKK.', '..KwwK.KaaK.....', '..KwWK.KabK.....', '..KwWK.KabK.....', '..KKKK.KKKK.....'],
+      {'K': K, 'Y': '#f0902a', 'y': '#ffc04d', 'D': '#b8601a', 'b': K3, 'c': '#ffffff', 'w': K1, 'W': '#5a5a68', 'a': K2})
+drawn('held_conductor', ['............KKKKKK..', '............KbbbaaK.', 'KKK.KKKKKKKKgbbaaadK', 'KwKKWwWwWwWwgbaaaacK', 'KwKKdwwwwwwwgbaaaacK', 'KKK.KKKKKKKKgbbaaadK', '............KbbbaaK.', '............KKKKKK..'],
+      {'K': K, 'w': WM, 'W': WL, 'd': WD, 'a': K1, 'b': K2, 'c': '#ff9a3a', 'g': '#d8962c'})
+drawn('held_hammer', ['..........KKKKKK.', '.........KbbbbaaK', '.........KbbaaaaK', '.........KbaaaaaK', 'KKKKKKKKKKbaaaaaK', 'KwWWwWWwWWbaaaadK', 'KddwwwwwwwbaaaadK', 'KKKKKKKKKKbaaaadK', '.........KbaaaadK', '.........KaaaaddK', '.........KaaadddK', '..........KKKKKK.'],
+      {'K': K, 'w': WM, 'W': WL, 'd': K1, 'a': K2, 'b': K3})
+drawn('held_slugger', ['KK.........KKKKKKKKKK..', 'KDKKKKKKKKKWWWWWWWWWWK.', 'KDGgGgGwwwwWwwwwwwwwwwK', 'KDGgGgGbbbbwwwwwwwwwwbK', 'KDKKKKKKKKKbbbbbbbbbbK.', 'KK.........KKKKKKKKKK..'],
+      {'K': K, 'D': '#8a1024', 'G': '#8a1024', 'g': '#ff7080', 'w': '#d8a468', 'W': '#f4d0a0', 'b': '#a8703a'})
 TEAL = {'K': '#0b2a30', 'g': '#d8c890', 'w': '#5a4a6a', 'W': '#8a78a0', 'd': '#0c8a90', 'c': '#16c7c0', 'C': '#a8fbf0', 'x': '#ffffff'}
-Px(16, 7).art(0, 0, ['...........KKK..', '..........KcCcK.', 'KKKKKKKKKKKcxCcK', 'KwWwWwWgggKccCcK', 'KKKKKKKKKKKdccdK', '..........KdccK.', '...........KKK..'], TEAL).save('held_mage')
+drawn('held_mage', ['.............KKKK....', '............KgggKKK..', 'KKKKKKKKKKKKKKKgKCcK.', 'KwWwWwWwWwWwggKcCxCcK', 'KwwwwwwwwwwwggKdcCccK', 'KKKKKKKKKKKKKKKgKdcK.', '............KgggKKK..', '.............KKKK....'], TEAL)
 
 # ----------------------------------------------------------------- shots ----
-Px(9, 5).art(0, 0, ['...KKKKK.', '.dKcCCCcK', 'dcKCxxxCK', '.dKcCCCcK', '...KKKKK.'], TEAL).save('mage_bolt')
-Px(6, 3).art(0, 0, ['.KKKK.', 'KcCxCK', '.KKKK.'], TEAL).save('mage_shard')
-Px(11, 11).art(0, 0, ['....KKK....', '..KKcCcKK..', '.KcCKKKCcK.', '.KCK...KCK.', 'KcK..C..KcK', 'KCK.CxC.KCK', 'KcK..C..KcK', '.KCK...KCK.', '.KcCKKKCcK.', '..KKcCcKK..', '....KKK....'], TEAL).save('mage_banish')
-Px(12, 15).art(0, 0, ['.....KK.....', '....KCcK....', '...KCCccK...', '...KCxccK...', '..KCCxccdK..', '..KCCcccdK..', '..KCxcccdK..', '..KCCcccdK..', '..KCCccddK..', '..KcCccddK..', '...KCcddK...', '.KKKccdKKKK.', 'KwWWKKKWwWwK', 'KKwwwwwwwwKK', '..KKKKKKKK..'], TEAL).save('mage_crystal')
-Px(8, 8).art(0, 0, ['..KKKK..', '.KwwwwK.', 'KrwwwwrK', 'KwrwwrwK', 'KwrwwrwK', 'KrwwwwrK', '.KgwwgK.', '..KKKK..'], {'K': '#0b0b0e', 'w': '#ffffff', 'g': '#c8c6be', 'r': '#e0203c'}).save('slugger_ball')
-Px(15, 11).art(0, 0, ['.....gggGGG....', '..g.gGGGLLLLG..', '.g.gGLLKKKKLLG.', 'g.gGLLKwwwwKLG.', '..GLLKrwwwwrKLG', '.gGLLKwrwwrwKLG', '..GLLKrwwwwrKLG', 'g.gGLLKwwwwKLG.', '.g.gGLLKKKKLLG.', '..g.gGGGLLLLG..', '.....gggGGG....'], {'K': '#0b0b0e', 'w': '#ffffff', 'r': '#e0203c', 'L': '#ffffff', 'G': '#ff7080', 'g': '#e0203c'}).save('slugger_return')
-Px(8, 5).art(0, 0, ['..KKKKK.', 'oOOyyyyK', 'OyyywwwK', 'oOOyyyyK', '..KKKKK.'], {'K': '#5a2c10', 'o': '#ff8a2a80', 'O': '#ffb347', 'y': '#ffd34d', 'w': '#fffbe0'}).save('sheriff_bullet')
-Px(5, 3).art(0, 0, ['.vCC.', 'vCccC', '.vCC.'], {'v': '#8a44a8', 'C': '#5ae0e8', 'c': '#ffffff'}).save('refractor_pellet')
-Px(7, 3).art(0, 0, ['K......', 'KabbbcC', 'K......'], {'K': K2, 'a': K2, 'b': K3, 'c': '#e8ecf5', 'C': '#ffffff'}).save('builder_nail')
-Px(7, 5).art(0, 0, ['KKKKKKK', 'KbbBbbK', 'KBrrrBK', 'KrrRrrK', 'KKKKKKK'], {'K': '#4a1a12', 'b': '#d8704a', 'B': '#c0583a', 'r': '#a04030', 'R': '#8a3426'}).save('builder_brick')
-Px(6, 6).art(0, 0, ['.KKKK.', 'KaabaK', 'KabbrK', 'KarRaK', 'KaaraK', '.KKKK.'], {'K': '#0f0c14', 'a': '#2c2834', 'b': '#4c4658', 'r': '#ff7a2a', 'R': '#ffd34d'}).save('conductor_coal')
-Px(12, 8).art(0, 0, ['....rrrrr...', '.r.rOOOOOr..', 'r.rOOyyyyOr.', '.rOOyywwwyOr', 'r.OOyywwwyOr', '.rrOOyyyyOr.', 'r..rOOOOOr..', '....rrrrr...'], {'r': '#c83a1a', 'O': '#ff8a2a', 'y': '#ffd34d', 'w': '#fffbe0'}).save('conductor_ember')
-Px(6, 6).art(0, 0, ['.KKKK.', 'KrrrrK', 'KrwwrK', 'KrwrrK', 'KrrrrK', '.KKKK.'], {'K': '#5a1418', 'r': '#e05050', 'w': '#ffe0d0'}).save('dummy_shot')
-l = Px(9, 9); l.ring(4.5, 4.5, 4.5, 1.7, '#7a5224'); l.ring(4.5, 4.5, 4.1, 1, '#e8cc90'); l.save('sheriff_lasso')
-l = Px(9, 9); l.ring(4.5, 4.5, 4.5, 1.7, '#2c3448'); l.ring(4.5, 4.5, 4.1, 1, '#a8b4cc'); [l.p(x, y, '#ffffff') for x, y in ((4, 0), (8, 4), (4, 8), (0, 4), (1, 1), (7, 7))]; l.save('conductor_tie')
+def bolt(name, w, h, tail, dark, mid, light, shine='#ffffff'):
+    """A round shot with a tail, flying right."""
+    b = Big(w, h); r = h / 2 - 1
+    b.poly([(0.5, h / 2 - .8), (w - h / 2, h / 2 - r), (w - h / 2, h / 2 + r), (0.5, h / 2 + .8)], tail).oval(w - 1 - r, h / 2, r, r, mid).oval(w - 1.2 - r, h / 2, r * .62, r * .62, light)
+    p = b.px(); p.rect(w - 2 - r, h // 2 - (h % 2 == 0), 2, 1 + (h % 2 == 0), shine); p.outline(dark).save(name)
+bolt('mage_bolt', 13, 7, '#0c8a90', '#0b2a30', '#16c7c0', '#a8fbf0')
+bolt('sheriff_bullet', 12, 7, '#ff8a2a', '#5a2c10', '#ffb347', '#ffe27a', '#fffbe0')
+bolt('refractor_pellet', 8, 5, '#8a44a8', '#24303c', '#5ae0e8', '#dcfcff')
+drawn('mage_shard', ['.KKKKKK.', 'KdcCCxCK', 'KdccCCcK', '.KKKKKK.'], TEAL)
+def banish():
+    p = Px(15, 15); p.ring(7.5, 7.5, 7.5, 7.5 - 3.6, '#0b2a30'); p.ring(7.5, 7.5, 6.6, 2, '#16c7c0')
+    for i in range(3):
+        a = i * 2.094; p.disc(7.5 + math.cos(a) * 5.6, 7.5 + math.sin(a) * 5.6, 1.5, '#a8fbf0')
+    p.art(5, 5, ['..K..', '.KCK.', 'KCxCK', '.KCK.', '..K..'], TEAL); p.save('mage_banish')
+banish()
+def crystal():
+    b = Big(16, 20); b.poly([(8, .6), (12.6, 7), (11, 16), (5, 16), (3.4, 7)], '#16c7c0').poly([(8, .6), (3.4, 7), (5, 16), (7, 16), (6.4, 7)], '#a8fbf0').poly([(12.6, 7), (11, 16), (9.4, 16), (10.2, 7)], '#0c8a90')
+    b.poly([(8, .6), (10.2, 7), (6.4, 7)], '#dcfffa').rect(2, 15, 12, 3, '#5a4a6a').rect(3, 15, 10, 1, '#8a78a0').rect(1, 17, 14, 2, '#3c3048')
+    p = b.px(); p.rect(6, 4, 1, 5, '#ffffff'); p.p(4, 15, '#d8c890'); p.p(11, 15, '#d8c890'); p.outline('#0b2a30').save('mage_crystal')
+crystal()
+def ball():
+    p = Px(11, 11); p.disc(5.5, 5.5, 5.5, '#0b0b0e'); p.disc(5.5, 5.5, 4.6, '#c8c6be'); p.disc(5.9, 5.1, 3.9, '#ffffff')
+    p.art(1, 2, ['r.......r', '.r.....r.', '.r.....r.', '..r...r..', '.r.....r.', '.r.....r.', 'r.......r'], {'r': '#e0203c'}); p.save('slugger_ball')
+ball()
+def glove():
+    b = Big(15, 15); b.oval(8, 8.6, 6.2, 5.6, '#a05a2c')
+    for i, (x, y) in enumerate(((3.6, 3.6), (6.6, 2.4), (9.8, 2.6), (12.4, 4.6))): b.path([(x, y), (8, 9)], 2.6, '#c07a44' if i % 2 else '#a05a2c')
+    b.oval(7.6, 9, 3.6, 3.2, '#6e3818').path([(2.4, 11), (4.6, 12.4)], 2.4, '#c07a44')
+    p = b.px(); [p.p(x, y, '#e8a868') for x, y in ((3, 3), (6, 2), (9, 2), (12, 4), (10, 12), (11, 11))]; p.outline('#2e160a').save('slugger_glove')
+glove()
+def thrown():
+    b = Big(20, 15)
+    for y, x, c in ((2.4, 3, '#ff7080'), (5, .6, '#e0203c'), (7.5, 2, '#ffffff'), (10, .6, '#e0203c'), (12.6, 3, '#ff7080')): b.path([(x, y), (12, 7.5 + (y - 7.5) * .9)], 1.2, c)
+    b.oval(13, 7.5, 6.6, 6.6, '#ff7080').oval(13, 7.5, 5.8, 5.8, '#ffffff'); p = b.px()
+    p.im.alpha_composite(Image.open(os.path.join(ART, 'slugger_ball.png')), (8, 2)); p.save('slugger_return')
+thrown()
+drawn('builder_nail', ['KK.......', 'KabbbbbcC', 'KK.......'], {'K': K2, 'a': K2, 'b': K3, 'c': '#e8ecf5', 'C': '#ffffff'})
+drawn('builder_brick', ['KKKKKKKKK', 'KbbbbbbBK', 'KbBBrBBrK', 'KBBrBBrrK', 'KBrBBrrRK', 'KrrrrrRRK', 'KKKKKKKKK'], {'K': '#4a1a12', 'b': '#e08058', 'B': '#c0583a', 'r': '#a04030', 'R': '#8a3426'})
+drawn('conductor_coal', ['..KKKK..', '.KabbaK.', 'KabccbaK', 'KabbarbK', 'KaarRraK', 'KabarabK', '.KaabaK.', '..KKKK..'], {'K': '#0f0c14', 'a': '#2c2834', 'b': '#4c4658', 'c': '#747088', 'r': '#ff7a2a', 'R': '#ffd34d'})
+def ember():
+    b = Big(16, 11)
+    for y, x in ((1.6, 5), (4, 1), (6.6, 2.4), (9.2, 5.4)): b.path([(x, y), (11, 5.5)], 1.6, '#c83a1a')
+    b.oval(10.6, 5.5, 5.2, 5.2, '#c83a1a').oval(10.8, 5.5, 4.2, 4.2, '#ff8a2a').oval(11.2, 5.5, 3, 3, '#ffd34d').oval(11.6, 5.5, 1.6, 1.6, '#fffbe0'); b.px().save('conductor_ember')
+ember()
+drawn('dummy_shot', ['..KKKK..', '.KrrrrK.', 'KrrrwwrK', 'KrrrwwrK', 'KRrrrrrK', 'KRRrrrrK', '.KRRRrK.', '..KKKK..'], {'K': '#5a1418', 'r': '#e05050', 'R': '#b03038', 'w': '#ffe0d0'})
+l = Px(12, 12); l.ring(6, 6, 6, 2.2, '#7a5224'); l.ring(6, 6, 5.5, 1.3, '#e8cc90'); [l.p(x, y, '#fff0c8') for x, y in ((6, 0), (10, 3), (3, 1))]; l.save('sheriff_lasso')
+l = Px(12, 12); l.ring(6, 6, 6, 2.2, '#2c3448'); l.ring(6, 6, 5.4, 1.2, '#a8b4cc'); [l.p(x, y, '#ffffff') for x, y in ((6, 0), (10, 2), (11, 6), (9, 10), (5, 11), (1, 9), (0, 5), (2, 1))]; l.save('conductor_tie')
 
-# Tumbleweed: a tangle of twigs (21 px = its 42-unit radius)
+# Tumbleweed: a tangle of twigs (28 px = its 42-unit radius)
 def bramble():
-    p = Px(21, 21); r = random.Random(5)
-    p.disc(10.5, 10.5, 9.6, '#4a2e14')
-    for i in range(34):
-        a = r.random() * 6.28; b = a + 1.6 + r.random() * 2
-        c = ['#6b4a20', '#8a6430', '#a8803e', '#caa25a'][min(3, i // 9)]
-        ra, rb = 6 + r.random() * 4, 5 + r.random() * 5
-        p.line(10 + math.cos(a) * ra, 10 + math.sin(a) * ra, 10 + math.cos(b) * rb, 10 + math.sin(b) * rb, c)
-    for i in range(12):
-        a = i * .53; p.p(10.5 + math.cos(a) * 10, 10.5 + math.sin(a) * 10, '#8a6430')
-    for _ in range(26):
-        a, d = r.random() * 6.28, r.random() * 8; p.p(10.5 + math.cos(a) * d, 10.5 + math.sin(a) * d, r.choice(['#2c1a0c', '#e8c880', '#2c1a0c']))
+    p = Px(28, 28); r = random.Random(5)
+    p.disc(14, 14, 12.4, '#4a2e14')
+    for i in range(52):
+        a = r.random() * 6.28; b = a + 1.4 + r.random() * 2.2
+        c = ['#5a3c18', '#7a5626', '#a8803e', '#caa25a'][min(3, i // 13)]
+        ra, rb = 8 + r.random() * 5, 6 + r.random() * 7
+        p.line(14 + math.cos(a) * ra, 14 + math.sin(a) * ra, 14 + math.cos(b) * rb, 14 + math.sin(b) * rb, c)
+    for i in range(16):
+        a = i * .4; p.p(14 + math.cos(a) * 13.4, 14 + math.sin(a) * 13.4, '#8a6430')
+    for _ in range(38):
+        a, d = r.random() * 6.28, r.random() * 10.5; p.p(14 + math.cos(a) * d, 14 + math.sin(a) * d, r.choice(['#2c1a0c', '#e8c880', '#2c1a0c']))
     p.save('sheriff_bramble')
 bramble()
 
 # ----------------------------------------------------------------- horse (faces right): 2 gallop frames ----
-H = {'K': '#24120c', 'B': '#7a4326', 'b': '#9c5c34', 'l': '#bf7c48', 'm': '#33181a', 'w': '#f0e4d0', 'e': '#120a0c', 's': '#8a2a2a', 'S': '#c04a3a', 'h': '#17100e', 'g': '#d8962c'}
-BODY = ['.....................KmK....', '....................KmbKK...', '...................KmbblbK..', '..................KmBbbebbK.', '.................KmmBbbbbwwK', '..KK......KKKKK.KmmBBbbKwwwK', '.KmmKKKKKKsSSSsKKmBBbbK.KKK.', 'KmmKbbbbblSgggSlbbBBbbK.....', 'KmKBbbbbbllSSSllbbbbbbK.....', 'KmKBBbbbbbbsssbbbbbbbK......', 'KmKBBBbbbbbbbbbbbbbbBK......', '.KKBBBBBBbbbbbbbBBBBK.......', '..KBBBKKBBBBBBBKKBBBK.......']
-LEGS = [['.KBBK...KKKKKKK...KBBKK.....', 'KBBK...............KKBBK....', 'KBK..................KBBK...', 'hhK...................Khh...'],
-        ['..KBBK..KKKKKKK..KBBK.......', '...KBBK.........KBBK........', '....KBBK.......KBBK.........', '.....Khh.......hhK..........']]
-hs = Px(56, 17)
-for i in (0, 1): hs.art(i * 28, 0, BODY + LEGS[i], H)
-hs.save('horse')
+def horse():
+    out = Px(74, 23); B, b, L, m, k = '#7a4326', '#9c5c34', '#c58350', '#33181a', '#17100e'
+    LEGS = [([(9, 14), (4.5, 17), (1.6, 20.6)], [(11, 14.6), (8, 18), (4, 20.4)], [(23, 14), (28, 16.4), (31.4, 19.6)], [(21.6, 14.6), (26, 18), (28.6, 21.4)]),
+            ([(9, 14), (11, 18), (15, 20.6)], [(11, 14.6), (13, 17.6), (17, 19.4)], [(23, 14), (21.4, 18), (17.6, 21)], [(21.6, 14.6), (24, 18), (21, 21.6)])]
+    for f, legs in enumerate(LEGS):
+        g = Big(37, 23)
+        for i in (1, 3): g.path(legs[i], 1.9, '#5a2f1c')                                      # far legs
+        g.path([(7, 9), (3, 10 - f), (1.4, 14 - f * 3)], 2.4, m)                              # tail
+        g.oval(16, 11.4, 10.4, 5, b).oval(9.6, 11, 4.6, 4.8, b).oval(16, 14, 9, 2.6, B).oval(14, 8.4, 7, 1.5, L)
+        g.poly([(20, 7.4), (27, 1.4), (31, 3.6), (26.4, 13), (21, 13)], b).poly([(27, 1.6), (30.4, 1.6), (36, 6.6), (35, 9.4), (31.6, 9), (27, 6.6)], b)
+        g.poly([(33.2, 5.4), (36, 6.6), (35, 9.4), (32, 8.8)], '#f0e4d0').poly([(27.6, .2), (29.4, 2), (27.2, 2.4)], B).path([(27, 1.6), (23, 4.4), (20.4, 8.2)], 2, m)
+        for i in (0, 2): g.path(legs[i], 2.2, B)
+        for l in legs: g.oval(l[-1][0], l[-1][1], 1.5, 1.2, k)
+        g.poly([(12.4, 6.6), (19.6, 6.6), (20, 12.4), (13, 12.4)], '#8a2a2a').rect(12.6, 6, 7.4, 1.6, '#d8962c').rect(12, 5, 2, 1.6, '#5c2a18').rect(18.6, 4.8, 2, 1.8, '#5c2a18')
+        q = g.px(); q.p(30, 4, k); q.p(31, 4, '#ffffff'); q.p(35, 7, k); q.line(28, 6, 33, 6, '#5c2a18'); out.im.alpha_composite(q.im, (f * 37, 0))
+    out.save('horse')
+horse()
 
 # ----------------------------------------------------------------- structures ----
-w = Px(50, 7, '#3c1812')                                     # brick wall (200 units long at most)
-for y0, off in ((1, 0), (4, 4)):
-    for x in range(-off, 50, 8):
-        c = random.Random(x * 7 + y0).choice([('#b04a32', '#d8704a'), ('#a04030', '#c0583a'), ('#984028', '#b85034')])
-        w.rect(x, y0, 7, 2, c[0]); w.rect(x, y0, 7, 1, c[1])
-w.rect(0, 0, 50, 1, '#5a2418'); w.save('builder_wall')
-m = Px(55, 5)                                                # mirror (220 units long at most)
-m.rect(0, 0, 55, 5, '#3a2450'); m.rect(1, 1, 53, 3, '#4fb0d0'); m.rect(1, 1, 53, 1, '#c8f4ff')
-for x in range(4, 52, 9): m.rect(x, 1, 3, 1, '#ffffff'); m.p(x + 1, 2, '#e8fcff'); m.p(x - 1, 3, '#8a5ad0'); m.p(x + 3, 3, '#2a7fa0')
-m.rect(0, 0, 2, 5, '#c57ae0'); m.rect(53, 0, 2, 5, '#c57ae0'); m.save('refractor_mirror')
+w = Px(67, 9, '#3c1812')                                     # brick wall (200 units long at most)
+for y0, off in ((1, 0), (5, 5)):
+    for x in range(-off, 67, 10):
+        c = random.Random(x * 7 + y0).choice([('#b04a32', '#d8704a', '#8a3426'), ('#a04030', '#c0583a', '#7a2c20'), ('#984028', '#b85034', '#742a1c')])
+        w.rect(x, y0, 9, 3, c[0]); w.rect(x, y0, 9, 1, c[1]); w.rect(x + 5, y0 + 2, 4, 1, c[2])
+w.rect(0, 0, 67, 1, '#5a2418'); w.save('builder_wall')
+m = Px(73, 7)                                                # mirror (220 units long at most)
+m.rect(0, 0, 73, 7, '#3a2450'); m.rect(1, 1, 71, 5, '#4fb0d0'); m.rect(1, 1, 71, 1, '#c8f4ff'); m.rect(1, 5, 71, 1, '#2a7fa0')
+for x in range(5, 68, 12): m.rect(x + 2, 1, 3, 1, '#ffffff'); m.rect(x + 1, 2, 3, 1, '#ffffff'); m.rect(x, 3, 3, 1, '#e8fcff'); m.p(x - 1, 4, '#e8fcff'); m.p(x + 6, 4, '#8a5ad0'); m.p(x + 7, 3, '#8a5ad0')
+for x in (0, 70): m.rect(x, 0, 3, 7, '#8a44a8'); m.rect(x + 1, 1, 1, 5, '#e0a8f4')
+m.save('refractor_mirror')
 
 def furniture():
     o = '#2e1a0c'
-    c = Px(20, 20); c.rect(3, 3, 14, 14, WD); c.rect(4, 4, 12, 12, WM); c.rect(5, 6, 10, 9, '#a04030'); c.rect(5, 6, 10, 2, '#c8604a'); c.rect(6, 9, 8, 5, '#b04a38')
-    c.rect(3, 2, 14, 3, WL); c.rect(3, 2, 14, 1, '#c8904e')
-    for x in (3, 15): c.rect(x, 15, 2, 3, WD)
+    c = Px(27, 27); c.rect(4, 4, 19, 19, WD); c.rect(5, 5, 17, 17, WM); c.rect(7, 8, 13, 12, '#8a3426'); c.rect(7, 8, 13, 11, '#b04a38'); c.rect(8, 9, 11, 2, '#d8705a'); c.rect(8, 11, 1, 6, '#c8604a'); c.p(13, 14, '#8a3426')
+    c.rect(4, 2, 19, 5, WL); c.rect(4, 2, 19, 1, '#c8904e'); c.rect(4, 6, 19, 1, WD); [c.rect(x, 3, 1, 3, WM) for x in (9, 13, 17)]
+    for x in (4, 20): c.rect(x, 20, 3, 4, WD); c.rect(x, 20, 1, 4, WM)
     c.outline(o).save('builder_chair')
-    t = Px(20, 20); t.disc(10, 10, 9, WD); t.disc(10, 10, 8, WM)
-    for y in range(3, 18, 3): t.line(3, y, 16, y, WL) if 4 < y < 16 else None
-    t.ring(10, 10, 8.4, 1.2, WL); t.rect(6, 6, 3, 4, '#5a8a4a'); t.p(7, 5, '#c8e0a0'); t.ball(13, 11, 2, '#8a8f9c', '#c8ccd8', '#ffffff'); t.rect(8, 13, 4, 1, '#f0e4d0'); t.outline(o).save('builder_table')
-    s = Px(22, 20); s.rect(1, 4, 20, 14, '#5a2430'); s.rect(2, 5, 18, 3, '#a04858'); s.rect(4, 9, 7, 7, '#b85a68'); s.rect(11, 9, 7, 7, '#a84c5c'); s.rect(4, 9, 7, 1, '#d88a90'); s.rect(11, 9, 7, 1, '#c87880')
-    s.rect(1, 8, 3, 9, '#8a3a48'); s.rect(18, 8, 3, 9, '#8a3a48'); s.p(7, 12, '#7a2c3a'); s.p(14, 12, '#7a2c3a'); s.outline('#2a1018').save('builder_couch')
+    t = Px(27, 27); t.disc(13.5, 13.5, 12.4, WD); t.disc(13.5, 13.5, 11.2, WM)
+    for y in range(4, 24, 4): t.line(4 + abs(13 - y) // 3, y, 22 - abs(13 - y) // 3, y, '#8a5a2c')
+    t.ring(13.5, 13.5, 11.6, 1.3, WL); t.rect(7, 7, 5, 6, '#3a6a3a'); t.rect(7, 7, 4, 5, '#5a8a4a'); t.rect(8, 8, 2, 1, '#c8e0a0'); t.ball(17.5, 14.5, 3, '#8a8f9c', '#c8ccd8', '#ffffff'); t.rect(16, 14, 2, 1, WD); t.rect(9, 18, 6, 2, '#f0e4d0'); t.rect(10, 18, 3, 1, '#c8b8a0'); t.outline(o).save('builder_table')
+    s = Px(29, 27); s.rect(1, 4, 27, 20, '#5a2430'); s.rect(3, 5, 23, 5, '#8a3a48'); s.rect(3, 5, 23, 1, '#c06878')
+    for x, a, b in ((5, '#b85a68', '#e0989c'), (15, '#a84c5c', '#d08890')): s.rect(x, 11, 9, 11, a); s.rect(x, 11, 9, 1, b); s.rect(x, 12, 1, 9, b); s.p(x + 4, 16, '#7a2c3a'); s.rect(x, 21, 9, 1, '#8a3a48')
+    for x in (1, 25): s.rect(x, 9, 3, 14, '#9a4454'); s.rect(x, 9, 3, 1, '#d08890'); s.rect(x, 22, 3, 1, '#6a2836')
+    s.outline('#2a1018').save('builder_couch')
 furniture()
 
 # ----------------------------------------------------------------- the railway ----
 def rails():
-    # Locomotive, seen from above, going right (30 x 23)
-    e = Px(32, 23); k = '#0f0c16'
-    e.rect(0, 2, 10, 19, k); e.rect(1, 3, 8, 17, '#8a2430'); e.rect(2, 4, 6, 15, '#b83a3c'); e.rect(2, 4, 6, 2, '#d86a58'); e.rect(4, 7, 3, 9, '#6a1a26')  # cab
-    e.rect(10, 4, 17, 15, k); e.rect(10, 5, 16, 13, '#232c50'); e.rect(10, 6, 16, 4, '#364a8e'); e.rect(10, 7, 16, 1, '#5a7ad0'); e.rect(10, 15, 16, 2, '#171d38')  # boiler
-    for x in (13, 21): e.rect(x, 5, 1, 13, '#d8962c'); e.p(x, 7, '#ffe27a')
-    e.ball(17.5, 11.5, 2.6, '#7a4a10', '#d8962c', '#ffe27a'); e.disc(24, 11.5, 2.6, k); e.disc(24, 11.5, 1.6, '#3a3444')   # dome, chimney
-    for i in range(5): e.line(26, 3 + i, 31, 9 + i // 2, '#c04a3a'); e.line(26, 19 - i, 31, 13 - i // 2, '#8a2430')   # cowcatcher
-    e.rect(27, 9, 4, 5, '#d8962c'); e.rect(28, 10, 3, 3, '#fff6c8')                                                          # lamp
+    # Locomotive, seen from above, going right
+    k = '#0f0c16'; g = Big(43, 31)
+    g.poly([(33, 3), (43, 12.5), (43, 18.5), (33, 28)], '#8a2430')
+    for i in range(4): g.path([(34, 5 + i * 2.6), (41.6, 13 + i * .7)], .9, '#e06a5a')
+    for i in range(4): g.path([(34, 26 - i * 2.6), (41.6, 18 - i * .7)], .9, '#c04a3a')
+    e = g.px(); e.outline(k)
+    e.rect(0, 2, 14, 27, k); e.rect(1, 3, 12, 25, '#8a2430'); e.rect(2, 4, 10, 23, '#b83a3c'); e.rect(2, 4, 10, 2, '#e07a64'); e.rect(4, 8, 6, 15, '#6a1a26'); e.rect(5, 9, 4, 13, '#8a2430'); e.rect(2, 24, 10, 2, '#8a2430')   # cab
+    e.rect(13, 5, 23, 21, k); e.rect(13, 6, 22, 19, '#1d2648'); e.rect(13, 7, 22, 14, '#2c3d7c'); e.rect(13, 8, 22, 7, '#3d529c'); e.rect(13, 9, 22, 2, '#7a96e0')   # boiler
+    for x in (17, 28): e.rect(x, 6, 2, 19, '#d8962c'); e.rect(x, 9, 2, 2, '#ffe27a'); e.rect(x, 21, 2, 4, '#8a5a18')
+    e.ball(23.5, 15.5, 3.5, '#7a4a10', '#d8962c', '#ffe27a', '#ffffff'); e.disc(32, 15.5, 3.4, k); e.disc(32, 15.5, 2.3, '#3a3444'); e.disc(32, 15.5, 1.2, '#17131f')   # dome, chimney
+    e.rect(36, 12, 6, 7, k); e.rect(37, 13, 4, 5, '#d8962c'); e.rect(38, 14, 3, 3, '#fff6c8')                                                                       # lamp
     e.save('train_engine')
-    c = Px(25, 23); c.rect(0, 2, 24, 19, k); c.rect(1, 3, 22, 17, '#4a2c12'); c.rect(2, 4, 20, 15, '#241c2c')
+    c = Px(33, 31); c.rect(0, 2, 32, 27, k); c.rect(1, 3, 30, 25, '#4a2c12'); c.rect(3, 5, 26, 21, '#1c1624')
     r = random.Random(2)
-    for _ in range(46):
-        x, y = r.randint(3, 19), r.randint(5, 16); c.rect(x, y, 2, 2, r.choice(['#17131f', '#3a3444', '#2c2834', '#4c4658']))
-    for _ in range(5): c.p(r.randint(4, 19), r.randint(6, 16), '#ff7a2a')
-    c.rect(1, 3, 22, 1, '#a8703a'); c.rect(1, 19, 22, 1, '#33200f'); c.rect(23, 10, 2, 3, K1); c.save('train_car')
+    for _ in range(90):
+        x, y = r.randint(4, 26), r.randint(6, 23); q = r.choice(['#2c2834', '#3a3444', '#4c4658', '#241f2c']); c.rect(x, y, 3, 2, q); c.p(x, y, '#5e5870' if q == '#4c4658' else q)
+    for _ in range(9): c.p(r.randint(5, 26), r.randint(7, 22), r.choice(['#ff7a2a', '#ffd34d']))
+    c.rect(1, 3, 30, 1, '#c8904e'); c.rect(1, 4, 30, 1, WL); c.rect(1, 26, 30, 2, '#33200f'); c.rect(31, 13, 2, 5, K1)
+    for x in (2, 15, 29): c.p(x, 4, '#ffe27a'); c.p(x, 26, '#8a5a18')
+    c.save('train_car')
 rails()
 
 # ----------------------------------------------------------------- lettering, printed on things ----
@@ -284,44 +288,47 @@ def barcode(px, x, y, w, h, c, seed=1):
         t = r.choice([1, 1, 2, 3]); px.rect(x + i, y, min(t, w - i), h, c); i += t + r.choice([1, 1, 2])
 def cross(px, x, y, c, r=2): px.rect(x - r, y, r * 2 + 1, 1, c); px.rect(x, y - r, 1, r * 2 + 1, c)
 
-# ----------------------------------------------------------------- arena floor (the whole 270 x 270 arena in one picture) ----
+# ----------------------------------------------------------------- arena floor (the whole 360 x 360 arena in one picture) ----
 def floor():
     # Poured concrete with print on it. Low contrast on purpose: the only strong colours in the arena are things that matter.
-    S = 270; p = Px(S, S); r = random.Random(11); n1, n2 = noise2(1, S, S, 45), noise2(2, S, S, 10)
+    S = 360; p = Px(S, S); r = random.Random(11); n1, n2 = noise2(1, S, S, 60), noise2(2, S, S, 12)
     base, joint, ink = ['#a9aba9', '#adafad', '#b1b3b1'], '#9b9d9c', '#8f9191'
     for y in range(S):
         for x in range(S):
             v = n1(x, y) * .7 + n2(x, y) * .3
             p.p(x, y, base[0] if v < .42 else base[1] if v < .58 else base[2])
-    for _ in range(420): p.p(r.randint(0, 269), r.randint(0, 269), r.choice(['#9fa1a0', '#b8bab8']))
-    lettering(p, 24, 100, '1V1', '#a1a3a2', 72)                         # giant print, one shade darker than the slab
-    for i in range(45, S, 45): p.rect(i, 0, 1, S, joint); p.rect(0, i, S, 1, joint)
+    for _ in range(760): p.p(r.randint(0, S - 1), r.randint(0, S - 1), r.choice(['#9fa1a0', '#b8bab8']))
+    for _ in range(7):                                                   # hairline cracks
+        x, y, a = r.randint(30, 330), r.randint(30, 330), r.random() * 6.28
+        for _ in range(r.randint(14, 34)): p.p(x, y, '#9a9c9b'); a += (r.random() - .5) * 1.1; x += math.cos(a); y += math.sin(a)
+    lettering(p, 32, 133, '1V1', '#a1a3a2', 96)                          # giant print, one shade darker than the slab
+    for i in range(60, S, 60): p.rect(i, 0, 1, S, joint); p.rect(0, i, S, 1, joint); p.rect(i + 1, 0, 1, S, '#b5b7b5'); p.rect(0, i + 1, S, 1, '#b5b7b5')
     for y in range(S):                                                   # duel ring
         for x in range(S):
-            d = math.hypot(x + .5 - 135, y + .5 - 135); a = math.degrees(math.atan2(y - 135, x - 135)) % 30
-            if 59 < d < 60.2 or (62 < d < 65 and a < 3): p.p(x, y, ink)
-    for i in range(45, S, 45):
-        for j in range(45, S, 45): cross(p, i, j, '#6e7070')
-    for x, y, fl in ((12, 12, 0), (222, 12, 0), (12, 250, 0), (222, 250, 0)): barcode(p, x, y, 36, 6, ink, x + y)
-    lettering(p, 12, 22, 'SECTOR 01', ink, 8, 'duelbound'); lettering(p, 205, 240, 'DUELBOUND', ink, 8, 'duelbound')
-    for i in range(6): p.rect(12 + i * 5, 131, 3, 8, ink); p.rect(231 + i * 5, 131, 3, 8, ink)
+            d = math.hypot(x + .5 - 180, y + .5 - 180); a = math.degrees(math.atan2(y - 180, x - 180)) % 30
+            if 79 < d < 80.2 or (83 < d < 87 and a < 3): p.p(x, y, ink)
+    for i in range(60, S, 60):
+        for j in range(60, S, 60): cross(p, i, j, '#6e7070', 3)
+    for x, y in ((16, 16), (296, 16), (16, 334), (296, 334)): barcode(p, x, y, 48, 8, ink, x + y)
+    lettering(p, 16, 28, 'SECTOR 01', ink, 8, 'duelbound'); lettering(p, 282, 322, 'DUELBOUND', ink, 8, 'duelbound')
+    for i in range(6): p.rect(16 + i * 7, 175, 4, 10, ink); p.rect(306 + i * 7, 175, 4, 10, ink)
     for i in range(S):                                                   # the edge: black, with ruler marks
-        for d in range(3):
+        for d in range(4):
             for x, y in ((i, d), (i, S - 1 - d), (d, i), (S - 1 - d, i)): p.p(x, y, '#0b0b0e')
-        if i % 9 == 0 or i % 45 == 0:
-            for d in range(3, 7 if i % 45 == 0 else 5):
+        if i % 12 == 0:
+            for d in range(4, 9 if i % 60 == 0 else 6):
                 for x, y in ((i, d), (i, S - 1 - d), (d, i), (S - 1 - d, i)): p.p(x, y, '#3a3b3d')
     p.save('arena_floor')
 floor()
 
-# ----------------------------------------------------------------- side panels behind the HUD (105 x 270 each) ----
+# ----------------------------------------------------------------- side panels behind the HUD (140 x 360 each) ----
 def panel():
-    p = Px(105, 270, '#0b0b0e')
-    for y in range(4, 270, 7):
-        for x in range(4, 102, 7): p.p(x, y, '#1e1e24')
-    p.rect(102, 0, 1, 270, '#2c2c34')
-    for y in range(0, 270, 9): p.rect(98 if y % 45 == 0 else 100, y, 5 if y % 45 == 0 else 3, 1, '#3c3c46')
-    p.rect(7, 131, 91, 1, '#3c3c46'); cross(p, 7, 131, '#e9e7df'); cross(p, 97, 131, '#e9e7df')
+    p = Px(140, 360, '#0b0b0e')
+    for y in range(5, 360, 9):
+        for x in range(5, 136, 9): p.p(x, y, '#1e1e24')
+    p.rect(136, 0, 1, 360, '#2c2c34')
+    for y in range(0, 360, 12): p.rect(130 if y % 60 == 0 else 133, y, 7 if y % 60 == 0 else 4, 1, '#3c3c46')
+    p.rect(9, 175, 121, 1, '#3c3c46'); cross(p, 9, 175, '#e9e7df', 3); cross(p, 130, 175, '#e9e7df', 3)
     p.save('hud_panel')
 panel()
 
@@ -356,89 +363,81 @@ logo()
 for name, dark, mid, light in (('easy', '#565668', '#8a8aa0', '#d0d0dc'), ('normal', '#8a4a1c', '#d07a34', '#ffc890'), ('hard', '#1c2ac0', '#3d5bff', '#a8b8ff'), ('expert', '#a81560', '#ff3d9a', '#ffc0de'), ('insane', '#a01020', '#ff2a1a', '#ffd0c8')):
     Px(12, 12).art(0, 0, ['.KKKKKKKKKK.', 'KmmmlmmmdmdK', 'KmKmlmmmdKdK', 'KmKmlmmmdKdK', 'KmmmlmmmdmdK', '.KKKmlmdKKK.', '...KKmdKK...', '....KmdK....', '....KmdK....', '..KKKmdKKK..', '..KmmmmmdK..', '..KKKKKKKK..'], {'K': '#0b0b0e', 'd': dark, 'm': mid, 'l': light}).save('trophy_' + name)
 
-# ----------------------------------------------------------------- ability icons (20 x 20) ----
+# ----------------------------------------------------------------- ability icons (24 x 24, white; whoever draws them puts a dark tile behind) ----
 def icons():
-    # Flat two-colour blocks: the class colour with a darker slab cut across the corner.
-    THEME = {'sheriff': ('#ff8a00', '#d86a00'), 'refractor': ('#a34dff', '#7a2ad0'), 'builder': ('#ffd000', '#e0a800'), 'conductor': ('#3d6bff', '#2446cc'), 'slugger': ('#e0203c', '#a81028'), 'mage': ('#16c7c0', '#0c8a90'), 'all': ('#d0cec6', '#a8a69e')}
-    def base(cls):
-        a, b = THEME[cls]; p = Px(20, 20, a)
-        for y in range(20):
-            for x in range(20):
-                if x + y > 25: p.p(x, y, b)
-        return p
-    def put(name, cls, fn):
-        over = Px(20, 20); fn(over); over.outline('#0d0a12'); p = base(cls); p.im.alpha_composite(over.im); p.save('icon_' + name)
-    def blit(o, file, x, y, flip=False):
-        im = Image.open(os.path.join(ART, file + '.png')).convert('RGBA'); o.im.alpha_composite(im.transpose(Image.FLIP_LEFT_RIGHT) if flip else im, (x, y))
-    def scaled(o, file, k, x, y, crop=None):
-        im = Image.open(os.path.join(ART, file + '.png')).convert('RGBA'); im = im.crop(crop) if crop else im
-        im = im.resize((im.width * k, im.height * k), 0); o.im.alpha_composite(im.crop((0, 0, min(im.width, 20 - x), min(im.height, 20 - y))), (x, y))
-
-    def gun(o): blit(o, 'held_sheriff', 3, 8); o.rect(15, 8, 2, 1, '#ffd34d'); o.p(17, 9, '#fff6c8'); o.p(16, 6, '#ff8a2a'); o.p(16, 11, '#ff8a2a')
-    def lasso(o): o.ring(11.5, 7, 5.6, 1.7, '#e8cc90'); o.line(3, 17, 7, 11, '#e8cc90'); o.line(4, 17, 8, 11, '#a87c40')
-    def bram(o):
-        im = Image.open(os.path.join(ART, 'sheriff_bramble.png')).convert('RGBA').crop((3, 3, 18, 18)); o.im.alpha_composite(im, (3, 2)); o.rect(1, 17, 5, 1, '#a8803e')
-    def horse(o): o.im.alpha_composite(Image.open(os.path.join(ART, 'horse.png')).convert('RGBA').crop((13, 0, 28, 13)), (3, 3))
-    def roll(o): o.ring(11, 10, 6, 2, '#d8a468'); o.rect(12, 3, 6, 6, (0, 0, 0, 0)); o.art(11, 1, ['w...', 'www.', 'wwww', 'www.', 'w...'], {'w': '#ffe0a0'}); [o.rect(1, y, 4, 1, '#c8b8a8') for y in (6, 10, 14)]
-    def shotgun(o): blit(o, 'held_refractor', 1, 7); [o.p(x, y, '#dcfcff') for x, y in ((16, 6), (17, 8), (17, 10), (16, 12), (18, 9))]
-    def ray(o): o.rect(6, 8, 14, 4, '#c57ae0'); o.rect(6, 9, 14, 2, '#ffffff'); o.ball(5, 10, 4, '#57307a', '#c57ae0', '#f4dcff', '#ffffff')
-    def mirror(o):
-        o.line(5, 16, 14, 4, '#3a7fa0', 3); o.line(5, 15, 14, 3, '#c8f4ff', 2); o.line(1, 5, 8, 9, '#ffd34d'); o.line(8, 9, 3, 13, '#ffd34d')
-    def shatter(o):
+    w = '#ffffff'
+    def ico(name, fn): b = Big(24, 24); fn(b); b.px().save('icon_' + name)
+    # ---- Sheriff ----
+    def gun(b): b.poly([(2, 7), (22, 7), (22, 11), (12, 11), (11, 14), (8, 14), (6.6, 20), (2, 20), (4, 13), (2, 11)], w).rect(20, 5, 2, 2, w).oval(9.6, 11.9, 1, 1, None).rect(12, 8.6, 8, 1, None)
+    def lasso(b): b.arc(14, 9, 7, 2, 0, 360, w, 6).path([(9, 14), (6, 17), (7, 20), (3, 22)], 2, w)
+    def weed(b):
+        b.arc(12, 12, 9.4, 1.8, 20, 335, w); b.arc(12, 12, 5.8, 1.6, 200, 505, w); b.arc(12, 12, 2.2, 1.6, 0, 300, w)
+    def steed(b): b.poly([(8, 22), (8, 14), (5, 15), (2, 12.6), (4, 9.4), (10, 4), (11, 1), (13, 4), (18, 7), (21, 13), (21, 22)], w).oval(10, 8.4, 1.1, 1.1, None).path([(16, 9.6), (18, 14), (18, 22)], 1.2, None)
+    def roll(b): b.arc(12, 12, 8, 2.6, -40, 230, w).poly([(12.6, 1.6), (21.4, 3), (16, 10)], w).oval(12, 12, 2.4, 2.4, w)
+    # ---- Refractor ----
+    def pump(b):
+        for a in (-28, 0, 28):
+            c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+            for r0, r1 in ((5, 11), (14, 20)): b.path([(2 + c * r0, 12 + s * r0), (2 + c * r1, 12 + s * r1)], 2.2, w)
+        b.oval(3.6, 12, 2.6, 2.6, w)
+    def ray(b): b.oval(6, 12, 4.6, 4.6, w).oval(6, 12, 2, 2, None).rect(10, 10.4, 13, 3.2, w).rect(13, 6.4, 7, 1.4, w).rect(13, 16.2, 7, 1.4, w)
+    def mirror(b): b.poly([(14, 2), (18, 2), (12, 22), (8, 22)], w).path([(2, 6), (9.4, 10.6)], 1.8, w).path([(8.4, 13), (3, 18)], 1.8, w).poly([(1, 15), (1, 20.4), (6.6, 20)], w).path([(20, 8), (18, 15)], 1.4, w)
+    def shatter(b):
         for i in range(8):
-            a = i * .785 + .3; o.line(10 + math.cos(a) * 3, 10 + math.sin(a) * 3, 10 + math.cos(a) * (8 if i % 2 else 6), 10 + math.sin(a) * (8 if i % 2 else 6), ['#c8f4ff', '#5ae0e8'][i % 2], 2)
-        o.disc(10, 10, 2, '#ffffff')
-    def dash(col, hi):
-        def fn(o):
-            o.art(8, 4, ['aa.....', 'baa....', '.baaa..', '..baaa.', '...baaa', '..baaa.', '.baaa..', 'baa....', 'aa.....'], {'a': hi, 'b': col}); [o.rect(x, y, w, 1, hi) for x, y, w in ((2, 6, 5), (1, 9, 7), (2, 12, 5))]
-        return fn
-    def nail(o): blit(o, 'held_builder', 2, 6); o.rect(15, 8, 4, 1, '#e8ecf5')
-    def hammer(o): o.line(5, 16, 12, 7, WM, 2); o.line(5, 15, 12, 6, WL); o.art(8, 2, ['..KKK....', '.KbbaK...', 'KbbaaaK..', '.KaaaaaK.', '..KaaaaaK', '...KaaaK.', '....KKK..'], {'K': '#23202c', 'b': '#d0d6e4', 'a': '#7c849c'})
-    def wall(o):
-        for y in range(4): [o.rect(2 + (0 if y % 2 else -2) + x * 6, 4 + y * 3, 5, 2, ['#c0583a', '#a84a30'][(x + y) % 2]) for x in range(4)]
-        for y in range(20): o.im.putpixel((0, y), (0, 0, 0, 0)); o.im.putpixel((19, y), (0, 0, 0, 0)); o.im.putpixel((18, y), (0, 0, 0, 0))
-    def build(o): o.rect(4, 3, 3, 13, WL); o.rect(4, 9, 11, 3, WM); o.rect(4, 9, 11, 1, '#c8904e'); o.rect(12, 11, 3, 6, WL); o.rect(4, 15, 3, 2, WD); o.rect(13, 2, 1, 5, '#ffe27a'); o.rect(11, 4, 5, 1, '#ffe27a')
-    def coal(o): scaled(o, 'conductor_coal', 2, 6, 5); o.p(4, 8, '#ff7a2a'); o.p(3, 11, '#ffb347'); o.p(5, 14, '#ff7a2a'); o.p(2, 14, '#ff7a2a')
-    def tie(o): o.ring(13, 6.5, 5.6, 1.6, '#c8d0e0'); [o.rect(x, y, 3, 2, c) for x, y, c in ((8, 11, '#8a94a8'), (6, 13, '#e8ecf5'), (3, 14, '#8a94a8'), (1, 16, '#e8ecf5'))]; o.line(9, 17, 18, 13, '#ffd34d')
-    def trk(o):
-        for i in range(5): o.line(5 - i * .6, 3 + i * 3.4, 14 + i * .6, 3 + i * 3.4, '#8a5a2c', 2)
-        o.line(7, 1, 4, 18, '#c8d0e0', 1); o.line(12, 1, 15, 18, '#c8d0e0', 1)
-    def trn(o):
-        o.rect(4, 3, 12, 11, '#26346a'); o.rect(5, 4, 10, 9, '#3d529c'); o.disc(10, 8.5, 3.4, '#d8962c'); o.disc(10, 8.5, 2.2, '#fff6c8'); o.rect(8, 1, 4, 2, '#3a3444')
-        for i in range(4): o.line(3 + i, 17, 6 + i, 14, '#c04a3a'); o.line(16 - i, 17, 13 - i, 14, '#e0705a')
-    def bbat(o): o.line(3, 16, 7, 12, WM, 2); o.line(7, 12, 14, 4, '#a8703a', 4); o.line(7, 11, 14, 3, '#f4d0a0', 3); o.line(3, 16, 5, 14, '#ffffff', 2)
-    def popup(o): blit(o, 'slugger_ball', 6, 2); o.rect(9, 12, 2, 5, '#ffffff'); o.rect(5, 14, 1, 3, '#ffffff'); o.rect(14, 14, 1, 3, '#ffffff')
-    def mitt(o): blit(o, 'slugger_glove', 5, 5); [o.rect(x, y, 3, 1, '#ffffff') for x, y in ((1, 4), (0, 8), (1, 12))]
-    def curve(o):
-        for i in range(24):
-            a = math.pi - i * .125; o.rect(9 + math.cos(a) * 7, 16 - math.sin(a) * 12, 2, 2, '#ffffff' if i % 5 < 3 else '#8a1024')
-        blit(o, 'slugger_ball', 11, 10)
-    def mstaff(o): blit(o, 'held_mage', 1, 7); [o.p(x, y, '#ffffff') for x, y in ((17, 4), (18, 8), (17, 14), (11, 4))]
-    def ley(o):
-        for a, b in (((4, 15), (9, 3)), ((9, 3), (16, 13)), ((4, 15), (16, 13))): o.line(*a, *b, '#ffffff')
-        for x, y in ((4, 15), (9, 3), (16, 13)): o.art(x - 1, y - 2, ['.C.', 'CcC', 'CcC', '.d.'], TEAL)
-    def cryst(o): blit(o, 'mage_crystal', 4, 2)
-    def ban(o): blit(o, 'mage_banish', 7, 2); o.line(2, 17, 6, 13, '#ffffff'); o.line(2, 13, 4, 11, '#a8fbf0'); o.line(6, 17, 8, 15, '#a8fbf0')
-    def blk(o): blit(o, 'mage_crystal', 8, 2); [o.rect(x, y, w, 1, '#ffffff') for x, y, w in ((1, 6, 6), (3, 9, 4), (0, 12, 7))]
-    def kick(o): o.art(3, 3, ['.bbb.........', '.bBb.........', '.bBb.........', '.bBBb........', '.bBBBbbb.....', '.wBBBBBBbb...', '.wwwwwwwwww..', '.kk....kkkk..'], {'b': WL, 'B': WM, 'w': WD, 'k': '#17131f'}); [o.p(x, y, '#ffe27a') for x, y in ((16, 5), (17, 8), (16, 12), (15, 3), (18, 10))]
-    for n, c, f in (('sheriff_gun', 'sheriff', gun), ('sheriff_lasso', 'sheriff', lasso), ('sheriff_bramble', 'sheriff', bram), ('sheriff_horse', 'sheriff', horse), ('sheriff_roll', 'sheriff', roll),
-                    ('refractor_shotgun', 'refractor', shotgun), ('refractor_ray', 'refractor', ray), ('refractor_mirror', 'refractor', mirror), ('refractor_dash', 'refractor', dash('#8a44a8', '#e0a8f4')), ('refractor_shatter', 'refractor', shatter),
-                    ('builder_nailgun', 'builder', nail), ('builder_hammer', 'builder', hammer), ('builder_wall', 'builder', wall), ('builder_construction', 'builder', build), ('builder_dash', 'builder', dash('#a85a12', '#ffc04d')),
-                    ('conductor_coal', 'conductor', coal), ('conductor_tie', 'conductor', tie), ('conductor_track', 'conductor', trk), ('conductor_train', 'conductor', trn), ('conductor_dash', 'conductor', dash('#2c4fc0', '#a8c0ff')), ('kick', 'all', kick),
-                    ('slugger_bat', 'slugger', bbat), ('slugger_pop', 'slugger', popup), ('slugger_glove', 'slugger', mitt), ('slugger_curveball', 'slugger', curve), ('slugger_dash', 'slugger', dash('#8a1024', '#ffffff')),
-                    ('mage_staff', 'mage', mstaff), ('mage_ley', 'mage', ley), ('mage_crystal', 'mage', cryst), ('mage_banish', 'mage', ban), ('mage_blink', 'mage', blk)):
-        put(n, c, f)
+            a = i * math.pi / 4 + .39; r = 11 if i % 2 else 8.6; c, s = math.cos(a), math.sin(a)
+            b.poly([(12 + c * 3.4 - s * 1.9, 12 + s * 3.4 + c * 1.9), (12 + c * r, 12 + s * r), (12 + c * 3.4 + s * 1.9, 12 + s * 3.4 - c * 1.9)], w)
+        b.oval(12, 12, 1.8, 1.8, w)
+    # ---- Builder ----
+    def nail(b): b.rect(2, 6.6, 3, 10.8, w).poly([(5, 10), (18, 10), (23, 12), (18, 14), (5, 14)], w).rect(9, 5, 7, 1.6, w).rect(11, 17.4, 7, 1.6, w)
+    def hammer(b): b.path([(3.4, 20.6), (13.4, 10.6)], 3, w).poly([(8, 6), (13, 1), (22.6, 10.6), (17.6, 15.6)], w).path([(12, 4), (19.4, 11.6)], .9, None)
+    def wall(b):
+        for y in range(4):
+            for x in range(-1, 4): b.rect(max(2, x * 7 + (3.5 if y % 2 else 0) + 2), 3 + y * 4.75, min(6, 22 - max(2, x * 7 + (3.5 if y % 2 else 0) + 2)), 3.75, w) if x * 7 + (3.5 if y % 2 else 0) + 2 < 21 and x * 7 + (3.5 if y % 2 else 0) + 8 > 3 else None
+        b.rect(22, 0, 2, 24, None).rect(0, 0, 2, 24, None)
+    def chair(b): b.rect(5, 2, 3, 20, w).rect(5, 11, 13, 4, w).rect(15, 14, 3, 8, w).rect(9, 4, 1, 6, None).path([(18, 2), (18, 8)], 1.8, w).path([(15, 5), (21, 5)], 1.8, w)
+    # ---- Conductor ----
+    def coal(b): b.poly([(12, 1), (17, 8), (19.6, 14), (17, 20), (12, 22.6), (7, 20), (4.4, 14), (7, 9), (9, 11)], w).poly([(12.4, 11), (15.4, 16), (12, 20), (8.8, 16.6)], None)
+    def chain(b):
+        for i in (0, 1, 2): b.arc(5.6 + i * 6.4, 18 - i * 6.2, 3.8, 1.9, 0, 360, w)
+    def rail(b): b.poly([(9, 2), (11, 2), (7, 22), (4, 22)], w).poly([(13, 2), (15, 2), (20, 22), (17, 22)], w).rect(7, 5, 10, 1.6, w).rect(5.6, 10, 12.8, 2, w).rect(3.6, 16, 16.8, 2.4, w)
+    def train(b): b.poly([(6, 4), (18, 4), (20, 7), (20, 17), (4, 17), (4, 7)], w).rect(9.6, 1, 4.8, 3.6, w).oval(12, 11, 3.4, 3.4, None).oval(12, 11, 1.7, 1.7, w).poly([(4, 18.4), (20, 18.4), (23, 23), (1, 23)], w).rect(8, 18, 1.2, 5, None).rect(11.4, 18, 1.2, 5, None).rect(14.8, 18, 1.2, 5, None)
+    # ---- Slugger ----
+    def bat(b): b.path([(2.6, 21.4), (8, 16)], 2, w).poly([(7, 15), (17, 3), (21, 3), (21, 7), (9, 17)], w).oval(18.6, 5.4, 3, 3, w).path([(1.8, 19.4), (4.6, 22.2)], 1.8, w).oval(6, 6, 3, 3, w)
+    def stitched(b, x, y, r):
+        b.oval(x, y, r, r, w).arc(x - r * 1.25, y, r * .85, r * .22, -50, 50, None).arc(x + r * 1.25, y, r * .85, r * .22, 130, 230, None)
+    def setdown(b): stitched(b, 12, 8, 6.6); b.rect(3, 20, 18, 2, w); b.poly([(8.6, 16), (15.4, 16), (12, 19.4)], w)
+    def mitt(b):
+        for x0, y0 in ((5.4, 6), (9.4, 3.6), (13.8, 3.6), (18, 6)): b.path([(x0, y0), (12, 14)], 3, w)
+        b.oval(12.4, 14.6, 8, 7, w).path([(3, 14), (6, 18)], 3.4, w).oval(12, 13.6, 3.6, 3.6, None).oval(12, 13.6, 2.2, 2.2, w)
+    def curve(b):
+        for a in range(180, 330, 22): b.arc(12, 18, 9.6, 2.2, a, a + 11, w, 14)
+        stitched(b, 19, 17, 4.4)
+    # ---- Mage ----
+    def staff(b): b.poly([(15, 1), (17, 6.6), (22.6, 8.6), (17, 10.6), (15, 16.2), (13, 10.6), (7.4, 8.6), (13, 6.6)], w).path([(2.6, 21.4), (9.4, 14.4)], 2.4, w)
+    def gem(b, x, y, r, c=w): b.poly([(x, y - r * 1.35), (x + r, y), (x, y + r * 1.35), (x - r, y)], c)
+    def ley(b): b.path([(4.6, 18.4), (12, 5), (19.4, 18.4), (4.6, 18.4)], 1.4, w); [b.oval(x, y, 4.4, 4.8, None) for x, y in ((4.6, 18.4), (12, 5), (19.4, 18.4))]; [gem(b, x, y, 3.2) for x, y in ((4.6, 18.4), (12, 5), (19.4, 18.4))]
+    def cryst(b): b.poly([(12, 1), (18, 8), (15.4, 20), (8.6, 20), (6, 8)], w).path([(12, 3), (10.6, 9), (11.4, 19)], 1, None).path([(6.6, 8.6), (17.6, 8.6)], .9, None).rect(4, 21, 16, 2, w)
+    def banish(b):
+        for i in range(3): b.arc(12, 12, 9, 2.2, i * 120 + 10, i * 120 + 80, w); a = math.radians(i * 120 + 92); b.poly([(12 + math.cos(a + .22) * 9, 12 + math.sin(a + .22) * 9), (12 + math.cos(a - .2) * 12, 12 + math.sin(a - .2) * 12), (12 + math.cos(a - .2) * 6, 12 + math.sin(a - .2) * 6)], w)
+        gem(b, 12, 12, 2.8)
+    def blink(b): gem(b, 17, 12, 5.4); gem(b, 17, 12, 2.2, None); [b.rect(x, y, n, 1.8, w) for x, y, n in ((3, 5.4, 7), (1, 11.1, 8), (3, 16.8, 7))]
+    # ---- Everyone ----
+    def kick(b): b.poly([(3, 2), (10, 2), (10, 11), (15, 12.6), (18, 15), (18, 19), (3, 19)], w).rect(3, 20.2, 15, 1.9, w).path([(19, 7), (22, 4.6)], 1.7, w).path([(20.4, 11), (23, 11)], 1.7, w).path([(15, 5.6), (16, 2)], 1.7, w).rect(3, 5, 7, 1, None)
+    def dash(b): [b.path([(x, 4), (x + 7, 12), (x, 20)], 3.4, w) for x in (5, 13)]
+    for n, f in (('sheriff_gun', gun), ('sheriff_lasso', lasso), ('sheriff_bramble', weed), ('sheriff_horse', steed), ('sheriff_roll', roll), ('refractor_shotgun', pump), ('refractor_ray', ray), ('refractor_mirror', mirror), ('refractor_dash', dash),
+                 ('refractor_shatter', shatter), ('builder_nailgun', nail), ('builder_hammer', hammer), ('builder_wall', wall), ('builder_construction', chair), ('builder_dash', dash), ('conductor_coal', coal), ('conductor_tie', chain), ('conductor_track', rail),
+                 ('conductor_train', train), ('conductor_dash', dash), ('kick', kick), ('slugger_bat', bat), ('slugger_pop', setdown), ('slugger_glove', mitt), ('slugger_curveball', curve), ('slugger_dash', dash),
+                 ('mage_staff', staff), ('mage_ley', ley), ('mage_crystal', cryst), ('mage_banish', banish), ('mage_blink', blink)): ico(n, f)
 icons()
 
 # ----------------------------------------------------------------- the browser tab's icon, and the picture for shared links ----
 def share():
     root = os.path.join(ART, '..')
-    def front(name): return Image.open(os.path.join(ART, name + '_sheet.png')).convert('RGBA').crop((0, 0, 16, 20))
-    fav = Px(16, 16, '#ff5fae'); fav.im.alpha_composite(front('sheriff').crop((0, 0, 16, 16)))
-    fav.im.resize((64, 64), 0).save(os.path.join(root, 'favicon.png'))
+    def front(name): return Image.open(os.path.join(ART, name + '_sheet.png')).convert('RGBA').crop((0, 0, 21, 27))
+    fav = Px(21, 21, '#ff5fae'); fav.im.alpha_composite(front('sheriff').crop((0, 0, 21, 19)), (0, 2)); fav.im.resize((84, 84), 0).save(os.path.join(root, 'favicon.png'))
     o = Px(400, 210, '#e8e6df')
     for i, (n, c) in enumerate((('sheriff', '#ff8a00'), ('refractor', '#a34dff'), ('builder', '#ffd000'), ('conductor', '#3d6bff'), ('slugger', '#e0203c'), ('mage', '#16c7c0'))):
-        o.rect(i * 67, 112, 67, 98, c); o.im.alpha_composite(front(n).resize((64, 80), 0), (i * 67 + 1, 124))
+        o.rect(i * 67, 112, 67, 98, c); o.im.alpha_composite(front(n).resize((63, 81), 0), (i * 67 + 2, 124))
     logo = Image.open(os.path.join(ART, 'logo.png')).convert('RGBA'); logo = logo.crop(logo.getbbox())
     o.im.alpha_composite(logo, ((400 - logo.width) // 2, (112 - logo.height) // 2))
     o.im.convert('RGB').resize((1200, 630), 0).save(os.path.join(root, 'share.png'), optimize=True)

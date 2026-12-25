@@ -2,7 +2,7 @@
  * The two simplest screens: the main menu, and a notice with an OK button.
  * Text on buttons and titles can be changed right here.
  */
-import { rankOf } from '../config/ranks.ts';
+import { tierOf } from '../config/ranks.ts';
 import { profile } from '../net/account.ts';
 import { CLASS_ORDER } from '../sim/classes/registry.ts';
 import { Logo } from './logo.ts';
@@ -11,17 +11,24 @@ import { Screen } from './screen.ts';
 const NUMBERS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
 const count = (n: number) => NUMBERS[n] ?? String(n);
 
-const BUTTONS = [
+/** The big ones: ways to play. */
+const PLAY = [
   ['ranked', 'Ranked'],
   ['friendly', 'Friendly match'],
   ['bot', 'Fight a bot'],
   ['gauntlet', 'Gauntlet'],
-  ['training', 'Training'],
-  ['shop', 'Shop'],
-  ['settings', 'Settings'],
-  ['lab', 'Test lab'], // admins only
 ] as const;
-export type MenuActions = Record<(typeof BUTTONS)[number][0] | 'account' | 'help' | 'admin', () => void>;
+/** Smaller, below them. */
+const MORE = [
+  ['shop', 'Shop'],
+  ['locker', 'Locker'],
+  ['training', 'Training'],
+  ['lab', 'Test lab'], // these two: admins only
+  ['admin', 'Admin'],
+] as const;
+/** A gear, drawn in squares. */
+const GEAR = '<svg viewBox="0 0 11 11" shape-rendering="crispEdges"><path fill="currentColor" fill-rule="evenodd" d="M4 0h3v2h1V1h2v2H9v1h2v3H9v1h1v2H8V9H7v2H4V9H3v1H1V8h1V7H0V4h2V3H1V1h2v1h1zM4 4v3h3V4z"/></svg>';
+export type MenuActions = Record<(typeof PLAY)[number][0] | (typeof MORE)[number][0] | 'settings' | 'help', () => void>;
 
 export class MainMenu extends Screen {
   private logo = new Logo();
@@ -32,13 +39,10 @@ export class MainMenu extends Screen {
       `<div class="home">
         <div data-id="logo"></div>
         <div class="tagline">One on one. ${count(CLASS_ORDER.length)} fighters. Best of three.</div>
-        ${BUTTONS.map(([id, name], i) => `<button data-id="${id}" style="--n:${i}"><i>0${i + 1}</i>${name}<em></em></button>`).join('')}
+        <nav>${PLAY.map(([id, name]) => `<button data-id="${id}">${name}<em></em></button>`).join('')}</nav>
+        <div class="more">${MORE.map(([id, name]) => `<button data-id="${id}">${name}</button>`).join('')}</div>
       </div>
-      <div class="corner">
-        <button data-id="account"><b data-id="who"></b><span data-id="about"></span></button>
-        <button data-id="admin">Admin panel</button>
-        <button data-id="help">How to play</button>
-      </div>`,
+      <div class="corner"><button data-id="help" title="How to play">?</button><button data-id="settings" title="Settings">${GEAR}</button></div>`,
       'home-screen',
     );
     this.el('logo').replaceWith(this.logo.canvas);
@@ -57,14 +61,8 @@ export class MainMenu extends Screen {
   /** Who's logged in, and what they may see. */
   refresh(): void {
     const me = profile();
-    this.el('who').textContent = me?.name ?? 'Log in';
-    this.el('about').textContent = me ? `${rankOf(me.dp).name}, ${me.dp} DP. ${me.coins} coins` : 'Ranked, friends and the shop';
+    this.el('ranked').querySelector('em')!.textContent = me ? `${tierOf(me.dp).name}` : '';
     this.el('admin').hidden = this.el('lab').hidden = !me?.role;
-  }
-
-  /** A little note on the friendly match button ("2 online"). */
-  setFriends(text: string): void {
-    this.el('friendly').querySelector('em')!.textContent = text;
   }
 }
 

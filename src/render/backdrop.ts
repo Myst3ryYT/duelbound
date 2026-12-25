@@ -1,9 +1,9 @@
 /**
  * The menu background: a moving poster, drawn in code at 480 x 270 pixels and scaled up.
- * A huge fighter on a slab of their own colour, big type, barcodes and a news ticker. Every few
- * seconds it cuts to the next fighter with a glitch.
+ * A huge fighter on a slab of their own colour, big type, barcodes and a news ticker. Now and
+ * then the next fighter slides in.
  */
-import { BLUE, PINK } from '../config/palette.ts';
+import { PINK } from '../config/palette.ts';
 import { COMFORT } from '../platform/comfort.ts';
 import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
 import { classInfo } from '../ui/classInfo.ts';
@@ -16,7 +16,7 @@ const H = 270;
 const INK = '#0b0b0e';
 const PAPER = '#e9e7df';
 const HOT = '#ff2a1a';
-const HOLD = 5; // seconds per fighter
+const HOLD = 14; // seconds per fighter
 const TICKER = 'DUELBOUND /// ONE ON ONE /// BUILD IT. BOUNCE IT. BLOW IT UP. /// NO TEAMS, NO EXCUSES /// ';
 
 export class Backdrop {
@@ -33,7 +33,6 @@ export class Backdrop {
   draw(ctx: Ctx, dt: number): void {
     this.t += dt;
     this.poster();
-    if (!COMFORT.calm) this.glitch();
 
     // Scale it up to cover the window (whole pixels, no smoothing)
     const cw = ctx.canvas.width;
@@ -75,13 +74,14 @@ export class Backdrop {
 
     this.globe(292, 44, 26);
 
-    // The fighter, nine times life size
+    // The fighter, eight times life size
     const set = getFacings(getClass(id)?.sprite ?? '');
     if (set) {
-      const f = set.front[1 + (Math.floor(t * 4) % 2)];
-      const k = 10;
-      const x = 288;
-      const y = 40 + (Math.floor(t * 4) % 2) * 2;
+      const f = set.front[1 + (Math.floor(t * 1.5) % 2)];
+      const k = 8;
+      const fresh = COMFORT.calm ? 1 : Math.min(1, (t % HOLD) / 0.45);
+      const x = 284 + Math.round((1 - fresh) ** 3 * 220);
+      const y = 36 + (Math.floor(t * 1.5) % 2) * 2;
       const w = f.image.width;
       const h = f.image.height;
       g.drawImage(washed(f.image, INK), x + 10, y + 10, w * k, h * k);
@@ -104,7 +104,7 @@ export class Backdrop {
     g.fillStyle = INK;
     g.fillRect(0, 250, W, 20);
     const tw = textWidth(g, TICKER, 8);
-    for (let x = -Math.floor((t * 30) % tw); x < W; x += tw) text(g, TICKER, x, 257, 8, PINK);
+    for (let x = -Math.floor((t * 12) % tw); x < W; x += tw) text(g, TICKER, x, 257, 8, PINK);
   }
 
   /** A slowly turning wireframe globe. */
@@ -115,7 +115,7 @@ export class Backdrop {
     for (let a = 0; a < 130; a++) {
       const s = (a / 130) * Math.PI * 2;
       dot(Math.cos(s) * r, Math.sin(s) * r);
-      for (let m = 0; m < 3; m++) dot(Math.cos(s) * r * Math.cos(t * 0.6 + (m * Math.PI) / 3), Math.sin(s) * r);
+      for (let m = 0; m < 3; m++) dot(Math.cos(s) * r * Math.cos(t * 0.25 + (m * Math.PI) / 3), Math.sin(s) * r);
     }
     for (const lat of [-0.6, 0, 0.6]) {
       const w = Math.cos(lat) * r;
@@ -123,18 +123,4 @@ export class Backdrop {
     }
   }
 
-  /** Right after a cut: slices of the picture jump sideways for a moment. */
-  private glitch(): void {
-    const since = this.t % HOLD;
-    if (since > 0.28 && since < HOLD - 0.08) return;
-    const { g } = this;
-    for (let i = 0; i < 7; i++) {
-      const y = Math.floor(Math.random() * 240);
-      const h = 3 + Math.floor(Math.random() * 18);
-      const dx = Math.floor((Math.random() - 0.5) * 60);
-      g.drawImage(this.c, 200, y, 280, h, 200 + dx, y, 280, h);
-      g.fillStyle = [BLUE, PINK, INK][i % 3];
-      if (i < 3) g.fillRect(210 + Math.floor(Math.random() * 200), y, 20 + Math.floor(Math.random() * 60), 2);
-    }
-  }
 }

@@ -7,9 +7,9 @@
  * WebSocket itself (its "attachment").
  */
 import { DurableObject } from 'cloudflare:workers';
-import { lossCost, SAME_OPPONENT_LIMIT, winGain } from '../src/config/ranks.ts';
+import { dpChange, LEAVE_COST, LEAVE_LOCK, DODGE, NEW_SKILL, newSeasonDp, newSeasonSkill, PLACEMENTS, rankOf, SAME_OPPONENT_LIMIT, seasonOf, skillChange, tierOf, TIERS } from '../src/config/ranks.ts';
 import { isRude, NAME_RULE } from '../src/config/names.ts';
-import { cleanLook, COINS, itemOf, SLOTS, type Look } from '../src/config/cosmetics.ts';
+import { cleanLook, COINS, itemOf, owns, shopOn, SLOTS, today, type Item, type Look } from '../src/config/cosmetics.ts';
 import { CLASS_IDS } from '../src/config/classIds.ts';
 import type { AdminView, FriendList, FriendState, FromServer, MatchReport, Role, ToServer } from '../src/net/serverProtocol.ts';
 import type { Env } from './worker.ts';
@@ -39,6 +39,15 @@ interface Player {
   owned: string; // JSON list of shop items
   look: string; // JSON: what they're wearing
   paid: string; // JSON list of gauntlet wins that already gave coins
+  skill: number; // hidden rating (config/ranks.ts). 0 = an account from before there was one
+  best: number; // most Duel Points ever (-1 = placements not done yet)
+  tiers: number; // how many divisions already paid their coins
+  season: number; // the season these are for:
+  games: number;
+  swins: number;
+  streak: number; // wins in a row
+  winday: number; // the day of their last ranked win (the first one every day pays extra)
+  locked: number; // no ranked until then (left too many matches)
 }
 interface Match {
   id: string;
@@ -49,11 +58,13 @@ interface Match {
   deadline: number;
   ra: string | null; // side 0's report
   rb: string | null;
+  dropped: number; // 1 = side 0 lost its line to us during the fight, 2 = side 1, 3 = both
 }
 /** Written on each WebSocket. */
 interface Seat {
   player: number; // 0 = hasn't logged in yet
   v: string;
+  at: number; // when they connected
   lat: number | null;
   lon: number | null;
   since: number; // queueing since (0 = not queueing)
@@ -64,6 +75,7 @@ interface Seat {
 export class Hub extends DurableObject<Env> {
   private sql: SqlStorage;
   private seats = new Map<number, WebSocket>(); // player -> socket (only a shortcut: rebuilt after sleeping)
+  private calls = new Map<string, { at: number; n: number }>(); // requests per address
   private rate = new WeakMap<WebSocket, { at: number; n: number }>();
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -81,11 +93,24 @@ export class Hub extends DurableObject<Env> {
       CREATE INDEX IF NOT EXISTS by_b ON matches (b, made);
       CREATE TABLE IF NOT EXISTS tries (who TEXT NOT NULL, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS friends (a INTEGER NOT NULL, b INTEGER NOT NULL, ok INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (a, b)); -- a asked b; ok = b said yes
-      CREATE INDEX IF NOT EXISTS friends_b ON friends (b);`);
+      CREATE INDEX IF NOT EXISTS friends_b ON friends (b);
+      CREATE TABLE IF NOT EXISTS past (id INTEGER PRIMARY KEY, player INTEGER NOT NULL, foe TEXT NOT NULL, won INTEGER NOT NULL, change INTEGER NOT NULL, at INTEGER NOT NULL); -- everyone's last matches
+      CREATE INDEX IF NOT EXISTS past_player ON past (player, id);
+      CREATE TABLE IF NOT EXISTS leaves (player INTEGER NOT NULL, at INTEGER NOT NULL, weight REAL NOT NULL);`);
     // Columns that came later: add them to databases from before.
-    const have = new Set(this.sql.exec<{ name: string }>('PRAGMA table_info(players)').toArray().map((c) => c.name));
-    for (const [name, type] of [['admin', 'INTEGER NOT NULL DEFAULT 0'], ['banned', 'INTEGER NOT NULL DEFAULT 0'], ['coins', 'INTEGER NOT NULL DEFAULT 0'], ['owned', "TEXT NOT NULL DEFAULT '[]'"], ['look', "TEXT NOT NULL DEFAULT '{}'"], ['paid', "TEXT NOT NULL DEFAULT '[]'"]])
-      if (!have.has(name)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${name} ${type}`);
+    const number = 'INTEGER NOT NULL DEFAULT 0';
+    const later: Record<string, Record<string, string>> = {
+      players: {
+        admin: number, banned: number, coins: number, owned: "TEXT NOT NULL DEFAULT '[]'", look: "TEXT NOT NULL DEFAULT '{}'", paid: "TEXT NOT NULL DEFAULT '[]'",
+        skill: number, best: 'INTEGER NOT NULL DEFAULT -1', tiers: number, season: number, games: number, swins: number, streak: number, winday: number, locked: number,
+      },
+      matches: { dropped: number },
+    };
+    for (const [table, columns] of Object.entries(later)) {
+      const have = new Set(this.sql.exec<{ name: string }>(`PRAGMA table_info(${table})`).toArray().map((c) => c.name));
+      for (const [name, type] of Object.entries(columns)) if (!have.has(name)) this.sql.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+    }
+    for (const p of this.sql.exec('SELECT * FROM players WHERE skill = 0').toArray() as unknown as Player[]) this.newSeason(p); // accounts from before seasons
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); // answered without waking up
   }
 
@@ -93,6 +118,7 @@ export class Hub extends DurableObject<Env> {
 
   async fetch(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
+    if (this.tooMany(request.headers.get('x-ip') ?? '')) return fail(429, 'Slow down a little');
     if (path === '/api/play') return this.openSocket(request);
     try {
       switch (`${request.method} ${path}`) {
@@ -101,6 +127,9 @@ export class Hub extends DurableObject<Env> {
         case 'POST /api/logout': return await this.logout(request);
         case 'GET /api/me': return await this.me(request);
         case 'PUT /api/save': return await this.saveProgress(request);
+        case 'POST /api/delete': return await this.deleteAccount(request);
+        case 'POST /api/password': return await this.changePassword(request);
+        case 'GET /api/ranked': return await this.pastMatches(request);
         case 'GET /api/leaderboard': return this.leaderboard();
         case 'GET /api/friends': return Response.json(this.friendList(await this.byToken(bearer(request))));
         case 'POST /api/friends': return await this.changeFriend(request);
@@ -124,24 +153,58 @@ export class Hub extends DurableObject<Env> {
     const salt = random(16);
     const hash = await sha256(salt + key);
     if (this.byName(name)) return fail(409, 'That name is taken'); // (someone was faster just now)
-    this.sql.exec('INSERT INTO players (name, lower, salt, hash, created) VALUES (?, ?, ?, ?, ?)', name, name.toLowerCase(), salt, hash, Date.now());
+    this.sql.exec('INSERT INTO players (name, lower, salt, hash, created, coins, skill, season) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', name, name.toLowerCase(), salt, hash, Date.now(), COINS.start, NEW_SKILL, seasonOf());
     this.note('signup ' + request.headers.get('x-ip'));
     return this.welcome(this.byName(name)!);
   }
 
   private async login(request: Request): Promise<Response> {
-    const { name, key } = await credentials(request);
+    return this.welcome(await this.checkPassword(request, await credentials(request)));
+  }
+
+  /** The player with this name and password, or a refusal. */
+  private async checkPassword(request: Request, { name, key }: { name: string; key: string }): Promise<Player> {
     const who = [`login ${request.headers.get('x-ip')}`, `login name ${name.toLowerCase()}`];
     this.limit(who[0], 15, 10 * MINUTE, 'Too many tries. Wait a few minutes.');
     this.limit(who[1], 30, 10 * MINUTE, 'Too many tries. Wait a few minutes.');
     const p = this.byName(name);
     const hash = await sha256((p?.salt ?? 'nobody') + key);
-    if (!p || hash !== p.hash) {
+    if (!p || !sameText(hash, p.hash)) {
       who.forEach((w) => this.note(w));
-      return fail(401, 'Wrong name or password');
+      throw new Refusal(401, 'Wrong name or password');
     }
-    if (p.banned) return fail(403, 'This account has been banned');
-    return this.welcome(p);
+    if (p.banned) throw new Refusal(403, 'This account has been banned');
+    return p;
+  }
+
+  /** { name, key, next }: a new password. Every computer has to log in again. */
+  private async changePassword(request: Request): Promise<Response> {
+    const c = await credentials(request);
+    if (!KEY_RULE.test(c.next)) return fail(400, 'Fill in both boxes');
+    const p = await this.checkPassword(request, c);
+    const salt = random(16);
+    const hash = await sha256(salt + c.next);
+    this.sql.exec('UPDATE players SET salt = ?, hash = ? WHERE id = ?', salt, hash, p.id);
+    this.sql.exec('DELETE FROM tokens WHERE player = ?', p.id);
+    return this.welcome(this.byId(p.id)!);
+  }
+
+  /** Forget someone completely. Needs the password again. */
+  private async deleteAccount(request: Request): Promise<Response> {
+    const p = await this.checkPassword(request, await credentials(request));
+    if (roleOf(p) === 'owner') return fail(403, "The owner's account can't be deleted (whoever took the name next would be the owner)");
+    const m = this.openMatch(p.id);
+    if (m) this.settle(m, m.started ? (m.a === p.id ? 1 : 0) : -1, 'They left');
+    const friends = this.friendIds(p.id);
+    this.sql.exec('DELETE FROM players WHERE id = ?', p.id);
+    this.sql.exec('DELETE FROM tokens WHERE player = ?', p.id);
+    this.sql.exec('DELETE FROM friends WHERE a = ? OR b = ?', p.id, p.id);
+    this.sql.exec('DELETE FROM matches WHERE a = ? OR b = ?', p.id, p.id);
+    this.sql.exec('DELETE FROM past WHERE player = ? OR foe = ?', p.id, p.name);
+    this.sql.exec('DELETE FROM leaves WHERE player = ?', p.id);
+    for (const ws of this.ctx.getWebSockets()) if (getSeat(ws)?.player === p.id) ws.close(1000, 'Deleted');
+    for (const f of friends) this.tell(f, { t: 'friends' });
+    return Response.json({});
   }
 
   private async welcome(p: Player): Promise<Response> {
@@ -173,13 +236,18 @@ export class Hub extends DurableObject<Env> {
   }
 
   private leaderboard(): Response {
-    const top = this.sql.exec('SELECT name, dp, wins, losses FROM players WHERE wins + losses > 0 AND banned = 0 ORDER BY dp DESC, wins DESC LIMIT 50').toArray();
+    const top = this.sql.exec('SELECT name, dp, streak FROM players WHERE season = ? AND games > 0 AND banned = 0 ORDER BY dp DESC, swins DESC LIMIT 50', seasonOf()).toArray();
     return Response.json({ top }, { headers: { 'Cache-Control': 'public, max-age=20' } });
   }
 
+  private async pastMatches(request: Request): Promise<Response> {
+    const p = await this.byToken(bearer(request));
+    return Response.json({ past: this.sql.exec('SELECT foe, won, change, at FROM past WHERE player = ? ORDER BY id DESC LIMIT 10', p.id).toArray() });
+  }
+
   private profile(p: Player) {
-    const place = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM players WHERE dp > ? AND wins + losses > 0', p.dp).one().n + 1;
-    return { name: p.name, dp: p.dp, wins: p.wins, losses: p.losses, place, save: parse(p.save) ?? {}, role: roleOf(p), coins: p.coins, owned: parse(p.owned) ?? [], look: this.lookOf(p) };
+    const place = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM players WHERE dp > ? AND season = ? AND games > 0 AND banned = 0', p.dp, p.season).one().n + 1;
+    return { name: p.name, dp: p.dp, wins: p.wins, losses: p.losses, place, best: p.best, season: p.season, games: p.games, seasonWins: p.swins, streak: p.streak, locked: Math.max(0, Math.ceil((p.locked - Date.now()) / 1000)), save: parse(p.save) ?? {}, role: roleOf(p), coins: p.coins, owned: parse(p.owned) ?? [], look: this.lookOf(p) };
   }
 
   // -------------------------------------------------------- coins and shop ----
@@ -201,11 +269,15 @@ export class Hub extends DurableObject<Env> {
     return p.coins + coins;
   }
 
+  /** Bought it, or earned it with their rank. */
+  private has(p: Player, item: Item): boolean {
+    return owns(item, (parse(p.owned) as string[] | null) ?? [], p.best);
+  }
+
   /** What they're wearing (only things they own). */
   private lookOf(p: Player): Look {
-    const owned = (parse(p.owned) as string[] | null) ?? [];
     const look = cleanLook(parse(p.look));
-    for (const s of SLOTS) if (look[s.id] && !owned.includes(look[s.id]!)) delete look[s.id];
+    for (const s of SLOTS) if (look[s.id] && !this.has(p, itemOf(look[s.id])!)) delete look[s.id];
     return look;
   }
 
@@ -219,12 +291,14 @@ export class Hub extends DurableObject<Env> {
     const item = itemOf(b?.buy ?? b?.wear);
     if (b?.buy) {
       if (!item) return fail(404, 'No such item');
-      if (owned.includes(item.id)) return fail(409, 'You already have that');
+      if (this.has(p2, item)) return fail(409, 'You already have that');
+      const { featured, daily } = shopOn(today());
+      if (![...featured, ...daily].includes(item)) return fail(403, "That isn't in the shop today");
       if (p2.coins < item.price) return fail(402, `You need ${item.price - p2.coins} more coins`);
       owned.push(item.id);
       this.sql.exec('UPDATE players SET coins = coins - ?, owned = ? WHERE id = ?', item.price, JSON.stringify(owned), p.id);
     }
-    if (item && owned.includes(item.id)) look[item.slot] = item.id;
+    if (item && (b?.buy || this.has(p2, item))) look[item.slot] = item.id;
     const off = SLOTS.find((s) => s.id === b?.off);
     if (off) delete look[off.id];
     this.sql.exec('UPDATE players SET look = ? WHERE id = ?', JSON.stringify(look), p.id);
@@ -322,7 +396,7 @@ export class Hub extends DurableObject<Env> {
     } satisfies AdminView);
   }
 
-  /** { do: 'admin' | 'unadmin' | 'coins' | 'ban' | 'unban', name, n } or { do: 'notice', text } */
+  /** { do: 'admin' | 'unadmin' | 'coins' | 'pardon' | 'ban' | 'unban', name, n } or { do: 'notice', text } */
   private async adminAction(request: Request): Promise<Response> {
     const me = await this.adminOnly(request);
     const b = (parse(await readText(request, 500)) ?? {}) as { do?: string; name?: string; n?: number; text?: string };
@@ -342,6 +416,10 @@ export class Hub extends DurableObject<Env> {
         break;
       case 'coins':
         this.sql.exec('UPDATE players SET coins = MAX(0, coins + ?) WHERE id = ?', Math.max(-100_000, Math.min(100_000, Math.trunc(Number(b.n) || 0))), p.id);
+        break;
+      case 'pardon': // may play ranked again right away
+        this.sql.exec('UPDATE players SET locked = 0 WHERE id = ?', p.id);
+        this.sql.exec('DELETE FROM leaves WHERE player = ?', p.id);
         break;
       case 'unban':
         this.sql.exec('UPDATE players SET banned = 0 WHERE id = ?', p.id);
@@ -370,7 +448,31 @@ export class Hub extends DurableObject<Env> {
     const row = this.sql.exec<{ player: number }>('SELECT player FROM tokens WHERE hash = ? AND expires > ?', await sha256(token), Date.now()).toArray()[0];
     const p = row && this.byId(row.player);
     if (!p) throw new Refusal(401, 'Please log in again');
-    return p;
+    return this.newSeason(p);
+  }
+
+  /** The first time we see someone in a new season: coins for the last one, and part of the way back down. */
+  private newSeason(p: Player): Player {
+    const now = seasonOf();
+    if (!p.skill) {
+      // An account from before there were seasons: keeps its points
+      p.best = p.wins + p.losses >= PLACEMENTS ? p.dp : -1;
+      this.sql.exec('UPDATE players SET skill = ?, best = ?, tiers = ?, season = ?, games = ?, swins = ? WHERE id = ?', Math.max(NEW_SKILL, Math.round(800 + p.dp / 2)), p.best, p.best < 0 ? 0 : TIERS.indexOf(tierOf(p.best)) + 1, now, p.wins + p.losses, p.wins, p.id);
+    } else if (p.season < now) {
+      const coins = p.games >= PLACEMENTS ? rankOf(p.dp).season : 0;
+      this.sql.exec('UPDATE players SET dp = ?, skill = ?, coins = coins + ?, season = ?, games = 0, swins = 0, streak = 0 WHERE id = ?', newSeasonDp(p.dp), newSeasonSkill(p.skill), coins, now, p.id);
+    } else return p;
+    return this.byId(p.id)!;
+  }
+
+  /** More than a person could need, from one address? */
+  private tooMany(who: string): boolean {
+    const now = Date.now();
+    const c = this.calls.get(who);
+    if (c && now - c.at < MINUTE) return ++c.n > 300;
+    if (this.calls.size > 5000) this.calls.clear();
+    this.calls.set(who, { at: now, n: 1 });
+    return false;
   }
 
   /** Refuse if `who` did this `max` times lately. */
@@ -386,10 +488,17 @@ export class Hub extends DurableObject<Env> {
 
   private openSocket(request: Request): Response {
     if (request.headers.get('Upgrade') !== 'websocket') return fail(426, 'WebSocket only');
+    // Not too many lines from one address, and whoever hasn't said who they are after a while is thrown out.
+    const from = `ip ${request.headers.get('x-ip')}`;
+    if (this.ctx.getWebSockets(from).length >= 20) return fail(429, 'Too many connections from here');
+    for (const ws of this.ctx.getWebSockets()) {
+      const seat = getSeat(ws);
+      if (seat && !seat.player && Date.now() - (seat.at || 0) > 30_000) ws.close(1008, 'Never said hello');
+    }
     const { 0: client, 1: server } = new WebSocketPair();
-    this.ctx.acceptWebSocket(server);
+    this.ctx.acceptWebSocket(server, [from]);
     const place = (h: string) => (request.headers.get(h) ? Number(request.headers.get(h)) : null);
-    setSeat(server, { player: 0, v: '', lat: place('x-lat'), lon: place('x-lon'), since: 0 });
+    setSeat(server, { player: 0, v: '', at: Date.now(), lat: place('x-lat'), lon: place('x-lon'), since: 0 });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -401,12 +510,15 @@ export class Hub extends DurableObject<Env> {
     if (m.t === 'hello') return this.hello(ws, seat, String(m.token), String(m.v).slice(0, 40));
     if (!seat.player) return;
     switch (m.t) {
-      case 'queue':
+      case 'queue': {
         if (this.openMatch(seat.player)) return;
+        const left = this.byId(seat.player)!.locked - Date.now();
+        if (left > 0) return send(ws, { t: 'locked', seconds: Math.ceil(left / 1000) });
         setSeat(ws, { ...seat, since: seat.since || Date.now() });
         this.pair();
         this.tellQueue();
         break;
+      }
       case 'cancel':
         setSeat(ws, { ...seat, since: 0 });
         this.tellQueue();
@@ -418,7 +530,7 @@ export class Hub extends DurableObject<Env> {
         this.report(seat.player, String(m.id), m.r);
         break;
       case 'quit':
-        this.quit(seat.player, String(m.id));
+        this.quit(seat.player, String(m.id), m.mine !== false);
         break;
       case 'busy':
         if (!!seat.busy === (m.on === true)) return;
@@ -442,6 +554,7 @@ export class Hub extends DurableObject<Env> {
     if (seat && this.seats.get(seat.player) === ws) this.seats.delete(seat.player);
     if (seat?.since) this.tellQueue(ws);
     if (!seat?.player) return;
+    this.sql.exec('UPDATE matches SET dropped = dropped | CASE WHEN a = ? THEN 1 ELSE 2 END WHERE settled = 0 AND started = 1 AND (a = ? OR b = ?)', seat.player, seat.player, seat.player);
     this.uninvite(ws, seat);
     this.tellFriends(seat.player, ws);
   }
@@ -494,7 +607,7 @@ export class Hub extends DurableObject<Env> {
 
   /**
    * Put people together, best pairs first. A pair is better the closer they are (ping) and the closer
-   * their Duel Points. At first only good pairs are made; the longer someone waits, the less picky
+   * their hidden skill. At first only good pairs are made; the longer someone waits, the less picky
    * it gets, and with hardly anyone around it gives in quickly.
    */
   private pair(): void {
@@ -505,10 +618,10 @@ export class Hub extends DurableObject<Env> {
         if (a.seat.v !== b.seat.v) continue; // different versions of the game can't play together
         const waited = ((Date.now() - Math.min(a.seat.since, b.seat.since)) / 1000) * (all.length <= 3 ? 3 : 1);
         const ping = guessPing(a.seat, b.seat);
-        const gap = Math.abs(a.p.dp - b.p.dp);
+        const gap = Math.abs(a.p.skill - b.p.skill);
         const again = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM matches WHERE made > ? AND ((a = ? AND b = ?) OR (a = ? AND b = ?))', Date.now() - 10 * MINUTE, a.p.id, b.p.id, b.p.id, a.p.id).one().n;
-        if (waited < 20 && (ping > 60 + waited * 8 || gap > 150 + waited * 40 || (again > 0 && waited < 10))) continue;
-        pairs.push({ a, b, ping, cost: ping + gap / 4 + again * 60 });
+        if (waited < 20 && (ping > 60 + waited * 8 || gap > 100 + waited * 20 || (again > 0 && waited < 10))) continue;
+        pairs.push({ a, b, ping, cost: ping + gap / 3 + again * 60 });
       }
     });
     const taken = new Set<WebSocket>();
@@ -548,6 +661,8 @@ export class Hub extends DurableObject<Env> {
     if (clean.winner === 1 - side && clean.clean) return this.settle(m, clean.winner as 0 | 1, ''); // "I lost": no reason to doubt that
     if (theirs) {
       if (theirs.winner >= 0 && theirs.winner === clean.winner && theirs.clean && clean.clean && (theirs.sum === clean.sum || theirs.left || clean.left)) return this.settle(m, clean.winner as 0 | 1, '');
+      // Both say the other one left: then it's the one who also lost their line to us.
+      if (clean.left && theirs.left && (m.dropped === 1 || m.dropped === 2)) return this.settle(m, m.dropped === 1 ? 1 : 0, 'They left', true);
       return this.dispute(m);
     }
     // Only one says so far: ask the other, and wait a moment.
@@ -556,11 +671,23 @@ export class Hub extends DurableObject<Env> {
     this.tell(side ? m.a : m.b, { t: 'claim', id });
   }
 
-  private quit(player: number, id: string): void {
+  private quit(player: number, id: string, mine: boolean): void {
     const m = this.match(id);
     if (!m || m.settled || (m.a !== player && m.b !== player)) return;
-    if (!m.started) return this.settle(m, -1, 'They left before it began');
-    this.settle(m, m.a === player ? 1 : 0, 'They gave up');
+    if (!m.started) {
+      if (mine) this.punish(player, DODGE);
+      return this.settle(m, -1, 'They left before it began');
+    }
+    this.settle(m, m.a === player ? 1 : 0, 'They gave up', true);
+  }
+
+  /** Someone left a match (or dodged one: counts for less). The more of that in a day, the longer the wait. */
+  private punish(player: number, weight: number): void {
+    const count = () => Math.floor((this.sql.exec<{ n: number | null }>('SELECT SUM(weight) AS n FROM leaves WHERE player = ? AND at > ?', player, Date.now() - DAY).one().n ?? 0) + 0.01);
+    const before = count();
+    this.sql.exec('INSERT INTO leaves VALUES (?, ?, ?)', player, Date.now(), weight);
+    const n = count();
+    if (n > before) this.sql.exec('UPDATE players SET locked = ? WHERE id = ?', Date.now() + LEAVE_LOCK[Math.min(n, LEAVE_LOCK.length) - 1] * MINUTE, player);
   }
 
   /**
@@ -578,29 +705,56 @@ export class Hub extends DurableObject<Env> {
     return this.sql.exec<{ n: number }>('SELECT COUNT(DISTINCT CASE WHEN a = ? THEN b ELSE a END) AS n FROM matches WHERE blame = 1 AND made > ? AND (a = ? OR b = ?)', player, Date.now() - 7 * DAY, player, player).one().n;
   }
 
-  /** Close the match and hand out the points. winner -1 = it doesn't count. */
-  private settle(m: Match, winner: -1 | 0 | 1, why: string): void {
+  /** Close the match and hand out the points. winner -1 = it doesn't count. `left` = the loser walked out. */
+  private settle(m: Match, winner: -1 | 0 | 1, why: string, left = false): void {
     const a = this.byId(m.a);
     const b = this.byId(m.b);
+    this.sql.exec('UPDATE matches SET settled = 1, outcome = ? WHERE id = ?', String(winner), m.id);
     if (!a || !b) return;
-    let gain = 0;
-    let cost = 0;
+    let counts = false;
+    const results = new Map<number, { change: number; coins: number; notes: string[] }>();
     if (winner >= 0) {
       const [w, l] = winner === 0 ? [a, b] : [b, a];
       const played = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM matches WHERE points = 1 AND made > ? AND ((a = ? AND b = ?) OR (a = ? AND b = ?))', Date.now() - DAY, a.id, b.id, b.id, a.id).one().n;
       if (played >= SAME_OPPONENT_LIMIT) why = `Only your first ${SAME_OPPONENT_LIMIT} matches a day against the same player count`;
       else {
-        gain = winGain(w.dp, l.dp);
-        cost = lossCost(l.dp, w.dp);
-        this.sql.exec('UPDATE players SET dp = dp + ?, wins = wins + 1, coins = coins + ? WHERE id = ?', gain, COINS.rankedWin, w.id);
-        this.sql.exec('UPDATE players SET dp = MAX(0, dp - ?), losses = losses + 1, coins = coins + ? WHERE id = ?', cost, COINS.rankedLoss, l.id);
+        counts = true;
+        const [ws, ls] = [w.skill, l.skill]; // (both as they were before the match)
+        results.set(w.id, this.score(w, true, ls, l.name, false));
+        results.set(l.id, this.score(l, false, ws, w.name, left));
       }
+      if (left) this.punish(l.id, 1);
     }
-    this.sql.exec('UPDATE matches SET settled = 1, outcome = ?, points = ? WHERE id = ?', String(winner), gain ? 1 : 0, m.id);
+    if (counts) this.sql.exec('UPDATE matches SET points = 1 WHERE id = ?', m.id);
     for (const [p, side] of [[a, 0], [b, 1]] as const) {
       const outcome = winner < 0 ? 'void' : winner === side ? 'win' : 'loss';
-      this.tell(p.id, { t: 'result', id: m.id, outcome, change: outcome === 'win' ? gain : outcome === 'loss' ? -cost : 0, coins: !gain || winner < 0 ? 0 : outcome === 'win' ? COINS.rankedWin : COINS.rankedLoss, dp: this.byId(p.id)!.dp, why });
+      this.tell(p.id, { t: 'result', id: m.id, outcome, change: 0, coins: 0, notes: [], ...results.get(p.id), dp: this.byId(p.id)!.dp, why });
     }
+  }
+
+  /** One player's side of a match that counts: points, skill, coins, and a line in their history. */
+  private score(p: Player, won: boolean, theirSkill: number, foe: string, left: boolean): { change: number; coins: number; notes: string[] } {
+    const { change: points, notes } = dpChange(won, p.dp, p.skill, theirSkill, p.games, p.streak);
+    const change = left ? -Math.min(p.dp, LEAVE_COST - points) : points;
+    if (left) notes.push(`Leaving costs ${LEAVE_COST} more`);
+    const dp = p.dp + change;
+    const games = p.games + 1;
+    const best = p.best >= 0 || games >= PLACEMENTS ? Math.max(p.best, dp) : -1;
+    let coins = won ? COINS.rankedWin : left ? 0 : COINS.rankedLoss;
+    if (won && p.winday < today()) {
+      coins += COINS.firstWin;
+      notes.push(`First win of the day: ${COINS.firstWin} more coins`);
+    }
+    const tiers = best < 0 ? 0 : TIERS.indexOf(tierOf(best)) + 1;
+    if (tiers > p.tiers) {
+      coins += (tiers - p.tiers) * COINS.division;
+      notes.push(`New best, ${tierOf(best).name}: ${(tiers - p.tiers) * COINS.division} more coins`);
+    }
+    this.sql.exec('UPDATE players SET dp = ?, skill = ?, best = ?, tiers = ?, games = ?, swins = swins + ?, wins = wins + ?, losses = losses + ?, streak = ?, coins = coins + ?, winday = ? WHERE id = ?',
+      dp, p.skill + skillChange(won, p.skill, theirSkill, p.wins + p.losses), best, Math.max(tiers, p.tiers), games, won ? 1 : 0, won ? 1 : 0, won ? 0 : 1, won ? p.streak + 1 : 0, coins, won ? today() : p.winday, p.id);
+    this.sql.exec('INSERT INTO past (player, foe, won, change, at) VALUES (?, ?, ?, ?, ?)', p.id, foe, won ? 1 : 0, change, Date.now());
+    this.sql.exec('DELETE FROM past WHERE player = ? AND id NOT IN (SELECT id FROM past WHERE player = ? ORDER BY id DESC LIMIT 20)', p.id, p.id);
+    return { change, coins, notes };
   }
 
   // --------------------------------------------------------------- timer ----
@@ -610,10 +764,11 @@ export class Hub extends DurableObject<Env> {
     for (const m of late) {
       const claim = parse(m.ra ?? m.rb ?? '') as MatchReport | null;
       // Said they won, and the other never answered: that's someone who left.
-      if (claim && claim.winner >= 0 && m.started) this.settle(m, claim.winner as 0 | 1, 'They left');
+      if (claim && claim.winner >= 0 && m.started) this.settle(m, claim.winner as 0 | 1, 'They left', claim.left);
       else this.settle(m, -1, 'The match was never finished');
     }
     this.sql.exec('DELETE FROM matches WHERE settled = 1 AND made < ?', Date.now() - 8 * DAY);
+    this.sql.exec('DELETE FROM leaves WHERE at < ?', Date.now() - DAY);
     this.pair();
     await this.setTimer();
   }
@@ -665,10 +820,18 @@ async function readText(r: Request, max: number): Promise<string> {
 }
 
 /** Name, and the key the browser made from the password (we never see the password itself). */
-async function credentials(r: Request): Promise<{ name: string; key: string }> {
-  const b = parse(await readText(r, 500)) as { name?: unknown; key?: unknown } | null;
-  if (typeof b?.name !== 'string' || typeof b.key !== 'string' || !/^[0-9a-f]{64}$/.test(b.key)) throw new Refusal(400, 'Fill in both boxes');
-  return { name: b.name.trim(), key: b.key };
+async function credentials(r: Request): Promise<{ name: string; key: string; next: string }> {
+  const b = parse(await readText(r, 500)) as { name?: unknown; key?: unknown; next?: unknown } | null;
+  if (typeof b?.name !== 'string' || typeof b.key !== 'string' || !KEY_RULE.test(b.key)) throw new Refusal(400, 'Fill in both boxes');
+  return { name: b.name.trim(), key: b.key, next: String(b.next ?? '') };
+}
+const KEY_RULE = /^[0-9a-f]{64}$/;
+
+/** Compare without giving away, by how long it takes, how much was right. */
+function sameText(a: string, b: string): boolean {
+  let different = a.length ^ b.length;
+  for (let i = 0; i < a.length; i++) different |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return different === 0;
 }
 
 const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');

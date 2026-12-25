@@ -5,6 +5,7 @@
  */
 import { execSync, spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
+import { ITEMS, shopOn, today } from '../../src/config/cosmetics.ts';
 import type { FromServer, MatchReport, ToServer } from '../../src/net/serverProtocol.ts';
 
 const PORT = 8799;
@@ -111,7 +112,7 @@ m.host.send({ t: 'report', id: m.id, r: report(0) });
 check('the other is asked about a claim', (await m.guest.next('claim')).id === m.id);
 m.guest.send({ t: 'report', id: m.id, r: report(0) });
 const [win, loss] = [await m.host.next('result'), await m.guest.next('result')];
-check('winner gains 20', win.outcome === 'win' && win.change === 20 && win.dp === 20, win);
+check('a first win counts double, plus coins for the first of the day', win.outcome === 'win' && win.change >= 40 && win.dp === win.change && win.coins === 140, win);
 check('loser never goes below 0', loss.outcome === 'loss' && loss.dp === 0, loss);
 
 m = await meet(A, B);
@@ -122,15 +123,23 @@ const fight = await m.host.next('result');
 check('both say they won: no points', fight.outcome === 'void' && fight.change === 0, fight);
 
 m = await meet(A, B);
-m.guest.send({ t: 'quit', id: m.id });
+m.guest.send({ t: 'quit', id: m.id, mine: true });
 check('leaving before the fight: no points', (await m.host.next('result')).outcome === 'void');
 
 m = await meet(A, B);
 m.host.send({ t: 'started', id: m.id });
 await wait(50);
-m.guest.send({ t: 'quit', id: m.id });
+m.guest.send({ t: 'quit', id: m.id, mine: true });
 const q = [await m.host.next('result'), await m.guest.next('result')];
 check('quitting is losing', q[0].outcome === 'win' && q[1].outcome === 'loss', q);
+m.guest.got = [];
+m.guest.send({ t: 'queue' });
+const locked = await m.guest.next('locked');
+check('and a short break from ranked', locked.seconds > 60 && locked.seconds <= 120, locked);
+const quitter = m.guest;
+const boss = await new Fake('GARDNN').signup();
+const pardon = () => call('POST', '/api/admin', { do: 'pardon', name: quitter.name }, boss.token);
+await pardon();
 
 m = await meet(A, B);
 m.host.send({ t: 'started', id: m.id });
@@ -140,11 +149,12 @@ m.host.send({ t: 'report', id: m.id, r: report(0, { left: true }) });
 const pulled = await m.host.next('result', 32000);
 check('pulling the plug is losing (after 25 s)', pulled.outcome === 'win' && pulled.change > 0, pulled);
 await m.guest.connect();
+for (const x of [A, B]) await call('POST', '/api/admin', { do: 'pardon', name: x.name }, boss.token);
 
 m = await meet(A, B);
 m.host.send({ t: 'started', id: m.id });
 await wait(50);
-m.host.send({ t: 'quit', id: m.id });
+m.host.send({ t: 'report', id: m.id, r: report(1) });
 const fourth = await m.guest.next('result');
 check('the 4th match in a day gives nothing', fourth.outcome === 'win' && fourth.change === 0, fourth);
 
@@ -155,11 +165,16 @@ const had = (await mine(A)).coins;
 const wins = { 'sheriff.easy': 'clear', 'mage.insane': 'clear', 'nobody.insane': 'clear' };
 await Promise.all([1, 2, 3].map(() => call('PUT', '/api/save', { wins }, A.token)));
 check('each gauntlet win pays once', (await mine(A)).coins === had + 80, [had, (await mine(A)).coins]);
-const bought = await call('POST', '/api/shop', { buy: 'title.nobody' }, A.token);
-check('buying', bought.status === 200 && bought.me.coins === had + 50 && bought.me.look.title === 'title.nobody', bought);
-check("can't buy it twice", (await call('POST', '/api/shop', { buy: 'title.nobody' }, A.token)).status === 409);
-check("can't buy what you can't pay", (await call('POST', '/api/shop', { buy: 'paint.gold' }, A.token)).status === 402);
-check("can't wear what you don't own", !(await call('POST', '/api/shop', { wear: 'paint.gold' }, A.token)).me.look.paint);
+const { featured, daily } = shopOn(today());
+const cheap = daily.filter((i) => i.slot === 'title').sort((x, y) => x.price - y.price)[0];
+const bought = await call('POST', '/api/shop', { buy: cheap.id }, A.token);
+check('buying', bought.status === 200 && bought.me.coins === had + 80 - cheap.price && bought.me.look.title === cheap.id, bought);
+check("can't buy it twice", (await call('POST', '/api/shop', { buy: cheap.id }, A.token)).status === 409);
+check("can't buy what you can't pay", (await call('POST', '/api/shop', { buy: featured[0].id }, A.token)).status === 402);
+const gone = ITEMS.find((i) => !i.rank && ![...featured, ...daily].includes(i))!;
+check("can't buy what isn't on sale today", (await call('POST', '/api/shop', { buy: gone.id }, A.token)).status === 403);
+check("can't wear what you don't own", !(await call('POST', '/api/shop', { wear: featured[0].id }, A.token)).me.look[featured[0].slot]);
+check("can't buy or wear a rank you never had", (await call('POST', '/api/shop', { buy: 'paint.duelist' }, A.token)).status === 403 && !(await call('POST', '/api/shop', { wear: 'paint.duelist' }, A.token)).me.look.paint);
 check('taking it off', !(await call('POST', '/api/shop', { off: 'title' }, A.token)).me.look.title);
 
 console.log('Friends');
@@ -183,7 +198,6 @@ check('no such person', (await call('POST', '/api/friends', { add: 'nobody_here'
 check('unfriending', (await call('POST', '/api/friends', { remove: B.name }, A.token)).friends.length === 0);
 
 console.log('Admins');
-const boss = await new Fake('GARDNN').signup();
 check('the owner is admin', (await mine(boss)).role === 'owner');
 check('others are not', (await call('GET', '/api/admin', undefined, A.token)).status === 403 && (await call('POST', '/api/admin', { do: 'admin', name: A.name }, A.token)).status === 403);
 await call('POST', '/api/admin', { do: 'admin', name: A.name }, boss.token);
@@ -202,6 +216,24 @@ await call('POST', '/api/admin', { do: 'ban', name: B.name }, boss.token);
 check('banned', (await call('GET', '/api/me', undefined, B.token)).status === 401 && (await call('POST', '/api/login', { name: B.name, key: key('a') })).status === 403);
 await call('POST', '/api/admin', { do: 'unban', name: B.name }, boss.token);
 check('unbanned', (await call('POST', '/api/login', { name: B.name, key: key('a') })).status === 200);
+
+console.log('Ranked');
+const past = (await call('GET', '/api/ranked', undefined, A.token)).past;
+check('match history', past.length === 3 && past[0].foe === B.name, past);
+const who = await mine(A);
+check('placements and streaks are counted', who.games === 3 && who.best === -1 && who.season >= 1, who);
+
+console.log('Passwords and goodbyes');
+check('a new password needs the old one', (await call('POST', '/api/password', { name: A.name, key: key('b'), next: key('c') }, A.token)).status === 401);
+const fresh = await call('POST', '/api/password', { name: A.name, key: key('a'), next: key('c') }, A.token);
+check('changing it logs out the others', fresh.status === 200 && (await call('GET', '/api/me', undefined, A.token)).status === 401);
+A.token = fresh.token;
+check('other websites are refused', (await fetch(BASE + '/api/leaderboard', { headers: { Origin: 'https://example.com' } })).status === 403);
+const C = await new Fake('C_' + tag).signup();
+check('new accounts get pocket money', (await mine(C)).coins === 200);
+check('deleting needs the password', (await call('POST', '/api/delete', { name: C.name, key: key('b') }, C.token)).status === 401);
+check('deleting', (await call('POST', '/api/delete', { name: C.name, key: key('a') }, C.token)).status === 200 && (await call('GET', '/api/me', undefined, C.token)).status === 401 && (await call('POST', '/api/login', { name: C.name, key: key('a') })).status === 401);
+check('the owner stays', (await call('POST', '/api/delete', { name: 'GARDNN', key: key('a') }, boss.token)).status === 403);
 
 const board = await call('GET', '/api/leaderboard');
 check('leaderboard', board.top.some((p: { name: string }) => p.name === A.name), board);

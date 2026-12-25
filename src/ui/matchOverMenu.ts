@@ -3,6 +3,8 @@
  */
 import { playSound } from '../audio/sfx.ts';
 import { getClass } from '../sim/classes/registry.ts';
+import type { Result } from '../net/matchmaker.ts';
+import { RankChange } from './rankedScreens.ts';
 import { drawPortrait } from './uiFeel.ts';
 
 export interface MatchStats {
@@ -15,6 +17,7 @@ export interface MatchStats {
 
 export class MatchOverMenu {
   private root: HTMLDivElement;
+  private rank = new RankChange();
 
   constructor(parent: HTMLElement, callbacks: { onRematch: () => void; onLeave: () => void }) {
     this.root = document.createElement('div');
@@ -22,7 +25,7 @@ export class MatchOverMenu {
     this.root.hidden = true;
     this.root.innerHTML = `
       <div class="menu-box results">
-        <div class="winner"><canvas data-id="pic" width="16" height="20"></canvas><h2 data-id="title"></h2></div>
+        <div class="winner"><canvas data-id="pic" width="21" height="27"></canvas><h2 data-id="title"></h2></div>
         <div class="prize" data-id="prize" hidden><img alt=""><span></span></div>
         <div class="prize" data-id="dp" hidden></div>
         <div class="stats" data-id="stats"></div>
@@ -78,6 +81,12 @@ export class MatchOverMenu {
   setDp(text: string): void {
     this.el('dp').hidden = !text;
     this.el('dp').textContent = text;
+  }
+  /** The server has decided: show what it did to your rank. */
+  setResult(r: Result): void {
+    this.el('dp').hidden = false;
+    this.el('dp').replaceChildren(this.rank.root);
+    this.rank.show(r);
   }
 
   setStatus(text: string): void {

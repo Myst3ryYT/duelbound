@@ -15,7 +15,7 @@ export type ToServer =
   | { t: 'cancel' }
   | { t: 'started'; id: string } // the fight has begun: from now on, leaving is losing
   | { t: 'report'; id: string; r: MatchReport }
-  | { t: 'quit'; id: string } // giving up on purpose
+  | { t: 'quit'; id: string; mine: boolean } // mine = I'm walking out (false = we couldn't get it going)
   | { t: 'relay'; id: string; d: string } // for the other player (when no direct connection works)
   | { t: 'busy'; on: boolean } // in a match (friends see that)
   | { t: 'invite'; to: string; code: string } // ask a friend into your room
@@ -27,7 +27,8 @@ export type FromServer =
   | { t: 'queue'; searching: number } // how many people are looking for a match
   | { t: 'match'; id: string; side: 0 | 1; code: string; them: PlayerCard; ping: number } // ping = a guess from the distance
   | { t: 'claim'; id: string } // the other player says it's over: what do you say?
-  | { t: 'result'; id: string; outcome: 'win' | 'loss' | 'void'; change: number; coins: number; dp: number; why: string }
+  | { t: 'result'; id: string; outcome: 'win' | 'loss' | 'void'; change: number; coins: number; dp: number; why: string; notes: string[] } // notes = why it was that many points
+  | { t: 'locked'; seconds: number } // no ranked for this long (left too many matches)
   | { t: 'relay'; id: string; d: string }
   | { t: 'friends' } // something about your friends changed: ask for the list again
   | { t: 'profile' } // something about your account changed (coins, admin): look it up again
@@ -35,6 +36,13 @@ export type FromServer =
   | { t: 'uninvite'; name: string } // that invite is off
   | { t: 'notice'; text: string }; // from an admin, to everyone
 
+/** Answer of /api/ranked: your last matches, newest first. */
+export interface PastMatch {
+  foe: string;
+  won: number;
+  change: number;
+  at: number;
+}
 export type FriendState = 'online' | 'busy' | 'offline';
 /** Answer of /api/friends. */
 export interface FriendList {

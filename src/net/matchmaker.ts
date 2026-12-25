@@ -21,6 +21,7 @@ export class Matchmaker {
   onProfile: () => void = () => {};
   onInvite: (i: Invite) => void = () => {};
   onUninvite: (name: string) => void = () => {};
+  onLocked: (seconds: number) => void = () => {};
   onNotice: (text: string) => void = () => {};
   /** For the running match. */
   onResult: (r: Result) => void = () => {};
@@ -93,8 +94,9 @@ export class Matchmaker {
   report(r: MatchReport): void {
     this.tellForSure({ t: 'report', id: this.match!, r });
   }
-  quit(): void {
-    this.tellForSure({ t: 'quit', id: this.match! });
+  /** `mine` = walking out on purpose. */
+  quit(mine: boolean): void {
+    this.tellForSure({ t: 'quit', id: this.match!, mine });
   }
   relay(d: string): void {
     if (this.match) this.send({ t: 'relay', id: this.match, d });
@@ -174,6 +176,9 @@ export class Matchmaker {
         this.again = [];
         this.onMatch(m);
         return;
+      case 'locked':
+        this.since = null;
+        return this.onLocked(m.seconds);
       case 'friends':
         return this.onFriends();
       case 'profile':

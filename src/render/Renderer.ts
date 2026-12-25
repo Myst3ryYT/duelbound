@@ -19,7 +19,7 @@ import { buildPreview, type PlacementPreview } from '../sim/abilities.ts';
 import { getClass } from '../sim/classes/registry.ts';
 import { traceRay } from '../sim/classes/refractor/ray.ts';
 import { ART_PIXEL, type SpriteId } from '../config/assets.ts';
-import type { Look } from '../config/cosmetics.ts';
+import { itemOf, type Look } from '../config/cosmetics.ts';
 import { dressed, trailColor } from './cosmetics.ts';
 import { findSprite, getSprite, outlineOf, washed, type Facings, type Sprite } from './sprites.ts';
 import { SCREEN_H, View } from './view.ts';
@@ -31,6 +31,8 @@ import { Juice } from './juice.ts';
 import { drawCurves, drawGlove, drawHeldBall } from './baseball.ts';
 import { drawBlink, drawBlinkTarget, drawLeyLines } from './magic.ts';
 import { Backdrop } from './backdrop.ts';
+import { petFlies } from './shapes.ts';
+import { auraFx, drawPet, entranceFx, trailFx, winFx, type Pose } from './vfx.ts';
 
 /** A fading line left behind a fast projectile (looks only). */
 interface Trail {
@@ -82,6 +84,13 @@ export class Renderer {
   private born = new Map<number, number>(); // when each structure / object was first drawn, for its build animation
   private trails = new Map<number, Trail>();
   private fx = new Map<number, FighterFx>();
+  // Cosmetics
+  private dashes = new Map<number, { x: number; y: number; n: number }>(); // where each dash trail got to
+  private pets = new Map<number, { x: number; y: number; right: boolean }>();
+  private hidden = new Map<number, number>(); // fighters still making their entrance: until when (clock)
+  private lastPhase = '';
+  private wonAt = 0;
+  private dt = 0;
   private clock = 0; // seconds, for animations
   private lastMenuFrame = 0;
   private localId = 0; // the local player's fighter id (anything owned by someone else is "enemy")
@@ -120,6 +129,10 @@ export class Renderer {
     this.trails.clear();
     this.fx.clear();
     this.born.clear();
+    this.dashes.clear();
+    this.pets.clear();
+    this.hidden.clear();
+    this.lastPhase = '';
   }
 
   /**
@@ -139,6 +152,7 @@ export class Renderer {
   ): void {
     const { ctx, view, juice } = this;
     this.clock += dt;
+    this.dt = dt;
     this.localId = local.playerId;
     this.vis = tuning.visuals;
     view.arenaSize = tuning.world.arenaSize;
@@ -165,6 +179,8 @@ export class Renderer {
       at.set(f.id, { x: view.snap(p.x), y: view.snap(p.y) });
     }
 
+    this.watchPhase(world);
+
     // ---- World space (arena) ----
     const shift = juice.update(dt, tuning.visuals);
     juice.ambient(world, dt);
@@ -189,6 +205,8 @@ export class Renderer {
       if (pv?.sprite) this.drawPreview(pv, true);
     }
     this.drawRopes(world, at, pos);
+    juice.fx.draw(ctx, dt, true);
+    for (const f of world.fighters) this.drawPet(f, at.get(f.id)!, dt);
     juice.drawParryBurst(ctx);
     for (const f of world.fighters) if (f.vars.leyT > 0) drawLeyLines(ctx, world, tuning, f, at.get(f.id)!, this.isEnemy(f.id) ? ENEMY : '', this.clock);
     for (const f of world.fighters) if (f.vars.hamT > 0 || f.vars.strikeT > 0) this.drawHammerArea(world, f, at.get(f.id)!, f.id === local.playerId && local.aim ? local.aim : null, tuning);
@@ -237,9 +255,63 @@ export class Renderer {
     }
   }
 
+  // ----------------------------------------------------------- cosmetics ----
+
+  /** A round begins: entrances. The match is won: remember when. */
+  private watchPhase(world: World): void {
+    const phase = world.match?.phase ?? '';
+    if (phase === this.lastPhase) return;
+    this.lastPhase = phase;
+    if (phase === 'countdown')
+      for (const f of world.fighters) {
+        this.pets.delete(f.id);
+        this.hidden.set(f.id, this.clock + entranceFx(this.juice.fx, f.x, f.y, itemOf(this.looks[f.side]?.entrance)));
+      }
+    if (phase === 'fight') this.hidden.clear(); // (however slow the computer: nobody is invisible in a fight)
+    if (phase === 'roundOver') this.wonAt = this.clock + 0.35;
+  }
+
+  /** Trots (or floats) after its owner. */
+  private drawPet(f: Fighter, at: Pos, dt: number): void {
+    const name = f.kind === 'player' ? itemOf(this.looks[f.side]?.pet)?.shape : undefined;
+    if (!name || this.clock < (this.hidden.get(f.id) ?? 0)) return;
+    const side = f.side ? 1 : -1;
+    const flies = petFlies(name);
+    const home = { x: at.x + side * 52, y: at.y + (flies ? -18 : 24) };
+    const p = this.pets.get(f.id) ?? { ...home, right: side < 0 };
+    this.pets.set(f.id, p);
+    const [dx, dy] = [home.x - p.x, home.y - p.y];
+    const far = Math.hypot(dx, dy);
+    if (far > 6) {
+      const k = 1 - Math.exp(-dt * 4.5);
+      p.x += dx * k;
+      p.y += dy * k;
+      if (Math.abs(dx) > 10) p.right = dx > 0;
+    } else p.right = at.x > p.x;
+    drawPet(this.ctx, name, this.view.snap(p.x), this.view.snap(p.y), this.clock + f.side, p.right, far > 12);
+  }
+
+  /** The dash trail: an effect every few units of the way. */
+  private drawDashTrail(f: Fighter, x: number, y: number, dx: number, dy: number): void {
+    const item = itemOf(this.looks[f.side]?.trail);
+    const go = trailFx(item);
+    if (!go) return;
+    let d = this.dashes.get(f.id);
+    if (!d) this.dashes.set(f.id, (d = { x, y, n: 0 }));
+    const [vx, vy] = [x - d.x, y - d.y];
+    const far = Math.hypot(vx, vy);
+    if (far > 220) return void Object.assign(d, { x, y }); // (jumped there)
+    for (let s = 9; s <= far; s += 9) {
+      d.x += (vx / far) * 9;
+      d.y += (vy / far) * 9;
+      go(this.juice.fx, d.x, d.y, dx, dy, d.n++, item!);
+    }
+  }
+
   // ------------------------------------------------------------ fighters ----
 
   private drawFighter(world: World, f: Fighter, x: number, y: number, angle: number, tuning: Tuning): void {
+    if (this.clock < (this.hidden.get(f.id) ?? 0)) return; // still making an entrance
     const { ctx } = this;
     const enemy = this.isEnemy(f.id);
     const feet = y + 36;
@@ -280,7 +352,13 @@ export class Renderer {
     const jx = stunned ? (Math.random() < 0.5 ? -P : P) : 0; // rattled
     const moving = Math.hypot(f.vx, f.vy) > 20 && !(v.mountT > 0);
     const sprite = f.kind === 'dummy' ? 'dummy' : (getClass(f.classId)?.sprite ?? 'fighter_default');
-    const dirs = f.kind === 'dummy' ? undefined : dressed(f.classId, this.looks[f.side]);
+    const dirs = f.kind === 'dummy' ? undefined : dressed(f.classId, this.looks[f.side], this.clock);
+    // Cosmetics behind the fighter
+    const aura = f.kind === 'player' && !down ? itemOf(this.looks[f.side]?.aura) : undefined;
+    auraFx(aura)?.(ctx, this.juice.fx, x, y, this.clock, this.dt, false, aura!);
+    const party = world.match?.matchWinner === f.side && !down && this.clock > this.wonAt ? itemOf(this.looks[f.side]?.win) : undefined;
+    const pose: Pose | void = winFx(party)?.(ctx, this.juice.fx, x, y, this.clock - this.wonAt, this.dt, false, party!);
+    if (pose) angle = [Math.PI / 2, 0, -Math.PI / 2, Math.PI][pose.face];
 
     if (dirs) {
       // Dash: solid-colour after-images behind.
@@ -288,13 +366,16 @@ export class Renderer {
         const vx = v.rollT > 0 ? v.rollDX : v.dashDX;
         const vy = v.rollT > 0 ? v.rollDY : v.dashDY;
         for (let i = 3; i >= 1; i--) this.drawCharacter(dirs, f, x - (vx || 0) * i * 24, y - (vy || 0) * i * 24, angle, spin, 0.4 / i, false, trailColor(this.looks[f.side], i, this.clock) ?? (enemy ? ENEMY : INK));
-      }
-      this.drawCharacter(dirs, f, x + jx, y, angle, spin, alpha, moving, white ? '#ffffff' : null, enemy, tuning, down);
+        this.drawDashTrail(f, x, y, vx || 0, vy || 0);
+      } else this.dashes.delete(f.id);
+      if (!pose?.hidden) this.drawCharacter(dirs, f, x + jx, y - (pose ? pose.up : 0), angle, spin, alpha, moving, white ? '#ffffff' : null, enemy, tuning, down);
     } else {
       const s = findSprite(sprite) ?? getSprite('fighter_default');
       this.drawSprite(s, x + jx, y, f.kind === 'dummy' ? 0 : angle + spin, alpha, enemy, white);
     }
 
+    auraFx(aura)?.(ctx, this.juice.fx, x, y, this.clock, this.dt, true, aura!);
+    winFx(party)?.(ctx, this.juice.fx, x, y, this.clock - this.wonAt, this.dt, true, party!);
     if (f.classId === 'frog') this.drawFrogExtras(f, x, y, angle, tuning);
     if (v.swingT > 0) this.drawSwing('held_hammer', f, x, y, tuning.builder.hammer, v.swingT, v.swingAngle, enemy);
     else if (v.hamT > 0) this.drawRaised('held_hammer', x, y, angle, v.hamT / tuning.builder.hammer.windup);
@@ -474,9 +555,9 @@ export class Renderer {
     for (let row = 0; row < 3; row++)
       for (let i = -5; i <= 5; i++) {
         ctx.fillStyle = INK;
-        ctx.fillRect(snap(x + i * P * 1.5) - 2, snap(y - 4 + row * 14 + i) - 2, P * 2, P * 2);
+        ctx.fillRect(snap(x + i * P * 2) - P / 2, snap(y - 4 + row * 14 + i) - P / 2, P * 2, P * 2);
         ctx.fillStyle = (i + row) % 2 ? '#a8b4cc' : '#ffffff';
-        ctx.fillRect(snap(x + i * P * 1.5), snap(y - 4 + row * 14 + i), P, P);
+        ctx.fillRect(snap(x + i * P * 2), snap(y - 4 + row * 14 + i), P, P);
       }
   }
 
@@ -487,7 +568,7 @@ export class Renderer {
     const bar = (x: number, left: number, total: number) => {
       const fill = left <= 0 ? 1 : 1 - Math.min(1, left / Math.max(0.01, total));
       ctx.fillStyle = INK;
-      ctx.fillRect(snap(x) - 2, y - 2, 28, 8);
+      ctx.fillRect(snap(x) - P / 2, y - P / 2, 24 + P, P * 2);
       ctx.fillStyle = fill >= 1 ? '#ffffff' : '#85858f';
       ctx.fillRect(snap(x), y, Math.round((24 * fill) / P) * P, P);
     };
@@ -496,11 +577,13 @@ export class Renderer {
     this.juice.icons.forEach((icon, i) => {
       const s = findSprite(icon.id);
       if (!s || (icon.age > 0.7 && Math.floor(icon.age * 30) % 2)) return;
-      const size = 40;
+      const size = 48;
       const x = snap(at.x + (i - (this.juice.icons.length - 1) / 2) * 52) - size / 2;
       const y = snap(at.y - 92 - Math.min(1, icon.age * 8) * 12);
       ctx.fillStyle = icon.age < 0.08 ? '#ffffff' : PINK;
-      ctx.fillRect(x - 4, y - 4, size + 8, size + 8);
+      ctx.fillRect(x - 6, y - 6, size + 12, size + 12);
+      ctx.fillStyle = INK;
+      ctx.fillRect(x - 3, y - 3, size + 6, size + 6);
       ctx.drawImage(s.image, x, y, size, size);
     });
   }

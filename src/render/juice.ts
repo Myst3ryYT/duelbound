@@ -12,32 +12,16 @@ import { itemOf, type Look } from '../config/cosmetics.ts';
 import { COMFORT } from '../platform/comfort.ts';
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, GameEvent, World } from '../sim/types.ts';
+import { Particles, pick, rand } from './particles.ts';
 import { findSprite } from './sprites.ts';
+import { koFx } from './vfx.ts';
 import { getClass } from '../sim/classes/registry.ts';
 import { pixelRing, snap, title } from './pixels.ts';
 
 type Ctx = CanvasRenderingContext2D;
 const P = ART_PIXEL;
 const TAU = Math.PI * 2;
-const rand = (a: number, b: number) => a + Math.random() * (b - a);
-const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
-
-interface Particle {
-  x: number;
-  y: number;
-  z: number; // height above the floor
-  vx: number;
-  vy: number;
-  vz: number;
-  gravity: number; // 0 = floats
-  drag: number; // how quickly it slows down
-  age: number;
-  life: number;
-  size: number; // art pixels
-  grow: number; // art pixels per second (smoke puffs up)
-  colors: readonly string[]; // changes through these over its life
-  image?: { sprite: CanvasImageSource; w: number; h: number; spin: number }; // a flying hat
-}
+const FLOOR = 1080 / P; // the arena in art pixels
 
 interface FloatingNumber {
   targetId: number;
@@ -104,7 +88,8 @@ export class Juice {
 
   private localId = 0;
   private vis: Tuning['visuals'] | null = null;
-  private particles: Particle[] = [];
+  /** Everything flying around (particles.ts); the cosmetics' effects use it too. */
+  readonly fx = new Particles();
   private numbers: FloatingNumber[] = [];
   private waves: Wave[] = [];
   private shakeAmp = 0;
@@ -115,12 +100,12 @@ export class Juice {
 
   constructor() {
     this.decals = document.createElement('canvas');
-    this.decals.width = this.decals.height = 270;
+    this.decals.width = this.decals.height = FLOOR;
     this.dg = this.decals.getContext('2d')!;
   }
 
   reset(): void {
-    this.particles = [];
+    this.fx.clear();
     this.numbers = [];
     this.waves = [];
     this.recoil.clear();
@@ -134,7 +119,7 @@ export class Juice {
   }
 
   clearFloor(): void {
-    this.dg.clearRect(0, 0, 270, 270);
+    this.dg.clearRect(0, 0, FLOOR, FLOOR);
   }
 
   // ------------------------------------------------------------- events ----
@@ -184,7 +169,7 @@ export class Juice {
       this.shake(v.shakeBase + e.amount * v.shakePerDamage, dx, dy);
       this.waves.push({ x: e.x, y: e.y, color: '#0b0b0e', radius: 40 + e.amount * 0.5, duration: 0.22, age: 0, thick: 2 });
       this.hitstop = Math.max(this.hitstop, Math.min(v.hitstopMax, e.amount * v.hitstopPerDamage));
-      this.blot(e.x, e.y, 5, 'rgba(40,20,34,0.5)');
+      this.blot(e.x, e.y, 7, 'rgba(40,20,34,0.5)');
     }
     if (mine) {
       this.hitMarker = 1;
@@ -228,22 +213,17 @@ export class Juice {
     for (const [r, t] of [[130, 0.35], [260, 0.55], [420, 0.8]]) this.waves.push({ x: f.x, y: f.y, color: t < 0.5 ? '#0b0b0e' : '#ff2a1a', radius: r, duration: t, age: 0, thick: 2 });
     this.spray(f.x, f.y, 46, SPARK, 620, 0.9);
     this.puffs(f.x, f.y, 18, DUST, 200, 0.9);
-    this.blot(f.x, f.y, 16, 'rgba(30,14,28,0.5)');
+    this.blot(f.x, f.y, 21, 'rgba(30,14,28,0.5)');
     // The winner's own knock-out effect, from the shop.
-    const ko = itemOf(this.looks[1 - f.side]?.ko);
-    if (ko?.colors) {
-      this.spray(f.x, f.y, 70, ko.colors, 760, 1.1);
-      this.debris(f.x, f.y, 60, ko.colors, 520);
-      if (ko.id === 'ko.ink') for (let i = 0; i < 9; i++) this.blot(f.x + rand(-150, 150), f.y + rand(-120, 120), rand(8, 22), 'rgba(11,11,14,0.85)');
-    }
+    koFx(this.fx, f.x, f.y, itemOf(this.looks[1 - f.side]?.ko), { mark: (x, y, r, c) => this.blot(x, y, r, c), shake: (n) => this.shake(n) });
     // Their hat (or hood, or helmet) flies off.
     const front = findSprite(getClass(f.classId)?.sprite ?? '');
     if (front) {
       const c = document.createElement('canvas');
-      c.width = 16;
-      c.height = 5;
-      c.getContext('2d')!.drawImage(front.image, 0, 0, 16, 5, 0, 0, 16, 5);
-      this.add({ x: f.x, y: f.y, z: 40, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, vz: 420, gravity: 760, drag: 0.6, life: 2.4, image: { sprite: c, w: 16, h: 5, spin: 9 } });
+      c.width = 21;
+      c.height = 7;
+      c.getContext('2d')!.drawImage(front.image, 0, 0);
+      this.fx.add({ x: f.x, y: f.y, z: 40, colors: SPARK, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, vz: 420, gravity: 760, drag: 0.6, life: 2.4, image: { sprite: c, w: 21, h: 7, spin: 9 } });
     }
   }
 
@@ -267,7 +247,7 @@ export class Juice {
           this.puffs(muzzle(50).x, muzzle(50).y, 2, SMOKE, 30, 0.4);
           // an empty shell hops out sideways
           const s = who.aimAngle + Math.PI / 2;
-          this.add({ x, y, z: 26, vx: Math.cos(s) * rand(50, 90), vy: Math.sin(s) * rand(50, 90), vz: 150, gravity: 640, drag: 1, life: 1.1, colors: ['#ffd34d', '#d8962c'] });
+          this.fx.add({ x, y, z: 26, vx: Math.cos(s) * rand(50, 90), vy: Math.sin(s) * rand(50, 90), vz: 150, gravity: 640, drag: 1, life: 1.1, colors: ['#ffd34d', '#d8962c'] });
         }
         break;
       }
@@ -316,40 +296,22 @@ export class Juice {
     this.kickY += dy * amount * v.shakeScale;
   }
 
-  private add(p: Partial<Particle> & Pick<Particle, 'x' | 'y' | 'vx' | 'vy' | 'life'>): void {
-    this.particles.push({ z: 0, vz: 0, gravity: 0, drag: 2, age: 0, size: 1, grow: 0, colors: SPARK, ...p });
-    if (this.particles.length > 700) this.particles.splice(0, this.particles.length - 700);
-  }
-
-  private many(n: number): number {
-    return Math.round(n * (this.vis?.particles ?? 1));
-  }
-
   /** Quick sparks, all round or in a cone around `angle`. */
-  spray(x: number, y: number, n: number, colors: readonly string[], speed: number, life: number, angle?: number, spread = TAU): void {
-    for (let i = 0; i < this.many(n); i++) {
-      const a = angle === undefined ? Math.random() * TAU : angle + rand(-spread, spread) * 0.5;
-      const s = speed * rand(0.25, 1);
-      this.add({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag: 5, life: life * rand(0.5, 1.2), size: Math.random() < 0.3 ? 2 : 1, colors });
-    }
+  spray(...a: Parameters<Particles['spray']>): void {
+    this.fx.spray(...a);
   }
-
   /** Slow puffs of dust or smoke. */
-  puffs(x: number, y: number, n: number, colors: readonly string[], speed: number, life: number): void {
-    for (let i = 0; i < this.many(n); i++) {
-      const a = Math.random() * TAU;
-      const s = speed * rand(0.2, 1);
-      this.add({ x: x + Math.cos(a) * 8, y: y + Math.sin(a) * 6, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, vz: rand(4, 26), drag: 4, life: life * rand(0.6, 1.2), size: rand(1.5, 3.5), grow: 2, colors });
-    }
+  puffs(...a: Parameters<Particles['puffs']>): void {
+    this.fx.puffs(...a);
   }
 
   /** Chunks that jump up, fall down and leave a speck on the floor. */
   private debris(x: number, y: number, n: number, colors: readonly string[], speed: number): void {
-    for (let i = 0; i < this.many(n); i++) {
+    for (let i = 0; i < this.fx.many(n); i++) {
       const a = Math.random() * TAU;
       const s = speed * rand(0.2, 1);
       const c = pick(colors);
-      this.add({ x: x + rand(-16, 16), y: y + rand(-16, 16), z: 6, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(90, 280), gravity: 720, drag: 2.4, life: rand(0.5, 0.95), size: pick([1, 2, 2]), colors: [c] });
+      this.fx.add({ x: x + rand(-16, 16), y: y + rand(-16, 16), z: 6, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(90, 280), gravity: 720, drag: 2.4, life: rand(0.5, 0.95), size: pick([1, 2, 2]), colors: [c] });
       if (i % 3 === 0) this.speck(x + Math.cos(a) * s * 0.3, y + Math.sin(a) * s * 0.3, c);
     }
   }
@@ -358,7 +320,7 @@ export class Juice {
   private confetti(): void {
     for (let i = 0; i < 160; i++) {
       const left = i % 2 === 0;
-      this.add({ x: left ? 20 : 1060, y: 1060, vx: rand(80, 900) * (left ? 1 : -1), vy: rand(-1500, -300), z: 0, vz: rand(200, 500), gravity: 260, drag: 1.5, life: rand(2, 4), size: pick([1, 2, 2]), colors: [pick([BLUE, '#ff2a1a', '#0b0b0e', '#3d6bff', '#ff3d9a', '#ffffff'])] });
+      this.fx.add({ x: left ? 20 : 1060, y: 1060, vx: rand(80, 900) * (left ? 1 : -1), vy: rand(-1500, -300), z: 0, vz: rand(200, 500), gravity: 260, drag: 1.5, life: rand(2, 4), size: pick([1, 2, 2]), colors: [pick([BLUE, '#ff2a1a', '#0b0b0e', '#3d6bff', '#ff3d9a', '#ffffff'])] });
     }
   }
 
@@ -389,8 +351,8 @@ export class Juice {
       if (f.hp > 0 && f.hp < f.maxHp * 0.25 && often(5)) this.puffs(f.x, f.y - 20, 1, SMOKE, 20, 0.6);
     }
     for (const p of world.projectiles) {
-      if (p.kind === 'conductor_ember' && often(60)) this.add({ x: p.x + rand(-8, 8), y: p.y + rand(-8, 8), vx: rand(-20, 20), vy: rand(-20, 20), life: rand(0.2, 0.45), size: pick([1, 2]), colors: EMBER });
-      if (p.kind === 'conductor_coal' && often(18)) this.add({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.35, size: 1, grow: 2, colors: SMOKE });
+      if (p.kind === 'conductor_ember' && often(60)) this.fx.add({ x: p.x + rand(-8, 8), y: p.y + rand(-8, 8), vx: rand(-20, 20), vy: rand(-20, 20), life: rand(0.2, 0.45), size: pick([1, 2]), colors: EMBER });
+      if (p.kind === 'conductor_coal' && often(18)) this.fx.add({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.35, size: 1, grow: 2, colors: SMOKE });
     }
     for (const o of world.objects) if (o.power > 1 && o.armed && o.kind !== 'slugger_ball' && often(90)) this.spray(o.x, o.y, 1, ['#ffffff', o.ownerId === this.localId ? PINK : '#ff2a1a'], 160, 0.4); // a parried thing leaves sparks
     for (const o of world.objects) if (Math.hypot(o.vx, o.vy) > 240 && often(30)) this.puffs(o.x, o.y + o.radius * 0.7, 1, DUST, 30, 0.45);
@@ -409,6 +371,7 @@ export class Juice {
   /** Count everything down. Returns how far to shift the arena this frame. */
   update(dt: number, v: Tuning['visuals']): { x: number; y: number } {
     this.vis = v;
+    this.fx.amount = v.particles;
     for (const m of [this.recoil, this.flash]) for (const [id, t] of m) (m === this.recoil ? t - dt * 7 : t - dt) <= 0 ? m.delete(id) : m.set(id, m === this.recoil ? t - dt * 7 : t - dt);
     this.hurt = Math.max(0, this.hurt - dt * 2.2);
     this.hitMarker = Math.max(0, this.hitMarker - dt * 6);
@@ -431,37 +394,7 @@ export class Juice {
   }
 
   drawParticles(ctx: Ctx, dt: number): void {
-    for (const p of this.particles) {
-      p.age += dt;
-      const drag = Math.exp(-p.drag * dt);
-      p.vx *= drag;
-      p.vy *= drag;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.z += p.vz * dt;
-      p.vz -= p.gravity * dt;
-      if (p.z < 0) {
-        p.z = 0;
-        p.vz = p.gravity ? -p.vz * 0.35 : 0;
-        p.vx *= 0.5;
-        p.vy *= 0.5;
-      }
-      const k = Math.min(1, p.age / p.life);
-      if (p.image) {
-        ctx.save();
-        ctx.globalAlpha = k > 0.85 ? (1 - k) / 0.15 : 1;
-        ctx.translate(p.x, p.y - p.z);
-        ctx.rotate(p.z > 1 ? p.age * p.image.spin : 0);
-        ctx.drawImage(p.image.sprite, (-p.image.w * P) / 2, (-p.image.h * P) / 2, p.image.w * P, p.image.h * P);
-        ctx.restore();
-        continue;
-      }
-      // Pixels don't fade out: they shrink away, stepping through their colours.
-      const s = Math.max(1, Math.round((p.size + p.grow * p.age) * (k > 0.6 ? (1 - k) / 0.4 : 1))) * P;
-      ctx.fillStyle = p.colors[Math.min(p.colors.length - 1, Math.floor(k * p.colors.length))];
-      ctx.fillRect(snap(p.x - s / 2), snap(p.y - p.z - s / 2), s, s);
-    }
-    this.particles = this.particles.filter((p) => p.age < p.life);
+    this.fx.draw(ctx, dt, false);
 
     for (const w of this.waves) {
       w.age += dt;

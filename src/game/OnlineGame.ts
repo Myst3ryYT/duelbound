@@ -14,6 +14,7 @@ import { cleanLook } from '../config/cosmetics.ts';
 import { applyRules, cleanRules, type Rules } from '../config/rules.ts';
 import { TUNING } from '../config/tuning.ts';
 import type { NetMsg, PlayerCard } from '../net/protocol.ts';
+import { cleanWorld } from '../net/trust.ts';
 import { DebugLink, NET_STATS } from '../net/netDebug.ts';
 import { getClass, CLASS_ORDER } from '../sim/classes/registry.ts';
 import { OnlineSession, type OnlineSetup } from './OnlineSession.ts';
@@ -264,6 +265,7 @@ export class OnlineGame {
   }
 
   private onMessage(m: NetMsg): void {
+    if (!m || typeof m !== 'object') return;
     this.lastHeard = now();
     switch (m.t) {
       case 'i':
@@ -273,7 +275,9 @@ export class OnlineGame {
         this.send({ t: 'pong', at: Number(m.at) }, true);
         return;
       case 'pong': {
-        this.pings.push(performance.now() - m.at);
+        const ms = performance.now() - m.at;
+        if (!(ms >= 0 && ms < 60_000)) return;
+        this.pings.push(ms);
         if (this.pings.length > 7) this.pings.shift();
         NET_STATS.pingMs = this.pings.slice().sort((a, b) => a - b)[this.pings.length >> 1];
         return;
@@ -285,7 +289,7 @@ export class OnlineGame {
           return;
         }
         this.knowThem(m.card);
-        if (this.side === 1 && m.key) this.key = m.key;
+        if (this.side === 1 && typeof m.key === 'string') this.key = m.key.slice(0, 60);
         if (this.phase === 'lobby') this.showLobby(false);
         return;
       case 'pick':
@@ -303,10 +307,15 @@ export class OnlineGame {
         if (this.phase === 'lobby') this.showLobby(false);
         return;
       case 'start':
-        if (this.side === 1 && this.phase === 'lobby') this.start({ matchNo: m.m, side: 1, classes: m.classes, names: m.names, tuning: m.tuning, them: this.them, pingMs: NET_STATS.pingMs });
+        if (this.side !== 1 || this.phase !== 'lobby' || !Number.isFinite(m.m)) return;
+        if (!Array.isArray(m.classes) || m.classes.length !== 2 || !m.classes.every((c) => getClass(c))) return;
+        this.start({ matchNo: m.m, side: 1, classes: m.classes, names: [this.them.name, this.deps.me.name], tuning: m.tuning, them: this.them, pingMs: NET_STATS.pingMs });
         return;
       case 'sync':
-        if (this.side === 1 && m.m === this.matchNo) this.session?.rollback.importState(m.world);
+        if (this.side === 1 && m.m === this.matchNo && this.session) {
+          const world = cleanWorld(m.world, this.session.rollback.certain);
+          if (world) this.session.rollback.importState(world);
+        }
         return;
       case 'rematch':
         this.votes.them = true;

@@ -5,7 +5,7 @@
  */
 import { combine, getProgress, onProgress, setProgress, type Progress } from '../game/gauntlet.ts';
 import { cleanLook, type Look } from '../config/cosmetics.ts';
-import type { AdminView, FriendList, Role } from './serverProtocol.ts';
+import type { AdminView, FriendList, PastMatch, Role } from './serverProtocol.ts';
 import { loadSetting, saveSetting } from '../platform/storage.ts';
 
 export interface Profile {
@@ -13,7 +13,13 @@ export interface Profile {
   dp: number;
   wins: number;
   losses: number;
-  place: number; // on the leaderboard
+  place: number; // on this season's leaderboard
+  best: number; // most DP ever: decides which rank rewards are yours (-1 = placements not done yet)
+  season: number;
+  games: number; // this season
+  seasonWins: number;
+  streak: number; // ranked wins in a row
+  locked: number; // seconds until they may play ranked again (after leaving matches)
   role: Role; // '' = an ordinary player
   coins: number;
   owned: string[]; // shop items
@@ -22,8 +28,7 @@ export interface Profile {
 export interface BoardRow {
   name: string;
   dp: number;
-  wins: number;
-  losses: number;
+  streak: number;
 }
 
 let token = loadSetting('token', '');
@@ -69,10 +74,6 @@ export async function refreshProfile(): Promise<void> {
   }
 }
 
-export function setDp(dp: number): void {
-  if (me) me.dp = dp;
-}
-
 // ---- Friends, shop, admin (server/hub.ts) ----
 export const friends = async (): Promise<FriendList> => (await call('GET', '/api/friends')) as unknown as FriendList;
 export const changeFriend = async (what: { add: string } | { remove: string }): Promise<FriendList> => (await call('POST', '/api/friends', what)) as unknown as FriendList;
@@ -82,6 +83,21 @@ export async function shop(what: { buy: string } | { wear: string } | { off: str
 export const adminView = async (find: string): Promise<AdminView> => (await call('GET', `/api/admin?find=${encodeURIComponent(find)}`)) as unknown as AdminView;
 export const adminDo = async (what: { do: string; name?: string; n?: number; text?: string }): Promise<void> => void (await call('POST', '/api/admin', what));
 
+/** Delete the account and everything the server knows about it. Asks for the password again. */
+export async function deleteAccount(password: string): Promise<void> {
+  if (!me) return;
+  clearTimeout(saveTimer);
+  await call('POST', '/api/delete', { name: me.name, key: await keyFrom(me.name, password) });
+  forget();
+}
+/** A new password. Logs out every other computer. */
+export async function changePassword(old: string, next: string): Promise<void> {
+  if (!me) return;
+  if (next.length < 6) throw new Error('Use at least 6 characters for the password');
+  accept(await call('POST', '/api/password', { name: me.name, key: await keyFrom(me.name, old), next: await keyFrom(me.name, next) }));
+}
+
+export const pastMatches = async (): Promise<PastMatch[]> => (await call('GET', '/api/ranked')).past as PastMatch[];
 export async function leaderboard(): Promise<BoardRow[]> {
   return (await call('GET', '/api/leaderboard')).top as BoardRow[];
 }

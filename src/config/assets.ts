@@ -6,16 +6,16 @@
  *
  *  TO USE YOUR OWN ART:
  *    Save a PNG with the listed file name in the  public/art/  folder (replacing the one there).
- *    One pixel in your PNG is always 4 world units in the game (ART_PIXEL), whatever the picture's
+ *    One pixel in your PNG is always 3 world units in the game (ART_PIXEL), whatever the picture's
  *    size, so everything keeps the same pixel size. Things that rotate should face RIGHT.
- *    Most of the art there now was drawn by  tools/art/make_art.py  (based on the Sheriff's sheet).
+ *    Most of the art there now was drawn by  tools/art/make_art.py  (the fighters: tools/art/characters.py).
  *    A missing file falls back to a placeholder drawn in code (src/render/placeholders.ts).
  *
  *  TO USE YOUR OWN SOUNDS:
  *    Put a .wav / .mp3 / .ogg with the listed file name into  public/sfx/ .
  *    Missing files fall back to a simple generated beep.
  *
- *  "size" only matters for placeholders (world units): PNGs are always 4 units per pixel.
+ *  "size" only matters for placeholders (world units): PNGs are always 3 units per pixel.
  * ============================================================================
  */
 
@@ -23,7 +23,7 @@
  * Character sprite sheets: one PNG with the frames side by side, left to right.
  * 9 frames = 3 facings x 3 frames each: [idle, walk 1, walk 2] for front (aiming down), then side (aiming right,
  * flipped for left), then back (aiming up). While walking the two walk frames swap back and forth. The gun is drawn separately on top, pointing exactly where you aim.
- * Frames are 16 x 20 pixels, drawn at 4 world units per pixel (so 64 x 80 units).
+ * Frames are 21 x 27 pixels, drawn at 3 world units per pixel (so 63 x 81 units).
  * The first frame also becomes the character's menu picture.
  */
 export const SHEETS = {
@@ -34,12 +34,12 @@ export const SHEETS = {
   class_slugger: { file: 'slugger_sheet.png', frames: 9 },
   class_mage: { file: 'mage_sheet.png', frames: 9 },
 } as const;
-export const ART_PIXEL = 4; // world units per art pixel (arena art is 270 px wide for the 1080-unit arena)
+export const ART_PIXEL = 3; // world units per art pixel (arena art is 360 px wide for the 1080-unit arena)
 
 export const SPRITES = {
   // ---- Arena and HUD ----
-  arena_floor: { file: 'arena_floor.png', size: 1080 }, // the whole arena in one 270 x 270 picture
-  hud_panel: { file: 'hud_panel.png', size: 420 }, // wooden boards behind the HUD, left and right of the arena (105 x 270)
+  arena_floor: { file: 'arena_floor.png', size: 1080 }, // the whole arena in one 360 x 360 picture
+  hud_panel: { file: 'hud_panel.png', size: 420 }, // the panels behind the HUD, left and right of the arena (140 x 360)
   crosshair: { file: 'crosshair.png', size: 36 }, // replaces the mouse cursor
 
   // ---- Characters ----

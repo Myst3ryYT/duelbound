@@ -29,7 +29,7 @@ Other commands:
 
 Click **Friendly match**. Your room is open straight away.
 
-1. **Friends:** add someone by their account name; once they say yes you see each other online. Click **Invite** and they get a pop-up wherever they are in the game.
+1. **Friends:** click your player icon (top right). Add someone by their account name; once they say yes you see each other online. Click **Invite** and they get a pop-up wherever they are in the game.
 2. **No account:** send the link or the 5-letter code. They open the link, or type the code under *Got a code?*.
 3. **Rules:** the host can change them, also between matches: rounds, time, health, damage, cooldowns, walking, dash, kick, parry, and which abilities are allowed. There are ready-made mixes ("One fewer" takes one ability away from everybody). Changing them un-readies both players.
 4. Both pick a class and click **Ready up**.
@@ -51,17 +51,28 @@ Good to know:
 ## Ranked and accounts
 
 - **Account:** a name and a password, no email. (So a forgotten password can't be reset.) Points and gauntlet wins are kept with it. Friend matches, bots and training work without one.
-- **Ranked:** click **Find a duel**. It prefers someone close by with about as many points, and gets less picky the longer you wait. You can fight bots or do anything else meanwhile.
-- **Duel Points (DP):** a win gives about 20, a loss costs about 16, more or less depending on who you played. Ranks and formulas: `src/config/ranks.ts`. Only the first 3 matches a day against the same person count.
-- **Leaving** in the middle of a fight is a loss. If your connection drops you have 12 seconds to come back (it tries by itself).
-- **Fair play:** both computers run the whole match and compare it twice a second. The server only gives points if both report the same result, or if the loser goes silent. If they disagree, nobody gets any, and someone it keeps happening to starts taking the losses.
+- **Ranked:** click **Find a duel**. It looks for someone close by with about as much skill, and gets less picky the longer you wait. You can fight bots or do anything else meanwhile.
+- **Duel Points (DP) and skill:** DP are what everyone sees; a hidden skill number decides who you meet. A win gives about 22 DP and a loss costs about 16, more or less depending on who you played, and your DP move faster until they fit your skill. Win streaks pay a little extra. A loss can't push you out of your rank unless you're already at its very bottom. All ranks and formulas: `src/config/ranks.ts`.
+- **Placements:** the first 5 matches of a season count double when you win and cost nothing when you lose.
+- **Seasons** last three months. Then everyone gets coins for their rank and moves part of the way back down. Every rank also has cosmetics that can't be bought (items with a `rank` in `cosmetics.ts`); those stay yours.
+- **Leaving** in the middle of a fight is a loss, 10 more DP, and a lock on ranked that gets longer every time (2 minutes up to an hour). If your connection drops you have 12 seconds to come back (it tries by itself).
+- **Fair play:** both computers run the whole match and compare it twice a second. The server only gives points if both report the same result, or if the loser goes silent. If they disagree, nobody gets any, and someone it keeps happening to starts taking the losses. Only 3 matches a day against the same person count.
+- **Your account:** the player icon, then *Account*: change the password or delete everything.
+
+## Safety and the law
+
+- Passwords are stored salted and hashed. The server decides everything that counts (points, coins, purchases) and limits how often anyone can try things. Messages from the other player are checked before the game uses them (`src/net/trust.ts`).
+- Direct connections show players each other's internet address. *Settings > Hide my address* sends ranked matches through the server instead.
+- `public/_headers` tells browsers to run only our own scripts. **Adding ads or another outside service means adding its address there.**
+- `public/privacy.html`, `public/terms.html` and `public/licences.txt` are linked from the settings and the sign-up form. Keep the privacy page true: if the game starts storing or sharing something new, write it there.
 
 The server is one small Cloudflare Worker with a database (`server/`, set up by `wrangler.jsonc`); it's deployed together with the website and fits in the free plan.
 To run it on your own computer: `npm run build` once, then `npm run server` next to `npm run dev`. `npm run server:test` tries everything out with made-up players, on a server and database of its own. Local accounts are separate from the real ones.
 
 ## Coins, shop, admins
 
-- **Coins:** winning a ranked match gives 30, losing one 10, and every gauntlet win pays once. There's no real money anywhere. The **shop** sells looks only (paint, dash trails, knock-out effects, titles); nothing in it changes a fight. Items and prices: `src/config/cosmetics.ts`. The server keeps the coins and checks every purchase.
+- **Coins:** winning a ranked match gives 40, losing one 15, the first win of the day 100 more, and every gauntlet win and new division pays once. There's no real money anywhere.
+- **Shop and locker:** about 170 cosmetics in nine kinds: paint, trails, auras, pets, entrances, knock-outs, victories, cards and titles. The shop shows different ones every day (at midnight UTC); the locker is where you wear them. They only change looks. Items and prices: `src/config/cosmetics.ts`; the effects behind them: `src/render/vfx.ts` (add an effect there, then name it in an item's `fx`). The server keeps the coins and checks every purchase.
 - **Admins:** the account named **GARDNN** (`OWNER` in `server/hub.ts`) is the owner. It sees *Admin panel* and *Test lab* on the main menu. The owner can make other people admins; admins can give coins, ban, and send everyone online a message.
 - **Test lab:** the match rules plus *Every number* (the dev panel), against the dummy, a bot or a friend. Nothing you change there touches ranked or the gauntlet.
 
@@ -226,13 +237,13 @@ Each action lists the key(s) for it. Key names are explained at the top of the f
 **File: `src/config/assets.ts`** lists every picture and its file name in **`public/art/`**. Replace a PNG there and
 it shows up in the game (refresh the page).
 
-Everything is drawn at **4 world units per pixel**, so pixels are always the same size (no mixels). The arena is 270 x 270
-pixels, characters are 16 x 20. A character sheet is 144 x 20: nine frames in a row, 3 facing down, 3 facing right,
-3 facing up (each: standing, step 1, step 2). Held weapons point **right**. The game adds the outlines itself.
+Everything is drawn at **3 world units per pixel**, so pixels are always the same size (no mixels). The arena is 360 x 360
+pixels, characters are 21 x 27. A character sheet is 189 x 27: nine frames in a row, 3 facing down, 3 facing right,
+3 facing up (each: standing, step 1, step 2). Held weapons point **right**. The game adds the outlines itself. Ability icons are 24 x 24, white on nothing.
 
-Most of the art was made by a script in the style of the Sheriff's sheet: `python tools/art/make_art.py`
-(needs Python with Pillow and numpy). **It overwrites its PNGs**, so once you've redrawn one by hand, delete its line from the
-script. It never touches `sheriff_sheet.png`. The two fonts (normal and wide) come from `tools/art/make_font.py`.
+The art is made by a script: `python tools/art/make_art.py` (needs Python with Pillow and numpy); the characters are in
+`tools/art/characters.py`. **It overwrites its PNGs**, so once you've redrawn one by hand, delete its line from the
+script. The first hand-drawn Sheriff is kept in `tools/art/sheriff_original_16x20.png`. The two fonts (normal and wide) come from `tools/art/make_font.py`.
 
 ### Sounds and music
 
@@ -273,7 +284,7 @@ its own resource, like the Frog's slime.
 ### Menus
 
 Every screen has its own file in `src/ui/`: `menus.ts` (main menu), `characterSelect.ts` (room for 20 fighters), `friendlyScreen.ts`,
-`rulesScreen.ts`, `shopScreen.ts`, `settingsScreen.ts`, `helpScreen.ts`, `adminScreen.ts`. The animated logo is `logo.ts`; the wipes and bursts are `menuFx.ts`. The gauntlet's screen is `src/ui/gauntletScreen.ts`. The pause menu is `src/ui/pauseMenu.ts` and the
+`friendsPanel.ts` (the player icon), `rankedScreens.ts` (ranked, account), `rulesScreen.ts`, `shopScreen.ts` (shop and locker; the moving pictures are `stage.ts`), `settingsScreen.ts`, `helpScreen.ts`, `adminScreen.ts`. The animated logo is `logo.ts`; the little squares when you click are `menuFx.ts`, the rank emblems `src/render/emblem.ts`. The gauntlet's screen is `src/ui/gauntletScreen.ts`. The pause menu is `src/ui/pauseMenu.ts` and the
 end-of-match screen is `src/ui/matchOverMenu.ts`. Their look is in `src/style.css`.
 
 ### Online settings

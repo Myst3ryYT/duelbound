@@ -36,6 +36,9 @@ export class SettingsScreen extends Screen {
             <h2>Comfort</h2>
             <label><span>Shaking</span><input data-id="shake" type="range" min="0" max="1" step="0.1"></label>
             <label><span>Calm menus</span><input data-id="calm" type="checkbox"></label>
+            <h2>Online</h2>
+            <label title="Ranked matches then go through our server instead of straight to the other player. Safer, a little slower."><span>Hide my address</span><input data-id="hide" type="checkbox"></label>
+            <p class="links"><a href="./privacy.html" target="_blank">Privacy</a> <a href="./terms.html" target="_blank">Terms</a> <a href="./licences.txt" target="_blank">Licences</a></p>
           </section>
           <section>
             <h2>Keys</h2>
@@ -60,6 +63,7 @@ export class SettingsScreen extends Screen {
     input('mute').addEventListener('change', () => setMuted(input('mute').checked));
     input('shake').addEventListener('input', () => setComfort({ shake: Number(input('shake').value) }));
     input('calm').addEventListener('change', () => setComfort({ calm: input('calm').checked }));
+    input('hide').addEventListener('change', () => saveSetting('hideAddress', input('hide').checked));
     // The next key or mouse button after clicking one of the keys. (Before anything else hears of it.)
     const take = (e: Event, code: string) => {
       if (!this.waiting || !this.isOpen) return;
@@ -79,6 +83,7 @@ export class SettingsScreen extends Screen {
     this.el<HTMLInputElement>('mute').checked = isMuted();
     this.el<HTMLInputElement>('shake').value = String(COMFORT.shake);
     this.el<HTMLInputElement>('calm').checked = COMFORT.calm;
+    this.el<HTMLInputElement>('hide').checked = loadSetting('hideAddress', false);
     this.refresh();
     super.show();
   }

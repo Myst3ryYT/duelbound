@@ -34,14 +34,15 @@ export function drawPortrait(canvas: HTMLCanvasElement, classId: string, time = 
   const w = canvas.width;
   const h = Math.round(w * s.aspect);
   const bob = walking ? Math.floor(time * 7) % 2 : Math.floor(time * 1.6) % 2;
-  ctx.drawImage(s.image, 0, canvas.height - h + (bob ? 0 : 1), w, h);
+  ctx.drawImage(s.image, 0, canvas.height - h - (bob ? 1 : 0), w, h);
 }
 
-/** Just the head and shoulders, for small tiles (a 16 x 16 canvas). */
-export function drawHead(canvas: HTMLCanvasElement, classId: string): void {
-  const s = findSprite(getClass(classId)?.sprite ?? '');
+/** Just the head and shoulders, for small tiles (a 21 x 21 canvas). False = the picture hasn't loaded yet. */
+export function drawHead(canvas: HTMLCanvasElement, classId: string, look?: Look): boolean {
+  const s = dressed(classId, look)?.front[0] ?? findSprite(getClass(classId)?.sprite ?? '');
   const ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, 16, 16);
-  if (s) ctx.drawImage(s.image, 0, 1, 16, 16 * s.aspect);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (s) ctx.drawImage(s.image, 0, 1);
+  return !!s;
 }

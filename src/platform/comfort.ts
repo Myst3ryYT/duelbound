@@ -3,7 +3,7 @@ import { loadSetting, saveSetting } from './storage.ts';
 
 export const COMFORT = {
   shake: loadSetting('shake', 1), // screen shake, 0 to 1
-  calm: loadSetting('calm', window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false), // no glitches or wipes in the menus
+  calm: loadSetting('calm', window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false), // nothing in the menus moves by itself
 };
 
 export function setComfort(c: Partial<typeof COMFORT>): void {

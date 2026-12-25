@@ -1,7 +1,7 @@
 /**
- * The logo on the main menu. It arrives in pieces: strips of it shoot in from both sides, first as flat pink
- * and blue, then they lock together with a slam and a shower of pixels. After that it can't quite sit
- * still: now and then a few strips slip, or a line of light runs over it. Click it to see it again.
+ * The logo on the main menu. The first time it arrives in pieces: strips of it shoot in from both sides, first
+ * as flat pink and blue, then they lock together with a slam. After that it stays put, except for a line of
+ * light now and then. Click it to see it arrive again.
  */
 import { COMFORT } from '../platform/comfort.ts';
 import { washed } from '../render/sprites.ts';
@@ -33,7 +33,7 @@ export class Logo {
   private pieces: Piece[] = [];
   private bits: { x: number; y: number; vx: number; vy: number; c: string; s: number }[] = [];
   private began = 0;
-  private glitchAt = 0;
+  private seen = false;
   private glitchEnd = 0;
   private timer = 0;
 
@@ -45,14 +45,17 @@ export class Logo {
     this.canvas.setAttribute('aria-label', 'Duelbound');
     this.img.onload = () => this.draw();
     this.img.src = `${import.meta.env.BASE_URL}art/logo.png`;
-    this.canvas.addEventListener('click', () => this.play());
+    this.canvas.addEventListener('click', () => {
+      this.seen = false;
+      this.play();
+    });
     this.canvas.addEventListener('mouseenter', () => this.glitch());
   }
 
-  /** Come in from the start. */
+  /** Come in from the start. (Only once: after that it's simply there.) */
   play(): void {
-    this.began = performance.now() / 1000;
-    this.glitchAt = this.began + IN + 2;
+    this.began = performance.now() / 1000 - (this.seen ? IN + 1 : 0);
+    this.seen = true;
     this.glitchEnd = 0;
     this.pieces = [];
     for (let r = 0; r < ROWS; r++)
@@ -90,10 +93,6 @@ export class Logo {
     // The slam: white, then pulled apart into pink and blue, then whole.
     const s = t - IN;
     const shake = s < 0.24 ? Math.round((1 - s / 0.24) * 5) * (Math.floor(s * 30) % 2 ? 1 : -1) : 0;
-    if (now > this.glitchAt) {
-      this.glitch();
-      this.glitchAt = now + 2.5 + Math.random() * 4;
-    }
     const split = Math.abs(shake);
     if (split) {
       g.drawImage(washed(img, PINK), PAD_X - split * 2, PAD_Y);
@@ -103,11 +102,11 @@ export class Logo {
     if (now < this.glitchEnd) this.slip();
 
     // A stripe of light, every few seconds.
-    const shine = (s % 4.5) * 420 - 60;
+    const shine = (s % 14) * 300 - 60;
     if (shine < W + 60) {
       g.save();
       g.globalCompositeOperation = 'source-atop';
-      g.fillStyle = 'rgba(255,255,255,0.55)';
+      g.fillStyle = 'rgba(255,255,255,0.35)';
       for (let y = 0; y < H; y += 4) g.fillRect(PAD_X + Math.round(shine) - Math.floor(y / 2), PAD_Y + y, 14, 4);
       g.restore();
     }

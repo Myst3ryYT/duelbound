@@ -108,9 +108,7 @@ class PeerLink implements NetLink {
 }
 
 function makeCode(): string {
-  let s = '';
-  for (let i = 0; i < CODE_LENGTH; i++) s += CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)];
-  return s;
+  return [...crypto.getRandomValues(new Uint32Array(CODE_LENGTH))].map((n) => CODE_LETTERS[n % CODE_LETTERS.length]).join(''); // (can't be guessed from the last one)
 }
 
 /** A random secret (for letting the same guest back in). */

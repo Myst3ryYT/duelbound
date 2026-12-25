@@ -1,6 +1,6 @@
 /**
  * Loads every sprite listed in config/assets.ts from public/art/.
- * PNGs are always drawn at 4 world units per pixel (ART_PIXEL), so nothing ever ends up with
+ * PNGs are always drawn at 3 world units per pixel (ART_PIXEL), so nothing ever ends up with
  * different sized pixels. A missing PNG falls back to its code-drawn placeholder.
  */
 import { ART_PIXEL, SHEETS, SPRITES, type SpriteId } from '../config/assets.ts';
@@ -47,7 +47,7 @@ export function loadSprites(): void {
     load(SPRITES[id].file, (img) => sprites.set(id, { image: img, size: img.naturalWidth * ART_PIXEL, aspect: img.naturalHeight / img.naturalWidth }));
   }
   for (const id of Object.keys(SHEETS) as (keyof typeof SHEETS)[]) {
-    sprites.set(id, { image: blank, size: 64, aspect: 1.25 });
+    sprites.set(id, { image: blank, size: 63, aspect: 27 / 21 });
     load(SHEETS[id].file, (img) => {
       const f = Array.from({ length: SHEETS[id].frames }, (_, i) => cut(img, i, SHEETS[id].frames));
       facings.set(id, { front: f.slice(0, 3), side: f.slice(3, 6), back: f.slice(6, 9) });

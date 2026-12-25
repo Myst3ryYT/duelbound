@@ -3,16 +3,16 @@
  * This adds what the player sees and hears: smooth corrections, sounds, and what happens
  * when the connection drops.
  */
-import { TUNING, type Tuning } from '../config/tuning.ts';
+import type { Tuning } from '../config/tuning.ts';
 import type { Keybinds } from '../config/keybinds.ts';
 import type { InputSource } from '../input/InputSource.ts';
 import type { Fighter, MatchState, PlayerInput, World } from '../sim/types.ts';
 import { createMatchWorld } from '../sim/world.ts';
 import type { Renderer } from '../render/Renderer.ts';
-import { deepAssignNumbers } from '../dev/tuningFile.ts';
 import { Rollback, type InputPacket } from '../net/rollback.ts';
 import type { PlayerCard } from '../net/protocol.ts';
-import { rankOf, RANKS } from '../config/ranks.ts';
+import { cleanTuning } from '../net/trust.ts';
+import { rankOf, RANKS, tierOf } from '../config/ranks.ts';
 import { NET_STATS } from '../net/netDebug.ts';
 import { Session } from './Session.ts';
 
@@ -43,8 +43,7 @@ export class OnlineSession extends Session {
 
   constructor(keybinds: Keybinds, input: InputSource, renderer: Renderer, setup: OnlineSetup, send: (p: InputPacket) => void) {
     // A copy of its own, so the dev panel can't change a running online match.
-    const tuning: Tuning = structuredClone(TUNING);
-    deepAssignNumbers(tuning, setup.tuning as object);
+    const tuning: Tuning = cleanTuning(setup.tuning);
     super(tuning, keybinds, input, renderer);
     this.side = setup.side;
     this.send = send;
@@ -168,7 +167,7 @@ export class OnlineSession extends Session {
   protected threat() {
     const { dp } = this.them;
     if (dp === null) return { label: 'Human', level: 3 };
-    return { label: `${rankOf(dp).name} ${dp} DP`, level: Math.max(1, RANKS.indexOf(rankOf(dp))) };
+    return { label: `${tierOf(dp).name} ${dp} DP`, level: Math.max(1, RANKS.indexOf(rankOf(dp))) };
   }
 
   protected helpLines(): string[] {

@@ -36,7 +36,7 @@ export class GauntletScreen extends Screen {
         <div class="mine-row" data-id="mine"></div>
         <button class="fight" data-id="start"></button>
       </footer>`,
-      'gauntlet-screen',
+      'full-screen gauntlet-screen',
     );
     this.onClick('back', actions.back);
     this.onClick('start', () => actions.start(this.me, this.fight));
@@ -89,7 +89,7 @@ export class GauntletScreen extends Screen {
         b.style.setProperty('--theme', classInfo(id).color);
         b.title = nameOf(id);
         const c = document.createElement('canvas');
-        c.width = c.height = 16;
+        c.width = c.height = 21;
         drawHead(c, id);
         b.append(c);
         return b;
@@ -122,8 +122,8 @@ export class GauntletScreen extends Screen {
 
   private picture(id: string): HTMLCanvasElement {
     const c = document.createElement('canvas');
-    c.width = 16;
-    c.height = 21;
+    c.width = 21;
+    c.height = 28;
     c.dataset.who = id;
     drawPortrait(c, id);
     return c;

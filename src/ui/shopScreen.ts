@@ -1,62 +1,135 @@
-/** The shop: things that change how you look, for coins you earn by playing (config/cosmetics.ts). */
-import { COINS, ITEMS, itemOf, SLOTS, type Item, type Look, type Slot } from '../config/cosmetics.ts';
+/**
+ * The shop (a different handful every day) and the locker (everything there is, and what you're wearing).
+ * All of it only changes how you look, and it's paid with coins you earn by playing: config/cosmetics.ts.
+ */
+import { ITEMS, itemOf, owns, RARITIES, shopOn, SLOTS, today, untilTomorrow, type Item, type Slot } from '../config/cosmetics.ts';
 import { profile, shop } from '../net/account.ts';
 import { playSound } from '../audio/sfx.ts';
-import { dressed, trailColor } from '../render/cosmetics.ts';
-import { outlineOf, washed } from '../render/sprites.ts';
-import { classInfo } from './classInfo.ts';
+import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
 import { Screen } from './screen.ts';
+import { Stage, thumbnail } from './stage.ts';
 
-export class ShopScreen extends Screen {
-  private slot: Slot = 'paint';
-  private trying: Item | null = null;
-  private classId = '';
+export interface WardrobeActions {
+  login: () => void;
+  back: () => void;
+  /** To the locker (from the shop) or the shop (from the locker). */
+  other: () => void;
+}
+const DARK = '#24242c';
+const ORDER = { common: 0, rare: 1, epic: 2, legendary: 3 };
+
+/** Is it theirs? */
+export const mine = (i: Item): boolean => {
+  const me = profile();
+  return !!me && owns(i, me.owned, me.best);
+};
+
+/** What both screens share: a big stage on the left, a wall of items on the right. */
+abstract class Wardrobe extends Screen {
+  protected picked: Item | null = null;
+  private classId = CLASS_ORDER[0];
+  private stage: Stage;
+  private small: Stage[] = [];
   private timer = 0;
   private busy = false;
 
-  constructor(parent: HTMLElement, actions: { login: () => void; back: () => void }) {
+  constructor(parent: HTMLElement, name: string, other: string, middle: string, actions: WardrobeActions) {
     super(
       parent,
-      `<div class="menu-box shop">
-        <h1>Shop</h1>
-        <div class="row" data-id="tabs"></div>
-        <div class="shop-main">
-          <div class="mirror"><canvas data-id="pic" width="32" height="32"></canvas><span data-id="title"></span></div>
-          <div><p class="label" data-id="about"></p><div class="items" data-id="items"></div></div>
-        </div>
-        <div class="row bottom"><button data-id="back">Back</button><div class="status" data-id="status"></div><b class="coins" data-id="coins"></b><button class="primary" data-id="buy"></button></div>
-      </div>`,
+      `<header>
+        <button data-id="back">Back</button><h1>${name}</h1><span class="note" data-id="note"></span>
+        <b class="coins" data-id="coins"></b><button data-id="other">${other}</button>
+      </header>
+      <aside>
+        <div class="stage"><canvas data-id="stage"></canvas><button data-id="prev" title="Another fighter">&lt;</button><button data-id="next" title="Another fighter">&gt;</button></div>
+        <div class="about"><b data-id="name"></b><i data-id="rarity"></i><p data-id="about"></p></div>
+        <button class="big" data-id="act"></button>
+        <div class="status" data-id="status"></div>
+      </aside>
+      <main>${middle}</main>`,
+      'full-screen wardrobe',
     );
+    this.stage = new Stage(this.el('stage'), 60, 54);
+    this.stage.floor = '#d6d7d4';
     this.onClick('back', actions.back);
-    this.onClick('buy', () => (profile() ? void this.press() : actions.login()));
+    this.onClick('other', actions.other);
+    this.onClick('act', () => (profile() ? void this.act() : actions.login()));
+    const step = (n: number) => {
+      this.classId = CLASS_ORDER[(CLASS_ORDER.indexOf(this.classId) + n + CLASS_ORDER.length) % CLASS_ORDER.length];
+      this.refresh();
+    };
+    this.onClick('prev', () => step(-1));
+    this.onClick('next', () => step(1));
   }
 
-  /** `classId` = who stands in front of the mirror. */
+  /** `classId` = who tries things on. */
   open(classId: string): void {
     this.classId = classId;
-    this.trying = null;
-    this.say(`Win ranked matches (${COINS.rankedWin} coins) and beat the gauntlet to earn more.`);
+    this.picked = null;
+    this.say('');
     this.refresh();
     this.show();
     clearInterval(this.timer);
-    this.timer = window.setInterval(() => (this.isOpen ? this.draw() : clearInterval(this.timer)), 50);
+    this.timer = window.setInterval(() => (this.isOpen ? this.animate() : clearInterval(this.timer)), 40);
   }
 
-  private say(text: string, error = false): void {
+  private frame = 0;
+  protected animate(): void {
+    const now = performance.now() / 1000;
+    this.stage.draw(now);
+    // The little ones take turns, half of them every frame, and only while you can see them.
+    this.frame++;
+    const view = this.el('items').getBoundingClientRect();
+    this.small.forEach((s, i) => {
+      if ((i + this.frame) % 2) return;
+      const r = s.canvas.getBoundingClientRect();
+      if (r.bottom > view.top && r.top < view.bottom) s.draw(now);
+    });
+  }
+
+  /** The items on the wall, and anything else that may have changed. */
+  protected abstract fill(): HTMLElement[];
+  /** What the big button says for the picked item. '' = nothing to do with it. */
+  protected abstract verb(i: Item): string;
+
+  refresh(): void {
+    const me = profile();
+    this.small = [];
+    this.el('coins').textContent = me ? `${me.coins} coins` : '';
+    this.el('items').replaceChildren(...this.fill());
+
+    const i = this.picked;
+    const s = this.stage;
+    s.classId = this.classId;
+    s.look = { ...me?.look, ...(i ? { [i.slot]: i.id } : {}) };
+    s.slot = i?.slot ?? null;
+    s.restart();
+    this.el('name').textContent = i?.name ?? getClass(this.classId)?.name ?? '';
+    const kind = i && SLOTS.find((x) => x.id === i.slot)!;
+    this.el('rarity').textContent = i ? `${RARITIES[i.rarity].name} ${kind!.name.toLowerCase()}` : 'What you are wearing';
+    this.el('rarity').style.color = i ? RARITIES[i.rarity].color : '';
+    this.el('about').textContent = i ? (i.rank && !mine(i) ? `Not for sale. Reach ${i.rank} in ranked and it is yours for good.` : kind!.about) : 'Pick something to try it on.';
+    const act = this.el<HTMLButtonElement>('act');
+    const words = !me ? 'Log in' : i ? this.verb(i) : '';
+    act.textContent = words || (i ? 'Not yours yet' : 'Nothing picked');
+    act.disabled = !words;
+  }
+
+  protected say(text: string, error = false): void {
     this.el('status').textContent = text;
     this.el('status').classList.toggle('error', error);
   }
 
-  private async press(): Promise<void> {
-    const item = this.trying;
-    if (!item || this.busy) return;
-    const me = profile()!;
-    const has = me.owned.includes(item.id);
+  /** The big button: buy it, wear it, or take it off. */
+  protected async act(): Promise<void> {
+    const i = this.picked;
+    if (!i || this.busy) return;
+    const had = mine(i);
     this.busy = true;
     try {
-      await shop(!has ? { buy: item.id } : me.look[item.slot] === item.id ? { off: item.slot } : { wear: item.id });
-      if (!has) playSound('match_win');
-      this.say(!has ? `${item.name} is yours, and you're wearing it.` : '');
+      await shop(!had ? { buy: i.id } : profile()!.look[i.slot] === i.id ? { off: i.slot } : { wear: i.id });
+      if (!had) playSound('match_win');
+      this.say(had ? '' : `${i.name} is yours, and you're wearing it.`);
     } catch (err) {
       this.say((err as Error).message, true);
     }
@@ -64,80 +137,100 @@ export class ShopScreen extends Screen {
     this.refresh();
   }
 
-  private refresh(): void {
-    const me = profile();
-    this.el('coins').textContent = `${me?.coins ?? 0} coins`;
-    this.el('tabs').replaceChildren(...SLOTS.map((s) => this.button(s.name, s.id === this.slot ? 'selected' : '', () => ((this.slot = s.id), (this.trying = null)))));
-    this.el('about').textContent = SLOTS.find((s) => s.id === this.slot)!.about;
-    this.el('items').replaceChildren(
-      ...ITEMS.filter((i) => i.slot === this.slot).map((i) => {
-        const wearing = me?.look[i.slot] === i.id;
-        const b = this.button('', `item ${this.trying === i ? 'selected' : ''} ${wearing ? 'worn' : ''}`, () => (this.trying = i));
-        const name = document.createElement('b');
-        name.textContent = i.name;
-        const price = document.createElement('span');
-        price.textContent = wearing ? 'Wearing' : me?.owned.includes(i.id) ? 'Yours' : `${i.price} coins`;
-        const dots = document.createElement('i');
-        for (const c of i.colors ?? []) dots.append(Object.assign(document.createElement('u'), { style: `background:${c}` }));
-        b.append(dots, name, price);
-        return b;
-      }),
-    );
-    const buy = this.el<HTMLButtonElement>('buy');
-    const t = this.trying;
-    const has = !!t && !!me?.owned.includes(t.id);
-    buy.textContent = !me ? 'Log in to shop' : !t ? 'Pick something' : !has ? `Buy for ${t.price}` : me.look[t.slot] === t.id ? 'Take off' : 'Wear';
-    buy.disabled = !!me && !t;
-  }
-
-  private button(label: string, cls: string, go: () => void): HTMLButtonElement {
+  /** One item on the wall. */
+  protected tile(i: Item, note: string, big = false): HTMLElement {
     const b = document.createElement('button');
-    b.className = cls;
-    b.textContent = label;
+    b.className = `item ${big ? 'featured' : ''} ${i === this.picked ? 'selected' : ''} ${mine(i) ? 'owned' : ''}`;
+    b.style.setProperty('--rarity', RARITIES[i.rarity].color);
+    if (i.slot === 'title') b.append(this.words('q', i.name));
+    else {
+      const s = thumbnail(i, this.classId, DARK, big);
+      this.small.push(s);
+      b.append(s.canvas);
+    }
+    b.append(this.words('b', i.slot === 'title' ? 'Title' : i.name), this.words('span', note));
     b.addEventListener('click', () => {
       playSound('ui_click');
-      go();
-      this.refresh();
+      const again = this.picked === i && mine(i);
+      this.picked = i;
+      this.say('');
+      if (again) void this.act();
+      else this.refresh();
     });
+    b.addEventListener('mouseenter', () => this.small.find((s) => s.canvas.parentElement === b)?.restart());
     return b;
   }
 
-  /** The mirror: your fighter with what you own, and what you're trying on. */
-  private draw(): void {
-    const g = this.el<HTMLCanvasElement>('pic').getContext('2d')!;
-    g.setTransform(1, 0, 0, 1, -16, -20); // (the fighter stands around 32, 38)
-    const look: Look = { ...profile()?.look, ...(this.trying ? { [this.trying.slot]: this.trying.id } : {}) };
-    const t = performance.now() / 1000;
-    this.el('title').textContent = itemOf(look.title)?.name ?? '';
-    g.fillStyle = classInfo(this.classId).color;
-    g.fillRect(0, 0, 64, 64);
-    g.fillStyle = 'rgba(11,11,14,0.25)';
-    g.fillRect(16, 47, 32, 3);
-    const frames = dressed(this.classId, look);
-    if (!frames) return;
-    if (this.slot === 'trail') {
-      const x = Math.round(((t * 1.1) % 1) * 110 - 24);
-      const f = frames.side[1].image;
-      for (let i = 3; i >= 1; i--) {
-        g.globalAlpha = 0.8 / i;
-        g.drawImage(washed(f, trailColor(look, i, t) ?? '#0b0b0e'), x - i * 9, 28);
-      }
-      g.globalAlpha = 1;
-      g.drawImage(f, x, 28);
-      return;
-    }
-    const f = frames.front[1 + (Math.floor(t * 5) % 2)].image;
-    g.drawImage(outlineOf(f, '#0b0b0e'), 23, 27);
-    g.drawImage(f, 24, 28);
-    const colors = this.slot === 'ko' ? itemOf(look.ko)?.colors : undefined;
-    if (!colors) return;
-    const age = t % 1.3;
-    for (let i = 0; i < 40; i++) {
-      const a = i * 2.4;
-      const v = 18 + ((i * 37) % 50);
-      g.fillStyle = colors[i % colors.length];
-      const s = 1 + (i % 3);
-      g.fillRect(Math.round(32 + Math.cos(a) * v * age), Math.round(34 + Math.sin(a) * v * age * 0.7 + 26 * age * age), s, s);
-    }
+  protected words(tag: string, words: string): HTMLElement {
+    return Object.assign(document.createElement(tag), { textContent: words });
+  }
+}
+
+export class ShopScreen extends Wardrobe {
+  private day = 0;
+
+  constructor(parent: HTMLElement, actions: WardrobeActions) {
+    super(parent, 'Shop', 'Locker', '<div class="wall" data-id="items"></div>', actions);
+  }
+
+  protected animate(): void {
+    super.animate();
+    if (this.day !== today()) this.refresh(); // midnight: new things
+    const s = Math.floor(untilTomorrow() / 1000);
+    this.el('note').textContent = `New items in ${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  protected fill(): HTMLElement[] {
+    this.day = today();
+    const { featured, daily } = shopOn(this.day);
+    if (this.picked && ![...featured, ...daily].includes(this.picked)) this.picked = null;
+    const note = (i: Item) => (mine(i) ? 'Yours' : `${i.price} coins`);
+    return [...featured.map((i) => this.tile(i, note(i), true)), ...daily.map((i) => this.tile(i, note(i)))];
+  }
+
+  protected verb(i: Item): string {
+    if (mine(i)) return profile()!.look[i.slot] === i.id ? 'Take off' : 'Wear it';
+    return `Buy for ${i.price}`;
+  }
+}
+
+export class LockerScreen extends Wardrobe {
+  private slot: Slot = 'paint';
+  private all = false;
+
+  constructor(parent: HTMLElement, actions: WardrobeActions) {
+    super(parent, 'Locker', 'Shop', '<div class="tabs" data-id="tabs"></div><div class="wall" data-id="items"></div>', actions);
+  }
+
+  protected fill(): HTMLElement[] {
+    const me = profile();
+    this.el('note').textContent = me ? `${ITEMS.filter(mine).length} of ${ITEMS.length} collected` : '';
+    const tab = (label: string, on: boolean, go: () => void) => {
+      const b = this.words('button', label);
+      b.className = on ? 'selected' : '';
+      b.addEventListener('click', () => {
+        playSound('ui_click');
+        go();
+        this.refresh();
+      });
+      return b;
+    };
+    this.el('tabs').replaceChildren(
+      ...SLOTS.map((s) => tab(s.name, s.id === this.slot, () => {
+        this.slot = s.id;
+        this.picked = itemOf(me?.look[s.id]) ?? null; // show what they have on
+      })),
+      tab(this.all ? 'Show mine' : 'Show all', false, () => (this.all = !this.all)),
+    );
+    const { featured, daily } = shopOn(today());
+    const items = ITEMS.filter((i) => i.slot === this.slot && (this.all || mine(i))).sort((a, b) => Number(mine(b)) - Number(mine(a)) || ORDER[a.rarity] - ORDER[b.rarity]);
+    if (!items.length) return [this.words('p', this.all ? '' : 'Nothing here yet. Look in the shop, or press Show all to see everything there is.')];
+    return items.map((i) => this.tile(i, me?.look[i.slot] === i.id ? 'Wearing' : mine(i) ? 'Yours' : i.rank ? `Reach ${i.rank}` : [...featured, ...daily].includes(i) ? 'In the shop today' : 'Not in the shop today'));
+  }
+
+  protected verb(i: Item): string {
+    if (mine(i)) return profile()!.look[i.slot] === i.id ? 'Take off' : 'Wear it';
+    const { featured, daily } = shopOn(today());
+    return [...featured, ...daily].includes(i) ? `Buy for ${i.price}` : '';
   }
 }

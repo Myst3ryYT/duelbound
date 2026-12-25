@@ -4,6 +4,7 @@
  * Afterwards both sides tell the server how it went; it only hands out Duel Points if they agree.
  */
 import { TUNING } from '../config/tuning.ts';
+import { loadSetting } from '../platform/storage.ts';
 import { NET_STATS } from '../net/netDebug.ts';
 import { GuestPeer, HostRoom, type NetLink } from '../platform/peer.ts';
 import type { FromServer } from '../net/serverProtocol.ts';
@@ -12,6 +13,7 @@ import { OnlineGame, type OnlineDeps } from './OnlineGame.ts';
 import type { OnlineSession, OnlineSetup } from './OnlineSession.ts';
 
 const DIRECT_TIME = 9000; // ms to try a direct connection before going through the server
+const VIA = 'via'; // (over the server) "let's go through the server"
 const PICK_TIME = 30; // seconds to pick a fighter
 const now = () => performance.now() / 1000;
 
@@ -26,6 +28,8 @@ export class RankedGame extends OnlineGame {
   private reported = false;
   private claimedAt = 0;
   private check: number;
+  /** Settings: never connect directly, so the opponent's computer doesn't learn our internet address. */
+  private hidden = loadSetting('hideAddress', false);
 
   constructor(deps: OnlineDeps, server: Matchmaker, m: Extract<FromServer, { t: 'match' }>) {
     super(m.side, m.code, deps);
@@ -46,6 +50,7 @@ export class RankedGame extends OnlineGame {
   // ---------------------------------------------------------- connecting ----
 
   private async openRoom(): Promise<void> {
+    if (this.hidden) return this.server.relay(VIA); // tell the guest not to wait for a direct connection
     try {
       const room = await HostRoom.create(this.code);
       if (this.phase === 'closed') room.close();
@@ -56,6 +61,7 @@ export class RankedGame extends OnlineGame {
   }
 
   private async findRoom(): Promise<void> {
+    if (this.hidden) return this.attach(this.newRelay());
     const until = performance.now() + DIRECT_TIME;
     this.peer = new GuestPeer();
     while (performance.now() < until && this.phase === 'waiting') {
@@ -65,13 +71,13 @@ export class RankedGame extends OnlineGame {
         await new Promise((r) => setTimeout(r, 500)); // the room may not be open yet
       }
     }
-    if (this.phase === 'waiting') this.attach(this.newRelay());
+    if (this.phase === 'waiting' && !this.relay) this.attach(this.newRelay());
   }
 
   /** After a drop: once more directly, then through the server. */
   private directTries = 0;
   protected async reconnect(): Promise<NetLink> {
-    if (this.directTries++ < 1) return super.reconnect();
+    if (!this.hidden && this.directTries++ < 1) return super.reconnect();
     return this.newRelay();
   }
 
@@ -82,6 +88,13 @@ export class RankedGame extends OnlineGame {
 
   /** Something from the other player by way of the server. */
   private fromRelay(d: string): void {
+    if (d === VIA) {
+      if (this.side === 1 && this.phase === 'waiting' && !this.relay) {
+        this.peer?.close();
+        this.attach(this.newRelay());
+      }
+      return;
+    }
     if (!this.relay?.open) {
       if (this.side === 1) return; // (the guest decides when to switch)
       this.attach(this.newRelay());
@@ -144,7 +157,7 @@ export class RankedGame extends OnlineGame {
 
   private stop(title: string, text: string): void {
     if (this.phase === 'closed') return;
-    if (!this.reported) this.server.quit();
+    if (!this.reported) this.server.quit(false);
     this.leaveQuietly();
     this.deps.ui.message(title, text);
   }
@@ -165,7 +178,7 @@ export class RankedGame extends OnlineGame {
 
   /** Leaving on purpose. In the middle of a fight that's a loss. */
   leave(): void {
-    if (!this.result && !this.reported && (!this.session || this.session.winner < 0)) this.server.quit();
+    if (!this.result && !this.reported && (!this.session || this.session.winner < 0)) this.server.quit(true);
     super.leave();
   }
 

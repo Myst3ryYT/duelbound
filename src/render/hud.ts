@@ -10,6 +10,8 @@ import type { Fighter, World } from '../sim/types.ts';
 import { getClass } from '../sim/classes/registry.ts';
 import { classInfo } from '../ui/classInfo.ts';
 import { itemOf, type Look } from '../config/cosmetics.ts';
+import { ART_PIXEL } from '../config/assets.ts';
+import { cardFx } from './vfx.ts';
 import { dressed } from './cosmetics.ts';
 import { findSprite, getSprite, outlineOf, washed } from './sprites.ts';
 import { barcode, text, textWidth, title } from './pixels.ts';
@@ -102,7 +104,7 @@ function drawFighterCard(ctx: Ctx, world: World, f: Fighter, info: HudInfo, st: 
   // Portrait: head and shoulders on a slab of their colour
   const px = x + rattle;
   const py = 64;
-  portrait(ctx, f, px, py, 128, 120, 8, accent, !me, st, hurt);
+  portrait(ctx, f, px, py, 128, 120, 6, accent, !me, st, hurt);
 
   // Rounds won, as big squares
   const tx = x + 144;
@@ -148,12 +150,14 @@ function portrait(ctx: Ctx, f: Fighter, x: number, y: number, w: number, h: numb
   ctx.clip();
   ctx.fillStyle = hurt ? '#ffffff' : color;
   ctx.fillRect(x, y, w, h);
+  const card = f.kind === 'player' && !hurt ? itemOf(st.looks[f.side]?.card) : undefined;
+  cardFx(card)?.(ctx, x, y, w, h, u, st.clock, card!);
   ctx.fillStyle = 'rgba(11,11,14,0.18)';
-  for (let i = 0; i < h; i += 4) ctx.fillRect(x + w - Math.max(0, i - h * 0.3), y + i, w, 4); // a darker corner, cut on the diagonal
-  const s = f.kind === 'dummy' ? findSprite('dummy') : (dressed(f.classId, st.looks[f.side])?.front[0] ?? findSprite(getClass(f.classId)?.sprite ?? 'fighter_default'));
+  if (!card) for (let i = 0; i < h; i += 4) ctx.fillRect(x + w - Math.max(0, i - h * 0.3), y + i, w, 4); // without a card: a darker corner, cut on the diagonal
+  const s = f.kind === 'dummy' ? findSprite('dummy') : (dressed(f.classId, st.looks[f.side], st.clock)?.front[0] ?? findSprite(getClass(f.classId)?.sprite ?? 'fighter_default'));
   if (s) {
     const bob = f.hp > 0 && Math.floor(st.clock * 2 + f.side) % 2 ? 0 : u;
-    const pw = (s.size / 4) * u;
+    const pw = (s.size / ART_PIXEL) * u;
     const ph = pw * s.aspect;
     const left = x + (w - pw) / 2;
     if (flip) {
@@ -194,8 +198,8 @@ function drawCombo(ctx: Ctx, j: Juice): void {
 const flashes = new Map<string, number>(); // ability name -> frames left of its "ready again" flash
 const wasReady = new Map<string, boolean>();
 function drawAbilities(ctx: Ctx, abilities: HudAbility[]): void {
-  const S = 100;
-  const U = S / 20; // size of one icon pixel
+  const S = 96;
+  const U = S / 24; // size of one icon pixel
   abilities.forEach((a, i) => {
     const x = PAD + 32 + (i % 2) * 188;
     const y = 556 + Math.floor(i / 2) * 164;
@@ -208,19 +212,21 @@ function drawAbilities(ctx: Ctx, abilities: HudAbility[]): void {
     ctx.fillStyle = flash > 0 ? '#ffffff' : a.active ? BLUE : cooling || a.disabled ? DARK : PAPER;
     const edge = flash > 0 || a.active ? 8 : 4;
     ctx.fillRect(x - edge, y - edge, S + edge * 2, S + edge * 2);
+    ctx.fillStyle = '#17171c';
+    ctx.fillRect(x, y, S, S);
     const sprite = findSprite(a.icon);
     if (sprite) {
       ctx.drawImage(sprite.image, x, y, S, S);
       if (cooling || a.disabled) {
-        ctx.drawImage(washed(sprite.image, 'rgba(11,11,14,0.86)'), x, y, S, S);
+        ctx.drawImage(washed(sprite.image, '#33333d'), x, y, S, S);
         // The part that has come back is brighter, rising like a gauge.
-        const done = a.total > 0 && !a.disabled ? Math.round((1 - Math.min(1, a.cooldown / a.total)) * 20) : 0;
-        const src = washed(sprite.image, 'rgba(11,11,14,0.55)');
-        const px = src.width / 20;
+        const done = a.total > 0 && !a.disabled ? Math.round((1 - Math.min(1, a.cooldown / a.total)) * 24) : 0;
+        const src = washed(sprite.image, '#85858f');
+        const px = src.width / 24;
         if (done > 0) {
-          ctx.drawImage(src, 0, (20 - done) * px, src.width, done * px, x, y + (20 - done) * U, S, done * U);
+          ctx.drawImage(src, 0, (24 - done) * px, src.width, done * px, x, y + (24 - done) * U, S, done * U);
           ctx.fillStyle = BLUE;
-          ctx.fillRect(x, y + (20 - done) * U, S, 4);
+          ctx.fillRect(x, y + (24 - done) * U, S, 4);
         }
       }
     }
@@ -284,7 +290,7 @@ function drawFile(ctx: Ctx, f: Fighter, info: HudInfo, st: HudState, x: number, 
   ctx.fillRect(x + 12, y + 12, w - 24, 24);
   text(ctx, 'TARGET', x + 20, y + 17, 16, PAPER);
   text(ctx, f.hp > 0 ? 'ACTIVE' : 'DELETED', x + w - 20, y + 17, 16, f.hp > 0 ? BLUE : HOT, 'right');
-  portrait(ctx, f, x + 12, y + 44, w - 24, 200, 12, f.kind === 'dummy' ? '#ffd800' : classInfo(f.classId).color, true, st);
+  portrait(ctx, f, x + 12, y + 44, w - 24, 200, 9, f.kind === 'dummy' ? '#ffd800' : classInfo(f.classId).color, true, st);
   if (f.hp <= 0) {
     ctx.fillStyle = HOT;
     ctx.fillRect(x - 12, y + 120, w + 24, 56);
@@ -325,19 +331,22 @@ export function drawBigText(ctx: Ctx, world: World, info: HudInfo, juice: Juice)
   const cls = (side: number) => (getClass(world.fighters.find((f) => f.side === side)?.classId ?? '')?.name ?? 'RIVAL').toUpperCase();
   const mine = (side: number) => side === info.mySide;
   const wins = (side: number) => (mine(side) ? 'YOU WIN' : `${cls(side)} WINS`);
+  /** Top of a slab `h` high, on the half of the arena where this side's fighter isn't: don't cover the show. */
+  const beside = (side: number, h: number) => ((world.fighters.find((f) => f.side === side)?.y ?? SCREEN_H) < cy ? SCREEN_H - 120 - h : 120);
+  const high = 262; // above the fighters, so you can see their entrances
   /** 1 -> 0 quickly, for slamming text in. */
   const slam = (t: number) => Math.max(0, 1 - Math.min(1, t / 0.14));
 
   if (m.phase === 'countdown') {
     const n = Math.ceil(m.phaseT);
     const into = n - m.phaseT;
-    band(ctx, cy - 116, 232, PINK);
+    band(ctx, high - 116, 232, PINK);
     ctx.fillStyle = INK;
-    ctx.fillRect(PANEL, cy - 116, 340, 232);
-    title(ctx, 'Round', PANEL + 32, cy - 84, 40, PAPER);
-    title(ctx, String(m.round), PANEL + 32, cy - 28, 104, PINK);
-    if (n > 0) title(ctx, String(n), cx + 170, cy - 84 - slam(into) * 40, 128 + Math.round(slam(into) * 8) * 8, INK, 'center');
-    text(ctx, `${cls(0)} VS ${cls(1)}`, cx + 170, cy + 68, 24, INK, 'center');
+    ctx.fillRect(PANEL, high - 116, 340, 232);
+    title(ctx, 'Round', PANEL + 32, high - 84, 40, PAPER);
+    title(ctx, String(m.round), PANEL + 32, high - 28, 104, PINK);
+    if (n > 0) title(ctx, String(n), cx + 170, high - 84 - slam(into) * 40, 128 + Math.round(slam(into) * 8) * 8, INK, 'center');
+    text(ctx, `${cls(0)} VS ${cls(1)}`, cx + 170, high + 68, 24, INK, 'center');
   } else if (m.phase === 'fight' && info.roundTimeTotal - m.roundTime < 0.75) {
     const t = info.roundTimeTotal - m.roundTime;
     if (t < 0.55 || Math.floor(t * 30) % 2) title(ctx, 'Duel!', cx, cy - 72 - slam(t) * 60, 144 + Math.round(slam(t) * 8) * 8, PINK, 'center', INK);
@@ -350,17 +359,20 @@ export function drawBigText(ctx: Ctx, world: World, info: HudInfo, juice: Juice)
         ctx.fillRect(PANEL, 0, SCREEN_W - PANEL * 2, SCREEN_H);
       }
       const h = Math.round(Math.min(1, t / 0.1) * 62) * 4;
-      band(ctx, cy - h / 2, h, HOT);
-      title(ctx, 'K.O.', cx + (t < 0.35 ? Math.round((Math.random() - 0.5) * 6) * 4 : 0), cy - 92 - slam(t) * 80, 184 + Math.round(slam(t) * 8) * 8, INK, 'center');
+      const ko = beside(1 - m.roundWinner, 248) + 124;
+      band(ctx, ko - h / 2, h, HOT);
+      title(ctx, 'K.O.', cx + (t < 0.35 ? Math.round((Math.random() - 0.5) * 6) * 4 : 0), ko - 92 - slam(t) * 80, 184 + Math.round(slam(t) * 8) * 8, INK, 'center');
     } else if (m.phase === 'roundOver' && m.matchWinner < 0) {
-      band(ctx, cy - 80, 160, mine(m.roundWinner) ? BLUE : HOT);
-      title(ctx, wins(m.roundWinner), cx, cy - 44, 56, INK, 'center');
-      text(ctx, `ROUND ${m.round}`, cx, cy + 32, 24, INK, 'center');
+      const y = beside(m.roundWinner, 160);
+      band(ctx, y, 160, mine(m.roundWinner) ? BLUE : HOT);
+      title(ctx, wins(m.roundWinner), cx, y + 36, 56, INK, 'center');
+      text(ctx, `ROUND ${m.round}`, cx, y + 112, 24, INK, 'center');
     } else if (m.matchWinner >= 0) {
       const won = mine(m.matchWinner);
-      band(ctx, 120, 184, won ? BLUE : HOT);
-      title(ctx, won ? 'Victory' : 'Defeat', cx, 148, 96, INK, 'center');
-      text(ctx, wins(m.matchWinner) + ' THE MATCH', cx, 264, 16, INK, 'center');
+      const y = beside(m.matchWinner, 184);
+      band(ctx, y, 184, won ? BLUE : HOT);
+      title(ctx, won ? 'Victory' : 'Defeat', cx, y + 28, 96, INK, 'center');
+      text(ctx, wins(m.matchWinner) + ' THE MATCH', cx, y + 144, 16, INK, 'center');
     }
   } else if (m.phase === 'tie') {
     band(ctx, cy - 80, 160, PAPER);

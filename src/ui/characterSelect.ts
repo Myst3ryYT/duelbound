@@ -50,7 +50,7 @@ export class CharacterSelect extends Screen {
         <div class="select-main">
           <div class="roster">
             <div class="tiles" data-id="tiles"></div>
-            <div class="chosen"><canvas data-id="big" width="16" height="21"></canvas><b data-id="name"></b></div>
+            <div class="chosen"><canvas data-id="big" width="21" height="28"></canvas><b data-id="name"></b></div>
           </div>
           <div class="details" data-id="details"></div>
         </div>
@@ -140,7 +140,7 @@ export class CharacterSelect extends Screen {
     else {
       b.style.setProperty('--theme', classInfo(id).color);
       const c = document.createElement('canvas');
-      c.width = c.height = 16;
+      c.width = c.height = 21;
       drawHead(c, id);
       b.append(c);
     }

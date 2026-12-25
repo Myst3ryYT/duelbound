@@ -38,12 +38,12 @@ export function drawRails(ctx: Ctx, line: Line, color: string, alpha: number, up
     const end = Math.min(len, upTo);
     ctx.globalAlpha = alpha * 0.45;
     ctx.fillStyle = '#0b0b0e';
-    for (let x = P * 2; x < end; x += P * 9) ctx.fillRect(x, -P * 5, P, P * 10);
+    for (let x = P * 3; x < end; x += P * 12) ctx.fillRect(x, -P * 6, P, P * 13);
     ctx.globalAlpha = alpha;
     ctx.fillStyle = color;
-    ctx.fillRect(0, -P * 4, end, P);
-    ctx.fillRect(0, P * 3, end, P);
-    arrows(ctx, P * 12, end, P * 54, 2);
+    ctx.fillRect(0, -P * 5, end, P);
+    ctx.fillRect(0, P * 5, end, P);
+    arrows(ctx, P * 16, end, P * 72, 3);
     ctx.globalAlpha = 1;
   });
 }
@@ -59,12 +59,12 @@ export function drawTrack(ctx: Ctx, z: Zone, tuning: Tuning, enemy: boolean, clo
     const w = snapTo(tuning.conductor.train.halfWidth);
     ctx.globalAlpha = Math.floor(clock * 10) % 2 ? 0.95 : 0.55;
     ctx.fillStyle = color;
-    for (let x = ((clock * 700) % (P * 10)) - P * 10; x < len; x += P * 10) {
-      ctx.fillRect(x, -w - P, P * 6, P * 2);
-      ctx.fillRect(x, w - P, P * 6, P * 2);
+    for (let x = ((clock * 700) % (P * 13)) - P * 13; x < len; x += P * 13) {
+      ctx.fillRect(x, -w - P, P * 8, P * 2);
+      ctx.fillRect(x, w - P, P * 8, P * 2);
     }
     ctx.fillStyle = '#0b0b0e';
-    arrows(ctx, ((clock * 900) % (P * 40)) - P * 40, len, P * 40, 5);
+    arrows(ctx, ((clock * 900) % (P * 53)) - P * 53, len, P * 53, 7);
     ctx.globalAlpha = 1;
   });
 }
