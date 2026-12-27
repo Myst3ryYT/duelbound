@@ -13,7 +13,7 @@ export function tickStatusTimers(f: Fighter, dt: number): void {
   f.kickCd = Math.max(0, f.kickCd - dt);
   f.vars.lockT = Math.max(0, (f.vars.lockT ?? 0) - dt); // can't attack (just after a dash)
   f.vars.recoverT = Math.max(0, (f.vars.recoverT ?? 0) - dt); // can't do anything but walk (just after missing with the hammer)
-  f.vars.pinnedT = Math.max(0, (f.vars.pinnedT ?? 0) - dt); // standing on the Dealer's card (looks; rootedT does the work)
+  f.vars.pinnedT = Math.max(0, (f.vars.pinnedT ?? 0) - dt); // stuck on the Dealer's card or in Inkwell's paint (looks; rootedT does the work)
   f.vars.tiedT = Math.max(0, (f.vars.tiedT ?? 0) - dt); // tied up in chains (looks; the stun does the work)
 }
 

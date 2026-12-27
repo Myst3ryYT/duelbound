@@ -35,6 +35,7 @@ export const SHEETS = {
   class_mage: { file: 'mage_sheet.png', frames: 9 },
   class_fencer: { file: 'fencer_sheet.png', frames: 9 },
   class_dealer: { file: 'dealer_sheet.png', frames: 9 },
+  class_inkwell: { file: 'inkwell_sheet.png', frames: 9 },
 } as const;
 export const ART_PIXEL = 3; // world units per art pixel (arena art is 360 px wide for the 1080-unit arena)
 
@@ -107,6 +108,11 @@ export const SPRITES = {
   dealer_ace: { file: 'dealer_ace.png', size: 0 }, // the ace of spades: thrown, on the floor and stuck in someone
   dealer_hole: { file: 'dealer_hole.png', size: 0 }, // the big card on the floor, face down
 
+  // ---- Inkwell ----
+  held_inkwell: { file: 'held_inkwell.png', size: 0 }, // the big brush
+  inkwell_blot: { file: 'inkwell_blot.png', size: 0 }, // a flick of paint
+  inkwell_wave: { file: 'inkwell_wave.png', size: 0 }, // the wave of a brushstroke
+
   // ---- Training ----
   dummy_shot: { file: 'dummy_shot.png', size: 0 }, // what the dummy shoots
 
@@ -151,6 +157,11 @@ export const SPRITES = {
   icon_dealer_reshuffle: { file: 'icon_dealer_reshuffle.png', size: 80 },
   icon_dealer_hole: { file: 'icon_dealer_hole.png', size: 80 },
   icon_dealer_dash: { file: 'icon_dealer_dash.png', size: 80 },
+  icon_inkwell_blot: { file: 'icon_inkwell_blot.png', size: 80 },
+  icon_inkwell_stroke: { file: 'icon_inkwell_stroke.png', size: 80 },
+  icon_inkwell_outline: { file: 'icon_inkwell_outline.png', size: 80 },
+  icon_inkwell_spikes: { file: 'icon_inkwell_spikes.png', size: 80 },
+  icon_inkwell_dash: { file: 'icon_inkwell_dash.png', size: 80 },
   icon_kick: { file: 'icon_kick.png', size: 80 },
   icon_frog_tongue: { file: 'icon_frog_tongue.png', size: 64 },
   icon_frog_belch: { file: 'icon_frog_belch.png', size: 64 },
@@ -249,6 +260,14 @@ export const SOUNDS = {
   card_flip: { file: 'card_flip.wav' }, // Dealer V: someone stepped on it
   flush_deal: { file: 'flush_deal.wav' }, // five aces: the moment before
   flush: { file: 'flush.wav' }, // a flush blows up
+  ink_flick: { file: 'ink_flick.wav' }, // Inkwell LC: a flick of the brush
+  ink_splat: { file: 'ink_splat.wav' }, // Inkwell LC: it lands
+  ink_stroke: { file: 'ink_stroke.wav' }, // Inkwell RC: one long stroke
+  ink_line: { file: 'ink_line.wav' }, // Inkwell C: starts drawing
+  ink_fill: { file: 'ink_fill.wav' }, // Inkwell C: the shape fills in
+  ink_bubble: { file: 'ink_bubble.wav' }, // Inkwell V: about to come up
+  ink_spikes: { file: 'ink_spikes.wav' }, // Inkwell V: spikes
+  ink_stab: { file: 'ink_stab.wav' }, // Inkwell V: someone was standing on it
   ability_ready: { file: 'ability_ready.wav' }, // one of your abilities is back
   big_hit: { file: 'big_hit.wav' }, // extra thump under a heavy hit
   ko: { file: 'ko.wav' }, // someone was knocked out

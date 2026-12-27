@@ -3,7 +3,7 @@
 A top-down 1v1 arena fighting game for keyboard and mouse, playable in the browser.
 The full design spec is in [GAME_BRIEF.md](GAME_BRIEF.md).
 
-Pixel art with a brutalist Y2K look, eight classes (Sheriff, Refractor, Builder, Conductor, Slugger, Mage, Fencer, Dealer), a training yard, best-of-3 against
+Pixel art with a brutalist Y2K look, nine classes (Sheriff, Refractor, Builder, Conductor, Slugger, Mage, Fencer, Dealer, Inkwell), a training yard, best-of-3 against
 bots that trained themselves (Easy / Normal / Hard / Expert / Insane), a gauntlet with trophies, and online 1v1
 by room code or link.
 
@@ -187,6 +187,18 @@ The idea: stick the dagger in them, run them through, and be back before they tu
 
 The idea: five aces in someone are a flush, and a flush blows up.
 
+**Inkwell**
+
+| Key | Does |
+| --- | --- |
+| Left click | Blot: hold to flick paint. It leaves a blot wherever it ends up. He runs faster on his own paint. |
+| Right click | Brushstroke: a wave of paint that leaves a long stripe on the floor. |
+| C | Outline: run fast and draw a line. Cross it, or get back to where it began, and the whole shape fills with paint; whoever is inside is hurt and can't walk for a moment. Not closed in time (or C again): it stays as a thin stripe. |
+| V | Bristle: all his paint bubbles, then comes up as spikes. That uses it up. |
+| Space | Dash in the direction you're walking |
+
+The idea: draw a loop around them, it fills in and holds them there, and up come the spikes.
+
 **Frog** (parked: hidden from the menus, set `hidden` to false in `frog/index.ts` to bring him back; the green bar by the crosshair is his slime pool; it refills after a short rest)
 
 | Key | Does |
@@ -282,7 +294,7 @@ Screen shake, hit-stop, slow motion, flashes, particles: the numbers are the `vi
 
 ### Abilities and classes
 
-The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` `conductor:`, `slugger:`, `mage:`, `fencer:` and `dealer:` groups; the kick and parry are `kick:`).
+The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` `conductor:`, `slugger:`, `mage:`, `fencer:`, `dealer:` and `inkwell:` groups; the kick and parry are `kick:`).
 
 How an ability *behaves* is in `src/sim/classes/<class>/`, one file per ability, for example
 `src/sim/classes/mage/staff.ts`. Each file starts with a short description. The class's

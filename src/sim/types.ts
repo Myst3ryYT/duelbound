@@ -170,6 +170,7 @@ export interface Zone {
   maxLife: number; // seconds it lasted in total (for fading out)
   x2?: number; // line-shaped zones (train tracks): the zone runs from (x, y) to (x2, y2), `radius` thick on each side
   y2?: number;
+  poly?: number[]; // a zone of any shape: its corners, x and y in turn (then radius means nothing)
   vars?: Record<string, number>; // free-form numbers the zone's class uses (e.g. where the train is)
 }
 
