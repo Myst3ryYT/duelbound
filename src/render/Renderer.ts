@@ -12,6 +12,7 @@
  * Related files: juice.ts (particles, shake, numbers), railway.ts (tracks and trains),
  * hud.ts (the side panels), backdrop.ts (the menu background), pixels.ts (drawing helpers).
  */
+import { COMFORT } from '../platform/comfort.ts';
 import { BLUE, PINK } from '../config/palette.ts';
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, GameEvent, PhysObject, Placeable, Projectile, World, Zone } from '../sim/types.ts';
@@ -991,7 +992,7 @@ export class Renderer {
   private drawCrosshair(at: Pos): void {
     const { ctx } = this;
     const img = getSprite('crosshair').image;
-    const u = 3; // screen pixels per crosshair pixel
+    const u = COMFORT.crosshair; // screen pixels per crosshair pixel
     const k = Math.round((this.juice.recoil.get(this.localId) ?? 0) * 3) * u;
     const x = Math.round(at.x);
     const y = Math.round(at.y);

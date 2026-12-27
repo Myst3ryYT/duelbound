@@ -8,11 +8,11 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 import { dpChange, LEAVE_COST, LEAVE_LOCK, DODGE, NEW_SKILL, newSeasonDp, newSeasonSkill, PLACEMENTS, rankOf, SAME_OPPONENT_LIMIT, seasonOf, skillChange, tierOf, TIERS } from '../src/config/ranks.ts';
-import { isRude, NAME_RULE } from '../src/config/names.ts';
+import { isRude, NAME_RULE, RESERVED } from '../src/config/names.ts';
 import { ACHIEVEMENTS, isDone, tally, trophies, type Tally } from '../src/config/achievements.ts';
 import { COINS, type News } from '../src/config/coins.ts';
 import { cleanLook, itemOf, owns, shopOn, SLOTS, today, type Item, type Look } from '../src/config/cosmetics.ts';
-import type { AdminView, FriendList, FriendState, FromServer, MatchReport, Role, ToServer } from '../src/net/serverProtocol.ts';
+import type { AdminView, FriendList, FriendState, FromServer, Letter, MatchReport, Role, ToServer } from '../src/net/serverProtocol.ts';
 import type { Env } from './worker.ts';
 
 const MINUTE = 60_000;
@@ -22,6 +22,7 @@ const MAX_SAVE = 8000; // characters of saved progress per player
 const CLAIM_WAIT = 25_000; // someone says they won and the other says nothing: how long until we believe it
 const OWNER = 'gardnn'; // this account (in small letters) is always admin, and the only one who can make others admin
 const MAX_FRIENDS = 100;
+const INBOX_DAYS = 90; // reports are thrown away after this
 const MATCH_LIMIT = 20 * MINUTE; // nobody reported anything after this: forget the match
 
 interface Player {
@@ -98,6 +99,7 @@ export class Hub extends DurableObject<Env> {
       CREATE INDEX IF NOT EXISTS friends_b ON friends (b);
       CREATE TABLE IF NOT EXISTS past (id INTEGER PRIMARY KEY, player INTEGER NOT NULL, foe TEXT NOT NULL, won INTEGER NOT NULL, change INTEGER NOT NULL, at INTEGER NOT NULL); -- everyone's last matches
       CREATE INDEX IF NOT EXISTS past_player ON past (player, id);
+      CREATE TABLE IF NOT EXISTS inbox (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, who INTEGER NOT NULL, about INTEGER NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 1); -- reports, bugs, crashes (who and about = players, 0 = nobody)
       CREATE TABLE IF NOT EXISTS leaves (player INTEGER NOT NULL, at INTEGER NOT NULL, weight REAL NOT NULL);`);
     // Columns that came later: add them to databases from before.
     const number = 'INTEGER NOT NULL DEFAULT 0';
@@ -136,6 +138,7 @@ export class Hub extends DurableObject<Env> {
         case 'GET /api/friends': return Response.json(this.friendList(await this.byToken(bearer(request))));
         case 'POST /api/friends': return await this.changeFriend(request);
         case 'POST /api/shop': return await this.shop(request);
+        case 'POST /api/report': return await this.letter(request);
         case 'GET /api/admin': return await this.adminView(request);
         case 'POST /api/admin': return await this.adminAction(request);
       }
@@ -149,7 +152,7 @@ export class Hub extends DurableObject<Env> {
 
   private async signup(request: Request): Promise<Response> {
     const { name, key } = await credentials(request);
-    if (!NAME_RULE.test(name) || isRude(name.replace(/[_-]/g, ' '))) return fail(400, 'Pick another name');
+    if (!NAME_RULE.test(name) || RESERVED.test(name) || isRude(name.replace(/[_-]/g, ' '))) return fail(400, 'Pick another name');
     this.limit('signup ' + request.headers.get('x-ip'), 5, 60 * MINUTE, 'Too many new accounts from here. Try again later.');
     if (this.byName(name)) return fail(409, 'That name is taken');
     const salt = random(16);
@@ -208,6 +211,7 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('DELETE FROM matches WHERE a = ? OR b = ?', p.id, p.id);
     this.sql.exec('DELETE FROM past WHERE player = ? OR foe = ?', p.id, p.name);
     this.sql.exec('DELETE FROM leaves WHERE player = ?', p.id);
+    this.sql.exec('DELETE FROM inbox WHERE who = ? OR about = ?', p.id, p.id);
     for (const ws of this.ctx.getWebSockets()) if (getSeat(ws)?.player === p.id) ws.close(1000, 'Deleted');
     for (const f of friends) this.tell(f, { t: 'friends' });
     return Response.json({});
@@ -413,6 +417,42 @@ export class Hub extends DurableObject<Env> {
     if (ws.readyState === WebSocket.OPEN) setSeat(ws, { ...seat, invited: [] });
   }
 
+  // ----------------------------------------------- reports, bugs, crashes ----
+
+  /** { kind, text, about } : a ranked opponent who misbehaved, a bug, or a crash. Admins read them. */
+  private async letter(request: Request): Promise<Response> {
+    const b = (parse(await readText(request, 4000)) ?? {}) as { kind?: string; text?: unknown; about?: unknown };
+    const text = String(b.text ?? '').trim().slice(0, 1500);
+    if (!text) return fail(400, 'Write something first');
+    const from = `${b.kind === 'crash' ? 'crash' : 'letter'} ${request.headers.get('x-ip')}`;
+    this.limit(from, 8, 60 * MINUTE, "That's a lot of reports. Try again later.");
+    this.sql.exec('DELETE FROM inbox WHERE at < ? OR id <= (SELECT MAX(id) FROM inbox) - 500', Date.now() - INBOX_DAYS * DAY);
+    if (b.kind === 'crash') {
+      // The same crash again only counts up. (Nothing about who it happened to.)
+      this.note(from);
+      if (this.sql.exec("UPDATE inbox SET n = n + 1, at = ? WHERE kind = 'crash' AND text = ? RETURNING id", Date.now(), text).toArray().length) return Response.json({});
+      this.sql.exec("INSERT INTO inbox (kind, who, about, text, at) VALUES ('crash', 0, 0, ?, ?)", text, Date.now());
+      return Response.json({});
+    }
+    const token = bearer(request);
+    const me = b.kind === 'player' ? await this.byToken(token) : await this.byToken(token).catch(() => null); // (a bug can be reported by anyone, logged in or not)
+    if (b.kind === 'player') {
+      // Only someone you really met in ranked lately: names in friendly matches could be made up.
+      const p = this.byName(String(b.about ?? ''));
+      if (!p || !this.sql.exec('SELECT 1 FROM matches WHERE made > ? AND ((a = ? AND b = ?) OR (a = ? AND b = ?)) LIMIT 1', Date.now() - 7 * DAY, me!.id, p.id, p.id, me!.id).toArray().length) return fail(404, 'You can only report people you met in ranked this week');
+      this.note(from);
+      this.sql.exec("INSERT INTO inbox (kind, who, about, text, at) VALUES ('player', ?, ?, ?, ?)", me!.id, p.id, text, Date.now());
+    } else if (b.kind === 'bug') {
+      this.note(from);
+      this.sql.exec("INSERT INTO inbox (kind, who, about, text, at) VALUES ('bug', ?, 0, ?, ?)", me?.id ?? 0, text, Date.now());
+    } else return fail(400, 'No such thing');
+    return Response.json({});
+  }
+
+  private inbox(): Letter[] {
+    return this.sql.exec("SELECT i.id, i.kind, COALESCE(w.name, '') AS who, COALESCE(p.name, '') AS about, i.text, i.at, i.n FROM inbox i LEFT JOIN players w ON w.id = i.who LEFT JOIN players p ON p.id = i.about ORDER BY i.at DESC LIMIT 100").toArray() as unknown as Letter[];
+  }
+
   // -------------------------------------------------------------- admins ----
 
   private async adminOnly(request: Request): Promise<Player> {
@@ -431,16 +471,21 @@ export class Hub extends DurableObject<Env> {
       total: this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM players').one().n,
       online: here.size,
       matches: this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM matches WHERE made > ? AND started = 1', Date.now() - DAY).one().n,
+      inbox: this.inbox(),
     } satisfies AdminView);
   }
 
-  /** { do: 'admin' | 'unadmin' | 'coins' | 'pardon' | 'ban' | 'unban', name, n } or { do: 'notice', text } */
+  /** { do: 'admin' | 'unadmin' | 'coins' | 'pardon' | 'ban' | 'unban', name, n }, { do: 'notice', text } or { do: 'handled', n: letter } */
   private async adminAction(request: Request): Promise<Response> {
     const me = await this.adminOnly(request);
     const b = (parse(await readText(request, 500)) ?? {}) as { do?: string; name?: string; n?: number; text?: string };
     if (b.do === 'notice') {
       const text = String(b.text ?? '').trim().slice(0, 160);
       if (text) for (const id of this.present().keys()) this.tell(id, { t: 'notice', text });
+      return Response.json({});
+    }
+    if (b.do === 'handled') {
+      this.sql.exec('DELETE FROM inbox WHERE id = ?', Math.trunc(Number(b.n) || 0));
       return Response.json({});
     }
     const p = this.byName(String(b.name ?? ''));

@@ -12,7 +12,10 @@ export function setupUiFeel(root: HTMLElement): void {
   // The menus are designed for 640 x 360 pixels. --u is how many screen pixels each one gets.
   const fit = () => {
     const k = Math.min(window.innerWidth / 640, window.innerHeight / 360);
-    document.documentElement.style.setProperty('--u', `${Math.max(1, Math.floor(k * 2) / 2)}px`);
+    document.documentElement.style.setProperty('--u', `${Math.max(0.5, Math.floor(k * 2) / 2)}px`);
+    // How much of the black strip at the bottom of the menus shows (render/backdrop.ts: 20 of 270 pixels, scaled to cover the window).
+    const s = Math.ceil(Math.max(window.innerWidth / 480, window.innerHeight / 270));
+    document.documentElement.style.setProperty('--ticker', `${Math.max(0, 20 * s - (270 * s - window.innerHeight) / 2)}px`);
   };
   fit();
   window.addEventListener('resize', fit);

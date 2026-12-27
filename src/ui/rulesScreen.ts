@@ -6,7 +6,7 @@ import { ICON_FILE } from '../config/assets.ts';
 import { ABILITY_SLOTS, allowPath, OPTIONS, PRESETS, ruleValue, sameRules, withRule, type Rules } from '../config/rules.ts';
 import { playSound } from '../audio/sfx.ts';
 import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
-import { Screen } from './screen.ts';
+import { BACK, Screen } from './screen.ts';
 
 export interface RulesButton {
   label: string;
@@ -24,7 +24,7 @@ export class RulesScreen extends Screen {
     super(
       parent,
       `<div class="menu-box rules">
-        <h1 data-id="title"></h1>
+        <h1>${BACK}<span data-id="title"></span></h1>
         <div class="presets" data-id="presets"></div>
         <p class="label" data-id="about"></p>
         <div class="two">
@@ -35,10 +35,13 @@ export class RulesScreen extends Screen {
       </div>`,
     );
     this.numbers = numbers;
+    this.onClick('back', () => this.back());
   }
+  private back: () => void = () => {};
 
   /** `changed` null = only looking. `admin` = also offer every number there is. */
-  open(title: string, rules: Rules, changed: ((r: Rules) => void) | null, buttons: RulesButton[], admin: boolean): void {
+  open(title: string, rules: Rules, changed: ((r: Rules) => void) | null, buttons: RulesButton[], admin: boolean, back: () => void): void {
+    this.back = back;
     this.rules = rules;
     this.editable = !!changed;
     this.changed = changed ?? (() => {});

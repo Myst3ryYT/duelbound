@@ -25,6 +25,7 @@ const a = (id: string, name: string, about: string, icon: string, stat: string, 
 
 export const ACHIEVEMENTS: Achievement[] = [
   // ---- Getting started ----
+  a('lesson', 'Good student', 'Do every lesson of the tutorial.', 'medal', 'lesson', 1, 50),
   a('first', 'First blood', 'Win a match.', 'sword', 'wins', 1, 50),
   a('ten', 'Getting the hang of it', 'Win 10 matches.', 'sword', 'wins', 10, 100),
   a('hundred', 'Duelbound', 'Win 100 matches.', 'crown', 'wins', 100, 500),

@@ -13,7 +13,7 @@ import { BOT_DIFFICULTIES, type BotDifficulty } from '../sim/bot.ts';
 import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
 import { ACTIONS } from '../sim/types.ts';
 import { classInfo } from './classInfo.ts';
-import { Screen } from './screen.ts';
+import { BACK, Screen } from './screen.ts';
 import { drawHead, drawPortrait } from './uiFeel.ts';
 
 const PER_ROW = 5;
@@ -45,7 +45,7 @@ export class CharacterSelect extends Screen {
     super(
       parent,
       `<div class="menu-box select">
-        <h1><span data-id="title">Choose</span> <small data-id="note"></small></h1>
+        <h1>${BACK}<span>Choose your fighter</span><small data-id="note"></small></h1>
         <button class="rules-strip" data-id="rules"></button>
         <div class="select-main">
           <div class="roster">
@@ -59,7 +59,6 @@ export class CharacterSelect extends Screen {
           <span class="label">Skill</span><div class="row" data-id="difficulty"></div>
         </div>
         <div class="row bottom">
-          <button data-id="back">Back</button>
           <div class="status" data-id="opponent"></div>
           <button class="primary" data-id="confirm"></button>
         </div>
@@ -90,6 +89,11 @@ export class CharacterSelect extends Screen {
     this.refresh();
     this.show();
     this.animate();
+  }
+
+  /** Online, Esc doesn't leave: that would cost someone their match by accident. */
+  escape(): void {
+    if (this.mode !== 'online') super.escape();
   }
 
   /** The picked fighter walks on the spot. */

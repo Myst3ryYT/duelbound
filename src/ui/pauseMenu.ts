@@ -1,49 +1,46 @@
-/**
- * Pause menu (Escape): resume, sound volume / mute, leave match.
- */
-import { getMusicVolume, setMusicVolume } from '../audio/music.ts';
-import { getVolume, isMuted, playSound, setMuted, setVolume } from '../audio/sfx.ts';
+/** Pause menu (Escape): resume, what your buttons do, start over, settings, leave. */
+import { ICON_FILE } from '../config/assets.ts';
+import type { Keybinds } from '../config/keybinds.ts';
+import { playSound } from '../audio/sfx.ts';
+import { keyLabel } from '../input/keyLabels.ts';
+import { getClass } from '../sim/classes/registry.ts';
+import { ACTIONS } from '../sim/types.ts';
+import { classInfo } from './classInfo.ts';
+
+export interface PauseActions {
+  onResume: () => void;
+  onRestart: () => void;
+  onSettings: () => void;
+  onLeave: () => void;
+}
 
 export class PauseMenu {
   private root: HTMLDivElement;
 
-  constructor(
-    parent: HTMLElement,
-    private callbacks: { onResume: () => void; onLeave: () => void },
-  ) {
+  constructor(parent: HTMLElement, private keybinds: Keybinds, actions: PauseActions) {
     this.root = document.createElement('div');
     this.root.className = 'overlay';
     this.root.hidden = true;
     this.root.innerHTML = `
-      <div class="menu-box">
-        <h1>Paused</h1>
-        <button class="primary" data-id="resume">Resume</button>
-        <label><span>Sound</span><input data-id="volume" type="range" min="0" max="1" step="0.05"></label>
-        <label><span>Music</span><input data-id="music" type="range" min="0" max="1" step="0.05"></label>
-        <label><span>Mute all</span><input data-id="mute" type="checkbox"></label>
-        <button data-id="leave">Leave match</button>
+      <div class="menu-box paused">
+        <h1><span data-id="title">Paused</span></h1>
+        <div class="two">
+          <section>
+            <button class="primary" data-id="resume">Resume</button>
+            <button data-id="restart">Start over</button>
+            <button data-id="settings">Settings</button>
+            <button data-id="leave"></button>
+            <p class="label" data-id="note">The match goes on while this is open.</p>
+          </section>
+          <section class="moves" data-id="moves"></section>
+        </div>
       </div>`;
     parent.appendChild(this.root);
-
-    const volume = this.el<HTMLInputElement>('volume');
-    const mute = this.el<HTMLInputElement>('mute');
-    volume.value = String(getVolume());
-    mute.checked = isMuted();
-    const music = this.el<HTMLInputElement>('music');
-    music.value = String(getMusicVolume());
-    music.addEventListener('input', () => setMusicVolume(Number(music.value)));
-    volume.addEventListener('input', () => setVolume(Number(volume.value)));
-    volume.addEventListener('change', () => playSound('ui_click'));
-    mute.addEventListener('change', () => setMuted(mute.checked));
-
-    this.el('resume').addEventListener('click', () => {
-      playSound('ui_click');
-      this.callbacks.onResume();
-    });
-    this.el('leave').addEventListener('click', () => {
-      playSound('ui_click');
-      this.callbacks.onLeave();
-    });
+    for (const [id, go] of [['resume', actions.onResume], ['restart', actions.onRestart], ['settings', actions.onSettings], ['leave', actions.onLeave]] as const)
+      this.el(id).addEventListener('click', () => {
+        playSound('ui_click');
+        go();
+      });
   }
 
   private el<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -54,9 +51,22 @@ export class PauseMenu {
     return !this.root.hidden;
   }
 
-  /** `leave` = what the leave button says. */
-  setOpen(open: boolean, leave = 'Leave match'): void {
-    this.el('leave').textContent = leave;
-    this.root.hidden = !open;
+  close(): void {
+    this.root.hidden = true;
+  }
+
+  /** `leave` = what the leave button says. `online` = it can't really pause. */
+  open(classId: string, o: { leave: string; restart: boolean; online: boolean }): void {
+    this.el('title').textContent = o.online ? 'Menu' : 'Paused';
+    this.el('leave').textContent = o.leave;
+    this.el('restart').hidden = !o.restart;
+    this.el('note').hidden = !o.online;
+    const cls = getClass(classId);
+    const move = (icon: string, name: string, key: string, about: string) => `<div><img src="${ICON_FILE(icon)}" alt=""><p><b>${name}</b> <kbd>${key}</kbd><span>${about}</span></p></div>`;
+    this.el('moves').innerHTML = cls
+      ? ACTIONS.map((slot) => move(cls.abilities[slot].icon, cls.abilities[slot].name, keyLabel(this.keybinds[slot][0]), classInfo(cls.id).moves[slot])).join('') +
+        move('icon_kick', 'Kick', keyLabel(this.keybinds.kick[0]), 'Shoves people away, and sends big things back if you time it.')
+      : '';
+    this.root.hidden = false;
   }
 }

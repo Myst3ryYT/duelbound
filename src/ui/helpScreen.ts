@@ -1,12 +1,13 @@
 /** How to play, on one page. */
 import type { Keybinds } from '../config/keybinds.ts';
 import { keyLabel } from '../input/keyLabels.ts';
-import { Screen } from './screen.ts';
+import { BACK, Screen } from './screen.ts';
 
 export class HelpScreen extends Screen {
-  constructor(parent: HTMLElement, private keybinds: Keybinds, back: () => void) {
-    super(parent, `<div class="menu-box help"><h1>How to play</h1><div class="lessons" data-id="lessons"></div><button data-id="back">Got it</button></div>`);
-    this.onClick('back', back);
+  constructor(parent: HTMLElement, private keybinds: Keybinds, actions: { back: () => void; tutorial: () => void }) {
+    super(parent, `<div class="menu-box help"><h1>${BACK}<span>How to play</span></h1><div class="lessons" data-id="lessons"></div><button class="primary" data-id="tutorial">Play the tutorial</button></div>`);
+    this.onClick('back', actions.back);
+    this.onClick('tutorial', actions.tutorial);
   }
 
   show(): void {

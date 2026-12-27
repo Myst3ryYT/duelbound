@@ -11,6 +11,7 @@
     "bots:train": "node --experimental-strip-types --no-warnings tools/bots/train.ts",
     "bots:ladder": "node --experimental-strip-types --no-warnings tools/bots/ladder.ts",
     "server:test": "node --experimental-strip-types --no-warnings tools/net/serverTest.ts",
+    "sim:test": "node --experimental-strip-types --no-warnings tools/sim/fuzz.ts",
     "net:test": "node --experimental-strip-types --no-warnings tools/net/test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.sim.json && tsc --noEmit -p tsconfig.server.json",
     "server": "wrangler dev --port 8787"

@@ -11,6 +11,7 @@ import { createTrainingWorld, resetHp } from '../sim/world.ts';
 import { CLASS_ORDER } from '../sim/classes/registry.ts';
 import type { Renderer } from '../render/Renderer.ts';
 import { playSound } from '../audio/sfx.ts';
+import { isAdmin } from '../net/account.ts';
 import { Session } from './Session.ts';
 
 export class TrainingSession extends Session {
@@ -83,7 +84,8 @@ export class TrainingSession extends Session {
       `${this.key('resetDummy')}  reset dummy`,
       `${this.key('toggleDummyFire')}  dummy shoots: ${onOff(this.world.options.dummyFires)}`,
       `${this.key('toggleCooldowns')}  cooldowns: ${onOff(!this.world.options.cooldownsDisabled)}`,
-      `${this.key('devPanel')}  dev panel`,
+      `${this.key('pause')}  pause`,
+      ...(import.meta.env.DEV || isAdmin() ? [`${this.key('devPanel')}  dev panel`] : []),
     ];
   }
 }

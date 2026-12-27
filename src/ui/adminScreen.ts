@@ -5,7 +5,7 @@
 import type { AdminView } from '../net/serverProtocol.ts';
 import { adminDo, adminView, profile } from '../net/account.ts';
 import { playSound } from '../audio/sfx.ts';
-import { Screen } from './screen.ts';
+import { BACK, Screen } from './screen.ts';
 
 export class AdminScreen extends Screen {
   private find = '';
@@ -15,13 +15,15 @@ export class AdminScreen extends Screen {
     super(
       parent,
       `<div class="menu-box admin">
-        <h1>Admin</h1>
+        <h1>${BACK}<span>Admin</span></h1>
         <div class="figures" data-id="figures"></div>
         <form data-id="notice"><input class="link" data-id="text" maxlength="160" placeholder="Message to everyone who is online" autocomplete="off"><button>Send</button></form>
         <input class="link" data-id="find" maxlength="14" placeholder="Find a player" autocomplete="off" spellcheck="false">
         <div class="people" data-id="people"></div>
+        <h2>Reports and bugs</h2>
+        <div class="people inbox" data-id="inbox"></div>
         <div class="status" data-id="status"></div>
-        <div class="row"><button data-id="back">Back</button><button data-id="numbers">Every number</button><button class="primary" data-id="lab">Test lab</button></div>
+        <div class="row"><button data-id="numbers">Every number</button><button class="primary" data-id="lab">Test lab</button></div>
       </div>`,
     );
     this.onClick('back', actions.back);
@@ -60,6 +62,12 @@ export class AdminScreen extends Screen {
     }
   }
 
+  private look(name: string): void {
+    playSound('ui_click');
+    this.find = this.el<HTMLInputElement>('find').value = name;
+    void this.load();
+  }
+
   private async run(what: Parameters<typeof adminDo>[0], done: string): Promise<void> {
     playSound('ui_click');
     try {
@@ -73,6 +81,23 @@ export class AdminScreen extends Screen {
 
   private fill(v: AdminView): void {
     this.el('figures').innerHTML = [['Accounts', v.total], ['Online now', v.online], ['Ranked today', v.matches]].map(([k, n]) => `<div><b>${n}</b><span>${k}</span></div>`).join('');
+    this.el('inbox').replaceChildren(
+      ...v.inbox.map((l) => {
+        const row = document.createElement('div');
+        row.className = `person ${l.kind === 'player' ? 'ask' : l.kind === 'crash' ? 'busy' : 'online'}`;
+        const words = document.createElement('div');
+        const b = document.createElement('b');
+        b.textContent = l.kind === 'player' ? `${l.about}, says ${l.who}` : l.kind === 'crash' ? `Crash, ${l.n}x` : `Bug, from ${l.who || 'someone'}`;
+        const s = document.createElement('span');
+        s.textContent = `${new Date(l.at).toLocaleString()}\n${l.text}`;
+        words.append(b, s);
+        row.append(words);
+        if (l.kind === 'player') row.append(this.button('Find', 'Show them in the list above', () => this.look(l.about)));
+        row.append(this.button('Done', 'Throw this away', () => this.run({ do: 'handled', n: l.id }, 'Gone.')));
+        return row;
+      }),
+    );
+    if (!v.inbox.length) this.el('inbox').textContent = 'Nothing. All quiet.';
     const owner = profile()?.role === 'owner';
     this.el('people').replaceChildren(
       ...v.players.map((p) => {

@@ -171,6 +171,6 @@ export class OnlineSession extends Session {
   }
 
   protected helpLines(): string[] {
-    return [`ONLINE  ${Math.round(NET_STATS.pingMs)} ms`, `${this.key('pause')}  menu (no pause)`, 'ENTER  chat'];
+    return [`${this.key('pause')}  menu    ${Math.round(NET_STATS.pingMs)} ms`, '', ''] /* (the chat box is under it) */;
   }
 }

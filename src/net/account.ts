@@ -7,7 +7,7 @@ import { combine, getProgress, onProgress, setProgress, type Progress } from '..
 import { cleanLook, type Look } from '../config/cosmetics.ts';
 import type { News } from '../config/coins.ts';
 import type { Tally } from '../config/achievements.ts';
-import type { AdminView, FriendList, PastMatch, Role } from './serverProtocol.ts';
+import type { AdminView, FriendList, PastMatch, ReportKind, Role } from './serverProtocol.ts';
 import { loadSetting, saveSetting } from '../platform/storage.ts';
 
 export interface Profile {
@@ -85,6 +85,7 @@ export const changeFriend = async (what: { add: string } | { remove: string }): 
 export async function shop(what: { buy: string } | { wear: string } | { off: string }): Promise<void> {
   accept(await call('POST', '/api/shop', what));
 }
+export const sendReport = async (kind: ReportKind, text: string, about = ''): Promise<void> => void (await call('POST', '/api/report', { kind, text, about }));
 export const adminView = async (find: string): Promise<AdminView> => (await call('GET', `/api/admin?find=${encodeURIComponent(find)}`)) as unknown as AdminView;
 export const adminDo = async (what: { do: string; name?: string; n?: number; text?: string }): Promise<void> => void (await call('POST', '/api/admin', what));
 

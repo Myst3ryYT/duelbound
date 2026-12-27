@@ -18,6 +18,8 @@ export class Chat {
   private send: ((text: string) => void) | null = null;
   private sent: number[] = [];
   private got: number[] = [];
+  /** The last things they wrote (for a report). */
+  heard: string[] = [];
 
   /** `onType` = the text box opened (so held keys can be let go). */
   constructor(parent: HTMLElement, onType: () => void) {
@@ -65,12 +67,14 @@ export class Chat {
     this.send = send;
     this.root.hidden = !send;
     this.lines.innerHTML = '';
+    if (send) this.heard = [];
     this.box.value = '';
     this.box.blur();
   }
 
   /** They wrote something. */
   receive(from: string, text: string): void {
+    this.heard = [...this.heard, text].slice(-6);
     if (this.muted || !allowed(this.got)) return;
     this.add(from, text, false);
     playSound('ui_hover');

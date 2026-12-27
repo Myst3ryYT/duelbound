@@ -19,7 +19,7 @@ export class MatchOverMenu {
   private root: HTMLDivElement;
   private rank = new RankChange();
 
-  constructor(parent: HTMLElement, callbacks: { onRematch: () => void; onLeave: () => void }) {
+  constructor(parent: HTMLElement, callbacks: { onRematch: () => void; onLeave: () => void; onFriend: () => void; onReport: () => void }) {
     this.root = document.createElement('div');
     this.root.className = 'overlay overlay-low';
     this.root.hidden = true;
@@ -32,16 +32,29 @@ export class MatchOverMenu {
         <div class="status" data-id="status"></div>
         <button class="primary" data-id="rematch">Rematch</button>
         <button data-id="leave">Back to menu</button>
+        <div class="row" data-id="them" hidden><button data-id="friend">Add friend</button><button data-id="report">Report</button></div>
       </div>`;
     parent.appendChild(this.root);
     this.el('rematch').addEventListener('click', () => {
       playSound('ui_click');
       callbacks.onRematch();
     });
+    for (const [id, go] of [['friend', callbacks.onFriend], ['report', callbacks.onReport]] as const)
+      this.el(id).addEventListener('click', () => {
+        playSound('ui_click');
+        go();
+      });
     this.el('leave').addEventListener('click', () => {
       playSound('ui_click');
       callbacks.onLeave();
     });
+  }
+
+  /** Online: what you can do about the other player. */
+  setThem(friend: boolean, report: boolean): void {
+    this.el('them').hidden = !friend && !report;
+    this.el('friend').hidden = !friend;
+    this.el('report').hidden = !report;
   }
 
   private el(id: string): HTMLElement {
@@ -73,6 +86,7 @@ export class MatchOverMenu {
     ];
     this.el('stats').innerHTML = rows.map(([name, v], i) => `<div style="animation-delay:${i * 90}ms"><span>${name}</span><b>${Math.round(v)}</b></div>`).join('');
     this.setDp('');
+    this.setThem(false, false);
     this.setStatus(status);
     this.root.hidden = false;
   }

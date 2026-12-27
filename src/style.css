@@ -93,6 +93,18 @@ body {
   pointer-events: none;
   image-rendering: pixelated;
 }
+/* Over a match or another box */
+.on-top {
+  z-index: 12;
+}
+.screen.on-top {
+  background: rgba(11, 11, 14, 0.7);
+}
+/* Whatever the keyboard is on */
+:is(button, a, input, summary, textarea):focus-visible {
+  outline: calc(2 * var(--u)) solid var(--pink);
+  outline-offset: var(--u);
+}
 .overlay-low {
   align-items: flex-end;
   padding-bottom: calc(20 * var(--u));
@@ -116,13 +128,34 @@ body {
   padding: calc(6 * var(--u)) calc(10 * var(--u)) calc(4 * var(--u));
   font: normal calc(16 * var(--u)) / 1 var(--wide);
   text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  min-height: calc(17 * var(--u));
   color: var(--pink);
   background:
     repeating-linear-gradient(90deg, var(--paper) 0 calc(1 * var(--u)), transparent 0 calc(3 * var(--u)), var(--paper) 0 calc(5 * var(--u)), transparent 0 calc(6 * var(--u)), var(--paper) 0 calc(7 * var(--u)), transparent 0 calc(10 * var(--u)))
       right calc(8 * var(--u)) center / calc(40 * var(--u)) calc(12 * var(--u)) no-repeat,
     var(--ink);
 }
+.menu-box h1 > span {
+  padding-top: calc(2 * var(--u));
+}
+/* Back: the same button in the same corner everywhere (ui/screen.ts) */
+.menu-box h1 .back {
+  font: calc(8 * var(--u)) / 1.25 Duelbound, monospace;
+  padding: calc(4 * var(--u)) calc(8 * var(--u)) calc(3 * var(--u));
+  color: var(--ink);
+  background: var(--paper);
+}
+.menu-box h1 .back:hover {
+  background: var(--pink);
+}
 .menu-box h1 small {
+  flex: 1;
+  padding-right: calc(44 * var(--u));
+  text-align: right;
+  text-transform: none;
   font: calc(8 * var(--u)) Duelbound, monospace;
   color: var(--paper);
 }
@@ -181,7 +214,21 @@ body {
   height: calc(14 * var(--u));
   background: var(--ink);
 }
+/* (the same again for Firefox) */
+.menu-box input[type='range']::-moz-range-thumb {
+  width: calc(6 * var(--u));
+  height: calc(14 * var(--u));
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
+}
+.menu-box input[type='range'],
 .menu-box input[type='checkbox'] {
+  cursor: pointer;
+}
+.menu-box input[type='checkbox'] {
+  flex: none;
+  margin: 0;
   appearance: none;
   width: calc(12 * var(--u));
   height: calc(12 * var(--u));
@@ -243,7 +290,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  margin: 0 0 calc(18 * var(--u)) calc(28 * var(--u));
+  margin: 0 0 max(calc(18 * var(--u)), calc(var(--ticker) + 6 * var(--u))) calc(28 * var(--u));
 }
 /* (the picture has empty room around it for flying pieces: ui/logo.ts) */
 .home .logo {
@@ -295,10 +342,11 @@ body {
   border-left-color: var(--ink);
 }
 .home .more {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: calc(3 * var(--u));
-  width: calc(214 * var(--u));
+  width: 100%;
+  max-width: calc(223 * var(--u));
   margin-top: calc(12 * var(--u));
 }
 .home .more button {
@@ -307,6 +355,9 @@ body {
   color: var(--ink);
   background: var(--paper);
   box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--ink);
+}
+.home .more.six {
+  grid-template-columns: 1fr 1fr 1fr;
 }
 .home .more button:hover {
   background: var(--ink);
@@ -335,6 +386,42 @@ body {
 .corner button:hover {
   color: var(--ink);
   background: var(--pink);
+}
+.corner .purse {
+  width: auto;
+  padding: calc(1 * var(--u)) calc(7 * var(--u)) 0;
+  font: calc(8 * var(--u)) / 1 Duelbound, monospace;
+  text-transform: uppercase;
+  color: #ffc82a;
+}
+/* The bottom line of the main menu */
+.small-print {
+  position: absolute;
+  left: calc(28 * var(--u));
+  bottom: calc(var(--ticker) + 3 * var(--u));
+  display: flex;
+  gap: calc(10 * var(--u));
+}
+.small-print > * {
+  font: calc(8 * var(--u)) / 1.25 Duelbound, monospace;
+  border: 0;
+  padding: 0;
+  color: var(--dim);
+  background: none;
+  text-decoration: none;
+  cursor: pointer;
+}
+.small-print > *:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.small-print .unseen i {
+  display: inline-block;
+  width: calc(4 * var(--u));
+  height: calc(4 * var(--u));
+  margin-left: calc(2 * var(--u));
+  vertical-align: middle;
+  background: var(--hot);
 }
 .corner svg {
   width: calc(11 * var(--u));
@@ -504,6 +591,20 @@ body {
   min-width: 0;
 }
 .two h2:not(:first-child) {
+  margin-top: calc(6 * var(--u));
+}
+.three {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.25fr;
+  gap: calc(16 * var(--u));
+}
+.three section {
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--u));
+  min-width: 0;
+}
+.three h2:not(:first-child) {
   margin-top: calc(6 * var(--u));
 }
 .menu-box form:not([data-id='form']) {
@@ -1193,10 +1294,19 @@ body {
 
 /* ---------- Settings, how to play ---------- */
 .menu-box.settings {
-  width: calc(460 * var(--u));
+  width: calc(596 * var(--u));
+}
+.settings label {
+  justify-content: space-between;
+  min-height: calc(14 * var(--u));
 }
 .settings label span {
-  width: calc(66 * var(--u));
+  width: auto;
+  flex: 1;
+}
+.settings input[type='range'] {
+  flex: none;
+  width: calc(80 * var(--u));
 }
 .keys {
   display: grid;
@@ -1211,6 +1321,211 @@ body {
 .keys button.selected kbd {
   background: var(--paper);
   color: var(--ink);
+}
+.menu-box.news {
+  width: calc(400 * var(--u));
+}
+.news .entries {
+  display: grid;
+  gap: calc(10 * var(--u));
+  max-height: calc(230 * var(--u));
+  overflow-y: auto;
+}
+.news h2 {
+  font-size: calc(8 * var(--u));
+  line-height: 1.6;
+}
+.news ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.news li {
+  padding-left: calc(8 * var(--u));
+  margin-top: calc(2 * var(--u));
+  background: linear-gradient(var(--pink) 0 0) 0 calc(3 * var(--u)) / calc(4 * var(--u)) calc(4 * var(--u)) no-repeat;
+}
+/* Paused */
+.menu-box.paused {
+  width: calc(500 * var(--u));
+}
+.paused .two {
+  grid-template-columns: 1fr 2fr;
+}
+.moves > div {
+  display: flex;
+  gap: calc(6 * var(--u));
+}
+.moves img {
+  flex: none;
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+  image-rendering: pixelated;
+  background: var(--ink);
+}
+.moves b {
+  font-weight: normal;
+  text-transform: uppercase;
+}
+.moves span {
+  display: block;
+  color: var(--dim);
+}
+/* Reports */
+.reasons {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr;
+}
+.menu-box textarea.link {
+  font: inherit;
+  resize: none;
+  padding: calc(4 * var(--u));
+  color: var(--ink);
+  background: #fff;
+  border: calc(2 * var(--u)) solid var(--ink);
+  outline: none;
+  user-select: text;
+}
+.menu-box .people:not(.inbox) {
+  height: calc(75 * var(--u));
+}
+.inbox {
+  height: calc(58 * var(--u));
+}
+.inbox span {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+/* The tutorial: at the top of the arena */
+.lesson {
+  position: fixed;
+  top: calc(10 * var(--u));
+  left: 50%;
+  z-index: 7;
+  width: calc(250 * var(--u));
+  box-sizing: border-box;
+  padding: calc(6 * var(--u)) calc(8 * var(--u));
+  transform: translateX(-50%);
+  font: calc(8 * var(--u)) / 1.25 Duelbound, monospace;
+  color: var(--ink);
+  background: var(--paper);
+  outline: calc(2 * var(--u)) solid var(--ink);
+}
+.lesson.done {
+  background: var(--blue);
+}
+.lesson b {
+  display: block;
+  margin-top: calc(5 * var(--u));
+  font: normal calc(8 * var(--u)) / 1.4 var(--wide);
+  text-transform: uppercase;
+}
+.lesson p {
+  margin: calc(2 * var(--u)) 0 calc(4 * var(--u));
+  min-height: 2.5em;
+}
+.lesson kbd {
+  font: inherit;
+  padding: 0 calc(2 * var(--u));
+  color: var(--pink);
+  background: var(--ink);
+}
+.lesson .steps {
+  display: flex;
+  gap: calc(2 * var(--u));
+}
+.lesson .steps i {
+  flex: 1;
+  height: calc(3 * var(--u));
+  background: var(--shade);
+}
+.lesson .steps .now {
+  background: var(--pink);
+}
+.lesson .steps .done {
+  background: var(--ink);
+}
+.lesson .bar {
+  height: calc(4 * var(--u));
+  background: var(--shade);
+}
+.lesson .bar u {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+.lesson .row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: calc(5 * var(--u));
+}
+.lesson button {
+  font: inherit;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  background: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.meter {
+  position: fixed;
+  left: 50%;
+  bottom: calc(6 * var(--u));
+  z-index: 6;
+  transform: translateX(-50%);
+  padding: calc(2 * var(--u)) calc(3 * var(--u)) calc(1 * var(--u));
+  font: calc(8 * var(--u)) / 1 Duelbound, monospace;
+  color: var(--paper);
+  background: rgba(11, 11, 14, 0.7);
+  pointer-events: none;
+}
+/* Phones, and when everything broke */
+.no-mouse,
+.crashed {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  font: 16px / 1.4 Duelbound, monospace;
+  color: var(--paper);
+  background: var(--ink);
+}
+.no-mouse > div,
+.crashed > div {
+  max-width: 420px;
+}
+.no-mouse h1,
+.crashed h1 {
+  margin: 0;
+  font: normal 32px / 1.1 var(--wide);
+  text-transform: uppercase;
+  color: var(--pink);
+}
+.no-mouse button,
+.crashed button {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 14px 16px 12px;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--blue);
+  cursor: pointer;
+}
+.no-mouse button + button {
+  color: var(--paper);
+  background: #33333d;
+}
+.line button {
+  margin: calc(-2 * var(--u)) 0;
+  padding: calc(2 * var(--u)) calc(4 * var(--u)) calc(1 * var(--u));
 }
 .menu-box.help {
   width: calc(480 * var(--u));

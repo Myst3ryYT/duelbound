@@ -14,7 +14,7 @@ import type { Result } from '../net/matchmaker.ts';
 import { drawEmblem } from '../render/emblem.ts';
 import { playSound } from '../audio/sfx.ts';
 import { CLASS_ORDER } from '../sim/classes/registry.ts';
-import { Screen } from './screen.ts';
+import { BACK, Screen } from './screen.ts';
 import { thumbnail, type Stage } from './stage.ts';
 
 const make = (tag: string, text = '', className = ''): HTMLElement => Object.assign(document.createElement(tag), { textContent: text, className });
@@ -26,7 +26,7 @@ export class AccountScreen extends Screen {
     super(
       parent,
       `<div class="menu-box wide">
-        <h1 data-id="title">Account</h1>
+        <h1>${BACK}<span>Account</span></h1>
         <form data-id="form">
           <div class="label">Name (${NAME_HELP})</div>
           <input class="link" data-id="name" type="text" maxlength="14" autocomplete="username" spellcheck="false">
@@ -48,7 +48,6 @@ export class AccountScreen extends Screen {
             <input class="link" data-id="sure" type="password" maxlength="100" placeholder="Your password" autocomplete="current-password"><button>Delete for good</button></form></details>
         </div>
         <div class="status" data-id="status"></div>
-        <button data-id="back">Back</button>
       </div>`,
     );
     this.onClick('back', back);
@@ -135,7 +134,7 @@ export class RankedScreen extends Screen {
   private stages: Stage[] = [];
   private tab: 'board' | 'past' | 'rules' = 'board';
 
-  constructor(parent: HTMLElement, actions: { find: () => void; back: () => void }) {
+  constructor(parent: HTMLElement, private actions: { find: () => void; back: () => void; report: (name: string) => void }) {
     super(
       parent,
       `<header><button data-id="back">Back</button><h1>Ranked</h1><span class="note" data-id="season"></span></header>
@@ -262,6 +261,14 @@ export class RankedScreen extends Screen {
       void pastMatches().then((past) => fill(past.map((m) => {
         const line = make('div', '', `line ${m.won ? 'won' : 'lost'}`);
         line.append(make('i', m.won ? 'Won' : 'Lost'), make('b', m.foe), make('span', ago(m.at)), make('em', `${m.change > 0 ? '+' : ''}${m.change}`));
+        if (Date.now() - m.at < 6 * 86_400_000) {
+          const b = make('button', 'Report');
+          b.addEventListener('click', () => {
+            playSound('ui_click');
+            this.actions.report(m.foe);
+          });
+          line.append(b);
+        }
         return line;
       }), `No matches yet. A win is worth ${COINS.rankedWin} coins.`), failed);
   }

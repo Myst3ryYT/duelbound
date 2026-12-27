@@ -38,12 +38,16 @@ function cut(img: HTMLImageElement, i: number, n: number): Sprite {
   return { image: c, size: c.width * ART_PIXEL, aspect: c.height / c.width };
 }
 
+/** The Frog (parked) and a fighter without a class have no picture files: don't go asking the server for them. */
+const NO_PICTURE = /frog|^fighter_default$/;
+
 export function loadSprites(): void {
   const blank = document.createElement('canvas');
   blank.width = blank.height = 1;
   for (const id of Object.keys(SPRITES) as (keyof typeof SPRITES)[]) {
     const ph = PLACEHOLDERS[id]?.() ?? blank; // (blank until the picture has loaded)
     sprites.set(id, { image: ph, size: SPRITES[id].size, aspect: ph.height / ph.width });
+    if (NO_PICTURE.test(id)) continue;
     load(SPRITES[id].file, (img) => sprites.set(id, { image: img, size: img.naturalWidth * ART_PIXEL, aspect: img.naturalHeight / img.naturalWidth }));
   }
   for (const id of Object.keys(SHEETS) as (keyof typeof SHEETS)[]) {

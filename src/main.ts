@@ -12,7 +12,10 @@ import { View } from './render/view.ts';
 import { Renderer } from './render/Renderer.ts';
 import { loadSprites } from './render/sprites.ts';
 import { App } from './game/App.ts';
+import { watchForCrashes } from './platform/crash.ts';
 import { loadKeys } from './ui/settingsScreen.ts';
+
+watchForCrashes();
 
 // Live copies of the config. The dev panel and hot reload change these in place,
 // so every part of the game always sees the current numbers.
@@ -30,6 +33,7 @@ const view = new View(canvas);
 const renderer = new Renderer(canvas, view);
 const input = new KeyboardMouseInput(keybinds, canvas, view.clientToScreen);
 const app = new App(uiRoot, tuning, tuningSource, keybinds, input, renderer);
+document.getElementById('loading')?.remove();
 
 if (import.meta.env.DEV) Object.assign(window, { app }); // for poking around in the browser console
 

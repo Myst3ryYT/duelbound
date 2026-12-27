@@ -116,6 +116,7 @@ abstract class Wardrobe extends Screen {
     const words = !me ? 'Log in' : i ? this.verb(i) : '';
     act.textContent = words || (i ? 'Not yours yet' : 'Nothing picked');
     act.disabled = !words;
+    act.hidden = !!me && !i;
   }
 
   protected say(text: string, error = false): void {
@@ -199,7 +200,7 @@ export class ShopScreen extends Wardrobe {
 
 export class LockerScreen extends Wardrobe {
   private slot: Slot = 'paint';
-  private all = false;
+  private all: boolean | null = null; // show what isn't theirs too? (null = not chosen: yes, until they own a few)
 
   constructor(parent: HTMLElement, actions: WardrobeActions) {
     super(parent, 'Locker', 'Shop', '<div class="tabs" data-id="tabs"></div><div class="wall" data-id="items"></div>', actions);
@@ -207,6 +208,7 @@ export class LockerScreen extends Wardrobe {
 
   protected fill(): HTMLElement[] {
     const me = profile();
+    const all = this.all ?? ITEMS.filter(mine).length < 12;
     this.el('note').textContent = me ? `${ITEMS.filter(mine).length} of ${ITEMS.length} collected` : '';
     const tab = (label: string, on: boolean, go: () => void) => {
       const b = this.words('button', label);
@@ -223,11 +225,11 @@ export class LockerScreen extends Wardrobe {
         this.slot = s.id;
         this.picked = itemOf(me?.look[s.id]) ?? null; // show what they have on
       })),
-      tab(this.all ? 'Show mine' : 'Show all', false, () => (this.all = !this.all)),
+      tab(all ? 'Only mine' : 'Show all', false, () => (this.all = !all)),
     );
     const { featured, daily } = shopOn(today());
-    const items = ITEMS.filter((i) => i.slot === this.slot && (this.all || mine(i))).sort((a, b) => Number(mine(b)) - Number(mine(a)) || ORDER[a.rarity] - ORDER[b.rarity]);
-    if (!items.length) return [this.words('p', this.all ? '' : 'Nothing here yet. Look in the shop, or press Show all to see everything there is.')];
+    const items = ITEMS.filter((i) => i.slot === this.slot && (all || mine(i))).sort((a, b) => Number(mine(b)) - Number(mine(a)) || ORDER[a.rarity] - ORDER[b.rarity]);
+    if (!items.length) return [this.words('p', all ? '' : 'Nothing here yet. Look in the shop, or press Show all to see everything there is.')];
     return items.map((i) => this.tile(i, me?.look[i.slot] === i.id ? 'Wearing' : mine(i) ? 'Yours' : i.rank ? `Reach ${i.rank}` : [...featured, ...daily].includes(i) ? 'In the shop today' : 'Not in the shop today'));
   }
 

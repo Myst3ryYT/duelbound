@@ -6,6 +6,7 @@ import { tierOf } from '../config/ranks.ts';
 import { profile } from '../net/account.ts';
 import { CLASS_ORDER } from '../sim/classes/registry.ts';
 import { Logo } from './logo.ts';
+import { unseenNews } from './newsScreen.ts';
 import { Screen } from './screen.ts';
 
 const NUMBERS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
@@ -29,7 +30,7 @@ const MORE = [
 ] as const;
 /** A gear, drawn in squares. */
 const GEAR = '<svg viewBox="0 0 11 11" shape-rendering="crispEdges"><path fill="currentColor" fill-rule="evenodd" d="M4 0h3v2h1V1h2v2H9v1h2v3H9v1h1v2H8V9H7v2H4V9H3v1H1V8h1V7H0V4h2V3H1V1h2v1h1zM4 4v3h3V4z"/></svg>';
-export type MenuActions = Record<(typeof PLAY)[number][0] | (typeof MORE)[number][0] | 'settings' | 'help', () => void>;
+export type MenuActions = Record<(typeof PLAY)[number][0] | (typeof MORE)[number][0] | 'settings' | 'help' | 'purse' | 'news' | 'bug', () => void>;
 
 export class MainMenu extends Screen {
   private logo = new Logo();
@@ -43,7 +44,8 @@ export class MainMenu extends Screen {
         <nav>${PLAY.map(([id, name]) => `<button data-id="${id}">${name}<em></em></button>`).join('')}</nav>
         <div class="more">${MORE.map(([id, name]) => `<button data-id="${id}">${name}</button>`).join('')}</div>
       </div>
-      <div class="corner"><button data-id="help" title="How to play">?</button><button data-id="settings" title="Settings">${GEAR}</button></div>`,
+      <div class="corner"><button class="purse" data-id="purse"></button><button data-id="help" title="How to play">?</button><button data-id="settings" title="Settings">${GEAR}</button></div>
+      <div class="small-print"><button data-id="news">What's new<i></i></button><button data-id="bug">Report a bug</button><a href="./privacy.html" target="_blank">Privacy</a><a href="./terms.html" target="_blank">Terms</a></div>`,
       'home-screen',
     );
     this.el('logo').replaceWith(this.logo.canvas);
@@ -52,6 +54,7 @@ export class MainMenu extends Screen {
 
   show(): void {
     if (!this.isOpen) this.logo.play();
+    this.el('news').classList.toggle('unseen', unseenNews());
     super.show();
   }
   hide(): void {
@@ -64,11 +67,15 @@ export class MainMenu extends Screen {
     const me = profile();
     this.el('ranked').querySelector('em')!.textContent = me ? `${tierOf(me.dp).name}` : '';
     this.el('admin').hidden = this.el('lab').hidden = !me?.role;
+    this.root.querySelector('.more')!.classList.toggle('six', !!me?.role);
+    this.el('purse').textContent = me ? `${me.coins} coins` : 'Log in';
+    this.el('purse').title = me ? 'How to earn coins' : 'For ranked, friends and the shop';
   }
 }
 
 export class MessageScreen extends Screen {
   private ok: () => void = () => {};
+  private other: () => void = () => {};
 
   constructor(parent: HTMLElement) {
     super(
@@ -76,14 +83,25 @@ export class MessageScreen extends Screen {
       `<div class="menu-box wide">
         <h1 data-id="title"></h1>
         <div class="status" data-id="text"></div>
-        <button data-id="ok">OK</button>
+        <button class="primary" data-id="ok"></button>
+        <button data-id="other"></button>
       </div>`,
     );
     this.onClick('ok', () => this.ok());
+    this.onClick('other', () => this.other());
   }
 
-  /** onOk = null: just a message, without a button. */
-  open(title: string, text: string, onOk: (() => void) | null): void {
+  /** Esc = the second button, or else OK. */
+  escape(): void {
+    for (const id of ['other', 'ok']) if (!this.el(id).hidden) return this.el(id).click();
+  }
+
+  /** onOk = null: just a message, without a button. `other` = a second button. */
+  open(title: string, text: string, onOk: (() => void) | null, okLabel = 'OK', other: { label: string; go: () => void } | null = null): void {
+    this.el('ok').textContent = okLabel;
+    this.el('other').hidden = !other;
+    this.el('other').textContent = other?.label ?? '';
+    this.other = other?.go ?? (() => {});
     this.el('title').textContent = title;
     this.el('text').textContent = text;
     this.ok = onOk ?? (() => {});

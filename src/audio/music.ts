@@ -47,6 +47,10 @@ let volume = loadSetting('music', 0.5);
 
 const hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
 
+/** Silent while the tab is hidden: browsers slow it down then, and the music would stutter. */
+const loudness = (): number => (document.hidden ? 0 : volume * 0.4);
+document.addEventListener('visibilitychange', () => bus && (bus.gain.value = loudness()));
+
 /** Switch songs (null = silence). Safe to call every frame. */
 export function setSong(s: Song): void {
   if (s === song) return;
@@ -57,7 +61,7 @@ export function setSong(s: Song): void {
   const { ac, out } = audio();
   bus?.disconnect(); // cuts off notes already lined up
   bus = ac.createGain();
-  bus.gain.value = volume * 0.4;
+  bus.gain.value = loudness();
   bus.connect(out);
   nextTime = ac.currentTime + 0.12;
   if (!timer) timer = window.setInterval(schedule, 60);
@@ -181,5 +185,5 @@ export function getMusicVolume(): number {
 export function setMusicVolume(v: number): void {
   volume = v;
   saveSetting('music', v);
-  if (bus) bus.gain.value = v * 0.4;
+  if (bus) bus.gain.value = loudness();
 }

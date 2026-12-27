@@ -43,6 +43,7 @@ Good to know:
 - **Rollback netcode:** both computers run the whole game and only send each other their key presses. Your own moves answer within 17 to 50 ms (depending on the ping), on both sides. While the other player's newest presses are still on their way, the game guesses them ("still doing the same"); if that was wrong, it goes back and replays the last few moments with the real ones, and slides everything over so you hardly see it. Code: `src/net/rollback.ts` and `src/game/OnlineSession.ts`.
 - Both computers must work out exactly the same thing, so `src/sim/` may not use `Math.random`, the clock, or `Math.sin` and friends (use `DMath` from `src/sim/dmath.ts`). The two games compare checksums twice a second.
 - `npm run net:test` plays bot matches over pretend bad connections and checks that both sides end up the same. Run it after changing the rules or the netcode.
+- `npm run sim:test` lets every pair of fighters mash random buttons and looks for things that should never happen. Run it after changing a fighter or the rules.
 - Press **Enter** to chat. There's a mute button.
 - Short hiccups don't matter. If the connection really drops, the game reconnects by itself and carries on where it was; after 12 seconds the other player wins.
 - **Testing alone:** open the game in two separate browser *windows* side by side (a tab you aren't looking at keeps running, but stops drawing). Host in one, join with the code in the other.
@@ -74,7 +75,7 @@ To run it on your own computer: `npm run build` once, then `npm run server` next
 - **Coins:** `src/config/coins.ts` has every way to earn them: a daily gift (a random amount), ranked wins, reaching a new division, gauntlet trophies, all the stars on a trophy, and achievements. Friendly matches, bot matches and single gauntlet fights pay nothing. The server pays them and sends the reason along, so every notice says what it was for. There's no real money anywhere.
 - **Achievements:** the list is `src/config/achievements.ts`. Each watches one number and is done when it reaches its goal. The numbers are counted in `src/game/feats.ts` (ranked, bots and gauntlet only); an ability reports its special moment with `emitFeat()`.
 - **Shop and locker:** about 170 cosmetics in nine kinds: paint, trails, auras, pets, entrances, knock-outs, victories, cards and titles. The shop shows different ones every day (at midnight UTC); the locker is where you wear them. They only change looks. Items and prices: `src/config/cosmetics.ts`; the effects behind them: `src/render/vfx.ts` (add an effect there, then name it in an item's `fx`). The server keeps the coins and checks every purchase.
-- **Admins:** the account named **GARDNN** (`OWNER` in `server/hub.ts`) is the owner. It sees *Admin panel* and *Test lab* on the main menu. The owner can make other people admins; admins can give coins, ban, and send everyone online a message.
+- **Admins:** the account named **GARDNN** (`OWNER` in `server/hub.ts`) is the owner. It sees *Admin panel* and *Test lab* on the main menu. The owner can make other people admins; admins can give coins, ban, and send everyone online a message. They also see the reports, bugs and crashes that come in (kept for 90 days).
 - **Test lab:** the match rules plus *Every number* (the dev panel), against the dummy, a bot or a friend. Nothing you change there touches ranked or the gauntlet.
 
 **Ads, later:** the one natural break is after a match, when someone leaves the results screen. That spot is `src/platform/breaks.ts`; nothing else would need to change.
@@ -99,7 +100,7 @@ The code is in `src/game/gauntlet.ts`, its screen in `src/ui/gauntletScreen.ts`.
 | F | kick, and **parry** (every class, see below) |
 | T | training: switch ability cooldowns on / off |
 | ` (the key left of 1) | open the dev panel |
-| Esc | pause menu (sound, music, mute, leave match). Online games keep running while it's open. |
+| Esc | pause menu (your moves, start over, settings, leave). In the menus it goes back. Online games keep running while it's open. |
 
 **Kick and parry.** F shoves whoever is right in front of you and interrupts whatever they're winding up (a hammer, a lunge, a bat).
 Press it just before something **big** hits you and it flies back, faster: flung furniture and tumbleweeds, nothing else. Four small corners
@@ -274,7 +275,7 @@ script. The first hand-drawn Sheriff is kept in `tools/art/sheriff_original_16x2
 
 Sounds are made on the spot from the recipes in `src/audio/sfx.ts`. To use a recording instead, put a `.wav` with the name
 listed in `src/config/assets.ts` into **`public/sfx/`**. The music is written out as notes in `src/audio/music.ts`.
-Volumes are in the pause menu.
+Volumes are in the settings (also from the pause menu).
 
 ### Juice
 
@@ -309,7 +310,7 @@ its own resource, like the Frog's slime.
 ### Menus
 
 Every screen has its own file in `src/ui/`: `menus.ts` (main menu), `characterSelect.ts` (room for 20 fighters), `friendlyScreen.ts`,
-`friendsPanel.ts` (the player icon), `rankedScreens.ts` (ranked, account), `rulesScreen.ts`, `shopScreen.ts` (shop and locker; the moving pictures are `stage.ts`), `settingsScreen.ts`, `helpScreen.ts`, `adminScreen.ts`. The animated logo is `logo.ts`; the little squares when you click are `menuFx.ts`, the rank emblems `src/render/emblem.ts`. The gauntlet's screen is `src/ui/gauntletScreen.ts`. The pause menu is `src/ui/pauseMenu.ts` and the
+`friendsPanel.ts` (the player icon), `rankedScreens.ts` (ranked, account), `rulesScreen.ts`, `shopScreen.ts` (shop and locker; the moving pictures are `stage.ts`), `settingsScreen.ts`, `helpScreen.ts`, `newsScreen.ts` (its text: `src/config/news.ts`, add an entry on top when you change something players notice), `reportBox.ts`, `adminScreen.ts`. The tutorial is `src/game/TutorialSession.ts` with `lessonBox.ts`. The animated logo is `logo.ts`; the little squares when you click are `menuFx.ts`, the rank emblems `src/render/emblem.ts`. The gauntlet's screen is `src/ui/gauntletScreen.ts`. The pause menu is `src/ui/pauseMenu.ts` and the
 end-of-match screen is `src/ui/matchOverMenu.ts`. Their look is in `src/style.css`.
 
 ### Online settings
@@ -330,7 +331,7 @@ the guest draws, and how long to wait for a dropped player.
 | `src/audio/` | Sound effects and music. |
 | `src/ui/` | HTML menus and the dev panel. |
 | `src/game/` | Glue: runs a session (input → simulation → visuals/sound). |
-| `src/platform/` | Browser-only services: saved settings, room links, PeerJS connections. Swap these for a desktop build. |
+| `src/platform/` | Browser-only services: saved settings, room links, PeerJS connections, crash reports, checking for a newer version. Swap these for a desktop build. |
 | `src/net/` | Rollback netcode and the online messages. |
 | `server/` | Accounts, matchmaking and Duel Points (runs at Cloudflare). |
 | `src/dev/`, `tools/` | Dev-panel helpers, the dev-server hook that saves `tuning.ts`, the art scripts (`tools/art/`) and bot training (`tools/bots/`). |

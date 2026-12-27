@@ -3,7 +3,7 @@
  * anyone the code or link (that also works without an account).
  */
 import { playSound } from '../audio/sfx.ts';
-import { Screen } from './screen.ts';
+import { BACK, Screen } from './screen.ts';
 
 export interface FriendlyActions {
   /** Open the friends panel. */
@@ -21,7 +21,7 @@ export class FriendlyScreen extends Screen {
     super(
       parent,
       `<div class="menu-box friendly">
-        <h1>Friendly match</h1>
+        <h1>${BACK}<span>Friendly match</span></h1>
         <div class="two">
           <section>
             <h2>Your room</h2>
@@ -33,12 +33,10 @@ export class FriendlyScreen extends Screen {
           <section>
             <h2>Got a code?</h2>
             <form data-id="join"><input class="link" data-id="joinCode" maxlength="5" placeholder="ABCDE" autocomplete="off" spellcheck="false"><button>Join</button></form>
-            <h2>Rules</h2>
             <button class="rules-strip" data-id="rules"></button>
             <p class="label">Your two computers connect directly, so only play with people you trust.</p>
           </section>
         </div>
-        <button data-id="back">Back</button>
       </div>`,
     );
     this.onClick('back', actions.back);

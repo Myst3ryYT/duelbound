@@ -56,5 +56,17 @@ export interface AdminView {
   total: number;
   online: number;
   matches: number; // ranked matches in the last 24 hours
+  inbox: Letter[]; // newest first
 }
+/** Something a player (or a crash) told us. */
+export interface Letter {
+  id: number;
+  kind: ReportKind;
+  who: string; // who sent it ('' = not logged in)
+  about: string; // player reports: who it's about
+  text: string;
+  at: number;
+  n: number; // crashes: how often
+}
+export type ReportKind = 'player' | 'bug' | 'crash';
 export type Role = '' | 'admin' | 'owner'; // the owner can also make people admin

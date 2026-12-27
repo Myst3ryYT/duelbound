@@ -210,6 +210,18 @@ check('taking it back', (await B.next('uninvite')).name === A.name);
 check('no such person', (await call('POST', '/api/friends', { add: 'nobody_here' }, A.token)).status === 404);
 check('unfriending', (await call('POST', '/api/friends', { remove: B.name }, A.token)).friends.length === 0);
 
+console.log('Reports');
+check('names like ours are refused', (await call('POST', '/api/signup', { name: 'Admin_1', key: key('b') })).status === 400 && (await call('POST', '/api/signup', { name: 'duel-bound', key: key('b') })).status === 400);
+check('reporting someone you met', (await call('POST', '/api/report', { kind: 'player', about: B.name, text: 'Rude chat' }, A.token)).status === 200);
+check('not someone you never met', (await call('POST', '/api/report', { kind: 'player', about: 'GARDNN', text: 'Rude chat' }, A.token)).status === 404);
+check('not without an account', (await call('POST', '/api/report', { kind: 'player', about: B.name, text: 'x' })).status === 401);
+check('a bug, without an account', (await call('POST', '/api/report', { kind: 'bug', text: 'It broke' })).status === 200);
+for (let i = 0; i < 2; i++) await call('POST', '/api/report', { kind: 'crash', text: 'Error: test' });
+const inbox = (await call('GET', '/api/admin', undefined, boss.token)).inbox as { id: number; kind: string; who: string; about: string; n: number }[];
+check('admins see them', inbox.length === 3 && inbox.some((l) => l.kind === 'player' && l.who === A.name && l.about === B.name) && inbox.some((l) => l.kind === 'crash' && l.n === 2 && !l.who), inbox);
+await call('POST', '/api/admin', { do: 'handled', n: inbox[0].id }, boss.token);
+check('dealt with', (await call('GET', '/api/admin', undefined, boss.token)).inbox.length === 2);
+
 console.log('Admins');
 check('the owner is admin', (await mine(boss)).role === 'owner');
 check('others are not', (await call('GET', '/api/admin', undefined, A.token)).status === 403 && (await call('POST', '/api/admin', { do: 'admin', name: A.name }, A.token)).status === 403);

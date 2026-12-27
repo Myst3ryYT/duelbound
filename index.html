@@ -7,10 +7,16 @@
     <meta name="description" content="A fast one-on-one arena fighter in your browser. Pick a fighter, invite a friend, climb the ranks. Free, nothing to install." />
     <meta name="theme-color" content="#0b0b0e" />
     <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/app-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="canonical" href="https://duelbound.isaiahleake6.workers.dev/" />
+    <style>
+      #loading { position: fixed; inset: 0; display: grid; place-items: center; font: 24px monospace; color: #e9e7df; background: #0b0b0e; }
+    </style>
     <!-- What shows up when someone shares the link (this picture needs its full address) -->
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Duelbound" />
-    <meta property="og:description" content="One on one. Six fighters. Best of three. Free in your browser." />
+    <meta property="og:description" content="One on one. Eight fighters. Best of three. Free in your browser." />
     <meta property="og:image" content="https://duelbound.isaiahleake6.workers.dev/share.png" />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
@@ -18,6 +24,7 @@
     <!-- The game draws everything into this canvas. Menus are HTML layers on top. -->
     <canvas id="game"></canvas>
     <div id="ui-root"></div>
+    <div id="loading">LOADING<noscript>&nbsp;NEEDS JAVASCRIPT. PLEASE SWITCH IT ON.</noscript></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

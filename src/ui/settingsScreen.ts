@@ -3,9 +3,9 @@ import { getMusicVolume, setMusicVolume } from '../audio/music.ts';
 import { getVolume, isMuted, playSound, setMuted, setVolume } from '../audio/sfx.ts';
 import { KEYBINDS, type BindName, type Keybinds } from '../config/keybinds.ts';
 import { keyLabel } from '../input/keyLabels.ts';
-import { COMFORT, setComfort } from '../platform/comfort.ts';
+import { COMFORT, isFullscreen, setComfort, setFullscreen } from '../platform/comfort.ts';
 import { loadSetting, saveSetting } from '../platform/storage.ts';
-import { Screen } from './screen.ts';
+import { BACK, Screen } from './screen.ts';
 
 const KEYS: [BindName, string][] = [
   ['moveUp', 'Up'], ['moveDown', 'Down'], ['moveLeft', 'Left'], ['moveRight', 'Right'],
@@ -26,28 +26,34 @@ export class SettingsScreen extends Screen {
     super(
       parent,
       `<div class="menu-box settings">
-        <h1>Settings</h1>
-        <div class="two">
+        <h1>${BACK}<span>Settings</span></h1>
+        <div class="three">
           <section>
             <h2>Sound</h2>
             <label><span>Effects</span><input data-id="volume" type="range" min="0" max="1" step="0.05"></label>
             <label><span>Music</span><input data-id="music" type="range" min="0" max="1" step="0.05"></label>
             <label><span>Mute all</span><input data-id="mute" type="checkbox"></label>
-            <h2>Comfort</h2>
-            <label><span>Shaking</span><input data-id="shake" type="range" min="0" max="1" step="0.1"></label>
-            <label><span>Calm menus</span><input data-id="calm" type="checkbox"></label>
             <h2>Online</h2>
             <label title="Ranked matches then go through our server instead of straight to the other player. Safer, a little slower."><span>Hide my address</span><input data-id="hide" type="checkbox"></label>
-            <p class="links"><a href="./privacy.html" target="_blank">Privacy</a> <a href="./terms.html" target="_blank">Terms</a> <a href="./licences.txt" target="_blank">Licences</a></p>
+            <p class="label">Ranked then goes through our server, so nobody can see your internet address. A little slower.</p>
+            <p class="links"><a href="./licences.txt" target="_blank">Licences</a></p>
+          </section>
+          <section>
+            <h2>Screen</h2>
+            <label><span>Full screen</span><input data-id="full" type="checkbox"></label>
+            <label><span>FPS and ping</span><input data-id="meter" type="checkbox"></label>
+            <label><span>Crosshair</span><input data-id="crosshair" type="range" min="2" max="6" step="1"></label>
+            <h2>Comfort</h2>
+            <label><span>Shaking</span><input data-id="shake" type="range" min="0" max="1" step="0.1"></label>
+            <label title="Nothing in the menus moves by itself."><span>Calm menus</span><input data-id="calm" type="checkbox"></label>
           </section>
           <section>
             <h2>Keys</h2>
             <div class="keys" data-id="keys"></div>
             <div class="status" data-id="status"></div>
-            <button data-id="reset">Back to normal keys</button>
+            <button data-id="reset">Reset the keys</button>
           </section>
         </div>
-        <button data-id="back">Back</button>
       </div>`,
     );
     this.onClick('back', back);
@@ -63,6 +69,10 @@ export class SettingsScreen extends Screen {
     input('mute').addEventListener('change', () => setMuted(input('mute').checked));
     input('shake').addEventListener('input', () => setComfort({ shake: Number(input('shake').value) }));
     input('calm').addEventListener('change', () => setComfort({ calm: input('calm').checked }));
+    input('crosshair').addEventListener('input', () => setComfort({ crosshair: Number(input('crosshair').value) }));
+    input('meter').addEventListener('change', () => setComfort({ meter: input('meter').checked }));
+    input('full').addEventListener('change', () => void setFullscreen(input('full').checked));
+    document.addEventListener('fullscreenchange', () => (input('full').checked = isFullscreen()));
     input('hide').addEventListener('change', () => saveSetting('hideAddress', input('hide').checked));
     // The next key or mouse button after clicking one of the keys. (Before anything else hears of it.)
     const take = (e: Event, code: string) => {
@@ -76,13 +86,18 @@ export class SettingsScreen extends Screen {
     this.root.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  show(): void {
+  /** `over` = on top of a match, instead of in the menus. */
+  show(over = false): void {
+    this.root.classList.toggle('on-top', over);
     this.waiting = null;
     this.el<HTMLInputElement>('volume').value = String(getVolume());
     this.el<HTMLInputElement>('music').value = String(getMusicVolume());
     this.el<HTMLInputElement>('mute').checked = isMuted();
     this.el<HTMLInputElement>('shake').value = String(COMFORT.shake);
     this.el<HTMLInputElement>('calm').checked = COMFORT.calm;
+    this.el<HTMLInputElement>('crosshair').value = String(COMFORT.crosshair);
+    this.el<HTMLInputElement>('meter').checked = COMFORT.meter;
+    this.el<HTMLInputElement>('full').checked = isFullscreen();
     this.el<HTMLInputElement>('hide').checked = loadSetting('hideAddress', false);
     this.refresh();
     super.show();

@@ -9,6 +9,25 @@ const SPECIAL: Record<string, string> = {
   ShiftLeft: 'Shift',
   ControlLeft: 'Ctrl',
   AltLeft: 'Alt',
+  ShiftRight: 'R Shift',
+  ControlRight: 'R Ctrl',
+  AltRight: 'R Alt',
+  ArrowUp: 'Up',
+  ArrowDown: 'Down',
+  ArrowLeft: 'Left',
+  ArrowRight: 'Right',
+  Mouse3: 'Mouse 4',
+  Mouse4: 'Mouse 5',
+  CapsLock: 'Caps',
+  Semicolon: ';',
+  Quote: "'",
+  Comma: ',',
+  Period: '.',
+  Slash: '/',
+  Minus: '-',
+  Equal: '=',
+  BracketLeft: '[',
+  BracketRight: ']',
 };
 
 export function keyLabel(code: string | undefined): string {
@@ -16,5 +35,6 @@ export function keyLabel(code: string | undefined): string {
   if (SPECIAL[code]) return SPECIAL[code];
   if (code.startsWith('Key')) return code.slice(3);
   if (code.startsWith('Digit')) return code.slice(5);
+  if (code.startsWith('Numpad')) return 'Num ' + code.slice(6);
   return code;
 }

@@ -1,0 +1,12 @@
+{
+  "name": "Duelbound",
+  "short_name": "Duelbound",
+  "description": "A fast one-on-one arena fighter. Needs a keyboard and a mouse.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b0b0e",
+  "theme_color": "#0b0b0e",
+  "categories": ["games"],
+  "icons": [{ "src": "./app-icon.png", "sizes": "512x512", "type": "image/png" }]
+}
