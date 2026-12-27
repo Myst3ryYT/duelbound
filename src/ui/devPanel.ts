@@ -2,7 +2,7 @@
  * Dev panel (toggle with the ` key by default).
  *
  * - A slider + number box for every value in config/tuning.ts. Changes apply live.
- *   They sit in collapsible folders (mage > staff ...); the search box filters them.
+ *   They sit in collapsible folders (fencer > cut ...); the search box filters them.
  * - "Save to tuning.ts" writes the current values back into the file
  *   (only while running `npm run dev`).
  * - Test buttons for dealing damage / healing.
@@ -110,7 +110,7 @@ export class DevPanel {
 
     this.buildNetworkSection(this.folder(this.root, 'network test', 'Network test (this window only)'));
 
-    // Folders: "mage.staff.damage" goes in folder "mage" > "staff".
+    // Folders: "fencer.cut.damage" goes in folder "fencer" > "cut".
     const folders = new Map<string, HTMLElement>();
     for (const line of lines) {
       const parts = line.path.split('.');

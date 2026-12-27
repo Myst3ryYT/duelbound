@@ -1,12 +1,16 @@
 /**
- * SHIFTER: one fighter, three animals. V, then left click, right click or C turns him into the Gorilla, the Panda or
- * the Cobra, and each has its own left click, right click and C. The Cobra catches, the Gorilla breaks, the Panda recovers,
- * and what one leaves behind the next one uses: a coil that holds them for the clap, bamboo to eat or to shatter.
+ * SHIFTER: one fighter, three animals, each with its own left click, right click and C. V turns him into the next one,
+ * always in the same order, and every animal sets up the one after it:
+ *  - Panda -> Cobra: swap in the middle of a roll and the Cobra keeps the speed, to get close enough to coil.
+ *  - Cobra -> Gorilla: the coil stays on them, long enough for a clap.
+ *  - Gorilla -> Panda: a clap or landing that hits shoves them away and gets the Panda's roll ready, to heal.
+ * And bamboo goes the long way round: the Panda plants it, the Gorilla claps it into spears.
+ * Changing also saves his life: part of what an animal loses comes back while he's another one (animals.ts, mend).
  */
 import type { AbilityDef, ClassDef } from '../../abilities.ts';
 import { makeDash } from '../shared/dash.ts';
-import { hurt } from './animals.ts';
-import { animalOf, ANIMALS, PICKS } from './names.ts';
+import { hurt, mend } from './animals.ts';
+import { animalOf, ANIMALS, FORM_SLOTS, GORILLA, nextAnimal, PANDA } from './names.ts';
 import { swap } from './swap.ts';
 import { clap, leap, swing, wave } from './gorilla.ts';
 import { blowdart, roll } from './panda.ts';
@@ -15,18 +19,18 @@ import { bite, coil, shed, skin, venom } from './cobra.ts';
 
 /** What the three buttons do, for each animal. */
 export const KITS: AbilityDef[][] = [
-  [swing, clap, leap],
   [blowdart, roll, bamboo],
   [bite, coil, shed],
+  [swing, clap, leap],
 ];
-const SPRITES = ['class_shifter', 'class_panda', 'class_cobra'];
+const SPRITES = ['class_panda', 'class_cobra', 'class_shifter']; // (the gorilla came first)
 
-/** One slot: whatever the animal he is right now has there. While he's choosing, the buttons only choose. */
+/** One slot: whatever the animal he is right now has there. */
 function slotOf(i: number): AbilityDef {
   return {
     ...KITS[0][i],
     preview: (world, tuning, f, x, y) => KITS[animalOf(f)][i].preview?.(world, tuning, f, x, y) ?? null,
-    update: (ctx) => KITS[animalOf(ctx.fighter)][i].update?.(ctx.fighter.vars.choosing ? { ...ctx, pressed: false, held: false, released: false } : ctx),
+    update: (ctx) => KITS[animalOf(ctx.fighter)][i].update?.(ctx),
   };
 }
 
@@ -44,24 +48,28 @@ export const SHIFTER: ClassDef = {
   },
   spriteNow: (f) => SPRITES[animalOf(f)],
   abilityNow(f, slot) {
-    const i = PICKS.indexOf(slot);
-    if (i < 0) return this.abilities[slot];
-    return f.vars.choosing ? { name: ANIMALS[i], icon: `icon_shifter_${ANIMALS[i].toLowerCase()}` } : KITS[animalOf(f)][i];
+    const i = FORM_SLOTS.indexOf(slot);
+    if (i >= 0) return KITS[animalOf(f)][i];
+    // V shows who's next.
+    const next = ANIMALS[nextAnimal(f)];
+    return slot === 'ability2' ? { name: next, icon: `icon_shifter_${next.toLowerCase()}` } : this.abilities[slot];
   },
   forms: ANIMALS.map((name, i) => ({ name, icon: `icon_shifter_${name.toLowerCase()}`, sprite: SPRITES[i], abilities: KITS[i] })),
   placeables: [bambooStructure, skin],
   zones: [wave, venom],
   projectileHooks: {
     // (only so the achievement knows: the damage itself is done)
-    shifter_dart: (world, _t, p, target) => hurt(world, target, 0, world.fighters.find((f) => f.id === p.ownerId), 1),
-    shifter_spear: (world, _t, p, target) => hurt(world, target, 0, world.fighters.find((f) => f.id === p.ownerId), 0),
+    shifter_dart: (world, _t, p, target) => hurt(world, target, 0, world.fighters.find((f) => f.id === p.ownerId), PANDA),
+    shifter_spear: (world, _t, p, target) => hurt(world, target, 0, world.fighters.find((f) => f.id === p.ownerId), GORILLA),
   },
 
   tick(_world, tuning, f, dt) {
     const v = f.vars;
     const s = tuning.shifter;
-    for (const t of ['swipeT', 'biteT', 'shedT', 'dizzyT']) v[t] = Math.max(0, (v[t] ?? 0) - dt);
-    const pace = [s.gorilla.walk, s.panda.walk, s.cobra.walk][animalOf(f)];
+    mend(tuning, f, dt);
+    for (const t of ['swipeT', 'biteT', 'shedT', 'dizzyT', 'rushT']) v[t] = Math.max(0, (v[t] ?? 0) - dt);
+    const pace = [s.panda.walk, s.cobra.walk, s.gorilla.walk][animalOf(f)];
     v.selfSlow = v.clapT > 0 ? s.gorilla.clap.slow : v.shedT > 0 ? pace * s.cobra.shed.speed : pace;
+    if (v.rushT > 0) v.selfSlow *= 1 + (Math.max(1, v.rushK) - 1) * Math.min(1, v.rushT / Math.max(0.01, s.swap.rushTime)); // fresh out of a roll
   },
 };

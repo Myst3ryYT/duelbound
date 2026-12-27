@@ -44,11 +44,11 @@ export const ACHIEVEMENTS: Achievement[] = [
   a('volley', 'Couch tennis', 'Kick back something that was already kicked back.', 'kick', 'volley', 1, 150),
   // ---- One for every fighter: the thing their whole kit is about ----
   a('sheriff', 'Hogtied', 'Sheriff: hit someone with Bramble or the Horse while your lasso has them.', 'sheriff_lasso', 'hogtied', 1, 50),
-  a('refractor', 'Did you see that?', 'Refractor: hit someone off a mirror they can not see.', 'refractor_vanish', 'glazing', 1, 50),
+  a('refractor', 'Did you see that?', 'Refractor: hit someone with a pellet that doubled off a mirror, while your mirrors are phased.', 'refractor_phase', 'glazing', 1, 50),
   a('builder', 'Special delivery', 'Builder: hit someone with flung furniture.', 'builder_construction', 'delivery', 1, 50),
   a('conductor', 'Right on time', 'Conductor: run the train over someone who is tied to the tracks.', 'conductor_train', 'ontime', 1, 50),
   a('slugger', 'Out of the park', 'Slugger: hit someone with a ball that was batted 4 times in a row.', 'slugger_bat', 'homerun', 1, 50),
-  a('mage', 'Connect the dots', 'Mage: burn someone 3 times with one set of Ley Lines.', 'mage_ley', 'dots', 1, 50),
+  a('boxer', 'Against the ropes', 'Boxer: knock someone into the ropes 3 times in one ring.', 'boxer_ring', 'ropes', 1, 50),
   a('fencer', 'Give that back', 'Fencer: lunge at someone who has your dagger stuck in them.', 'fencer_dagger', 'giveback', 1, 50),
   a('dealer', 'Full house', 'Dealer: land a flush.', 'dealer_deal', 'flush', 1, 50),
   a('shinobi', 'I believe this is yours', 'Shinobi: hit someone with their own shot.', 'shinobi_blade', 'returned', 1, 50),

@@ -123,7 +123,7 @@ export interface Placeable {
   radius: number; // circle: its radius. segment: half its thickness
   reflective: boolean; // bounces projectiles instead of stopping them (mirrors)
   blocksOwn: boolean; // the owner's own shots are blocked by it too (Builder wall); normally your shots pass your structures
-  ownerPasses: boolean; // the owner and the owner's shots go straight through it (Mage crystal)
+  ownerPasses: boolean; // the owner and the owner's shots go straight through it (the Shifter's old skin)
   vx: number; // drifting speed (most structures stand still: 0)
   vy: number;
   breakT: number; // seconds until it breaks by itself (-1 = never)

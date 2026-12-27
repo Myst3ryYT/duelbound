@@ -32,7 +32,7 @@ export const SHEETS = {
   class_builder: { file: 'builder_sheet.png', frames: 9 },
   class_conductor: { file: 'conductor_sheet.png', frames: 9 },
   class_slugger: { file: 'slugger_sheet.png', frames: 9 },
-  class_mage: { file: 'mage_sheet.png', frames: 9 },
+  class_boxer: { file: 'boxer_sheet.png', frames: 9 },
   class_fencer: { file: 'fencer_sheet.png', frames: 9 },
   class_dealer: { file: 'dealer_sheet.png', frames: 9 },
   class_shinobi: { file: 'shinobi_sheet.png', frames: 9 },
@@ -52,12 +52,8 @@ export const SPRITES = {
   fighter_default: { file: 'fighter_default.png', size: 60 }, // a player with no class
   dummy: { file: 'dummy.png', size: 64 }, // training dummy
 
-  // ---- Mage ----
-  held_mage: { file: 'held_mage.png', size: 0 }, // her staff
-  mage_bolt: { file: 'mage_bolt.png', size: 0 }, // staff shot
-  mage_shard: { file: 'mage_shard.png', size: 0 }, // what her crystals shoot
-  mage_banish: { file: 'mage_banish.png', size: 0 }, // the charm that sends you to a crystal
-  mage_crystal: { file: 'mage_crystal.png', size: 0 }, // a crystal
+  // ---- Boxer ----
+  boxer_glove: { file: 'boxer_glove.png', size: 0 }, // LC, C: his fist on the way
 
   // ---- Sheriff ----
   held_sheriff: { file: 'held_sheriff.png', size: 0 }, // the gun in his hand (points right, held at its left end)
@@ -130,11 +126,12 @@ export const SPRITES = {
   dummy_shot: { file: 'dummy_shot.png', size: 0 }, // what the dummy shoots
 
   // ---- Ability icons (HUD, screen pixels) ----
-  icon_mage_staff: { file: 'icon_mage_staff.png', size: 80 },
-  icon_mage_ley: { file: 'icon_mage_ley.png', size: 80 },
-  icon_mage_crystal: { file: 'icon_mage_crystal.png', size: 80 },
-  icon_mage_banish: { file: 'icon_mage_banish.png', size: 80 },
-  icon_mage_blink: { file: 'icon_mage_blink.png', size: 80 },
+  icon_boxer_jab: { file: 'icon_boxer_jab.png', size: 80 },
+  icon_boxer_step: { file: 'icon_boxer_step.png', size: 80 },
+  icon_boxer_out: { file: 'icon_boxer_out.png', size: 80 },
+  icon_boxer_haymaker: { file: 'icon_boxer_haymaker.png', size: 80 },
+  icon_boxer_ring: { file: 'icon_boxer_ring.png', size: 80 },
+  icon_boxer_dash: { file: 'icon_boxer_dash.png', size: 80 },
   icon_sheriff_gun: { file: 'icon_sheriff_gun.png', size: 64 },
   icon_sheriff_lasso: { file: 'icon_sheriff_lasso.png', size: 64 },
   icon_sheriff_bramble: { file: 'icon_sheriff_bramble.png', size: 64 },
@@ -144,7 +141,7 @@ export const SPRITES = {
   icon_refractor_ray: { file: 'icon_refractor_ray.png', size: 64 },
   icon_refractor_mirror: { file: 'icon_refractor_mirror.png', size: 64 },
   icon_refractor_dash: { file: 'icon_refractor_dash.png', size: 64 },
-  icon_refractor_vanish: { file: 'icon_refractor_vanish.png', size: 80 },
+  icon_refractor_phase: { file: 'icon_refractor_phase.png', size: 80 },
   icon_builder_nailgun: { file: 'icon_builder_nailgun.png', size: 64 },
   icon_builder_hammer: { file: 'icon_builder_hammer.png', size: 64 },
   icon_builder_wall: { file: 'icon_builder_wall.png', size: 64 },
@@ -203,15 +200,6 @@ export const SOUNDS = {
   ui_click: { file: 'ui_click.wav' }, // menu button pressed
   structure_destroyed: { file: 'structure_destroyed.wav' }, // a placeable was shot down
   fizzle: { file: 'fizzle.wav' }, // an ability failed (e.g. no room there)
-  staff_fire: { file: 'staff_fire.wav' }, // Mage LC
-  crystal_place: { file: 'crystal_place.wav' }, // Mage C
-  ley_charge: { file: 'ley_charge.wav' }, // Mage RC: the warning
-  ley_fire: { file: 'ley_fire.wav' }, // Mage RC: the lines burn
-  ley_hit: { file: 'ley_hit.wav' }, // Mage RC: someone touched one
-  banish_fire: { file: 'banish_fire.wav' }, // Mage V
-  banish_hit: { file: 'banish_hit.wav' }, // Mage V: someone was sent to a crystal
-  blink: { file: 'blink.wav' }, // Mage SPACE to a crystal
-  blink_land: { file: 'blink_land.wav' }, // ...and there she is
   bounce: { file: 'bounce.wav' }, // a shot bounced off a wall or structure
   gun_fire: { file: 'gun_fire.wav' }, // Sheriff LC
   lasso_throw: { file: 'lasso_throw.wav' }, // Sheriff RC thrown
@@ -220,6 +208,7 @@ export const SOUNDS = {
   bramble_hit: { file: 'bramble_hit.wav' }, // tumbleweed touched someone
   horse_call: { file: 'horse_call.wav' }, // Sheriff V: the horse appears
   horse_leave: { file: 'horse_leave.wav' }, // Sheriff V: the Sheriff hops off
+  horse_throw: { file: 'horse_throw.wav' }, // Sheriff V: knocked out of the saddle
   frog_tongue: { file: 'frog_tongue.wav' }, // Frog LC, missed
   frog_tongue_hit: { file: 'frog_tongue_hit.wav' }, // Frog LC, hit
   frog_belch: { file: 'frog_belch.wav' }, // Frog RC
@@ -241,6 +230,7 @@ export const SOUNDS = {
   mirror_break: { file: 'mirror_break.wav' }, // a mirror broke
   dash: { file: 'dash.wav' }, // Refractor / Builder SPACE
   mirrors_fade: { file: 'mirrors_fade.wav' }, // Refractor V
+  mirrors_solid: { file: 'mirrors_solid.wav' }, // Refractor V: they stop shots again
   nail_fire: { file: 'nail_fire.wav' }, // Builder LC
   hammer_charge: { file: 'hammer_charge.wav' }, // Builder RC held: winding up
   hammer_ready: { file: 'hammer_ready.wav' }, // Builder RC: wound up, let go to swing
@@ -295,7 +285,22 @@ export const SOUNDS = {
   smoke_in: { file: 'smoke_in.wav' }, // Shinobi C: smoke goes up where he'll be
   blade_draw: { file: 'blade_draw.wav' }, // Shinobi V
   blade_deflect: { file: 'blade_deflect.wav' }, // Shinobi V: something was knocked back
-  shift_open: { file: 'shift_open.wav' }, // Shifter V: choosing an animal
+  jab: { file: 'jab.wav' }, // Boxer LC, hit nothing
+  jab_hit: { file: 'jab_hit.wav' }, // Boxer LC
+  cross_hit: { file: 'cross_hit.wav' }, // Boxer LC, the third in a row
+  step_in: { file: 'step_in.wav' }, // Boxer RC
+  step_out: { file: 'step_out.wav' }, // Boxer RC again
+  body_shot: { file: 'body_shot.wav' }, // Boxer RC, hit someone
+  haymaker_wind: { file: 'haymaker_wind.wav' }, // Boxer C held
+  haymaker_full: { file: 'haymaker_full.wav' }, // Boxer C: full power
+  haymaker_hit: { file: 'haymaker_hit.wav' }, // Boxer C
+  haymaker_miss: { file: 'haymaker_miss.wav' }, // Boxer C, hit nothing
+  ring_up: { file: 'ring_up.wav' }, // Boxer V
+  ring_bell: { file: 'ring_bell.wav' }, // Boxer V: the ropes are up
+  rope_hit: { file: 'rope_hit.wav' }, // knocked into the ropes
+  rope_sling: { file: 'rope_sling.wav' }, // the Boxer off the ropes
+  rope_soft: { file: 'rope_soft.wav' }, // walked into the ropes
+  wall_slam: { file: 'wall_slam.wav' }, // thrown into a wall
   shift_gorilla: { file: 'shift_gorilla.wav' }, // Shifter: now a gorilla
   shift_panda: { file: 'shift_panda.wav' }, // Shifter: now a panda
   shift_cobra: { file: 'shift_cobra.wav' }, // Shifter: now a cobra

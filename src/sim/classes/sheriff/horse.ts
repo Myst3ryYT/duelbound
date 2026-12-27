@@ -7,6 +7,8 @@
  *  - tramples the enemy if it runs into them (damage + a shove)
  *  - has its own health: hits take it off the horse first, the Sheriff only feels
  *    what's left over. When it's gone (or time is up) the Sheriff hops off.
+ *  - He's thrown off early by a stun, by anything that holds him (a lasso, a chain, a card on the floor),
+ *    and by one really heavy hit (tuning.sheriff.horse.heavyHit).
  * While riding, the Sheriff can still aim, and the revolver fires bursts (see gun.ts).
  * Numbers: tuning.sheriff.horse
  *
@@ -40,18 +42,23 @@ export const horse: AbilityDef = {
       f.vars.mountT -= dt;
       f.vars.trampleCd = Math.max(0, (f.vars.trampleCd ?? 0) - dt);
       f.rootedT = Math.max(f.rootedT, dt * 2); // you can't walk: the horse decides where you go
-      if (f.vars.mountT <= 0 || f.vars.absorbHp <= 0) {
+      const lost = f.vars.mountHp - (f.vars.absorbHp + f.hp); // damage since the last tick
+      const thrown = stunned || f.stunT > 0 || f.pullById > 0 || f.vars.pinnedT > 0 || lost >= h.heavyHit;
+      if (f.vars.mountT <= 0 || f.vars.absorbHp <= 0 || thrown) {
         dismount(world, tuning, f);
+        if (thrown) emitSound(world, 'horse_throw', f.x, f.y);
         return;
       }
       if (f.hitstunT <= 0) gallop(world, tuning, f, dt);
       trample(world, tuning, f);
+      f.vars.mountHp = f.vars.absorbHp + f.hp;
       return;
     }
 
     if (!pressed || !isReady(f, slot) || stunned || f.pullById) return;
     f.vars.mountT = h.duration;
     f.vars.absorbHp = h.hp;
+    f.vars.mountHp = h.hp + f.hp;
     f.vars.mountDX = DMath.cos(f.aimAngle); // locked in: the way you were facing
     f.vars.mountDY = DMath.sin(f.aimAngle);
     f.radius = h.size;

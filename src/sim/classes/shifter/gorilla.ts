@@ -3,6 +3,7 @@
  *  - LC Swing (hold): left, right, left. Hits everything in front of him.
  *  - RC Thunder Clap: hold to raise his arms, let go once they're up. A shockwave rolls out in front of him: it
  *    shoves people, wrecks what they built, and turns the Panda's bamboo into spears (bamboo.ts).
+ *    Shoving them away is also what the Panda needs next: hit someone with this or the Leap and he can roll right away.
  *  - C Leap: jumps to the crosshair, nearly anywhere. Nothing can hit him up there, but everyone sees where he'll land.
  * Fighter variables: punchT = seconds until the fist lands, swipeT = swing animation, side = which fist;
  * clapT = seconds his arms have been going up; leapT = seconds left in the air, leapX0.. / leapX.. = from and to.
@@ -18,9 +19,10 @@ import { clamp, dist, inArc } from '../../math.ts';
 import { spawnZone } from '../../zones.ts';
 import { DMath } from '../../dmath.ts';
 import { closestPoint } from '../../placeables.ts';
-import { hurt, smash, targets } from './animals.ts';
+import { handOver, hurt } from './animals.ts';
+import { smash, targets } from '../shared/melee.ts';
 import { splinter } from './bamboo.ts';
-import { BAMBOO, busy, WAVE } from './names.ts';
+import { BAMBOO, busy, GORILLA, WAVE } from './names.ts';
 
 export const swing: AbilityDef = {
   id: 'shifter_swing',
@@ -41,7 +43,7 @@ export const swing: AbilityDef = {
       const reaches = (x: number, y: number, size: number) => inArc(f, f.aimAngle, s.range, s.arcDegrees, x, y, size);
       let hit = smash(world, f, f.x, f.y, reaches, s.structureDamage, s.fling);
       for (const t of targets(world, f, reaches)) {
-        hurt(world, t, s.damage, f, 0);
+        hurt(world, t, s.damage, f, GORILLA);
         applyHitstun(t, tuning.hitstun.gorilla, tuning.world.tickRate);
         applyKnockback(t, DMath.atan2(t.y - f.y, t.x - f.x), s.knockback);
         hit = true;
@@ -112,7 +114,8 @@ export const wave: ZoneKindDef = {
     for (const t of targets(world, f, inside)) {
       if (v['hit' + t.id] || dist(z.x, z.y, t.x, t.y) + t.radius < before) continue;
       v['hit' + t.id] = 1;
-      hurt(world, t, c.damage, f, 0);
+      hurt(world, t, c.damage, f, GORILLA);
+      handOver(world, f);
       applyHitstun(t, tuning.hitstun.clap, tuning.world.tickRate);
       applyKnockback(t, DMath.atan2(t.y - z.y, t.x - z.x), c.knockback);
       emitSound(world, 'gorilla_hit', t.x, t.y);
@@ -168,7 +171,8 @@ export const leap: AbilityDef = {
     const near = (x: number, y: number, size: number) => dist(f.x, f.y, x, y) <= l.radius + size;
     smash(world, f, f.x, f.y, near, l.structureDamage, l.fling);
     for (const t of targets(world, f, near)) {
-      hurt(world, t, l.damage, f, 0);
+      hurt(world, t, l.damage, f, GORILLA);
+      handOver(world, f);
       applyHitstun(t, tuning.hitstun.clap, tuning.world.tickRate);
       applyKnockback(t, DMath.atan2(t.y - f.y, t.x - f.x), l.knockback);
     }

@@ -1,10 +1,10 @@
 ﻿/**
- * The list of playable classes. To add a class: make a folder like ./mage/,
+ * The list of playable classes. To add a class: make a folder like ./fencer/,
  * then add it to CLASSES below, and to config/classIds.ts to put it in the menus.
  */
 import type { ClassDef, LandHook, ObjectKindDef, PlaceableKindDef, ProjectileHook, ZoneKindDef } from '../abilities.ts';
 import { CLASS_IDS } from '../../config/classIds.ts';
-import { MAGE } from './mage/index.ts';
+import { BOXER } from './boxer/index.ts';
 import { SHERIFF } from './sheriff/index.ts';
 import { REFRACTOR } from './refractor/index.ts';
 import { BUILDER } from './builder/index.ts';
@@ -22,7 +22,7 @@ export const CLASSES: Record<string, ClassDef> = {
   builder: BUILDER,
   conductor: CONDUCTOR,
   slugger: SLUGGER,
-  mage: MAGE,
+  boxer: BOXER,
   fencer: FENCER,
   dealer: DEALER,
   shinobi: SHINOBI,

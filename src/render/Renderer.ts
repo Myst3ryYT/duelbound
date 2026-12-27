@@ -35,10 +35,11 @@ import { drawLane, drawRiposte, drawThrust } from './fencing.ts';
 import { stuckAces } from './cards.ts';
 import { FLOOR_CARD } from '../sim/classes/dealer/aces.ts';
 import { HOLE_CARD } from '../sim/classes/dealer/holeCard.ts';
-import { mirrorSight } from '../sim/classes/refractor/vanish.ts';
-import { BAMBOO, SKIN, WAVE } from '../sim/classes/shifter/names.ts';
+import { BAMBOO, SKIN, WAVE, animalOf, greyHealth, PANDA } from '../sim/classes/shifter/names.ts';
 import { drawBlade, drawSickle, drawSmokeSpot, LIME } from './shinobi.ts';
-import { drawBlink, drawBlinkTarget, drawLeyLines } from './magic.ts';
+import { drawBoxer, drawRing, drawRingFront } from './boxer.ts';
+import { RING } from '../sim/classes/boxer/ring.ts';
+import { isPhased } from '../sim/placeables.ts';
 import { Backdrop } from './backdrop.ts';
 import { petFlies } from './shapes.ts';
 import { auraFx, drawPet, entranceFx, trailFx, winFx, type Pose } from './vfx.ts';
@@ -76,9 +77,6 @@ const STREAK: Record<string, string> = {
   sheriff_bullet: '#ff8a00',
   refractor_pellet: '#1aa8d0',
   conductor_ember: '#ff5a1f',
-  mage_bolt: '#16c7c0',
-  mage_shard: '#16c7c0',
-  mage_banish: '#16c7c0',
   slugger_return: '#ffffff',
   fencer_edge: '#2fbf5b',
   fencer_dagger: '#ffffff',
@@ -215,9 +213,10 @@ export class Renderer {
       if (z.kind === 'conductor_track') drawTrack(ctx, z, tuning, this.isEnemy(z.ownerId), this.clock);
       else if (z.kind === FLOOR_CARD || z.kind === HOLE_CARD) this.drawCard(z, tuning);
       else if (z.kind === WAVE) drawWave(ctx, z, tuning, this.isEnemy(z.ownerId) ? ENEMY : INK);
+      else if (z.kind === RING) drawRing(ctx, z, tuning, this.isEnemy(z.ownerId) ? ENEMY : BLUE);
       else this.drawPuddle(z);
     }
-    for (const p of world.placeables) this.drawPlaceable(p, tuning, mirrorSight(tuning, world.fighters.find((f) => f.id === p.ownerId), p));
+    for (const p of world.placeables) this.drawPlaceable(p, tuning, isPhased(world, p));
     for (const o of world.objects) {
       const op = pos(o.id, o.x, o.y);
       this.drawObject(o, op.x, op.y, tuning);
@@ -231,7 +230,6 @@ export class Renderer {
     juice.fx.draw(ctx, dt, true);
     for (const f of world.fighters) this.drawPet(f, at.get(f.id)!, dt);
     juice.drawParryBurst(ctx);
-    for (const f of world.fighters) if (f.vars.leyT > 0) drawLeyLines(ctx, world, tuning, f, at.get(f.id)!, this.isEnemy(f.id) ? ENEMY : '', this.clock);
     for (const f of world.fighters) if (f.vars.hamT > 0 || f.vars.strikeT > 0) this.drawHammerArea(world, f, at.get(f.id)!, f.id === local.playerId && local.aim ? local.aim : null, tuning);
     for (const f of world.fighters) if (f.vars.lungeT > 0 && !(f.vars.lungeFake > 0)) drawLane(ctx, world, tuning, f, at.get(f.id)!, f.id === local.playerId ? local.aim : null, this.isEnemy(f.id) ? ENEMY : INK, this.clock);
     for (const f of world.fighters) if (f.vars.leapT > 0 || f.vars.clapT > 0) drawShifterFloor(ctx, f, at.get(f.id)!, f.id === local.playerId ? local.aim : null, tuning, this.isEnemy(f.id) ? ENEMY : INK, this.clock);
@@ -243,6 +241,7 @@ export class Renderer {
       this.drawFighter(world, f, fp.x, fp.y, angle, tuning);
     }
     for (const f of world.fighters) if (f.vars.kamaT > 0 || f.vars.hookId > 0) drawSickle(ctx, f, at.get(f.id)!, tuning, this.isEnemy(f.id) ? ENEMY : LIME, at.get(f.vars.hookId));
+    for (const z of world.zones) if (z.kind === RING) drawRingFront(ctx, z, tuning, this.isEnemy(z.ownerId) ? ENEMY : BLUE);
     this.updateTrails(world);
     this.drawTrails();
     for (const p of world.projectiles) {
@@ -259,7 +258,6 @@ export class Renderer {
     if (local.preview) this.drawPreview(local.preview);
     const you = world.fighters.find((f) => f.id === local.playerId);
     if (you && you.vars.hand > 0) drawCurves(ctx, at.get(you.id)!, local.aim ?? { x: you.aimX, y: you.aimY }, tuning, this.clock);
-    if (you?.classId === 'mage' && local.aim) drawBlinkTarget(ctx, world, tuning, you, local.aim, this.clock);
     if (you && you.vars.vanishT > 0) drawSmokeSpot(ctx, you, tuning, local.aim ?? { x: you.aimX, y: you.aimY }, this.clock);
     else if (you && you.hp > 0) this.drawReadiness(you, at.get(you.id)!, tuning);
     if (local.parry) this.drawParryCue(at.get(local.playerId)!, local.parry);
@@ -369,7 +367,6 @@ export class Renderer {
     }
     if (v.rayOn) this.drawBeam(world, tuning, f, angle, enemy);
 
-    drawBlink(ctx, f, { x, y }, enemy ? ENEMY : '');
     drawThrust(ctx, f, { x, y }, enemy ? ENEMY : '#2fbf5b');
     drawRiposte(ctx, f, { x, y }, this.clock);
     if (v.lungeGo > 0 || v.lungeBack > 0) angle = Math.atan2(v.lungeDY, v.lungeDX); // facing the way he went
@@ -406,7 +403,7 @@ export class Renderer {
       this.drawSprite(ball, x + jx, y + 8 - Math.abs(Math.sin(this.clock * 13)) * 6, turn, alpha, enemy, white, undefined, INK);
     } else if (dirs) {
       // Dash: solid-colour after-images behind.
-      const rush = v.rollT > 0 ? [v.rollDX, v.rollDY] : v.dashT > 0 ? [v.dashDX, v.dashDY] : v.stepT > 0 ? [v.stepDX, v.stepDY] : v.lungeGo > 0 ? [v.lungeDX, v.lungeDY] : v.coilT > 0 && v.coilT <= tuning.shifter.cobra.coil.distance / tuning.shifter.cobra.coil.speed ? [v.coilX, v.coilY] : null;
+      const rush = v.rollT > 0 ? [v.rollDX, v.rollDY] : v.dashT > 0 ? [v.dashDX, v.dashDY] : v.stepT > 0 ? [v.stepDX, v.stepDY] : v.dartT > 0 ? [v.dartDX, v.dartDY] : v.lungeGo > 0 ? [v.lungeDX, v.lungeDY] : v.coilT > 0 && v.coilT <= tuning.shifter.cobra.coil.distance / tuning.shifter.cobra.coil.speed ? [v.coilX, v.coilY] : null;
       if (rush) {
         const [vx, vy] = rush;
         for (let i = 3; i >= 1; i--) this.drawCharacter(dirs, f, x - (vx || 0) * i * 24, y - (vy || 0) * i * 24, angle, spin, 0.4 / i, false, trailColor(this.looks[f.id], i, this.clock) ?? (enemy ? ENEMY : INK));
@@ -427,7 +424,8 @@ export class Renderer {
     else if (v.batT > 0) this.drawRaised('held_slugger', x, y, angle, v.batT / tuning.slugger.bat.holdTime);
     if (v.cutT > 0) this.drawSwing('held_fencer', f, x, y, tuning.fencer.cut, v.cutT, v.cutAngle, enemy);
     drawBlade(ctx, f, { x, y }, angle, tuning, this.clock, enemy ? ENEMY : LIME);
-    if (f.classId === 'shifter' && !down) drawShifter(ctx, f, { x, y }, angle, tuning, this.clock, enemy ? ENEMY : INK, f.id === this.localId);
+    if (f.classId === 'shifter' && !down) drawShifter(ctx, f, { x, y }, angle, tuning, this.clock, enemy ? ENEMY : INK);
+    if (f.classId === 'boxer' && !down) drawBoxer(ctx, f, { x, y }, angle, tuning, this.clock, enemy ? ENEMY : BLUE);
     drawBitten(ctx, f, { x, y }, this.clock);
     this.drawAces(f, x, y, enemy, tuning, true);
     if (v.daggerT > 0 && (v.daggerT > 0.8 || Math.floor(this.clock * 14) % 2)) this.drawSprite(getSprite('fencer_dagger'), x + 14, y - 8, 2.4, 1, false, false, undefined, enemy ? INK : ENEMY); // stuck in them
@@ -452,7 +450,7 @@ export class Renderer {
     // A small health bar under the feet, so you never have to look away from the fight.
     ctx.save();
     ctx.translate(x, feet);
-    if (f.kind === 'player' && !down) pixelBar(ctx, 0, 12, 56, f.hp / f.maxHp, enemy ? ENEMY : f.hp < f.maxHp * 0.3 ? '#ff8a00' : BLUE);
+    if (f.kind === 'player' && !down) pixelBar(ctx, 0, 12, 56, f.hp / f.maxHp, enemy ? ENEMY : f.hp < f.maxHp * 0.3 ? '#ff8a00' : BLUE, P, greyHealth(f) / f.maxHp);
     if (v.mountT > 0) pixelBar(ctx, 0, 24, 56, (v.absorbHp ?? 0) / tuning.sheriff.horse.hp, '#ffffff');
     ctx.restore();
   }
@@ -477,7 +475,7 @@ export class Renderer {
     const weapon = () => {
       const s = findSprite('held_' + f.classId);
       if (!s || !tuning || down || f.vars.swingT > 0 || f.vars.hamT > 0 || f.vars.rollT > 0 || f.vars.cutT > 0) return;
-      if (f.classId === 'shifter' && f.vars.animal !== 1) return; // (only the Panda has a blowpipe)
+      if (f.classId === 'shifter' && animalOf(f) !== PANDA) return; // (only the Panda has a blowpipe)
       if (f.vars.bladeT > 0 || f.vars.kamaT > 0 || f.vars.hookId > 0) return; // (the Shinobi has something else in his hand)
       if (f.vars.batId || f.vars.batT > 0 || f.vars.batSwingT > 0 || f.vars.gloveT > 0 || f.vars.gloveThrowT > 0) return; // (the bat is busy)
       // Recoil: guns jump back, the shovel jabs forward.
@@ -725,7 +723,7 @@ export class Renderer {
     const sprite = findSprite(p.kind);
     // Code-drawn placeholders are scaled to the hitbox; real art keeps its own size.
     const scale = sprite && sprite.size === 0 ? p.radius * 2.5 : undefined;
-    const turn = loop ? this.clock * 14 : p.kind === 'builder_brick' || p.kind === 'conductor_coal' || p.kind === 'mage_banish' || p.kind === 'dealer_ace' || p.kind === 'shinobi_shuriken' ? this.clock * 16 + p.id : Math.atan2(p.vy, p.vx);
+    const turn = loop ? this.clock * 14 : p.kind === 'builder_brick' || p.kind === 'conductor_coal' || p.kind === 'dealer_ace' || p.kind === 'shinobi_shuriken' ? this.clock * 16 + p.id : Math.atan2(p.vy, p.vx);
     if (sprite) this.drawSprite(sprite, x, y, turn, 1, enemy, false, scale, INK);
 
     // Frog belch: a few flies buzzing around it.
@@ -837,37 +835,22 @@ export class Renderer {
     ctx.restore();
   }
 
-  /** A mirror fading away: it goes piece by piece from the ends, with a glint at each edge. Its owner keeps a faint dotted line. */
-  private drawVanishing(p: Placeable, sight: number, enemy: boolean): void {
+  /** A mirror that lets shots through: a faint, flickering pane, and only its frame stays solid. */
+  private drawPhased(p: Placeable, enemy: boolean): void {
     const { ctx } = this;
     const sprite = findSprite(p.kind);
-    const at = (k: number): [number, number] => [p.x + ((p.x2 - p.x1) * k) / 2, p.y + ((p.y2 - p.y1) * k) / 2]; // -1 = one end, 1 = the other
-    if (!enemy) {
-      const n = Math.round(Math.hypot(p.x2 - p.x1, p.y2 - p.y1) / (P * 4));
-      ctx.fillStyle = INK;
-      ctx.globalAlpha = 0.45;
-      for (let i = 0; i <= n; i++) {
-        const [x, y] = at((i / n) * 2 - 1);
-        ctx.fillRect(snap(x) - P / 2, snap(y) - P / 2, P * 2, P * 2);
-      }
-      ctx.globalAlpha = 1;
-    }
-    if (sight <= 0) return;
-    const [x1, y1] = at(-sight);
-    const [x2, y2] = at(sight);
-    if (sprite) this.drawSegment(sprite, x1, y1, x2, y2, 0.25 + sight * 0.75, enemy ? ENEMY : INK, p.radius * 2.8);
-    ctx.fillStyle = '#ffffff';
-    for (const [x, y] of [[x1, y1], [x2, y2]]) {
-      ctx.fillRect(snap(x) - P, snap(y) - P * 3, P, P * 5);
-      ctx.fillRect(snap(x) - P * 3, snap(y) - P, P * 5, P);
-    }
+    if (sprite) this.drawSegment(sprite, p.x1, p.y1, p.x2, p.y2, 0.28 + (Math.floor(this.clock * 6 + p.id) % 2) * 0.08, enemy ? ENEMY : INK, p.radius * 2.8);
+    ctx.fillStyle = enemy ? ENEMY : INK;
+    for (const [x, y] of [[p.x1, p.y1], [p.x2, p.y2]]) ctx.fillRect(snap(x) - P * 2, snap(y) - P * 2, P * 4, P * 4);
+    ctx.fillStyle = '#bfe8ff';
+    for (const [x, y] of [[p.x1, p.y1], [p.x2, p.y2]]) ctx.fillRect(snap(x) - P, snap(y) - P, P * 2, P * 2);
   }
 
-  private drawPlaceable(p: Placeable, tuning: Tuning, sight: number): void {
+  private drawPlaceable(p: Placeable, tuning: Tuning, phased: boolean): void {
     const { ctx } = this;
     const sprite = findSprite(p.kind);
     const enemy = this.isEnemy(p.ownerId);
-    if (sight < 1) return this.drawVanishing(p, sight, enemy);
+    if (phased) return this.drawPhased(p, enemy);
     const built = Math.min(1, p.age / Math.max(0.001, tuning.build.time));
     if (p.shape === 'segment' && built < 1) {
       // Going up: the outline first, filled in from one end to the other.

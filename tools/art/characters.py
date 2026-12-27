@@ -158,24 +158,24 @@ def draw_all(Px):
         ['.DMccccccdMg.', 'DMapcpcpcpaMg', 'DMapcpcpcpaMg', 'DMapcpcpcpaMg', 'DMapcpcpcpaMg', 'DMapcpcpcpaMg', 'DDapcpcpcpaMM', 'HhaTTTTTTTahh', '.H.bbcaccd.h.']],
         over=socks, bare={'a': '#8a1024', 'b': '#8a1024', 'c': '#e0203c', 'd': '#ff5c70'})
 
-    # Mage: tall bent hat, long pink hair, teal robe down to the floor with a gold belt.
-    skirt = ['.bbbccaccddd.', '.bbbccaccddd.', '.bbbccaccddd.', 'bbbbccacccddd', 'bbbbccacccddd']
-    side = ['.bbcccdd..', '.bbccccdd.', 'bbbccccdd.', 'bbbcccccdd', 'bbbcccccdd']
-    robe = {'front': [skirt + ['vvvvvvvvvCCCC', '..445...455..'], skirt + ['.vvvvvvvvCCCC', '..445........'], skirt + ['vvvvvvvvCCCC.', '........455..']],
-            'side': [side + ['vvvvvvCCCC', '...4455...'], side + ['.vvvvvCCCC', '..445..455'], side + ['vvvvvCCCC.', '....455...']]}
-    robe['back'] = robe['front']
-    hat = ['...........KtT.......', '.........KtTTLK......', '........KtTTLK.......', '.......KttTTTLK......', '......KttTTTTTLK.....', '......KcccyyCCCK.....', '.KKttTTTTTTTTTTTLLKK.']
-    fall = '....wWwWWWwWWPPWW....'
-    make('mage', {
-        'K': '#0b1c24', 't': '#143642', 'T': '#235a6a', 'L': '#3f8898', 'C': '#a8fbf0', 'y': '#dcaa3c', 'Y': '#fff0b0', 'W': '#e85a94', 'w': '#9c2f62', 'P': '#ff9cc4', 'B': '#e0785a', 'r': '#a82840',
-        'a': '#0a343c', 'b': '#14525c', 'c': '#1f7a80', 'd': '#36a09e', 'v': '#16c7c0', '4': '#0b1c24', '5': '#2c4a58'}, [
-        hat + ['....wwwwooooowPPW....', '....wWWooooooAPPW....', '....wWoAqAAAqAAPW....', '....wWAAqAAAqAAPW....', '....wWwoBArABBwPW....', '....wWWwoAAAowWPW....', '....wWWw.....wWPW....', '....wWW.......WPW....', '.....wW.......WP.....', '.....w.........P.....'],
-        ['....KtTK.............', '....KKttTK...........', '......KttTLK.........', '......KttTTLK........', '.....KttTTTTLK.......', '.....KccccyyCCK......', '..KKttTTTTTTTTTLLKK..',
-         '....wwWWPPooooo......', '....wWWWWPoAAAA......', '....wWWWWPoAAqAA.....', '....wWWWWPoAAqAA.....', '....wWwWWPWoABAr.....', '....wWwWWWPWoAo......', '....wWwWWWPW.........', '....wwWwWWPW.........', '.....wWwWWW..........', '......wWwW...........', '.......ww............'],
-        hat[:5] + ['......KccccccCCK.....', hat[6], '....wWWWWWWWWWPPW....'] + [fall] * 8 + ['.....wWWwWWWwPWW.....', '......wWwWWwWPW......', '.......w.WW.WP.......']], [
-        ['.bbcCCyCCcdd.', 'bbabbCCCcdacd', 'bcabbccccdadd', 'bca.bbccd.add', 'bba.bbccd.acd', 'bba.yyYyy.acd', 'vvabbcacddaCC', 'Hhabbcacddahh', '.H.bbcacdd.h.'],
-        ['..bcCyC..', '.bbcccCd.', '.bbccccd.', '.bbccccd.', '..bbccd..', '..yyYYy..', '.bbbccdd.', '.bbbccdd.', '.bbbccdd.'],
-        ['.bbccccccddd.', 'bbabbccccdacd', 'bcabbccccdadd', 'bca.bbccd.add', 'bba.bbccd.acd', 'bba.yyyyy.acd', 'vvabbcacddaCC', 'Hhabbcacddahh', '.H.bbcacdd.h.']], legs=robe)
+    # Boxer: teal headgear, gloves up, teal trunks with a gold belt, bare legs and high boots.
+    def bare_legs(px, step, facing, pal):
+        swap = {tuple(bytes.fromhex(pal[a][1:])) + (255,): pal[b] for a, b in (('1', 'o'), ('2', 'A'), ('3', 'i'))}
+        for y in range(22, 27):
+            for x in range(W):
+                c = swap.get(px.get(x, y))
+                if c: px.p(x, y, c)
+    cap = ['.....................', '.......DMMMMgg.......', '......DMMMMMMgg......']
+    guard = [(8, 12, ['oA......', 'oAAo....', '.oAADMg.', '..oDMMMg', '...DMMMg', '...WWWW.']), (9, 12, ['oA......', 'oAAo.DMg', '.oAADMMM', '..ooDMMM', '....WWW.']), (7, 12, ['oA......', 'oAAo....', '.oAADMg.', '..oDMMMg', '...DMMMg', '...WWWW.'])]
+    make('boxer', {
+        'A': '#a8683c', 'o': '#7c4428', 'i': '#cc8c58', 'q': '#1c0f14', 'z': '#5c2a20', 'D': '#0a5f66', 'M': '#0f8f90', 'g': '#16c7c0', 'W': '#f4f1e8', 'G': '#ffd34d',
+        '1': '#0a5f66', '2': '#0f8f90', '3': '#16c7c0', '4': '#1a1420', '5': '#f4f1e8'}, [
+        cap + ['.....DMMWWWWWMgg.....', '.....DMMMMMMMMgg.....', '.....DMAAAAAAAMg.....', '.....DAAAAAAAAAg.....', '.....DAAqAAAqAAg.....', '.....DMAAAoAAAMg.....', '.....DMMAzzzAMMg.....', '......DMAAAAAMg......', '.......DoooooM.......'],
+        [cap[0], '.......DMMMgg........', '......DMMMMMgg.......', '.....DMMMMWWWWg......', '.....DMMMMMMMMg......', '.....DMMMMAAAAA......', '.....DMoMMAAAAA......', '.....DMooMAAAqA......', '.....DMoMMMAAAAA.....', '.....DMMMMMAAzz......', '......DMMMMoAA.......', '.......DDooo.........'],
+        cap + ['.....DMMMMMMMMgg.....', '.....DMMMMMMMMgg.....', '.....DMMMGGGMMMg.....', '.....DMMGMMMGMMg.....', '.....DMMMGGGMMMg.....', '.....DMMMMMMMMMg.....', '.....DMMMMMMMMMg.....', '......DooAAAooM......', '.......ooooooo.......']], [
+        ['.ooAAAoAAAii.', 'oAAAAAoAAAAAi', 'oDMgAAoAADMgi', 'DMMMgAoADMMMg', 'DMMMgAoADMMMg', '.WWWoAoAoWWW.', '..ooAAoAAAi..', '..GGGGWGGGG..', '..DMMMMMMMg..'],
+        ['..oAAAi..', '.oAAAAAi.', '.oAAAAAi.', '.oAAAAAi.', '.ooAAAAi.', '.ooAAAi..', '.ooAAAi..', '.GGGGGGG.', '.DMMMMMg.'],
+        ['.ooAAAoAAAii.', 'oAAAAAoAAAAAi', 'oAoAAAoAAAioi', 'oAoAAAoAAAioi', 'oAooAAoAAooAi', 'DMooAAoAAooMg', 'DMMoAAoAAoMMg', 'DM.GGGGGGG.Mg', '...DMMMMMg...']], over=bare_legs, arms=guard)
 
     # Fencer: fencing mask, white jacket with a green sash, a dark ponytail out the back.
     make('fencer', {

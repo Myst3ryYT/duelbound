@@ -1,16 +1,14 @@
-/** Drawing the Shifter's extras: fists, shockwave, the leap, bites, coils and the choice of three animals. (Rules: sim/classes/shifter/.) */
+/** Drawing the Shifter's extras: fists, shockwave, the leap, bites, and coils. (Rules: sim/classes/shifter/.) */
 import { ART_PIXEL } from '../config/assets.ts';
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, Zone } from '../sim/types.ts';
-import { ANIMALS, animalOf } from '../sim/classes/shifter/names.ts';
 import { getSprite, type Sprite } from './sprites.ts';
-import { pixelRing, snap, text } from './pixels.ts';
+import { pixelRing, snap } from './pixels.ts';
 
 type Ctx = CanvasRenderingContext2D;
 type Pos = { x: number; y: number };
 const P = ART_PIXEL;
 const INK = '#0b0b0e';
-const CORAL = '#ff7a5a';
 
 /** A picture facing right, turned to `angle` and never upside down. */
 function turned(ctx: Ctx, s: Sprite, x: number, y: number, angle: number): void {
@@ -73,8 +71,8 @@ export function drawWave(ctx: Ctx, z: Zone, tuning: Tuning, color: string): void
   ctx.globalAlpha = 1;
 }
 
-/** Fists, fangs and the choice of animals, over the fighter. */
-export function drawShifter(ctx: Ctx, f: Fighter, at: Pos, aim: number, tuning: Tuning, clock: number, color: string, mine: boolean): void {
+/** Fists and fangs, over the fighter. */
+export function drawShifter(ctx: Ctx, f: Fighter, at: Pos, aim: number, tuning: Tuning, clock: number, color: string): void {
   const v = f.vars;
   const g = tuning.shifter.gorilla;
   if (v.punchT > 0 || v.swipeT > 0) {
@@ -111,24 +109,6 @@ export function drawShifter(ctx: Ctx, f: Fighter, at: Pos, aim: number, tuning: 
       for (let d = 14; d < r; d += P) ctx.fillRect(snap(at.x + Math.cos(v.biteA) * d) - (w * P) / 2, snap(at.y - 6 + Math.sin(v.biteA) * d) - (w * P) / 2, w * P, w * P);
     }
     turned(ctx, getSprite('shifter_fangs'), at.x + Math.cos(v.biteA) * (r + 14), at.y - 6 + Math.sin(v.biteA) * (r + 14), v.biteA);
-  }
-  if (v.choosing > 0) {
-    // The three to pick from, over his head. The other player only sees that he's about to change.
-    pixelRing(ctx, at.x, at.y, f.radius + 18 + (Math.floor(clock * 8) % 2) * P, mine ? CORAL : color, 1, 2);
-    if (!mine) return;
-    ANIMALS.forEach((name, i) => {
-      const x = snap(at.x + (i - 1) * 84);
-      const y = snap(at.y - 96 - (i === 1 ? 12 : 0));
-      const now = i === animalOf(f);
-      ctx.fillStyle = now ? '#85858f' : CORAL;
-      ctx.fillRect(x - 27, y - 27, 54, 54);
-      ctx.fillStyle = INK;
-      ctx.fillRect(x - 24, y - 24, 48, 48);
-      ctx.globalAlpha = now ? 0.4 : 1;
-      ctx.drawImage(getSprite(`icon_shifter_${['gorilla', 'panda', 'cobra'][i]}` as 'icon_shifter_gorilla').image, x - 24, y - 24, 48, 48);
-      ctx.globalAlpha = 1;
-      text(ctx, name, x, y - 46, 16, '#ffffff', 'center', INK);
-    });
   }
 }
 

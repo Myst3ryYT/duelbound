@@ -7,7 +7,7 @@ import { shotgun } from './shotgun.ts';
 import { ray } from './ray.ts';
 import { mirror } from './mirror.ts';
 import { makeDash } from '../shared/dash.ts';
-import { PELLET, vanish, vanishedHit } from './vanish.ts';
+import { PELLET, phase, phasedHit } from './phase.ts';
 
 export const REFRACTOR: ClassDef = {
   id: 'refractor',
@@ -18,11 +18,11 @@ export const REFRACTOR: ClassDef = {
     primary: shotgun, // LC
     secondary: ray, // RC
     ability1: mirror, // C
-    ability2: vanish, // V
+    ability2: phase, // V
     mobility: makeDash('refractor_dash', 'icon_refractor_dash', (t) => t.refractor.dash), // SPACE
   },
 
-  projectileHooks: { [PELLET]: vanishedHit },
+  projectileHooks: { [PELLET]: phasedHit },
 
   crosshairCharges: 'ability1', // mirrors left, shown above the crosshair
 

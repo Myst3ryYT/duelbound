@@ -3,7 +3,7 @@
 A top-down 1v1 (and 2v2 with friends) arena fighting game for keyboard and mouse, playable in the browser.
 The full design spec is in [GAME_BRIEF.md](GAME_BRIEF.md).
 
-Pixel art with a brutalist Y2K look, ten classes (Sheriff, Refractor, Builder, Conductor, Slugger, Mage, Fencer, Dealer, Shinobi, Shifter), a training yard, best-of-3 against
+Pixel art with a brutalist Y2K look, ten classes (Sheriff, Refractor, Builder, Conductor, Slugger, Boxer, Fencer, Dealer, Shinobi, Shifter), a training yard, best-of-3 against
 bots that trained themselves (Easy / Normal / Hard / Expert / Insane), a gauntlet with trophies, and online 1v1
 by room code or link.
 
@@ -120,7 +120,7 @@ risky for going in. The two little bars under your feet show your dash and kick;
 | Left click | Revolver: one shot per click (click as fast as you can), 6 shots then it reloads by itself. The same damage at every distance, more on stunned targets. |
 | Right click | Lasso: catches the enemy and drags them to you (flies through tumbleweeds) |
 | C | Bramble: throws a tumbleweed that stops and stuns the enemy who touches it (not you), and is used up. Shoot it to knock it around. 3 stored uses. |
-| V | Horse: charges off in the direction you were facing for 3 seconds (can't steer), bounces off walls, smashes structures, tramples the enemy. The horse has its own 180 HP that takes hits first. While riding, left click fires a burst of 6 bullets. |
+| V | Horse: charges off in the direction you were facing for 3 seconds (can't steer), bounces off walls, smashes structures, tramples the enemy. The horse has its own 180 HP that takes hits first, but a stun, a rope or chain, or one really heavy hit knocks him off. While riding, left click fires a burst of 6 bullets. |
 | Space | Roll in the direction you're walking, briefly invincible |
 
 **Refractor**
@@ -130,7 +130,7 @@ risky for going in. The two little bars under your feet show your dash and kick;
 | Left click | Mind Shotgun: 4 pellets. Pellets that bounce off your own mirror double (up to twice: 4 → 8 → 16). |
 | Right click | Mind Ray: hold for a strong beam (bounces off mirrors). Uses the purple bar by the crosshair, which refills slowly. |
 | C | Mirror: press C, then hold left click where the mirror starts, drag, and release where it ends. Then you're straight back to shooting. C again or right click cancels. (2 stored uses, shown as diamonds above the crosshair). Mirrors break after 8 seconds. |
-| V | Vanish: your own mirrors slowly fade until nobody else can see them, for a few seconds. They still work. An enemy Refractor's mirrors aren't affected. |
+| V | Phase: your own mirrors turn see-through for 3 seconds, and every shot flies straight through them (theirs too). V again makes them solid early. An enemy Refractor's mirrors aren't affected. |
 | Space | Dash in the direction you're walking |
 
 **Builder**
@@ -155,17 +155,17 @@ risky for going in. The two little bars under your feet show your dash and kick;
 
 The idea: lay a track, chain them to it, call the train.
 
-**Mage**
+**Boxer**
 
 | Key | Does |
 | --- | --- |
-| Left click | Staff: hold to keep firing. Each of your crystals fires a small shard at the crosshair too. |
-| Right click | Ley Lines: burning lines light up between you and all your crystals. They move when you move. |
-| C | Crystal: hold to aim, let go or click to place it. Up to three; the enemy can break them. |
-| V | Banish: a slow, heavy charm. Whoever it hits is sent to the crystal nearest your crosshair, dazed. |
-| Space | Blink: point at one of your crystals to shoot across the arena to it. Otherwise a quick dash. |
+| Left click | Jab: hold to keep punching. Every third one that lands is a cross: more damage and a shove. Every punch that lands brings his dash and Step In back sooner. |
+| Right click | Step In: shoots to the crosshair and hits whoever is there, untouchable on the way. Right click again within a moment: Step Out, back the other way. |
+| C | Haymaker: hold to wind up, let go to swing. The longer, the harder, and the further they fly. He can dash while holding it. |
+| V | The Ring: a boxing ring around the enemy that grows until he's in it too. Nobody walks out for 5 seconds. Whoever is knocked into the ropes bounces back, hurt and dazed. If he dashes into them himself they throw him across, with his dash ready again. |
+| Space | Dash in the direction you're walking |
 
-The idea: banish them to a crystal, then light the lines. Every line crosses at the crystals.
+The idea: shut them in, knock them into the ropes, and be there when they come back.
 
 **Fencer**
 
@@ -196,27 +196,28 @@ The idea: five aces in someone are a flush, and a flush blows up.
 | Key | Does |
 | --- | --- |
 | Left click | Shuriken: hold to keep throwing three at once in a narrow fan. |
-| Right click | Kusarigama: a sickle on a chain, once around him. Whoever it catches is swung back the other way and thrown out behind his back. |
+| Right click | Kusarigama: a sickle on a chain, once around him. Whoever it catches is swung back the other way and thrown at his crosshair. If they hit a wall, a structure or furniture, that hurts and stuns them for a second. |
 | C | Smoke: he's gone, untouchable, and steps out of a second cloud at the crosshair a moment later. |
 | V | Blade: for two seconds everything thrown at him flies back towards his crosshair, a little scattered. Ropes and chains are cut. Beams, trains and melee get through. |
 | Space | Dash in the direction you're walking |
 
-The idea: swap sides. Smoke in, hook them, throw them out behind you, and fill the gap with shuriken.
+The idea: smoke in, hook them, throw them into a wall, and fill them with shuriken.
 
-**Shifter** (three animals; V, then left click, right click or C picks one. Each keeps its own cooldowns)
+**Shifter** (three animals, always in the same order: Panda, Cobra, Gorilla. Each keeps its own cooldowns)
 
-| Key | Gorilla | Panda | Cobra |
+| Key | Panda | Cobra | Gorilla |
 | --- | --- | --- | --- |
-| Left click | Swing: big fists, hold to keep going | Blowdart: hold to keep blowing | Bite: short, but the venom keeps hurting |
-| Right click | Thunder Clap: hold, then let go. A shockwave that shoves people and wrecks what they built | Roll: heals, bowls people over, bounces off walls. Steer with the movement keys | Coil: springs at the crosshair and holds whoever it hits |
-| C | Leap: jumps nearly anywhere | Bamboo: cover to hide behind | Shed Skin: slips out of everything on him and runs. The skin stops shots |
+| Left click | Blowdart: hold to keep blowing | Bite: short, but the venom keeps hurting | Swing: big fists, hold to keep going |
+| Right click | Roll: heals, bowls people over, bounces off walls. Smooth turns and hits speed it up, sharp turns slow it down | Coil: springs at the crosshair and holds whoever it hits | Thunder Clap: hold, then let go. A shockwave that shoves people and wrecks what they built |
+| C | Bamboo: cover to hide behind | Shed Skin: slips out of everything on him and runs. The skin stops shots | Leap: jumps nearly anywhere |
 
 | Key | Does |
 | --- | --- |
-| V | Swap: then left click = Gorilla, right click = Panda, C = Cobra |
+| V | Swap: on to the next animal |
 | Space | Dash in the direction you're walking |
 
-The idea: what one animal leaves, the next one uses. A coil holds them still for the clap. Bamboo is food when he rolls through it, and a spray of spears when he claps at it.
+The idea: every animal sets up the next. Swap in the middle of a roll and the Cobra keeps the speed. The coil holds them for the clap. A clap that hits gets the Panda's roll ready. Bamboo is food when he rolls through it, and a spray of spears when he claps at it.
+Part of the health an animal loses turns grey instead of gone: it comes back while he's one of the others.
 
 **Frog** (parked: hidden from the menus, set `hidden` to false in `frog/index.ts` to bring him back; the green bar by the crosshair is his slime pool; it refills after a short rest)
 
@@ -313,10 +314,10 @@ Screen shake, hit-stop, slow motion, flashes, particles: the numbers are the `vi
 
 ### Abilities and classes
 
-The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` `conductor:`, `slugger:`, `mage:`, `fencer:`, `dealer:`, `shinobi:` and `shifter:` groups; the kick and parry are `kick:`).
+The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` `conductor:`, `slugger:`, `boxer:`, `fencer:`, `dealer:`, `shinobi:` and `shifter:` groups; the kick and parry are `kick:`).
 
 How an ability *behaves* is in `src/sim/classes/<class>/`, one file per ability, for example
-`src/sim/classes/mage/staff.ts`. Each file starts with a short description. The class's
+`src/sim/classes/boxer/jab.ts`. Each file starts with a short description. The class's
 `index.ts` says which ability goes on which key slot.
 
 To add a class (checklist):

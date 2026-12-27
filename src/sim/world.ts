@@ -11,7 +11,7 @@ import { runAbilities } from './abilities.ts';
 import { updateProjectiles } from './projectiles.ts';
 import { updateObjects } from './objects.ts';
 import { collideFightersWithPlaceables, updatePlaceables } from './placeables.ts';
-import { checkPullStuck, tickHitstun, tickStatusTimers, updateKnockback, updatePull } from './status.ts';
+import { checkPullStuck, checkSlam, tickHitstun, tickStatusTimers, updateKnockback, updatePull } from './status.ts';
 import { runKick } from './kick.ts';
 import { updateZones } from './zones.ts';
 import { updateDummy } from './training.ts';
@@ -162,6 +162,7 @@ export function stepWorld(world: World, inputs: Map<number, PlayerInput>, tuning
   collideFightersWithPlaceables(world);
   for (const f of world.fighters) {
     clampToArena(f, tuning.world.arenaSize);
+    if (!isDown(f)) checkSlam(world, tuning, f);
     checkPullStuck(f, dt);
     tickHitstun(f, dt);
   }

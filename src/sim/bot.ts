@@ -26,12 +26,12 @@
  * Five difficulties: easy, normal, hard, expert, insane. Their numbers are in
  * tuning.bot.<difficulty>; the bot only notices a shot reactionTime seconds after it appears.
  */
-import { BAMBOO, busy as busyShifting, PICKS } from './classes/shifter/names.ts';
+import { BAMBOO, busy as busyShifting, COBRA, GORILLA, PANDA } from './classes/shifter/names.ts';
 import type { Tuning } from '../config/tuning.ts';
 import { ACTIONS, emptyInput, type ActionName, type Fighter, type Placeable, type PlayerInput, type World, type Zone } from './types.ts';
 import { clamp, dist, segmentCircle, segmentIntersect } from './math.ts';
 import { isReady } from './abilities.ts';
-import { canPlaceSegment, distanceTo, isBuilt, pathHits } from './placeables.ts';
+import { canPlaceSegment, distanceTo, pathHits, isPhased } from './placeables.ts';
 import { traceRay } from './classes/refractor/ray.ts';
 import { lungePlan } from './classes/fencer/lunge.ts';
 import { FLOOR_CARD, FLUSH } from './classes/dealer/aces.ts';
@@ -39,8 +39,6 @@ import { hammerDanger } from './classes/builder/hammer.ts';
 import { nextParry } from './kick.ts';
 import { ownTracks } from './classes/conductor/track.ts';
 import { trackLength, trainOn } from './classes/conductor/train.ts';
-import { crystalsOf } from './classes/mage/crystal.ts';
-import { linesOf } from './classes/mage/leylines.ts';
 import { closestOnSegment, distToSegment } from './math.ts';
 import { distToZone } from './zones.ts';
 import { BALL, nextSpeed, ownBall } from './classes/slugger/ball.ts';
@@ -355,7 +353,7 @@ export class BotBrain {
     else if (me.classId === 'builder') this.playBuilder(c);
     else if (me.classId === 'conductor') this.playConductor(c);
     else if (me.classId === 'slugger') this.playSlugger(c);
-    else if (me.classId === 'mage') this.playMage(c);
+    else if (me.classId === 'boxer') this.playBoxer(c);
     else if (me.classId === 'fencer') this.playFencer(c);
     else if (me.classId === 'dealer') this.playDealer(c);
     else if (me.classId === 'shinobi') this.playShinobi(c);
@@ -668,8 +666,9 @@ export class BotBrain {
       input.buttons.mobility = true;
     }
 
-    // Hide the mirrors once there's one worth banking off.
-    if (isReady(me, 'ability2') && !me.prevButtons.ability2 && mirrors.some((m) => isBuilt(m, tuning) && (m.breakT < 0 || m.breakT > 4)) && c.tryAbility()) {
+    // Our own mirror is between us: shoot through it. (And make it solid again once there's something to bounce off.)
+    const inTheWay = mirrors.some((m) => pathHits(m, me.x, me.y, enemy.x, enemy.y, 6) >= 0);
+    if (!me.prevButtons.ability2 && (me.vars.phaseT > 0 ? !inTheWay && !!bank && this.smart : inTheWay && isReady(me, 'ability2') && c.tryAbility())) {
       input.buttons.ability2 = true;
       return;
     }
@@ -877,58 +876,41 @@ export class BotBrain {
     i.moveY = this.keyY;
   }
 
-  private playMage(c: Ctx): void {
-    const { world, me, enemy, d, input, tuning, skill } = c;
-    const m = tuning.mage;
-    const crystals = crystalsOf(world, tuning, me);
-    const linesReady = isReady(me, 'secondary') && !me.prevButtons.secondary && !(me.vars.leyT > 0);
-    const jump = (to: Point) => (this.script = [point(to, m.blink.pickRadius * 0.6), (i) => { i.aimX = to.x; i.aimY = to.y; i.buttons.mobility = true; }, ...wait(9)]);
+  /** Always on top of them: step in, punch, and wind up the big one while they can't get away. */
+  private playBoxer(c: Ctx): void {
+    const { world, me, enemy, d, input, tuning } = c;
+    const b = tuning.boxer;
+    const v = me.vars;
+    const ready = (slot: ActionName) => isReady(me, slot) && !me.prevButtons[slot];
+    const gap = d - me.radius - enemy.radius;
+    const caged = world.zones.some((z) => z.kind === 'boxer_ring' && z.ownerId === me.id);
+    if (gap < b.jab.range * 0.9 && this.trigger(c)) input.buttons.primary = true;
 
-    // Staff: keep firing. (Her crystals can hit someone she can't see.)
-    if (d < 950 && (this.canShoot(c) || (crystals.length > 0 && this.trigger(c)))) input.buttons.primary = true;
+    // About to be hit: back out if he can, otherwise dash.
+    if (c.threat && v.outT > 0 && !me.prevButtons.secondary && d < 200) return void (input.buttons.secondary = true);
+    if (c.threat && isReady(me, 'mobility')) input.buttons.mobility = true;
 
-    // Lines: when one runs through where they'll be once it burns, or they're stuck on a crystal.
-    if (linesReady && crystals.length) {
-      const stuck = enemy.stunT > m.ley.warning * 0.8;
-      const when = stuck ? 0 : m.ley.warning * skill.leadFactor;
-      const ex = enemy.x + enemy.vx * when;
-      const ey = enemy.y + enemy.vy * when;
-      const reach = enemy.radius + m.ley.width + (this.smart ? 6 : 30);
-      const lined = linesOf(world, tuning, me).some((l) => distToSegment(ex, ey, l.x, l.y, l.x2, l.y2) < reach);
-      if (lined && (stuck || (this.smart && !isReady(me, 'ability2')) || c.tryAbility())) input.buttons.secondary = true;
-    }
-
-    // Too close, or about to be hit: off to the crystal that's furthest from them (or just dash).
-    if (isReady(me, 'mobility') && !me.prevButtons.mobility && (c.threat || d < 150)) {
-      const away = [...crystals].sort((a, b) => dist(b.x, b.y, enemy.x, enemy.y) - dist(a.x, a.y, enemy.x, enemy.y))[0];
-      if (away && !c.threat && dist(away.x, away.y, enemy.x, enemy.y) > d + 120) return void jump(away);
-      if (c.threat) input.buttons.mobility = true;
+    // Haymaker: next to them, best with ropes behind them or while they can't move.
+    if (ready('ability1') && gap < b.haymaker.range && enemy.invulnT <= 0 && (caged || enemy.stunT > 0.25 || c.tryAbility())) {
+      let t = 0;
+      const until = b.haymaker.windup + 0.05 + this.rng() * (enemy.stunT > 0.25 ? 0.1 : 0.45);
+      this.script = [
+        (i, _me, foe) => {
+          i.buttons.ability1 = true;
+          [i.aimX, i.aimY] = [foe.x, foe.y];
+          return (t += c.dt) >= until && dist(me.x, me.y, foe.x, foe.y) < me.radius + foe.radius + b.haymaker.range;
+        },
+        (i, _me, foe) => { [i.aimX, i.aimY] = [foe.x, foe.y]; },
+      ];
       return;
     }
-    // Lines are burning: sweep them across by jumping to another crystal.
-    if (this.smart && me.vars.leyT > 0 && me.vars.leyT < m.ley.time && isReady(me, 'mobility') && c.tryAbility()) {
-      const other = crystals.find((p) => dist(p.x, p.y, me.x, me.y) > 200 && dist(p.x, p.y, enemy.x, enemy.y) > 160);
-      if (other) return void jump(other);
+    // Getting there.
+    if (ready('secondary') && !(v.outT > 0) && c.los && d > 130 && d < b.stepIn.distance + 40 && enemy.invulnT <= 0 && this.off < 60 && (caged || c.tryAbility())) return void (input.buttons.secondary = true);
+    if (gap > 150 && isReady(me, 'mobility') && this.rng() < (this.smart ? 2 : 0.8) * c.dt) {
+      [input.moveX, input.moveY] = [(enemy.x - me.x) / d, (enemy.y - me.y) / d];
+      input.buttons.mobility = true;
     }
-
-    // Banish: with a crystal out, best when the lines are ready to follow up.
-    if (isReady(me, 'ability2') && !me.prevButtons.ability2 && crystals.length && c.los && d < m.banish.range * 0.7 && enemy.invulnT <= 0 && enemy.stunT <= 0 && (!this.smart || linesReady) && c.tryAbility()) {
-      const time = (d / m.banish.speed) * skill.leadFactor;
-      input.aimX = c.seen.x + enemy.vx * time;
-      input.aimY = c.seen.y + enemy.vy * time;
-      input.buttons.ability2 = true;
-      return;
-    }
-
-    // Crystals: around them, so the lines between them cross where they're standing.
-    if (isReady(me, 'ability1') && !me.prevButtons.ability1 && d < 760 && (crystals.length < m.crystal.maxCrystals || c.tryAbility()) && c.tryAbility()) {
-      const side = this.rng() < 0.5 ? 1 : -1;
-      const a = Math.atan2(enemy.y - me.y, enemy.x - me.x) + side * (0.35 + this.rng() * 0.5);
-      const far = Math.min(m.crystal.range, d * (0.7 + this.rng() * 0.6));
-      const edge = tuning.world.arenaSize - 60;
-      const at = { x: clamp(me.x + Math.cos(a) * far, 60, edge), y: clamp(me.y + Math.sin(a) * far, 60, edge) };
-      this.script = placeAt('ability1', at);
-    }
+    if (ready('ability2') && !caged && d < 300 && c.tryAbility()) input.buttons.ability2 = true;
   }
 
   private playFencer(c: Ctx): void {
@@ -1040,31 +1022,30 @@ export class BotBrain {
     const v = me.vars;
     const ready = (slot: ActionName) => isReady(me, slot) && !me.prevButtons[slot];
     const gap = d - me.radius - enemy.radius;
-    const animal = v.animal ?? 0;
+    const animal = v.animal ?? PANDA;
+    const back = (of: number, slot: ActionName) => (v[`ready${of}${slot}`] ?? 0) <= world.time; // is that animal's ability ready?
+    const weak = me.hp < me.maxHp * 0.4;
     if (v.leapT > 0 || v.coilT > 0) return;
     if (v.rollingT > 0) {
-      // Bend the roll into them, or towards some bamboo if it needs the health.
+      // Fast enough and nearly there: out of the roll as the Cobra. Otherwise bend it into them, or towards some bamboo if it needs the health.
+      if (this.smart && !weak && ready('ability2') && d < 340 && v.rollV > s.panda.roll.speed && back(COBRA, 'secondary')) return void (input.buttons.ability2 = true);
       const food = me.hp < me.maxHp * 0.6 ? world.placeables.find((p) => p.kind === BAMBOO && p.ownerId === me.id) : undefined;
       const to = food ?? enemy;
       [input.moveX, input.moveY] = [Math.sign(Math.round((to.x - me.x) / 60)), Math.sign(Math.round((to.y - me.y) / 60))];
       return;
     }
-    const turnInto = (to: number) => (this.script = [(i) => { i.buttons.ability2 = true; }, ...wait(4), (i) => { i.buttons[PICKS[to]] = true; }, ...wait(2)]);
-    if (v.choosing) return void (input.buttons.ability2 = !me.prevButtons.ability2); // (got interrupted: never mind)
 
     const caught = enemy.stunT > 0.35;
-    const weak = me.hp < me.maxHp * 0.45;
     if (ready('ability2') && !busyShifting(me)) {
-      if (caught && animal !== 0 && d < s.gorilla.clap.range && (this.smart || c.tryAbility())) return void turnInto(0);
-      // Hurt: roll it off as the Panda. Otherwise the Cobra to catch them, or the Gorilla if his clap is back.
-      const clapBack = (v.ready0secondary ?? 0) <= world.time;
-      const coilBack = (v.ready2secondary ?? 0) <= world.time;
-      const rollBack = (v.ready1secondary ?? 0) <= world.time;
-      const want = (weak && rollBack) || d > 560 ? 1 : animal === 1 && !weak && d < 480 ? (coilBack ? 2 : clapBack ? 0 : 1) : d < 260 && animal !== 0 && clapBack && !ready('secondary') ? 0 : animal === 0 && !ready('secondary') && coilBack && d > 200 ? 2 : animal;
-      if (want !== animal && (this.smart || c.tryAbility())) return void turnInto(want);
+      // On to the next one when this one has done its part.
+      const done =
+        animal === PANDA ? !weak && d < 460 && !ready('secondary') && back(COBRA, 'secondary')
+        : animal === COBRA ? (caught && back(GORILLA, 'secondary')) || (!ready('secondary') && (weak || d < 280 || d > 520))
+        : !ready('secondary') && (back(PANDA, 'secondary') || d > 300);
+      if (done && (this.smart || caught || c.tryAbility())) return void (input.buttons.ability2 = true);
     }
 
-    if (animal === 0) {
+    if (animal === GORILLA) {
       if (gap < s.gorilla.swing.range && this.trigger(c)) input.buttons.primary = true;
       if (ready('secondary') && c.los && d < s.gorilla.clap.range * 0.85 && (caught || c.tryAbility())) {
         let t = 0;
@@ -1077,7 +1058,7 @@ export class BotBrain {
         input.aimY = c.seen.y + enemy.vy * s.gorilla.leap.time * 0.5;
         input.buttons.ability1 = true;
       }
-    } else if (animal === 1) {
+    } else if (animal === PANDA) {
       if (d < s.panda.dart.range * 0.9 && this.canShoot(c)) input.buttons.primary = true;
       if (ready('secondary') && (me.hp < me.maxHp * 0.75 || d < 200) && c.tryAbility()) input.buttons.secondary = true;
       if (ready('ability1') && d > 200 && c.tryAbility()) {
@@ -1256,7 +1237,7 @@ export class BotBrain {
 }
 
 /** Abilities that take more than one press, so the network can't just press them. */
-const NOT_INSTANT = new Set(['buildersecondary', 'refractorability1', 'builderability1', 'refractorsecondary', 'mageability1', 'magesecondary', 'frogsecondary', 'conductorability1', 'builderability2', 'sluggerability2', 'sluggersecondary', 'fencersecondary', 'dealerability2', 'shiftersecondary', 'shifterability1', 'shifterability2']);
+const NOT_INSTANT = new Set(['buildersecondary', 'refractorability1', 'builderability1', 'refractorsecondary', 'boxersecondary', 'boxerability1', 'boxerability2', 'frogsecondary', 'conductorability1', 'builderability2', 'sluggerability2', 'sluggersecondary', 'fencersecondary', 'dealerability2', 'shiftersecondary', 'shifterability1', 'shifterability2']);
 
 /** Seconds until an enemy train gets to us (Infinity = it won't hit us). */
 function trainArrival(z: Zone, tuning: Tuning, me: Fighter): number {
@@ -1394,7 +1375,7 @@ function findBankShot(world: World, me: Point, enemy: Point, mirrors: Placeable[
 
 /** Is the straight line A -> B blocked by a structure or a physics object? */
 function lineBlocked(world: World, ax: number, ay: number, bx: number, by: number, pad = 6, ignore?: Placeable): boolean {
-  for (const p of world.placeables) if (p !== ignore && pathHits(p, ax, ay, bx, by, pad) >= 0) return true;
+  for (const p of world.placeables) if (p !== ignore && !isPhased(world, p) && pathHits(p, ax, ay, bx, by, pad) >= 0) return true;
   for (const o of world.objects) if (!o.kind.startsWith('slugger_') && segmentCircle(ax, ay, bx, by, o.x, o.y, o.radius + pad) >= 0) return true; // (a baseball isn't cover)
   return false;
 }
@@ -1496,8 +1477,8 @@ function reflectPoint(p: Placeable, x: number, y: number): { x: number; y: numbe
 }
 
 function preferredRange({ classId, vars }: Fighter, t: Tuning): number {
-  if (classId === 'shifter') return [t.bot.rangeGorilla, t.bot.rangePanda, t.bot.rangeCobra][vars.animal ?? 0];
-  if (classId === 'mage') return t.bot.rangeMage;
+  if (classId === 'shifter') return [t.bot.rangePanda, t.bot.rangeCobra, t.bot.rangeGorilla][vars.animal ?? 0];
+  if (classId === 'boxer') return t.bot.rangeBoxer;
   if (classId === 'fencer') return t.bot.rangeFencer;
   if (classId === 'dealer') return t.bot.rangeDealer;
   if (classId === 'shinobi') return t.bot.rangeShinobi;
@@ -1511,11 +1492,11 @@ function preferredRange({ classId, vars }: Fighter, t: Tuning): number {
 
 /** How fast this fighter's main weapon flies right now (for leading shots). Infinity = instant. */
 function weaponSpeed(f: Fighter, t: Tuning): number {
-  if (f.classId === 'mage') return t.mage.staff.speed;
+  if (f.classId === 'boxer') return Infinity;
   if (f.classId === 'fencer') return t.fencer.cut.edgeSpeed * 0.8; // (it slows down)
   if (f.classId === 'dealer') return t.dealer.ace.speed;
   if (f.classId === 'shinobi') return t.shinobi.shuriken.speed;
-  if (f.classId === 'shifter') return f.vars.animal === 1 ? t.shifter.panda.dart.speed : Infinity;
+  if (f.classId === 'shifter') return (f.vars.animal ?? PANDA) === PANDA ? t.shifter.panda.dart.speed : Infinity;
   if (f.classId === 'sheriff') return t.sheriff.gun.speed;
   if (f.classId === 'builder') return t.builder.nailgun.speed;
   if (f.classId === 'frog') return (t.frog.belch.minSpeed + t.frog.belch.maxSpeed) / 2;

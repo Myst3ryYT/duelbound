@@ -11,7 +11,7 @@ import type { AbilityDef } from '../../abilities.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { spawnProjectile } from '../../projectiles.ts';
 import { emitSound } from '../../events.ts';
-import { PELLET } from './vanish.ts';
+import { PELLET } from './phase.ts';
 import { DMath } from '../../dmath.ts';
 
 export const shotgun: AbilityDef = {

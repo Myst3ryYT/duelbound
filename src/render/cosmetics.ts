@@ -21,7 +21,7 @@ const CLOTHES: Record<string, string[]> = {
   shifter: ['#17171f', '#2b2b38', '#454557', '#6b6b80', '#b03a34', '#ff7a5a', '#ffc0a0'],
   panda: ['#1a1a24', '#34344a', '#4c4c66', '#b03a34', '#ff7a5a', '#ffc0a0'],
   cobra: ['#1c5a34', '#b03a34', '#2f9a4c', '#6fd05a', '#ff7a5a', '#b8f078', '#ffc0a0'],
-  mage: ['#0a343c', '#14525c', '#143642', '#1f7a80', '#235a6a', '#36a09e', '#3f8898', '#16c7c0', '#a8fbf0'],
+  boxer: ['#0a5f66', '#0f8f90', '#16c7c0', '#a8fbf0'],
 };
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

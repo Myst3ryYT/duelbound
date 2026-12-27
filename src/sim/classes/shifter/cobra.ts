@@ -2,7 +2,7 @@
  * SHIFTER, as a COBRA: quick, quiet, and it only has to touch you once.
  *  - LC Bite (hold): short and narrow, but it leaves venom that keeps hurting for a while. Another bite starts the venom over.
  *  - RC Coil: springs at the crosshair and wraps around whoever it hits: they can't move or do anything. The coil stays
- *    when he swaps, so that's the moment to be a Gorilla. Miss, and he lies there for a moment.
+ *    when he swaps, and the Gorilla is next: that's the moment to clap. Miss, and he lies there for a moment.
  *  - C Shed Skin: slips out of everything that's on him (ropes, cards, venom, a dagger) and slithers off fast. The
  *    empty skin stays behind and stops shots.
  * Fighter variables: biteT = bite animation; coilT = seconds of the spring left (first coil.windup, then the jump), coilX / coilY = its direction;
@@ -18,8 +18,9 @@ import { emitFx, emitSound } from '../../events.ts';
 import { dist, inArc } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
 import { isDown } from '../../teams.ts';
-import { hurt, smash, targets } from './animals.ts';
-import { busy, SKIN } from './names.ts';
+import { hurt } from './animals.ts';
+import { smash, targets } from '../shared/melee.ts';
+import { busy, COBRA, SKIN } from './names.ts';
 
 function poison(tuning: Tuning, t: Fighter, by: Fighter): void {
   if (!(t.vars.venomT > 0)) t.vars.venomNext = tuning.shifter.cobra.venom.every;
@@ -41,7 +42,7 @@ export const bite: AbilityDef = {
     const reaches = (x: number, y: number, size: number) => inArc(f, f.aimAngle, b.range, b.arcDegrees, x, y, size);
     const hit = targets(world, f, reaches);
     for (const t of hit) {
-      hurt(world, t, b.damage, f, 2);
+      hurt(world, t, b.damage, f, COBRA);
       poison(tuning, t, f);
     }
     smash(world, f, f.x, f.y, reaches, b.structureDamage, b.fling);
@@ -83,7 +84,7 @@ export const coil: AbilityDef = {
     const [t] = targets(world, f, (x, y, s) => dist(f.x, f.y, x, y) <= f.radius + s + c.reach);
     if (t) {
       v.coilT = f.rootedT = 0;
-      hurt(world, t, c.damage, f, 2);
+      hurt(world, t, c.damage, f, COBRA);
       poison(tuning, t, f);
       t.stunT = Math.max(t.stunT, c.hold);
       t.vars.coiledT = c.hold;
@@ -133,7 +134,7 @@ export const venom: ZoneKindDef = {
     v.venomNext -= dt;
     if (v.venomNext > 0) return;
     v.venomNext += tuning.shifter.cobra.venom.every;
-    hurt(world, f, tuning.shifter.cobra.venom.damage, world.fighters.find((o) => o.id === v.venomBy), 2);
+    hurt(world, f, tuning.shifter.cobra.venom.damage, world.fighters.find((o) => o.id === v.venomBy), COBRA);
     emitFx(world, 'burst', f.x, f.y - 10, '#9be84a', 10, 0.25);
   },
 };

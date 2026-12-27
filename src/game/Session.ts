@@ -195,7 +195,7 @@ export abstract class Session {
       key: keyLabel(this.keybinds[slot][0]),
       cooldown: me.cooldowns[slot] * (slot === 'primary' ? 1 : slow),
       total: me.cooldownTotals[slot] * (slot === 'primary' ? 1 : slow),
-      active: me.placing === slot || (slot === 'secondary' && me.vars.hamT > 0) || (slot === 'ability1' && me.vars.gloveT > 0) || (slot === 'ability2' && (me.vars.hand > 0 || me.vars.choosing > 0)) || (slot === 'secondary' && me.vars.clapT > 0) || ACTIONS[me.vars.holding - 1] === slot,
+      active: me.placing === slot || (slot === 'secondary' && me.vars.hamT > 0) || (slot === 'ability1' && me.vars.gloveT > 0) || (slot === 'ability2' && (me.vars.hand > 0 || me.vars.phaseT > 0)) || (slot === 'secondary' && (me.vars.clapT > 0 || me.vars.outT > 0)) || (slot === 'ability1' && me.vars.hayT > 0) || ACTIONS[me.vars.holding - 1] === slot,
       count: slot === 'primary' ? cls.ammo?.(me, this.tuning)?.current : undefined,
       charges: me.chargeMax[slot] > 0 ? me.charges[slot] : undefined,
       chargeMax: me.chargeMax[slot] > 0 ? me.chargeMax[slot] : undefined,

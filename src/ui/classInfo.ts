@@ -28,12 +28,12 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
   refractor: {
     tagline: 'Every angle is a good angle.',
     color: '#a34dff',
-    combo: 'Place a mirror, make it vanish, and bank your shotgun off it. Every bounce doubles it.',
+    combo: 'Hide behind your mirror and shoot right through it. Then make it solid and bank your shotgun off it: every bounce doubles it.',
     moves: {
       primary: 'Four pellets. Each one splits in two off your mirrors.',
       secondary: 'Hold for a beam that bounces off mirrors. Runs on a pool.',
       ability1: 'Click and drag to place a mirror. You can have two.',
-      ability2: 'Your mirrors slowly fade until only you know where they are.',
+      ability2: 'Your mirrors turn see-through: every shot flies straight through them, theirs too. Press it again to make them solid.',
       mobility: 'A quick dash the way you are walking.',
     },
   },
@@ -73,16 +73,16 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
       mobility: 'A quick dash the way you are walking.',
     },
   },
-  mage: {
-    tagline: 'She is already behind you.',
+  boxer: {
+    tagline: 'He only needs one good one.',
     color: '#16c7c0',
-    combo: 'Banish them to a crystal, then light the lines. Every line crosses at the crystals.',
+    combo: 'Put up the ring, knock them into the ropes, and be there when they bounce back.',
     moves: {
-      primary: 'Hold to fire. Each of your crystals fires a shard at your crosshair too.',
-      secondary: 'Burning lines light up between you and all your crystals. They move when you move.',
-      ability1: 'Place a crystal. Hold to aim it. You can have three, and the enemy can break them.',
-      ability2: 'A heavy charm. Whoever it hits is sent to the crystal nearest your crosshair, dazed.',
-      mobility: 'Point at one of your crystals to shoot across the arena to it. Otherwise, a quick dash.',
+      primary: 'Hold to punch. Every third one that lands hits harder. Landing punches brings your dash and step back sooner.',
+      secondary: 'Shoot forward and hit whoever is there. Nothing can touch you on the way. Press again to shoot back out.',
+      ability1: 'Hold to wind up, let go to swing. The longer you hold, the further they fly. You can dash while you hold it.',
+      ability2: 'A boxing ring goes up around you both, and nobody walks out. People you knock into the ropes bounce back, hurt. Dash into them yourself and they throw you across.',
+      mobility: 'A quick dash the way you are walking.',
     },
   },
   fencer: {
@@ -112,10 +112,10 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
   shinobi: {
     tagline: 'Behind you. No, the other behind you.',
     color: '#c6f000',
-    combo: 'Smoke in next to them, look at the open floor, and hook them. They fly off behind you with a face full of shuriken.',
+    combo: 'Smoke in next to them, hook them, and point at a wall. They hit it, they are stunned, and here come the shuriken.',
     moves: {
       primary: 'Hold to throw three stars at once. Up close, they all hit.',
-      secondary: 'Swing a sickle on a chain all the way around you. Whoever it catches is thrown out behind your back.',
+      secondary: 'Swing a sickle on a chain all the way around you. Whoever it catches is swung round and thrown at your crosshair. Hitting something hard hurts, and stuns them.',
       ability1: 'Vanish in smoke. Nothing can hit you. A moment later you step out at your crosshair.',
       ability2: 'Draw your sword for two seconds. Everything thrown at you flies back towards your crosshair, a little scattered.',
       mobility: 'A quick dash the way you are walking.',
@@ -124,18 +124,18 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
   shifter: {
     tagline: 'Three animals. One bad mood.',
     color: '#ff7a5a',
-    combo: 'Coil around them as the Cobra, swap to the Gorilla while they are stuck, and clap. Hurt? Swap to the Panda and roll it off.',
+    combo: 'Roll in as the Panda, swap to the Cobra and coil, swap to the Gorilla and clap. They fly off, and the Panda is ready to roll again.',
     moves: {
-      primary: 'Hold to swing his arms, left and right. Hits everything in front of him.',
-      secondary: 'Hold to raise his arms, let go to clap. The shockwave shoves people and wrecks everything they built.',
-      ability1: 'Jump to your crosshair, nearly anywhere on the map. Nothing can hit you in the air, but they see where you land.',
-      ability2: 'Press it, then pick an animal: left click for the Gorilla, right click for the Panda, C for the Cobra.',
+      primary: 'Hold to blow darts through a bamboo pipe.',
+      secondary: 'Curl up and roll, healing. Smooth turns and hitting people make you faster, sharp turns slow you down. Swap while rolling and the Cobra keeps the speed.',
+      ability1: 'Plant bamboo as cover. Roll through it to eat it and heal, or clap at it as the Gorilla and it flies off as spears. Hold to aim.',
+      ability2: 'On to the next animal: Panda, Cobra, Gorilla, and round again. Part of the health one of them loses comes back while you are the others.',
       mobility: 'A quick dash the way you are walking.',
     },
     forms: [
-      { primary: 'Hold to swing his arms, left and right. Hits everything in front of him.', secondary: 'Hold to raise his arms, let go to clap. The shockwave shoves people and wrecks everything they built.', ability1: 'Jump to your crosshair, nearly anywhere on the map. Nothing can hit you in the air, but they see where you land.' },
-      { primary: 'Hold to blow darts through a bamboo pipe.', secondary: 'Curl up and roll. You heal, bowl people over and bounce off walls. Steer with the movement keys.', ability1: 'Plant bamboo as cover. Roll through it to eat it and heal, or clap at it as the Gorilla and it flies off as spears. Hold to aim.' },
-      { primary: 'Hold to bite. The venom keeps hurting for a while.', secondary: 'Spring at your crosshair and wrap around whoever you hit. They stay stuck even when you swap.', ability1: 'Slip out of anything that is on you and slither off fast. Your old skin stays behind and stops shots.' },
+      { primary: 'Hold to blow darts through a bamboo pipe.', secondary: 'Curl up and roll, healing. Smooth turns and hitting people make you faster, sharp turns slow you down. Swap while rolling and the Cobra keeps the speed.', ability1: 'Plant bamboo as cover. Roll through it to eat it and heal, or clap at it as the Gorilla and it flies off as spears. Hold to aim.' },
+      { primary: 'Hold to bite. The venom keeps hurting for a while.', secondary: 'Spring at your crosshair and wrap around whoever you hit. They stay stuck when you swap, just long enough for a clap.', ability1: 'Slip out of anything that is on you and slither off fast. Your old skin stays behind and stops shots.' },
+      { primary: 'Hold to swing his arms, left and right. Hits everything in front of him.', secondary: 'Hold to raise his arms, let go to clap. The shockwave shoves people and wrecks everything they built. Hit someone and the Panda can roll right away.', ability1: 'Jump to your crosshair, nearly anywhere on the map. Nothing can hit you in the air, but they see where you land.' },
     ],
   },
 };

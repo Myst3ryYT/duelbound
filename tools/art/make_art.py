@@ -136,8 +136,6 @@ drawn('held_hammer', ['..........KKKKKK.', '.........KbbbbaaK', '.........Kbbaaa
       {'K': K, 'w': WM, 'W': WL, 'd': K1, 'a': K2, 'b': K3})
 drawn('held_slugger', ['KK.........KKKKKKKKKK..', 'KDKKKKKKKKKWWWWWWWWWWK.', 'KDGgGgGwwwwWwwwwwwwwwwK', 'KDGgGgGbbbbwwwwwwwwwwbK', 'KDKKKKKKKKKbbbbbbbbbbK.', 'KK.........KKKKKKKKKK..'],
       {'K': K, 'D': '#8a1024', 'G': '#8a1024', 'g': '#ff7080', 'w': '#d8a468', 'W': '#f4d0a0', 'b': '#a8703a'})
-TEAL = {'K': '#0b2a30', 'g': '#d8c890', 'w': '#5a4a6a', 'W': '#8a78a0', 'd': '#0c8a90', 'c': '#16c7c0', 'C': '#a8fbf0', 'x': '#ffffff'}
-drawn('held_mage', ['.............KKKK....', '............KgggKKK..', 'KKKKKKKKKKKKKKKgKCcK.', 'KwWwWwWwWwWwggKcCxCcK', 'KwwwwwwwwwwwggKdcCccK', 'KKKKKKKKKKKKKKKgKdcK.', '............KgggKKK..', '.............KKKK....'], TEAL)
 
 STEEL = {'K': '#101820', 'W': '#ffffff', 'w': '#c4ccd8', 's': '#8a94a4', 'D': '#14713a', 'G': '#2fbf5b', 'g': '#7ae89a', 'y': '#e8b83a', 'Y': '#fff0a0'}
 drawn('held_fencer', ['..KKK.....................', '.KyYyK....................', 'KKyKyKKKKKKKKKKKKKKKKKKKK.', 'DGgKYWWWWWWWWWWWWWWWWWWWWK', 'KKyKyKKKKKKKKKKKKKKKKKKKK.', '.KyyyK....................', '..KKK.....................'], STEEL)
@@ -179,21 +177,9 @@ def bolt(name, w, h, tail, dark, mid, light, shine='#ffffff'):
     b = Big(w, h); r = h / 2 - 1
     b.poly([(0.5, h / 2 - .8), (w - h / 2, h / 2 - r), (w - h / 2, h / 2 + r), (0.5, h / 2 + .8)], tail).oval(w - 1 - r, h / 2, r, r, mid).oval(w - 1.2 - r, h / 2, r * .62, r * .62, light)
     p = b.px(); p.rect(w - 2 - r, h // 2 - (h % 2 == 0), 2, 1 + (h % 2 == 0), shine); p.outline(dark).save(name)
-bolt('mage_bolt', 13, 7, '#0c8a90', '#0b2a30', '#16c7c0', '#a8fbf0')
 bolt('sheriff_bullet', 12, 7, '#ff8a2a', '#5a2c10', '#ffb347', '#ffe27a', '#fffbe0')
 bolt('refractor_pellet', 8, 5, '#8a44a8', '#24303c', '#5ae0e8', '#dcfcff')
-drawn('mage_shard', ['.KKKKKK.', 'KdcCCxCK', 'KdccCCcK', '.KKKKKK.'], TEAL)
-def banish():
-    p = Px(15, 15); p.ring(7.5, 7.5, 7.5, 7.5 - 3.6, '#0b2a30'); p.ring(7.5, 7.5, 6.6, 2, '#16c7c0')
-    for i in range(3):
-        a = i * 2.094; p.disc(7.5 + math.cos(a) * 5.6, 7.5 + math.sin(a) * 5.6, 1.5, '#a8fbf0')
-    p.art(5, 5, ['..K..', '.KCK.', 'KCxCK', '.KCK.', '..K..'], TEAL); p.save('mage_banish')
-banish()
-def crystal():
-    b = Big(16, 20); b.poly([(8, .6), (12.6, 7), (11, 16), (5, 16), (3.4, 7)], '#16c7c0').poly([(8, .6), (3.4, 7), (5, 16), (7, 16), (6.4, 7)], '#a8fbf0').poly([(12.6, 7), (11, 16), (9.4, 16), (10.2, 7)], '#0c8a90')
-    b.poly([(8, .6), (10.2, 7), (6.4, 7)], '#dcfffa').rect(2, 15, 12, 3, '#5a4a6a').rect(3, 15, 10, 1, '#8a78a0').rect(1, 17, 14, 2, '#3c3048')
-    p = b.px(); p.rect(6, 4, 1, 5, '#ffffff'); p.p(4, 15, '#d8c890'); p.p(11, 15, '#d8c890'); p.outline('#0b2a30').save('mage_crystal')
-crystal()
+drawn('boxer_glove', ['....KKKKKK...', '..KKDMMMggK..', 'KKWWDMMMMggK.', 'KWWWDMMMMMgCK', 'KWwWDMMMMMMgK', 'KWWWDDMMMMMMK', 'KKWWDDMMMMMK.', '..KDKKKMMKK..', '..KDDDMMK....', '...KKKKK.....'], {'K': '#0b0b0e', 'D': '#0a5f66', 'M': '#0f8f90', 'g': '#16c7c0', 'C': '#a8fbf0', 'W': '#f4f1e8', 'w': '#c0b8a8'})
 def ball():
     p = Px(11, 11); p.disc(5.5, 5.5, 5.5, '#0b0b0e'); p.disc(5.5, 5.5, 4.6, '#c8c6be'); p.disc(5.9, 5.1, 3.9, '#ffffff')
     p.art(1, 2, ['r.......r', '.r.....r.', '.r.....r.', '..r...r..', '.r.....r.', '.r.....r.', 'r.......r'], {'r': '#e0203c'}); p.save('slugger_ball')
@@ -446,15 +432,13 @@ def icons():
     def curve(b):
         for a in range(180, 330, 22): b.arc(12, 18, 9.6, 2.2, a, a + 11, w, 14)
         stitched(b, 19, 17, 4.4)
-    # ---- Mage ----
-    def staff(b): b.poly([(15, 1), (17, 6.6), (22.6, 8.6), (17, 10.6), (15, 16.2), (13, 10.6), (7.4, 8.6), (13, 6.6)], w).path([(2.6, 21.4), (9.4, 14.4)], 2.4, w)
-    def gem(b, x, y, r, c=w): b.poly([(x, y - r * 1.35), (x + r, y), (x, y + r * 1.35), (x - r, y)], c)
-    def ley(b): b.path([(4.6, 18.4), (12, 5), (19.4, 18.4), (4.6, 18.4)], 1.4, w); [b.oval(x, y, 4.4, 4.8, None) for x, y in ((4.6, 18.4), (12, 5), (19.4, 18.4))]; [gem(b, x, y, 3.2) for x, y in ((4.6, 18.4), (12, 5), (19.4, 18.4))]
-    def cryst(b): b.poly([(12, 1), (18, 8), (15.4, 20), (8.6, 20), (6, 8)], w).path([(12, 3), (10.6, 9), (11.4, 19)], 1, None).path([(6.6, 8.6), (17.6, 8.6)], .9, None).rect(4, 21, 16, 2, w)
-    def banish(b):
-        for i in range(3): b.arc(12, 12, 9, 2.2, i * 120 + 10, i * 120 + 80, w); a = math.radians(i * 120 + 92); b.poly([(12 + math.cos(a + .22) * 9, 12 + math.sin(a + .22) * 9), (12 + math.cos(a - .2) * 12, 12 + math.sin(a - .2) * 12), (12 + math.cos(a - .2) * 6, 12 + math.sin(a - .2) * 6)], w)
-        gem(b, 12, 12, 2.8)
-    def blink(b): gem(b, 17, 12, 5.4); gem(b, 17, 12, 2.2, None); [b.rect(x, y, n, 1.8, w) for x, y, n in ((3, 5.4, 7), (1, 11.1, 8), (3, 16.8, 7))]
+    # ---- Boxer ----
+    def mitten(b, x, y, k=1): b.oval(x, y, 6.4 * k, 5.6 * k, w).rect(x - 9 * k, y - 3.4 * k, 4 * k, 6.8 * k, w).oval(x - 1 * k, y + 4 * k, 3.6 * k, 2.6 * k, w).path([(x - 3.6 * k, y + 2.2 * k), (x + 1.4 * k, y + 2.6 * k)], 1, None)
+    def jabs(b): mitten(b, 15.6, 12, 1.15); [b.rect(0, y, n, 1.8, w) for y, n in ((3, 9), (20, 9))]
+    def stepin(b): b.poly([(14, 4), (23, 12), (14, 20)], w).rect(7, 9.4, 8, 5.2, w).rect(3.4, 9.4, 2, 5.2, w).rect(0, 9.4, 1.8, 5.2, w)
+    def stepout(b): b.poly([(10, 4), (1, 12), (10, 20)], w).rect(9, 9.4, 8, 5.2, w).rect(18.6, 9.4, 2, 5.2, w).rect(22.2, 9.4, 1.8, 5.2, w)
+    def haym(b): b.poly([(16 + math.sin(math.pi * i / 7) * (4.6 if i % 2 else 8.4), 9 - math.cos(math.pi * i / 7) * (4.6 if i % 2 else 8.4)) for i in range(14)], w).oval(10, 14.4, 7.6, 6.8, None); mitten(b, 9.6, 14.6, .95); b.poly([(0, 19.6), (4.4, 15.2), (7.6, 18.6), (3.4, 23)], w)
+    def ropes(b): [b.rect(2, y, 20, 1.8, w) for y in (6, 10.6, 15.2)]; [b.rect(x, 2.4, 3.8, 19, w) for x in (.6, 19.6)]; b.rect(0, 20.6, 24, 2, w)
     # ---- Fencer ----
     def slash(b): b.arc(6, 18, 15, 3.4, -88, 2, w).arc(6, 18, 10, 1.6, -80, -8, w).path([(3, 21), (10, 14)], 2, w)
     def thrust(b): b.rect(8, 11, 13, 2.2, w).poly([(19, 9.4), (24, 12.1), (19, 14.8)], w).rect(6, 7, 2.2, 10.2, w).rect(1, 10.8, 5, 2.6, w).path([(10, 5), (17, 5)], 1.6, w).path([(10, 19.2), (17, 19.2)], 1.6, w)
@@ -513,9 +497,9 @@ def icons():
     def skull(b): b.oval(12, 9.6, 9.4, 8.4, w).rect(7, 15, 10, 6.6, w).oval(8.2, 10.4, 2.4, 2.6, None).oval(15.8, 10.4, 2.4, 2.6, None).poly([(12, 13), (13.6, 16), (10.4, 16)], None).rect(9.6, 18, 1.2, 4, None).rect(13.2, 18, 1.2, 4, None)
     for n, f in (('coin', coin), ('gift', gift), ('sword', sword), ('crown', crown), ('people', people), ('shirt', shirt), ('shield', shield), ('heart', heart), ('clock', clock), ('up', up), ('burst', burst), ('cup', cup), ('star', star), ('medal', medal), ('skull', skull)): ico(n, f)
     for n, f in (('sheriff_gun', gun), ('sheriff_lasso', lasso), ('sheriff_bramble', weed), ('sheriff_horse', steed), ('sheriff_roll', roll), ('refractor_shotgun', pump), ('refractor_ray', ray), ('refractor_mirror', mirror), ('refractor_dash', dash),
-                 ('refractor_vanish', fading), ('builder_nailgun', nail), ('builder_hammer', hammer), ('builder_wall', wall), ('builder_construction', chair), ('builder_dash', dash), ('conductor_coal', coal), ('conductor_tie', chain), ('conductor_track', rail),
+                 ('refractor_phase', fading), ('builder_nailgun', nail), ('builder_hammer', hammer), ('builder_wall', wall), ('builder_construction', chair), ('builder_dash', dash), ('conductor_coal', coal), ('conductor_tie', chain), ('conductor_track', rail),
                  ('conductor_train', train), ('conductor_dash', dash), ('kick', kick), ('slugger_bat', bat), ('slugger_pop', setdown), ('slugger_glove', mitt), ('slugger_curveball', curve), ('slugger_dash', dash),
-                 ('mage_staff', staff), ('mage_ley', ley), ('mage_crystal', cryst), ('mage_banish', banish), ('mage_blink', blink),
+                 ('boxer_jab', jabs), ('boxer_step', stepin), ('boxer_out', stepout), ('boxer_haymaker', haym), ('boxer_ring', ropes), ('boxer_dash', dash),
                  ('fencer_cut', slash), ('fencer_lunge', thrust), ('fencer_step', hop), ('fencer_dagger', knife), ('fencer_dash', dash), ('dealer_ace', one), ('dealer_deal', four), ('dealer_reshuffle', back), ('dealer_hole', facedown), ('dealer_dash', dash),
                  ('shinobi_shuriken', stars3), ('shinobi_kusarigama', sickle), ('shinobi_smoke', puff), ('shinobi_blade', deflect), ('shinobi_dash', dash),
                  ('shifter_swap', shift), ('shifter_gorilla', ape), ('shifter_panda', bear), ('shifter_cobra', snake), ('shifter_swing', fist), ('shifter_clap', thunder), ('shifter_leap', jump), ('shifter_blowdart', pipe),
@@ -528,7 +512,7 @@ def share():
     def front(name): return Image.open(os.path.join(ART, name + '_sheet.png')).convert('RGBA').crop((0, 0, 21, 27))
     fav = Px(21, 21, '#ff5fae'); fav.im.alpha_composite(front('sheriff').crop((0, 0, 21, 19)), (0, 2)); fav.im.resize((84, 84), 0).save(os.path.join(root, 'favicon.png'))
     o = Px(400, 210, '#e8e6df')
-    for i, (n, c) in enumerate((('sheriff', '#ff8a00'), ('refractor', '#a34dff'), ('builder', '#ffd000'), ('conductor', '#3d6bff'), ('slugger', '#e0203c'), ('mage', '#16c7c0'), ('fencer', '#2fbf5b'), ('dealer', '#f4f1e8'), ('shinobi', '#c6f000'), ('shifter', '#ff7a5a'))):
+    for i, (n, c) in enumerate((('sheriff', '#ff8a00'), ('refractor', '#a34dff'), ('builder', '#ffd000'), ('conductor', '#3d6bff'), ('slugger', '#e0203c'), ('boxer', '#16c7c0'), ('fencer', '#2fbf5b'), ('dealer', '#f4f1e8'), ('shinobi', '#c6f000'), ('shifter', '#ff7a5a'))):
         o.rect(i * 40, 112, 40, 98, c); o.im.alpha_composite(front(n).resize((42, 54), 0).crop((1, 0, 41, 54)), (i * 40, 156))
     logo = Image.open(os.path.join(ART, 'logo.png')).convert('RGBA'); logo = logo.crop(logo.getbbox())
     o.im.alpha_composite(logo, ((400 - logo.width) // 2, (112 - logo.height) // 2))

@@ -61,7 +61,7 @@ function land(world: World, tuning: Tuning, f: Fighter): void {
     if (target.hp <= 0) emitFeat(world, 'boot', f.id);
     applyHitstun(target, tuning.hitstun.kick, tuning.world.tickRate);
     applyKnockback(target, DMath.atan2(target.y - f.y, target.x - f.x), k.knockback);
-    target.vars.hamT = target.vars.strikeT = target.vars.batT = target.vars.lungeT = target.vars.clapT = target.vars.punchT = target.vars.coilT = 0; // whatever they were winding up is interrupted
+    target.vars.hamT = target.vars.strikeT = target.vars.batT = target.vars.lungeT = target.vars.clapT = target.vars.punchT = target.vars.coilT = target.vars.hayT = 0; // whatever they were winding up is interrupted
     hit = true;
   }
   for (const o of world.objects) {

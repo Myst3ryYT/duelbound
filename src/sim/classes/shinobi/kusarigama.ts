@@ -1,11 +1,12 @@
 /**
  * SHINOBI - RC - Kusarigama (instant, melee)
  * A sickle on a chain, swung in one big circle around him, starting behind his back. If it (or the chain)
- * catches someone it stops, swings back the other way with them on it, and lets go behind him: they fly off
- * in the direction he was NOT looking. So it always moves someone from one side of him to the other.
+ * catches someone it snaps tight, swings back the other way with them on it, and lets go when they reach his
+ * crosshair: they fly off exactly where he's pointing. The crosshair counts all the way round, so he can still pick.
+ * Thrown into a wall, a structure or furniture they take extra damage and are stunned (checkSlam in status.ts).
  * Walls, mirrors and furniture in between protect them, and a stun makes him drop it.
  * Fighter variables: kamaT = seconds left of the circle, kamaA = where the sickle is now, kamaDir = which way round,
- * hookId = who's on it (0 = nobody), hookLeft = radians they still have to go, hookR = how far away they are,
+ * hookId = who's on it (0 = nobody), hookT = seconds since then, hookR = how far away they are,
  * kamaOut = seconds until the sickle is back in his hand (looks only).
  * Numbers: tuning.shinobi.kusarigama
  */
@@ -14,7 +15,7 @@ import type { AbilityDef } from '../../abilities.ts';
 import type { Fighter, World } from '../../types.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { applyDamage } from '../../damage.ts';
-import { applyHitstun, applyKnockback } from '../../status.ts';
+import { applyHitstun, fling } from '../../status.ts';
 import { pathHits } from '../../placeables.ts';
 import { getObjectKind } from '../registry.ts';
 import { emitFx, emitSound } from '../../events.ts';
@@ -78,22 +79,19 @@ function hook(world: World, tuning: Tuning, f: Fighter, t: Fighter): void {
   v.kamaDir = -v.kamaDir;
   v.kamaA = DMath.atan2(t.y - f.y, t.x - f.x);
   v.hookR = dist(f.x, f.y, t.x, t.y);
-  // How far round it is to his back, going the new way. (Behind him already: they go straight out.)
-  const left = ((f.aimAngle + Math.PI - v.kamaA) * v.kamaDir) % TAU;
-  v.hookLeft = left < 0 ? left + TAU : left;
-  if (v.hookLeft > TAU - 0.9) v.hookLeft = 0;
+  v.hookT = 0;
   applyDamage(world, t, k.damage, f.id);
   applyHitstun(t, tuning.hitstun.kusarigama, tuning.world.tickRate);
   // Whatever they were doing is over.
   const w = t.vars;
-  w.hamT = w.strikeT = w.batT = w.lungeT = w.dashT = w.rollT = w.bladeT = w.kamaT = w.hookId = 0;
+  w.hamT = w.strikeT = w.batT = w.lungeT = w.dashT = w.rollT = w.bladeT = w.kamaT = w.hookId = w.hayT = w.dartT = 0;
   t.pullById = 0;
-  t.kbVx = t.kbVy = 0;
+  t.kbVx = t.kbVy = w.flungBy = 0;
   emitFx(world, 'burst', t.x, t.y, '#ffffff', 34, 0.25);
   emitSound(world, 'kama_hook', t.x, t.y);
 }
 
-/** Swing whoever is on the chain round to his back, and let go. */
+/** Swing whoever is on the chain round to the crosshair, and let go. */
 function carry(world: World, tuning: Tuning, f: Fighter, dt: number): void {
   const k = tuning.shinobi.kusarigama;
   const v = f.vars;
@@ -102,17 +100,24 @@ function carry(world: World, tuning: Tuning, f: Fighter, dt: number): void {
     v.hookId = 0; // dropped them
     return;
   }
-  const step = Math.min(v.hookLeft, (TAU / Math.max(0.01, k.carryTime)) * dt);
-  v.hookLeft -= step;
-  v.kamaA += v.kamaDir * step;
+  v.hookT += dt;
+  let there = v.hookT >= k.hold + k.carryTime * 1.2; // (someone spinning his crosshair can't keep them forever)
+  if (v.hookT >= k.hold) {
+    // How far round it still is, going this way. (Nearly there, or just past it: that's close enough.)
+    const round = ((f.aimAngle - v.kamaA) * v.kamaDir) % TAU;
+    const left = round < 0 ? round + TAU : round;
+    const step = (TAU / Math.max(0.01, k.carryTime)) * dt;
+    if (left <= step || left > TAU - k.close || left < k.close) there = true;
+    else v.kamaA += v.kamaDir * step;
+  }
   v.hookR = lerp(v.hookR, k.reach * 0.75, 0.2);
   t.x = f.x + DMath.cos(v.kamaA) * v.hookR;
   t.y = f.y + DMath.sin(v.kamaA) * v.hookR;
   t.stunT = Math.max(t.stunT, 0.05);
   f.rootedT = Math.max(f.rootedT, 0.04); // he stands firm meanwhile
-  if (v.hookLeft > 0.0001) return;
+  if (!there) return;
   v.hookId = 0;
   applyDamage(world, t, k.flingDamage, f.id);
-  applyKnockback(t, v.kamaA, k.fling);
+  fling(t, f.aimAngle, k.fling, f.id);
   emitSound(world, 'kama_fling', t.x, t.y);
 }

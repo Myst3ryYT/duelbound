@@ -1,11 +1,16 @@
 /**
  * Status effects that work the same for every class:
- * timers counting down, and being dragged towards someone (Sheriff's lasso).
+ * timers counting down, being dragged towards someone (Sheriff's lasso), and being thrown into things.
  */
+import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, World } from './types.ts';
 import { dist } from './math.ts';
 import { DMath } from './dmath.ts';
 import { isDown } from './teams.ts';
+import { applyDamage } from './damage.ts';
+import { distanceTo, passes, surfaceNormal } from './placeables.ts';
+import { getObjectKind } from './classes/registry.ts';
+import { emitFx, emitSound } from './events.ts';
 
 export function tickStatusTimers(f: Fighter, dt: number): void {
   f.rootedT = Math.max(0, f.rootedT - dt);
@@ -22,6 +27,47 @@ export function tickStatusTimers(f: Fighter, dt: number): void {
 export function applyKnockback(f: Fighter, angle: number, speed: number): void {
   f.kbVx += DMath.cos(angle) * speed;
   f.kbVy += DMath.sin(angle) * speed;
+}
+
+/** Throw a fighter: a shove, and if they hit something hard on the way (see checkSlam) it hurts and stuns. */
+export function fling(f: Fighter, angle: number, speed: number, byId: number): void {
+  f.kbVx = f.kbVy = 0; // (whatever pushed them before doesn't matter any more)
+  applyKnockback(f, angle, speed);
+  f.vars.flungBy = byId;
+}
+
+/** After collisions: did someone who was thrown just hit an arena wall, a structure or furniture? */
+export function checkSlam(world: World, tuning: Tuning, f: Fighter): void {
+  const v = f.vars;
+  if (!(v.flungBy > 0)) return;
+  const s = tuning.player.slam;
+  const speed = DMath.hypot(f.kbVx, f.kbVy);
+  if (speed < s.minSpeed) {
+    v.flungBy = 0; // slowed down: nothing happened
+    return;
+  }
+  // Touching it, and moving into it? (nx, ny) points away from it.
+  const into = (nx: number, ny: number) => f.kbVx * nx + f.kbVy * ny < -speed * 0.4;
+  const size = tuning.world.arenaSize;
+  const edge = f.radius + 1;
+  const hit =
+    (f.x <= edge && into(1, 0)) || (f.x >= size - edge && into(-1, 0)) || (f.y <= edge && into(0, 1)) || (f.y >= size - edge && into(0, -1)) ||
+    world.placeables.some((p) => {
+      if (passes(world, p, f.id) || distanceTo(p, f.x, f.y) > f.radius + p.radius + 2) return false;
+      const n = surfaceNormal(p, f.x, f.y);
+      return into(n.x, n.y);
+    }) ||
+    world.objects.some((o) => {
+      const d = dist(o.x, o.y, f.x, f.y);
+      return getObjectKind(o.kind)?.solid && d < f.radius + o.radius + 4 && into((f.x - o.x) / (d || 1), (f.y - o.y) / (d || 1));
+    });
+  if (!hit) return;
+  const by = v.flungBy;
+  v.flungBy = f.kbVx = f.kbVy = 0;
+  applyDamage(world, f, s.damage, by);
+  f.stunT = Math.max(f.stunT, s.stun);
+  emitFx(world, 'ring', f.x, f.y, '#ffffff', 70, 0.25);
+  emitSound(world, 'wall_slam', f.x, f.y);
 }
 
 /** Move a fighter by their knockback and slow it down. Walls and structures still stop them (they collide later in the tick). */

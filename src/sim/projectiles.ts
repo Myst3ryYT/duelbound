@@ -8,7 +8,7 @@ import type { Tuning } from '../config/tuning.ts';
 import type { Projectile, World } from './types.ts';
 import { segmentCircle } from './math.ts';
 import { applyDamage } from './damage.ts';
-import { bounceNormal, closestPoint, damagePlaceable, pathHits } from './placeables.ts';
+import { bounceNormal, closestPoint, damagePlaceable, isPhased, pathHits } from './placeables.ts';
 import { hitPoints, hitRadius } from './hitbox.ts';
 import { emitFx, emitSound } from './events.ts';
 import { getLandHook, getObjectKind, getProjectileHook } from './classes/registry.ts';
@@ -82,6 +82,7 @@ function startAtFirstObstacle(world: World, tuning: Tuning, p: Projectile, fromX
   const hitR = p.radius * tuning.projectiles.hitboxScale;
   let best = -1;
   for (const pl of world.placeables) {
+    if (isPhased(world, pl)) continue;
     if (sameTeam(world, pl.ownerId, p.ownerId) && !pl.blocksOwn && (!pl.reflective || pl.ownerPasses)) continue; // shots pass through your team's structures
     const t = pathHits(pl, fromX, fromY, p.x, p.y, hitR);
     if (t >= 0 && (best < 0 || t < best)) best = t;
@@ -152,6 +153,7 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
       // Find the structure this step touches FIRST (matters where two meet).
       let first: { pl: (typeof world.placeables)[number]; t: number; n: { x: number; y: number } } | null = null;
       for (const pl of world.placeables) {
+        if (isPhased(world, pl)) continue;
         if (sameTeam(world, pl.ownerId, p.ownerId) && !pl.blocksOwn && (!pl.reflective || pl.ownerPasses)) continue;
         const t = pathHits(pl, ox, oy, nx, ny, hitR);
         if (t < 0 || (first && t >= first.t)) continue;

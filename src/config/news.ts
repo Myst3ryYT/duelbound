@@ -2,10 +2,20 @@
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
     date: '27 December 2026',
+    title: 'The Boxer',
+    items: [
+      'A new fighter, all fists: jabs, a step in and out that nothing can touch, a haymaker, and a boxing ring that shuts you both in. The Mage has left.',
+      'Shifter: V goes to the next animal, always Panda, Cobra, Gorilla. Each one sets up the next, and part of the health you lose comes back after you swap. The Panda\'s roll builds up speed.',
+      'Shinobi: the sickle throws people at your crosshair now. Into a wall it stuns them.',
+      'Refractor: Vanish is now Phase. Your mirrors turn see-through and shots fly right through them, until you press it again.',
+      'Sheriff: stuns, ropes and really heavy hits knock him off his horse.',
+    ],
+  },
+  {
+    date: '27 December 2026',
     title: 'The Shifter',
     items: [
       'A tenth fighter, and he is three: a gorilla, a panda and a cobra, each with their own left click, right click and C.',
-      'Press V, then the button of the animal you want.',
     ],
   },
   {

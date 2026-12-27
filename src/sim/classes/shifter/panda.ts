@@ -2,10 +2,13 @@
  * SHIFTER, as a PANDA: keeps his distance and gets his health back.
  *  - LC Blowdart (hold): a plain dart out of a bamboo pipe.
  *  - RC Roll: curls up and rolls off towards the crosshair, bouncing off walls and structures. He heals while he
- *    rolls, knocks over whoever he rolls into, and eats his own bamboo on the way. The movement keys bend his path.
- *    He can't do anything else until it's over, and is dizzy for a moment after.
+ *    rolls, knocks over whoever he rolls into, and eats his own bamboo on the way.
+ *    The movement keys bend his path, and it's all about momentum: rolling straight on or through wide, smooth
+ *    turns makes him faster and faster, and so does bowling someone over. Pulling him round sharply (a key more than
+ *    tuning.shifter.panda.roll.smooth degrees away from where he's going) turns him quicker, but costs speed.
+ *    The faster he is, the harder he hits. All he can do meanwhile is swap (swap.ts); otherwise he's dizzy for a moment after.
  *  - C Bamboo: see bamboo.ts
- * Fighter variables: rollingT = seconds left, rollX / rollY = direction, ramCd = until he can bump someone again.
+ * Fighter variables: rollingT = seconds left, rollX / rollY = direction, rollV = speed, ramCd = until he can bump someone again.
  * Numbers: tuning.shifter.panda
  */
 import type { Tuning } from '../../../config/tuning.ts';
@@ -18,8 +21,9 @@ import { spawnProjectile } from '../../projectiles.ts';
 import { emitFx, emitSound } from '../../events.ts';
 import { clamp, dist } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
-import { hurt, targets } from './animals.ts';
-import { BAMBOO, busy } from './names.ts';
+import { hurt } from './animals.ts';
+import { targets } from '../shared/melee.ts';
+import { BAMBOO, busy, PANDA } from './names.ts';
 
 export const blowdart: AbilityDef = {
   id: 'shifter_blowdart',
@@ -65,6 +69,7 @@ export const roll: AbilityDef = {
     if (!(v.rollingT > 0)) {
       if (!pressed || !isReady(f, slot) || busy(f) || f.pullById) return;
       v.rollingT = r.duration;
+      v.rollV = r.speed;
       v.rollX = DMath.cos(f.aimAngle);
       v.rollY = DMath.sin(f.aimAngle);
       v.ramCd = v.holding = 0;
@@ -81,11 +86,11 @@ export const roll: AbilityDef = {
     v.recoverT = Math.max(v.recoverT, dt * 2); // ...or anything else
     heal(f, (r.heal / r.duration) * dt);
     if (f.hitstunT > 0) return;
-    steer(f, input, (r.turn * Math.PI * dt) / 180);
-    f.x += v.rollX * r.speed * dt;
-    f.y += v.rollY * r.speed * dt;
-    f.vx = v.rollX * r.speed; // (so others can see how fast he's going)
-    f.vy = v.rollY * r.speed;
+    steer(tuning, f, input, dt);
+    f.x += v.rollX * v.rollV * dt;
+    f.y += v.rollY * v.rollV * dt;
+    f.vx = v.rollX * v.rollV; // (so others can see how fast he's going)
+    f.vy = v.rollY * v.rollV;
     bounce(world, tuning, f);
     ram(world, tuning, f, dt);
   },
@@ -95,13 +100,21 @@ function heal(f: Fighter, amount: number): void {
   if (f.hp > 0) f.hp = Math.min(f.maxHp, f.hp + amount);
 }
 
-/** Turn towards where the movement keys point, by at most `most` radians. */
-function steer(f: Fighter, input: PlayerInput, most: number): void {
-  if (Math.abs(input.moveX) < 0.01 && Math.abs(input.moveY) < 0.01) return;
+/** Turn towards where the movement keys point, and gain or lose speed for it. */
+function steer(tuning: Tuning, f: Fighter, input: PlayerInput, dt: number): void {
+  const r = tuning.shifter.panda.roll;
   const v = f.vars;
+  if (Math.abs(input.moveX) < 0.01 && Math.abs(input.moveY) < 0.01) {
+    v.rollV = Math.min(r.maxSpeed, v.rollV + r.gain * dt);
+    return;
+  }
   const len = DMath.hypot(input.moveX, input.moveY);
   const [mx, my] = [input.moveX / len, input.moveY / len];
   const off = DMath.atan2(v.rollX * my - v.rollY * mx, v.rollX * mx + v.rollY * my);
+  const smooth = (r.smooth * Math.PI) / 180;
+  const sharp = clamp((Math.abs(off) - smooth) / (Math.PI - smooth), 0, 1); // 0 = a smooth turn, 1 = the way he came
+  v.rollV = sharp > 0 ? Math.max(r.minSpeed, v.rollV - r.brake * (0.4 + sharp) * dt) : Math.min(r.maxSpeed, v.rollV + r.gain * dt);
+  const most = (r.turn * (1 + sharp * 1.5) * Math.PI * dt) / 180;
   const a = DMath.atan2(v.rollY, v.rollX) + clamp(off, -most, most);
   v.rollX = DMath.cos(a);
   v.rollY = DMath.sin(a);
@@ -150,9 +163,11 @@ function ram(world: World, tuning: Tuning, f: Fighter, dt: number): void {
   f.vars.ramCd = Math.max(0, f.vars.ramCd - dt);
   if (f.vars.ramCd > 0) return;
   for (const t of targets(world, f, (x, y, s) => dist(f.x, f.y, x, y) <= f.radius + s + 6)) {
-    hurt(world, t, r.damage, f, 1);
+    const power = f.vars.rollV / r.speed; // 1 = the speed he starts with
+    hurt(world, t, r.damage * power, f, PANDA);
     applyHitstun(t, tuning.hitstun.trample, tuning.world.tickRate);
-    applyKnockback(t, DMath.atan2(t.y - f.y, t.x - f.x), r.knockback);
+    applyKnockback(t, DMath.atan2(t.y - f.y, t.x - f.x), r.knockback * power);
+    f.vars.rollV = Math.min(r.maxSpeed, f.vars.rollV + r.hitGain);
     f.vars.ramCd = r.ramDelay;
     emitSound(world, 'panda_ram', t.x, t.y);
   }

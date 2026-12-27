@@ -46,7 +46,7 @@ interface Wave {
 }
 
 const SPARK = ['#ffffff', '#ffd800', '#ff5a1f', '#0b0b0e'] as const;
-const TEALS = ['#ffffff', '#16c7c0', '#a8fbf0'];
+const TEALS = ['#ffffff', '#16c7c0', '#a8fbf0']; // the Boxer's
 const CORALS = ['#ffffff', '#ff7a5a', '#b03a34'];
 const BAMBOO = ['#b0e868', '#58b848', '#2a7a34'];
 const LIMES = ['#ffffff', '#c6f000', '#7a9400'];
@@ -61,7 +61,7 @@ const WOOD = ['#c8904e', '#8a5a2c', '#4a2c12'] as const;
 const TWIG = ['#e8c880', '#a8803e', '#5a3c18'] as const;
 
 /** Sounds that shake the screen: how hard. */
-const SHAKES: Record<string, number> = { hammer_hit: 5, wall_break: 7, furniture_hit: 8, tie_hit: 5, train_hit: 14, structure_destroyed: 4, shotgun_fire: 2.5, gun_fire: 1.6, horse_call: 3, bramble_hit: 4, track_lay: 1.5, bat_hit: 3, bat_crack: 3.5, ball_hit: 6, glove_catch: 3, glove_throw: 5, kama_hook: 4, kama_fling: 6, blade_deflect: 1.5, gorilla_hit: 3.5, clap: 11, leap: 3, leap_land: 12, panda_ram: 6, panda_bounce: 2, bamboo_break: 4, cobra_coil: 4 };
+const SHAKES: Record<string, number> = { hammer_hit: 5, wall_break: 7, furniture_hit: 8, tie_hit: 5, train_hit: 14, structure_destroyed: 4, shotgun_fire: 2.5, gun_fire: 1.6, horse_call: 3, bramble_hit: 4, track_lay: 1.5, bat_hit: 3, bat_crack: 3.5, ball_hit: 6, glove_catch: 3, glove_throw: 5, kama_hook: 4, kama_fling: 6, blade_deflect: 1.5, gorilla_hit: 3.5, clap: 11, leap: 3, leap_land: 12, panda_ram: 6, panda_bounce: 2, bamboo_break: 4, cobra_coil: 4, cross_hit: 4, body_shot: 4, haymaker_hit: 13, rope_hit: 7, ring_bell: 5, wall_slam: 11, horse_throw: 5 };
 
 export class Juice {
   /** Seconds the whole game should freeze for (offline only; the App counts it down). */
@@ -264,12 +264,6 @@ export class Juice {
       case 'nail_fire': fired(['#ffffff', '#ffd34d'], 2, 0.3, 0.8, 48); break;
       case 'coal_fire': fired(EMBER, 5, 0.6, 1.5, 58); break;
       case 'coal_ignite': this.spray(x, y, 10, EMBER, 240, 0.4); break;
-      case 'staff_fire': fired(TEALS, 5, 0.7, 1.2, 60); break;
-      case 'crystal_place': this.debris(x, y, 8, TEALS, 200); this.waves.push({ x, y, color: TEALS[1], radius: 50, duration: 0.25, age: 0, thick: 1 }); break;
-      case 'ley_fire': case 'ley_hit': this.spray(x, y, 12, TEALS, 420, 0.3); break;
-      case 'banish_fire': fired(TEALS, 10, 0.9, 4, 60); break;
-      case 'banish_hit': this.spray(x, y, 26, TEALS, 560, 0.4); break;
-      case 'blink': case 'blink_land': this.spray(x, y, 16, TEALS, 380, 0.3); break;
       case 'hammer_ready': this.spray(x, y - 30, 8, ['#ffffff', PINK], 260, 0.25); break;
       case 'tie_throw': if (who) this.recoil.set(who.id, 1); break;
       case 'tie_hit': this.spray(x, y, 14, ['#ffffff', '#a8b4cc', '#3d6bff'], 380, 0.35); break;
@@ -308,6 +302,17 @@ export class Juice {
         this.puffs(x, y, 22, STEAM, 170, 0.8, 2.2);
         this.spray(x, y, 8, LIMES, 420, 0.3);
         break;
+      case 'jab_hit': this.spray(x, y, 6, TEALS, 380, 0.2); break;
+      case 'cross_hit': case 'body_shot': this.spray(x, y, 14, TEALS, 560, 0.28); this.waves.push({ x, y, color: '#ffffff', radius: 46, duration: 0.16, age: 0, thick: 2 }); break;
+      case 'step_in': case 'step_out': this.puffs(x, y + 24, 9, DUST, 160, 0.45); break;
+      case 'haymaker_full': this.spray(x, y - 20, 8, ['#ffffff', PINK], 260, 0.25); break;
+      case 'haymaker_hit': this.spray(x, y, 34, ['#ffffff', '#16c7c0', '#ffd34d'], 950, 0.4); this.puffs(x, y + 14, 10, DUST, 260, 0.6); this.waves.push({ x, y, color: '#ffffff', radius: 110, duration: 0.28, age: 0, thick: 3 }); break;
+      case 'ring_bell': this.waves.push({ x, y, color: '#ffffff', radius: 160, duration: 0.35, age: 0, thick: 2 }); break;
+      case 'rope_hit': this.spray(x, y, 18, TEALS, 620, 0.3); break;
+      case 'rope_sling': this.spray(x, y, 8, TEALS, 420, 0.25); break;
+      case 'wall_slam': this.debris(x, y, 20, ['#9fa1a0', '#6e7070', '#cfd1cf'], 460); this.puffs(x, y, 14, DUST, 240, 0.7); this.blot(x, y + 16, 9, 'rgba(11,11,14,0.45)'); break;
+      case 'horse_throw': this.puffs(x, y + 10, 14, DUST, 260, 0.7); break;
+      case 'mirrors_solid': this.spray(x, y, 10, ['#ffffff', '#bfe8ff'], 260, 0.3); break;
       case 'shift_gorilla': case 'shift_panda': case 'shift_cobra': this.puffs(x, y, 16, STEAM, 200, 0.45, 1.8); this.spray(x, y, 14, CORALS, 420, 0.35); break;
       case 'gorilla_hit': this.spray(x, y, 9, ['#ffffff', '#ff7a5a'], 420, 0.25); this.puffs(x, y + 16, 4, DUST, 140, 0.4); break;
       case 'clap': if (who) { const m = muzzle(44); this.spray(m.x, m.y, 26, ['#ffffff', '#ffc0a0', '#ffffff'], 900, 0.3, who.aimAngle, 1.2); this.puffs(m.x, m.y, 10, DUST, 260, 0.5); } break;

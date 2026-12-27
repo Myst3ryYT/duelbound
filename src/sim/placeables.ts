@@ -110,9 +110,14 @@ export function canStandAt(world: World, tuning: Tuning, self: Fighter, x: numbe
   return true;
 }
 
-/** Can this fighter walk straight through this structure? (the Mage and her teammate through her crystals) */
+/** Can this fighter walk straight through this structure? (the Shifter and his teammate through the skin he shed) */
 export function passes(world: World, p: Placeable, fighterId: number): boolean {
   return p.ownerPasses && sameTeam(world, p.ownerId, fighterId);
+}
+
+/** A Refractor's mirror while he has made them see-through (refractor/phase.ts): shots go straight through it. */
+export function isPhased(world: World, p: Placeable): boolean {
+  return p.reflective && (world.fighters.find((f) => f.id === p.ownerId)?.vars.phaseT ?? 0) > 0;
 }
 
 // --------------------------------------------------------- create/update ----

@@ -33,6 +33,11 @@ export const TUNING = {
     bodyRadius: 22, // size of the body for bumping into walls and other players
     projectileHitRadius: 26, // size of the body when checking if a projectile hits it
     placementCheckRadius: 40, // bigger safety circle used when placing structures near a player
+    slam: {
+      minSpeed: 500, // thrown (by the Shinobi) into a wall or something solid: slower than this doesn't count
+      damage: 35, // ...the damage that does
+      stun: 1, // ...and the seconds it stuns
+    },
     spawnDistance: 300, // how far from the arena centre each player starts (left and right)
     spawnApart: 260, // 2v2: how far apart teammates start
   },
@@ -66,7 +71,10 @@ export const TUNING = {
     kusarigama: 4, // Shinobi RC: caught by the sickle
     gorilla: 4, // Shifter LC as the Gorilla
     clap: 8, // Shifter: the Gorilla's shockwave, or landing on someone
-    ley: 3, // Mage RC: burned by a line
+    jab: 3, // Boxer LC
+    cross: 6, // Boxer LC: every third punch
+    stepIn: 5, // Boxer RC: the body shot
+    haymaker: 9, // Boxer C
     ball: 6, // Slugger: hit by the baseball, or by what the glove throws back
   },
 
@@ -138,7 +146,7 @@ export const TUNING = {
       ability2: 1, // V
       mobility: 1, // SPACE
     },
-    mage: {
+    boxer: {
       primary: 1, // LC
       secondary: 1, // RC
       ability1: 1, // C
@@ -320,7 +328,7 @@ export const TUNING = {
     panicDamage: 70, // all difficulties: losing this much HP within about a second can rattle it (see nerves)
     strafeMin: 0.8, // all difficulties: shortest time (s) before it changes strafing direction
     strafeMax: 2.2, // all difficulties: longest time (s) before it changes strafing direction
-    rangeMage: 420, // all difficulties: distance it likes to keep as a Mage
+    rangeBoxer: 85, // all difficulties: distance it likes to keep as a Boxer
     rangeSheriff: 380, // all difficulties: distance it likes to keep as a Sheriff
     rangeRefractor: 320, // all difficulties: distance it likes to keep as a Refractor
     rangeBuilder: 430, // all difficulties: distance it likes to keep as a Builder
@@ -342,52 +350,71 @@ export const TUNING = {
     lowHpRatio: 0.6, // when playing smart: plays further back when its HP is below this share of yours
   },
 
-  // ---------------------------------------------------------------- MAGE ----
-  mage: {
-    staff: {
-      damage: 30, // LC: damage per bolt
-      physics: 0.6, // LC: how hard bolts and shards shove physics objects (1 = normal)
-      speed: 850, // LC: bolt speed
-      size: 9, // LC: bolt radius
-      fireInterval: 0.42, // LC: seconds between bolts (hold to keep firing)
-      shardDamage: 9, // LC: damage of the shard each crystal fires along with her
-      shardSpeed: 700, // LC: shard speed
-      shardSize: 6, // LC: shard radius
+  // --------------------------------------------------------------- BOXER ----
+  boxer: {
+    jab: {
+      damage: 21, // LC: damage of a jab
+      interval: 0.22, // LC: seconds between punches (hold to keep punching)
+      range: 62, // LC: reach, from the edge of his body
+      arcDegrees: 90, // LC: how wide a punch is (degrees)
+      knockback: 60, // LC: how hard a jab shoves them
+      crossDamage: 40, // LC: damage of every third punch in a row that lands
+      crossKnockback: 520, // LC: how hard that one shoves them
+      crossInterval: 0.42, // LC: seconds before the next punch after it
+      memory: 1.1, // LC: seconds without landing a punch before he starts counting again
+      swingTime: 0.13, // LC: length of the punch (looks only)
+      fling: 500, // LC: speed of a tumbleweed or baseball he punches
     },
-    ley: {
-      warning: 0.35, // RC: seconds the lines are only a warning
-      time: 0.9, // RC: seconds they burn after that
-      damage: 36, // RC: damage of a burn
-      hitGap: 0.4, // RC: seconds before they can burn the same person again
-      width: 14, // RC: how thick the lines are
-      cooldown: 6.5, // RC: seconds before using it again
+    footwork: {
+      walk: 1.12, // he walks this much faster than everyone else
+      dash: 0.35, // seconds off his dash for every punch that lands
+      stepIn: 0.45, // seconds off Step In for every punch that lands
     },
-    crystal: {
-      maxCrystals: 3, // C: crystals she can have at once (placing another removes the oldest)
-      charges: 2, // C: crystals stored up
-      chargeTime: 4.5, // C: seconds for one stored crystal to come back
-      range: 480, // C: how far away she can place one
-      radius: 20, // C: size of a crystal
-      hp: 90, // C: health of a crystal
-      life: 18, // C: seconds a crystal lasts
+    stepIn: {
+      distance: 330, // RC: the furthest he goes
+      minDistance: 120, // RC: the shortest
+      speed: 1900, // RC: how fast (nothing can hit him on the way)
+      reach: 10, // RC: how close he gets before he hits them
+      damage: 28, // RC: damage of the body shot
+      outTime: 1.4, // RC: seconds in which he can press again to step out
+      outDistance: 330, // RC: how far out he goes
+      cooldown: 4.5, // RC: seconds before he can step in again
     },
-    banish: {
-      damage: 20, // V: damage
-      speed: 720, // V: how fast it flies
-      range: 760, // V: how far it flies
-      size: 15, // V: radius
-      daze: 0.55, // V: seconds whoever is sent to a crystal can't do anything
-      shove: 900, // V: without a crystal: how hard it shoves them instead
-      cooldown: 9, // V: seconds before using it again
+    haymaker: {
+      windup: 0.28, // C: seconds to hold before it can land (let go earlier and nothing happens)
+      fullTime: 0.8, // C: seconds to full power
+      slow: 0.75, // C: walking speed while winding up (1 = normal)
+      minDamage: 46, // C: damage at the shortest windup...
+      maxDamage: 80, // C: ...and at full power
+      minKnockback: 1500, // C: how hard it shoves them at the shortest windup...
+      maxKnockback: 2600, // C: ...and at full power
+      range: 74, // C: reach, from the edge of his body
+      arcDegrees: 100, // C: how wide it is (degrees)
+      structureDamage: 130, // C: damage to enemy structures and furniture
+      fling: 1100, // C: speed of a tumbleweed or baseball he hits
+      recovery: 0.2, // C: seconds after it before he can punch again
+      swingTime: 0.2, // C: length of the swing (looks only)
+      cooldown: 5, // C: seconds before the next one
     },
-    blink: {
-      pickRadius: 80, // SPACE: how close to a crystal the crosshair has to be to jump to it
-      time: 0.13, // SPACE: seconds the trip takes (nothing can hit her)
-      cooldown: 3, // SPACE: seconds before the next one (an ordinary dash uses player.dashCooldown)
+    ring: {
+      minHalf: 215, // V: half the size of the smallest ring
+      margin: 75, // V: room it leaves around the two of them
+      growTime: 0.4, // V: seconds until the ropes are up
+      time: 5, // V: seconds it stands after that
+      damage: 28, // V: damage of being knocked into the ropes
+      daze: 0.4, // V: seconds that dazes them
+      hitGap: 0.5, // V: seconds before the ropes can hurt the same person again
+      minSpeed: 380, // V: a shove slower than this is only a soft push
+      bounce: 1150, // V: speed they come back at, at least
+      springiness: 0.75, // V: ...or this share of the speed they hit the ropes with
+      sling: 1700, // V: speed the ropes throw the Boxer back at when he dashes into them
+      soft: 420, // V: the push for anyone who just walks into them
+      escape: 130, // V: this far past the ropes someone counts as out (they jumped)
+      cooldown: 15, // V: seconds before the next one
     },
     dash: {
-      distance: 200, // SPACE: how far the ordinary dash goes
-      duration: 0.14, // SPACE: seconds it takes
+      distance: 250, // SPACE: how far the dash goes
+      duration: 0.13, // SPACE: seconds the dash takes
     },
   },
 
@@ -430,6 +457,7 @@ export const TUNING = {
       speed: 650, // V: how fast the horse runs (in the direction you were facing, bouncing off walls)
       hp: 180, // V: the horse's health (damage hits it first; leftover damage hurts you)
       size: 34, // V: body radius while riding (normal is player.bodyRadius)
+      heavyHit: 60, // V: this much damage in one hit throws him off (stuns and anything that holds him do too)
       structureCost: 40, // V: horse health lost for each structure it smashes through
       trampleDamage: 40, // V: damage to the enemy when you run into them
       trampleKnockback: 900, // V: how hard they're shoved away
@@ -485,11 +513,9 @@ export const TUNING = {
       distance: 240, // SPACE: how far the dash goes
       duration: 0.15, // SPACE: seconds the dash takes
     },
-    vanish: {
-      fadeOut: 1, // V: seconds his mirrors take to fade away
-      time: 4, // V: seconds they can't be seen
-      fadeIn: 0.4, // V: seconds they take to come back
-      cooldown: 11, // V: seconds before it can be used again
+    phase: {
+      time: 3, // V: seconds shots fly through his mirrors (pressing V again ends it early)
+      cooldown: 7, // V: seconds before it can be used again
     },
   },
 
@@ -870,9 +896,11 @@ export const TUNING = {
       reach: 175, // RC: length of the chain
       slow: 0.7, // RC: walking speed while swinging (1 = normal)
       damage: 40, // RC: damage when it catches someone
-      carryTime: 0.4, // RC: seconds a whole circle back would take with someone on it
-      flingDamage: 20, // RC: damage when they're let go
-      fling: 1900, // RC: how hard they fly off behind him
+      hold: 0.1, // RC: seconds the chain is tight before it swings back
+      carryTime: 0.36, // RC: seconds a whole circle back would take with someone on it
+      close: 0.5, // RC: this close to his crosshair (in radians) they go straight out
+      flingDamage: 15, // RC: damage when they're let go
+      fling: 2700, // RC: how hard they fly off towards his crosshair
       cooldown: 5, // RC: seconds before using it again
     },
     smoke: {
@@ -898,7 +926,14 @@ export const TUNING = {
   // ------------------------------------------------------------ SHIFTER -----
   shifter: {
     swap: {
-      cooldown: 2.5, // V: seconds after changing before he can change again
+      cooldown: 1.6, // V: seconds after changing before he can change again
+      buffer: 0.35, // V: a press this many seconds too early still counts
+      rushTime: 1, // V in the middle of a roll: seconds until the Cobra is back to walking speed
+      rushMax: 2.4, // V in the middle of a roll: the most speed it can keep (times walking speed)
+    },
+    grey: {
+      share: 0.35, // part of the health an animal loses that comes back while he's another one (0..1)
+      rate: 9, // health per second that comes back, for each of the other two
     },
     gorilla: {
       walk: 0.95, // walking speed (1 = normal)
@@ -948,13 +983,19 @@ export const TUNING = {
         physics: 0.5, // LC: how hard they shove tumbleweeds and furniture (1 = normal)
       },
       roll: {
-        duration: 1.9, // RC: seconds of rolling
-        speed: 580, // RC: how fast he rolls
-        turn: 150, // RC: how fast the movement keys bend his path (degrees per second)
-        heal: 45, // RC: health he gets back over a whole roll
-        damage: 32, // RC: damage to whoever he rolls into
-        knockback: 1000, // RC: how hard they're shoved
-        ramDelay: 0.8, // RC: seconds before he can hit someone again
+        duration: 2.4, // RC: seconds of rolling
+        speed: 480, // RC: how fast he starts rolling
+        maxSpeed: 950, // RC: the fastest he can get
+        minSpeed: 260, // RC: the slowest, after sharp turns
+        gain: 210, // RC: speed he gains per second, straight on or in smooth turns
+        brake: 900, // RC: speed he loses per second in sharp turns
+        hitGain: 110, // RC: speed he gains by bowling someone over
+        smooth: 60, // RC: a key up to this many degrees away from where he's going is a smooth turn
+        turn: 165, // RC: how fast the movement keys bend his path (degrees per second)
+        heal: 36, // RC: health he gets back over a whole roll
+        damage: 30, // RC: damage to whoever he rolls into (at the speed he starts with; faster hurts more)
+        knockback: 900, // RC: how hard they're shoved (same)
+        ramDelay: 0.6, // RC: seconds before he can hit someone again
         dizzy: 0.35, // RC: seconds he can only walk after it
         cooldown: 9, // RC: seconds before the next one
       },

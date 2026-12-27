@@ -7,7 +7,7 @@
 import type { Tuning } from '../config/tuning.ts';
 import type { World } from './types.ts';
 import { segmentCircle } from './math.ts';
-import { bounceNormal, closestPoint, pathHits } from './placeables.ts';
+import { bounceNormal, closestPoint, isPhased, pathHits } from './placeables.ts';
 import { hitPoints, hitRadius } from './hitbox.ts';
 import { DMath } from './dmath.ts';
 import { canHit, sameTeam } from './teams.ts';
@@ -66,7 +66,7 @@ export function tracePath(world: World, tuning: Tuning, x: number, y: number, an
     }
 
     for (const p of world.placeables) {
-      if (p.id === ignorePlaceable) continue;
+      if (p.id === ignorePlaceable || isPhased(world, p)) continue;
       if (sameTeam(world, p.ownerId, o.ownerId) && !p.blocksOwn && (!p.reflective || p.ownerPasses)) continue;
       const t = pathHits(p, x, y, ex, ey, o.radius);
       if (t >= 0 && t < bestT) {
