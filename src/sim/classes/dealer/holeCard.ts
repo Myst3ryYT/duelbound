@@ -14,6 +14,7 @@ import { applyDamage } from '../../damage.ts';
 import { emitSound } from '../../events.ts';
 import { clamp, dist } from '../../math.ts';
 import { stick } from './aces.ts';
+import { canHit } from '../../teams.ts';
 
 export const HOLE_CARD = 'dealer_hole';
 
@@ -53,12 +54,12 @@ export const holeCardZone: ZoneKindDef = {
   kind: HOLE_CARD,
   onFighter(world, tuning, z, f) {
     const h = tuning.dealer.hole;
-    if (f.id === z.ownerId || f.invulnT > 0 || z.maxLife - z.life < h.settle) return;
+    if (!canHit(world, z.ownerId, f) || f.invulnT > 0 || z.maxLife - z.life < h.settle) return;
     z.life = 0; // turned over
     applyDamage(world, f, h.damage, z.ownerId);
     f.rootedT = Math.max(f.rootedT, h.hold);
     f.vars.pinnedT = h.hold; // (looks)
     emitSound(world, 'card_flip', z.x, z.y);
-    stick(world, tuning, f, h.aces);
+    stick(world, tuning, z.ownerId, f, h.aces);
   },
 };

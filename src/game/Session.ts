@@ -139,7 +139,7 @@ export abstract class Session {
     const me = world.fighters.find((f) => f.id === this.player.id);
     const { warning, parryWindow } = this.tuning.kick;
     const fighting = !world.match || world.match.phase === 'fight';
-    const cue = me && fighting && me.stunT <= 0 && !(me.vars.gloveT > 0) && me.kickCd <= 0 && me.invulnT <= 0 ? nextParry(world, this.tuning, me, warning) : null;
+    const cue = me && me.hp > 0 && fighting && me.stunT <= 0 && !(me.vars.gloveT > 0) && me.kickCd <= 0 && me.invulnT <= 0 ? nextParry(world, this.tuning, me, warning) : null;
     if (!cue) {
       this.risingFor = 0;
       return null;

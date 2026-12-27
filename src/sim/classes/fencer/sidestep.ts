@@ -14,6 +14,7 @@ import { isReady, startCooldown } from '../../abilities.ts';
 import { emitFx, emitSound } from '../../events.ts';
 import { dist } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
+import { canHit, sameTeam } from '../../teams.ts';
 
 export const sidestep: AbilityDef = {
   id: 'fencer_step',
@@ -61,8 +62,8 @@ function closeCall(world: World, tuning: Tuning, f: Fighter): boolean {
   const s = tuning.fencer.step;
   const near = (x: number, y: number, size: number) => dist(x, y, f.vars.stepX, f.vars.stepY) < f.radius + size + s.closeCall;
   return (
-    world.projectiles.some((p) => p.ownerId !== f.id && near(p.x, p.y, p.radius)) ||
-    world.objects.some((o) => o.ownerId !== f.id && o.air <= 0 && (o.armed > 0 || o.kind === 'sheriff_bramble') && near(o.x, o.y, o.radius)) ||
-    world.fighters.some((e) => e.id !== f.id && (e.vars.strikeT > 0 || e.vars.batSwingT > 0 || e.vars.lungeGo > 0 || e.vars.cutT > 0) && near(e.x, e.y, e.radius + 60))
+    world.projectiles.some((p) => !sameTeam(world, p.ownerId, f.id) && near(p.x, p.y, p.radius)) ||
+    world.objects.some((o) => !sameTeam(world, o.ownerId, f.id) && o.air <= 0 && (o.armed > 0 || o.kind === 'sheriff_bramble') && near(o.x, o.y, o.radius)) ||
+    world.fighters.some((e) => canHit(world, f.id, e) && (e.vars.strikeT > 0 || e.vars.batSwingT > 0 || e.vars.lungeGo > 0 || e.vars.cutT > 0) && near(e.x, e.y, e.radius + 60))
   );
 }

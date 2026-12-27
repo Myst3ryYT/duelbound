@@ -81,8 +81,8 @@ export class Matchmaker {
     this.isBusy = on;
     this.send({ t: 'busy', on });
   }
-  invite(to: string, code: string): void {
-    this.send({ t: 'invite', to, code });
+  invite(to: string, code: string, team: boolean): void {
+    this.send({ t: 'invite', to, code, team });
   }
   uninvite(): void {
     this.send({ t: 'uninvite' });

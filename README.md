@@ -1,6 +1,6 @@
 ﻿# Duelbound
 
-A top-down 1v1 arena fighting game for keyboard and mouse, playable in the browser.
+A top-down 1v1 (and 2v2 with friends) arena fighting game for keyboard and mouse, playable in the browser.
 The full design spec is in [GAME_BRIEF.md](GAME_BRIEF.md).
 
 Pixel art with a brutalist Y2K look, nine classes (Sheriff, Refractor, Builder, Conductor, Slugger, Mage, Fencer, Dealer, Shinobi), a training yard, best-of-3 against
@@ -33,6 +33,8 @@ Click **Friendly match**. Your room is open straight away.
 2. **No account:** send the link or the 5-letter code. They open the link, or type the code under *Got a code?*.
 3. **Rules:** the host can change them, also between matches: rounds, time, health, damage, cooldowns, walking, dash, kick, parry, and which abilities are allowed. There are ready-made mixes ("One fewer" takes one ability away from everybody). Changing them un-readies both players.
 4. Both pick a class and click **Ready up**.
+
+**2v2:** click *2v2* on the same screen. Up to three friends join with the same code (or an invite); anyone can move to a free seat, and the host can fill empty ones with bots and mix the teams. There is no friendly fire, and a round ends when both of a team are down. Everyone is connected to the host, so it runs best when the one with the best connection hosts. If someone drops out they have a few seconds to come back, then a bot plays on for them.
 
 The rules are listed in `src/config/rules.ts`. They are ordinary numbers from `tuning.ts` (the `rules:`, `allow:`, `match:` and `player:` groups). Ranked always uses the normal ones.
 

@@ -3,6 +3,7 @@
  * panels either side of it:
  *   left:   you (portrait, health, rounds won) and your abilities
  *   right:  them, and their file card (with how tough the bot is)
+ *   2v2:    each team on its own side, and both enemies' cards on the right
  *   middle: the clock, and the big "3, 2, 1, DUEL!" / "K.O." text over the arena
  */
 import { BLUE, PINK } from '../config/palette.ts';
@@ -53,7 +54,7 @@ interface HudState {
   juice: Juice;
   clock: number;
   localId: number;
-  looks: [Look, Look]; // what each side is wearing
+  looks: Record<number, Look>; // what everyone is wearing, by fighter id
 }
 
 const PANEL = 420; // width of each side panel
@@ -73,14 +74,16 @@ export function drawHud(ctx: Ctx, world: World, info: HudInfo, st: HudState): vo
   ctx.drawImage(boards, 0, 0, PANEL, SCREEN_H);
   ctx.restore();
 
-  for (const f of world.fighters) drawFighterCard(ctx, world, f, info, st, f.side === 0 ? 0 : SCREEN_W - PANEL);
+  const teams = world.fighters.length > 2;
+  if (teams) for (const side of [0, 1]) world.fighters.filter((f) => f.side === side).forEach((f, i) => drawTeamCard(ctx, world, f, info, st, side ? SCREEN_W - PANEL : 0, i));
+  else for (const f of world.fighters) drawFighterCard(ctx, world, f, info, st, f.side === 0 ? 0 : SCREEN_W - PANEL);
   drawAbilities(ctx, info.abilities.filter((a) => !a.basic));
   drawBasics(ctx, info.abilities.filter((a) => a.basic));
   info.helpLines.forEach((line, i) => text(ctx, line, PAD, 1056 - (info.helpLines.length - i) * 22, 16, DIM));
-  const them = world.fighters.find((f) => f.id !== st.localId);
-  const posterX = them?.side === 0 ? 0 : SCREEN_W - PANEL;
-  if (them && posterX > 0) drawFile(ctx, them, info, st, posterX + 66, 556);
-  if (them && posterX === 0) drawFile(ctx, them, info, st, SCREEN_W - PANEL + 66, 556); // online guest: still on the right
+  const foes = world.fighters.filter((f) => f.side !== info.mySide);
+  const x = SCREEN_W - PANEL + 66; // (on the right, whichever side they're on)
+  if (teams) foes.forEach((f, i) => drawSmallFile(ctx, f, st, x, 556 + i * 212));
+  else if (foes.length) drawFile(ctx, foes[0], info, st, x, 556);
   drawCombo(ctx, st.juice);
   drawClock(ctx, world);
 }
@@ -102,9 +105,7 @@ function drawFighterCard(ctx: Ctx, world: World, f: Fighter, info: HudInfo, st: 
   barcode(ctx, x + w - 132, 28, 124, 24, INK, f.side + 4);
 
   // Portrait: head and shoulders on a slab of their colour
-  const px = x + rattle;
-  const py = 64;
-  portrait(ctx, f, px, py, 128, 120, 6, accent, !me, st, hurt);
+  portrait(ctx, f, x + rattle, 64, 128, 120, 6, accent, !me, st, hurt);
 
   // Rounds won, as big squares
   const tx = x + 144;
@@ -113,20 +114,29 @@ function drawFighterCard(ctx: Ctx, world: World, f: Fighter, info: HudInfo, st: 
       ctx.fillStyle = i < world.match.wins[f.side] ? team : DARK;
       ctx.fillRect(tx + i * 48, 64, 40, 40);
     }
-  const worn = f.kind === 'player' ? itemOf(st.looks[f.side]?.title) : undefined;
+  const worn = f.kind === 'player' ? itemOf(st.looks[f.id]?.title) : undefined;
   if (worn) text(ctx, worn.name.toUpperCase(), tx, 122, 16, PINK);
   // What's wrong with them right now
-  const state = f.hp <= 0 ? 'KNOCKED OUT' : f.stunT > 0 ? 'STUNNED' : f.pullById ? 'ROPED' : f.vars.reloading > 0 ? 'RELOADING' : f.vars.mountT > 0 ? 'RIDING' : f.invulnT > 0 ? 'UNTOUCHABLE' : '';
-  if (state) {
-    ctx.fillStyle = f.stunT > 0 || f.pullById ? HOT : PAPER;
-    ctx.fillRect(tx, 156, textWidth(ctx, state, 16) + 14, 28);
-    text(ctx, state, tx + 8, 163, 16, INK);
-  }
+  drawState(ctx, f, tx, 156);
   title(ctx, f.kind === 'dummy' ? 'Dummy' : (getClass(f.classId)?.name ?? ''), x, 200, 32, PAPER);
 
-  // Health: one flat bar in ten blocks, with the recent damage in white behind it
   const y = 244;
-  const h = 32;
+  const low = healthBar(ctx, f, st, x, y, w, 32, team);
+  title(ctx, String(Math.ceil(f.hp)), x, y + 44, 40, low ? '#ff8a00' : PAPER);
+  text(ctx, `HP / ${f.maxHp}`, x + w, y + 64, 16, DIM, 'right');
+}
+
+/** A word for what's wrong with them right now. */
+function drawState(ctx: Ctx, f: Fighter, x: number, y: number): void {
+  const state = f.hp <= 0 ? 'KNOCKED OUT' : f.stunT > 0 ? 'STUNNED' : f.pullById ? 'ROPED' : f.vars.reloading > 0 ? 'RELOADING' : f.vars.mountT > 0 ? 'RIDING' : f.invulnT > 0 ? 'UNTOUCHABLE' : '';
+  if (!state) return;
+  ctx.fillStyle = f.stunT > 0 || f.pullById ? HOT : PAPER;
+  ctx.fillRect(x, y, textWidth(ctx, state, 16) + 14, 28);
+  text(ctx, state, x + 8, y + 7, 16, INK);
+}
+
+/** Health: one flat bar in ten blocks, with the recent damage in white behind it. Returns whether it's low. */
+function healthBar(ctx: Ctx, f: Fighter, st: HudState, x: number, y: number, w: number, h: number, team: string): boolean {
   const frac = Math.max(0, f.hp / f.maxHp);
   const trail = Math.max(frac, Math.min(1, st.trailHp(f.id) / f.maxHp));
   const low = frac <= 0.3 && frac > 0;
@@ -138,8 +148,33 @@ function drawFighterCard(ctx: Ctx, world: World, f: Fighter, info: HudInfo, st: 
   ctx.fillRect(x, y, Math.round((w * frac) / 4) * 4, h);
   ctx.fillStyle = INK;
   for (let i = 1; i < 10; i++) ctx.fillRect(x + Math.round((w * i) / 40) * 4 - 2, y, 4, h);
-  title(ctx, String(Math.ceil(f.hp)), x, y + 44, 40, low ? '#ff8a00' : PAPER);
-  text(ctx, `HP / ${f.maxHp}`, x + w, y + 64, 16, DIM, 'right');
+  return low;
+}
+
+/** 2v2: a smaller card, two under each other. The upper one also shows the rounds their team has won. */
+function drawTeamCard(ctx: Ctx, world: World, f: Fighter, info: HudInfo, st: HudState, panelX: number, row: number): void {
+  const me = f.id === st.localId;
+  const x = panelX + PAD;
+  const y = 28 + row * 160;
+  const w = PANEL - PAD * 2;
+  const team = f.side === info.mySide ? BLUE : HOT;
+  const hurt = (st.juice.flash.get(f.id) ?? 0) > 0;
+  ctx.fillStyle = team;
+  ctx.fillRect(x, y, w, 24);
+  text(ctx, me ? 'YOU' : f.name.toUpperCase(), x + 8, y + 5, 16, INK);
+  if (row === 0 && world.match)
+    for (let i = 0; i < info.roundsToWin; i++) {
+      ctx.fillStyle = INK;
+      ctx.fillRect(x + w - 28 - i * 28, y + 4, 24, 16);
+      ctx.fillStyle = i < world.match.wins[f.side] ? PAPER : DARK;
+      ctx.fillRect(x + w - 24 - i * 28, y + 8, 16, 8);
+    }
+  portrait(ctx, f, x + (hurt ? (Math.random() < 0.5 ? -4 : 4) : 0), y + 32, 104, 100, 4, classInfo(f.classId).color, team === HOT, st, hurt);
+  const tx = x + 116;
+  title(ctx, getClass(f.classId)?.name ?? '', tx, y + 36, 24, PAPER);
+  const low = healthBar(ctx, f, st, tx, y + 68, w - 116, 24, team);
+  title(ctx, String(Math.ceil(f.hp)), x + w, y + 104, 24, low ? '#ff8a00' : PAPER, 'right');
+  drawState(ctx, f, tx, y + 102);
 }
 
 /** A fighter standing on a two-tone colour slab. `u` = size of one of their pixels. */
@@ -150,11 +185,11 @@ function portrait(ctx: Ctx, f: Fighter, x: number, y: number, w: number, h: numb
   ctx.clip();
   ctx.fillStyle = hurt ? '#ffffff' : color;
   ctx.fillRect(x, y, w, h);
-  const card = f.kind === 'player' && !hurt ? itemOf(st.looks[f.side]?.card) : undefined;
+  const card = f.kind === 'player' && !hurt ? itemOf(st.looks[f.id]?.card) : undefined;
   cardFx(card)?.(ctx, x, y, w, h, u, st.clock, card!);
   ctx.fillStyle = 'rgba(11,11,14,0.18)';
   if (!card) for (let i = 0; i < h; i += 4) ctx.fillRect(x + w - Math.max(0, i - h * 0.3), y + i, w, 4); // without a card: a darker corner, cut on the diagonal
-  const s = f.kind === 'dummy' ? findSprite('dummy') : (dressed(f.classId, st.looks[f.side], st.clock)?.front[0] ?? findSprite(getClass(f.classId)?.sprite ?? 'fighter_default'));
+  const s = f.kind === 'dummy' ? findSprite('dummy') : (dressed(f.classId, st.looks[f.id], st.clock)?.front[0] ?? findSprite(getClass(f.classId)?.sprite ?? 'fighter_default'));
   if (s) {
     const bob = f.hp > 0 && Math.floor(st.clock * 2 + f.side) % 2 ? 0 : u;
     const pw = (s.size / ART_PIXEL) * u;
@@ -305,6 +340,23 @@ function drawFile(ctx: Ctx, f: Fighter, info: HudInfo, st: HudState, x: number, 
   barcode(ctx, x + 12, y + 360, w - 24, 44, INK, f.classId.length + 9);
 }
 
+/** 2v2: half as high, one for each enemy. */
+function drawSmallFile(ctx: Ctx, f: Fighter, st: HudState, x: number, y: number): void {
+  const w = 288;
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(x, y, w, 200);
+  ctx.fillStyle = INK;
+  ctx.fillRect(x + 12, y + 12, w - 24, 24);
+  text(ctx, f.name.toUpperCase(), x + 20, y + 17, 16, PAPER);
+  portrait(ctx, f, x + 12, y + 44, w - 24, 108, 5, classInfo(f.classId).color, true, st);
+  if (f.hp <= 0) {
+    ctx.fillStyle = HOT;
+    ctx.fillRect(x - 12, y + 76, w + 24, 48);
+    title(ctx, 'Deleted', x + w / 2, y + 86, 24, INK, 'center');
+  }
+  title(ctx, getClass(f.classId)?.name ?? '', x + 12, y + 164, 24, INK);
+}
+
 /** The round clock, in a black tab hanging over the arena. */
 function drawClock(ctx: Ctx, world: World): void {
   const m = world.match;
@@ -330,10 +382,11 @@ export function drawBigText(ctx: Ctx, world: World, info: HudInfo, juice: Juice)
   if (!m) return;
   const cls = (side: number) => (getClass(world.fighters.find((f) => f.side === side)?.classId ?? '')?.name ?? 'RIVAL').toUpperCase();
   const mine = (side: number) => side === info.mySide;
-  const wins = (side: number) => (mine(side) ? 'YOU WIN' : `${cls(side)} WINS`);
+  const teams = world.fighters.length > 2;
+  const wins = (side: number) => (teams ? (mine(side) ? 'YOUR TEAM WINS' : 'THEY WIN') : mine(side) ? 'YOU WIN' : `${cls(side)} WINS`);
   /** Top of a slab `h` high, on the half of the arena where this side's fighter isn't: don't cover the show. */
   const beside = (side: number, h: number) => ((world.fighters.find((f) => f.side === side)?.y ?? SCREEN_H) < cy ? SCREEN_H - 120 - h : 120);
-  const high = 262; // above the fighters, so you can see their entrances
+  const high = teams ? 184 : 262; // above the fighters, so you can see their entrances
   /** 1 -> 0 quickly, for slamming text in. */
   const slam = (t: number) => Math.max(0, 1 - Math.min(1, t / 0.14));
 
@@ -346,7 +399,7 @@ export function drawBigText(ctx: Ctx, world: World, info: HudInfo, juice: Juice)
     title(ctx, 'Round', PANEL + 32, high - 84, 40, PAPER);
     title(ctx, String(m.round), PANEL + 32, high - 28, 104, PINK);
     if (n > 0) title(ctx, String(n), cx + 170, high - 84 - slam(into) * 40, 128 + Math.round(slam(into) * 8) * 8, INK, 'center');
-    text(ctx, `${cls(0)} VS ${cls(1)}`, cx + 170, high + 68, 24, INK, 'center');
+    text(ctx, teams ? '2 VS 2' : `${cls(0)} VS ${cls(1)}`, cx + 170, high + 68, 24, INK, 'center');
   } else if (m.phase === 'fight' && info.roundTimeTotal - m.roundTime < 0.75) {
     const t = info.roundTimeTotal - m.roundTime;
     if (t < 0.55 || Math.floor(t * 30) % 2) title(ctx, 'Duel!', cx, cy - 72 - slam(t) * 60, 144 + Math.round(slam(t) * 8) * 8, PINK, 'center', INK);

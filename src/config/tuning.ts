@@ -34,6 +34,7 @@ export const TUNING = {
     projectileHitRadius: 26, // size of the body when checking if a projectile hits it
     placementCheckRadius: 40, // bigger safety circle used when placing structures near a player
     spawnDistance: 300, // how far from the arena centre each player starts (left and right)
+    spawnApart: 260, // 2v2: how far apart teammates start
   },
 
   projectiles: {

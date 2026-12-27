@@ -2,7 +2,7 @@
  * The App: which screen is showing, which session is running, and the main loop.
  *
  *   Main menu -> Ranked     -> (log in) -> find a duel (fight bots meanwhile) -> character select -> online match
- *             -> Friendly match -> (invite, or a code) -> character select + rules -> online match
+ *             -> Friendly match -> 1v1 or 2v2 -> (invite, or a code) -> character select + rules -> online match
  *             -> Play vs Bot -> character select (+ bot class, difficulty) -> bot match
  *             -> Gauntlet    -> who to beat -> a bot match -> back to who's left
  *             -> Training    -> character select -> training
@@ -50,7 +50,10 @@ import { ACHIEVEMENTS } from '../config/achievements.ts';
 import type { News } from '../config/coins.ts';
 import { AchievementsScreen, doneIds } from '../ui/achievementsScreen.ts';
 import { addStats, beatenOn, onProgress, recordWin, winCount, type GauntletFight } from './gauntlet.ts';
+import { HostRoom } from '../platform/peer.ts';
 import { BUILD, OnlineGame, type OnlineUi } from './OnlineGame.ts';
+import { TeamGame, type TeamUi } from './TeamGame.ts';
+import { joinRoom } from './joinRoom.ts';
 import { RankedGame } from './RankedGame.ts';
 import { Matchmaker, type Result } from '../net/matchmaker.ts';
 import { changeFriend, friends, isAdmin, onProfile, profile, refreshProfile } from '../net/account.ts';
@@ -71,7 +74,8 @@ import { COMFORT, setComfort } from '../platform/comfort.ts';
 
 export class App {
   private session: Session | null = null;
-  private online: OnlineGame | null = null;
+  private online: OnlineGame | TeamGame | null = null;
+  private teams = false; // friendly matches: 2v2
   private lastClass = CLASS_ORDER[0];
   private lastBot: CharSelection = { classId: CLASS_ORDER[0], botClass: 'random', difficulty: 'normal' };
 
@@ -148,7 +152,7 @@ export class App {
     this.matchmaker.onInvite = (i) => {
       if (this.online && this.online.phase !== 'waiting') return; // (they're playing someone else)
       playSound('fight_start');
-      this.toasts.show(`invite ${i.from.name}`, `${i.from.name} wants to duel`, `${tierOf(i.from.dp ?? 0).name}, friendly match`, [{ label: 'Join', go: () => void this.joinMatch(i.code) }, { label: 'Not now', go: () => {} }], 45);
+      this.toasts.show(`invite ${i.from.name}`, i.team ? `${i.from.name} wants you for a 2v2` : `${i.from.name} wants to duel`, `${tierOf(i.from.dp ?? 0).name}, friendly ${i.team ? '2v2' : 'match'}`, [{ label: 'Join', go: () => void this.joinMatch(i.code) }, { label: 'Not now', go: () => {} }], 45);
     };
     this.matchmaker.onUninvite = (name) => this.toasts.hide(`invite ${name}`);
     this.mainMenu = new MainMenu(uiRoot, {
@@ -175,6 +179,13 @@ export class App {
       rules: () => this.editRules(() => this.friendly.show()),
       back: () => this.toMenu(),
       copy: copyText,
+      mode: (teams) => this.setTeams(teams),
+      sit: (seat) => this.team?.sit(seat),
+      addBot: (seat) => this.team?.addBot(seat),
+      remove: (seat) => this.team?.remove(seat),
+      skill: (s) => this.team?.setSkill(s),
+      mix: () => this.team?.mix(),
+      start: () => this.team?.toPick(),
     });
     this.rulesScreen = new RulesScreen(uiRoot, () => this.devPanel.toggle());
     this.adminScreen = new AdminScreen(uiRoot, { lab: () => this.openLab(), numbers: () => this.devPanel.toggle(), back: () => this.toMenu() });
@@ -205,8 +216,8 @@ export class App {
     this.matchOverMenu = new MatchOverMenu(uiRoot, {
       onRematch: () => (this.online ? this.rematch() : void matchBreak().then(() => this.rematch())),
       onLeave: () => void matchBreak().then(() => (this.gauntletFight ? this.openGauntlet() : this.toMenu())),
-      onFriend: () => void this.befriend(this.online?.rival.name ?? ''),
-      onReport: () => this.reportBox.player(this.online?.rival.name ?? '', this.chat.heard),
+      onFriend: () => void this.befriend(this.duel?.rival.name ?? ''),
+      onReport: () => this.reportBox.player(this.duel?.rival.name ?? '', this.chat.heard),
     });
     this.reportBox = new ReportBox(uiRoot, BUILD);
     this.devPanel = new DevPanel(uiRoot, tuning, tuningSource, {
@@ -370,7 +381,16 @@ export class App {
     if (this.input.consumeMenu('devPanel') && this.mayTune) this.devPanel.toggle();
   }
 
-  private setOnline(g: OnlineGame | null): void {
+  /** The online game, if it's a 2v2... */
+  private get team(): TeamGame | null {
+    return this.online instanceof TeamGame ? this.online : null;
+  }
+  /** ...or one against one. */
+  private get duel(): OnlineGame | null {
+    return this.online instanceof OnlineGame ? this.online : null;
+  }
+
+  private setOnline(g: OnlineGame | TeamGame | null): void {
     if (this.online instanceof RankedGame) this.matchmaker.finish();
     if (!g && this.online) {
       this.matchmaker.uninvite();
@@ -385,8 +405,9 @@ export class App {
     this.session = s;
     if (s && !this.lab && (s instanceof BotMatchSession || this.online instanceof RankedGame)) s.feats = new Feats(s.numbers, s instanceof BotMatchSession && s.difficulty === 'insane');
     const mine = profile()?.look ?? {};
-    const theirs = this.online?.rival.look ?? {};
-    this.renderer.looks = s?.player.side === 1 ? [theirs, mine] : [mine, theirs];
+    const theirs = this.duel?.rival.look ?? {};
+    const looks = this.team?.looks;
+    this.renderer.looks = Object.fromEntries((s?.world.fighters ?? []).map((f, i) => [f.id, looks ? looks[i] : f.id === s!.player.id ? mine : theirs]));
     if (!s) this.labRules(false);
     this.input.releaseAll();
     this.accumulator = 0;
@@ -418,14 +439,14 @@ export class App {
   private setRules(rules: Rules): void {
     this.rules = rules;
     saveSetting('rules', rules);
-    if (this.online?.side === 0) this.online.setRules(rules);
+    if (this.online?.hosting) this.online.setRules(rules);
   }
 
   /** Change the rules, then go back to where we were. (A guest can only look.) */
   private editRules(back: () => void): void {
-    const guest = this.online?.side === 1;
+    const guest = !!this.online && !this.online.hosting;
     this.showOnly(() => this.rulesScreen.open('Match rules', guest ? this.online!.rules : this.rules, guest ? null : (r) => this.setRules(r), [{ label: 'Done', go: () => this.showOnly(back) }], this.mayTune, () => this.showOnly(back)));
-    this.friendly.setRules(ruleWords(this.rules));
+    this.friendly.setRules(ruleWords(guest ? this.online!.rules : this.rules), !guest);
   }
 
   /** Admins: try any rules, against the dummy, a bot, or a friend. */
@@ -628,6 +649,88 @@ export class App {
     };
   }
 
+  private teamUi(): TeamUi {
+    return {
+      showRoom: (game) => {
+        // (someone may be looking at the rules: leave them to it)
+        if (!this.friendly.isOpen && !this.rulesScreen.isOpen) {
+          this.setSession(null);
+          this.showOnly(() => this.friendly.open(ruleWords(game.rules), true));
+        }
+        if (game.phase !== 'waiting') this.matchmaker.cancel(); // (they found their match)
+        if (game.phase === 'waiting') this.chat.open(null);
+        else if (!this.chat.isOpen) this.chat.open((text) => game.chat(text));
+        this.friendly.setRoom({ code: game.code, link: shareLink(game.code) });
+        this.friendly.setSeats(game.room, game.mySeat, game.hosting);
+        this.friendly.setRules([...ruleWords(game.rules), ...(game.tweaked ? ["the host's own numbers"] : [])], game.hosting);
+      },
+      showPick: (game, fresh) => {
+        if (fresh || !(this.charSelect.isOpen || this.rulesScreen.isOpen)) {
+          this.setSession(null);
+          if (game.hosting) this.matchmaker.uninvite();
+          this.friendsPanel.forgetInvites();
+          this.showOnly(() =>
+            this.charSelect.open('online', { classId: this.lastClass }, {
+              change: (classId, ready) => {
+                this.lastClass = classId;
+                game.pick(classId, ready);
+              },
+              back: () => (game.hosting ? game.toRoom() : this.toMenu()),
+              rules: () => this.editRules(() => this.charSelect.show()),
+            }),
+          );
+          setTimeout(() => game.pick(this.lastClass, false)); // show them our usual fighter
+        }
+        const { seats } = game.room;
+        const side = (i: number) => i >> 1;
+        this.charSelect.setReady(seats[game.mySeat]!.ready);
+        this.charSelect.setOthers(seats.flatMap((s, i) => (s && i !== game.mySeat ? [{ ...s, mate: side(i) === side(game.mySeat) }] : [])));
+        this.charSelect.setRules(game.rules, [...ruleWords(game.rules), ...(game.tweaked ? ["the host's own numbers"] : [])], game.hosting);
+        if (this.rulesScreen.isOpen && !game.hosting) this.editRules(() => this.charSelect.show()); // the host just changed something
+      },
+      startSession: (s) => {
+        this.showOnly();
+        this.setSession(s);
+      },
+      afterMatch: (text) => this.matchOverMenu.setStatus(text),
+      chat: (from, text) => this.chat.receive(from, text),
+      message: (title, text) => {
+        this.setSession(null);
+        this.setOnline(null);
+        this.showOnly(() => this.messageScreen.open(title, text, () => this.toMenu()));
+      },
+    };
+  }
+
+  private teamDeps() {
+    return { ...this.deps(), ui: this.teamUi() };
+  }
+
+  /** Friendly screen: 1v1 or 2v2. The room (and its code) stays, unless there's someone in it already. */
+  private setTeams(teams: boolean): void {
+    if (teams === this.teams) return;
+    this.teams = teams;
+    const g = this.online;
+    const room = g?.phase === 'waiting' ? g.giveRoom() : null;
+    if (room) return this.useRoom(room);
+    this.leaveRoom(() => this.friendly.open(ruleWords(this.rules), teams));
+    this.friendly.setRoom(null);
+    void this.openRoom();
+  }
+
+  /** We're the host of this room now. */
+  private useRoom(room: HostRoom): void {
+    if (this.teams) {
+      const g = new TeamGame(this.teamDeps(), { room });
+      this.setOnline(g);
+      g.setRules(this.rules);
+    } else {
+      this.setOnline(OnlineGame.host(this.deps(), this.rules, room));
+      if (this.friendly.isOpen) this.friendly.open(ruleWords(this.rules));
+      this.friendly.setRoom({ code: room.code, link: shareLink(room.code) });
+    }
+  }
+
   private deps() {
     return { tuning: this.tuning, keybinds: this.keybinds, input: this.input, renderer: this.renderer, ui: this.onlineUi(), me: { name: profile()?.name ?? 'Guest', dp: profile()?.dp ?? null, look: profile()?.look } };
   }
@@ -638,6 +741,7 @@ export class App {
     this.setOnline(null);
     this.setSession(null);
     this.lab = false;
+    this.teams = false;
     this.showOnly(() => this.friendly.open(ruleWords(this.rules)));
     this.friendly.setRoom(null);
     await this.openRoom();
@@ -645,24 +749,19 @@ export class App {
 
   /** From the panel: ask a friend into our room, opening one if there isn't any. */
   private async inviteFriend(name: string): Promise<void> {
-    if (!(this.friendly.isOpen && this.online?.side === 0)) await this.openFriendly();
-    if (this.online?.side !== 0) return;
-    this.matchmaker.invite(name, this.online.code);
+    if (!(this.friendly.isOpen && this.online?.hosting)) await this.openFriendly();
+    if (!this.online?.hosting) return;
+    this.matchmaker.invite(name, this.online.code, this.teams);
     this.friendly.setStatus(`Invited ${name}. Waiting for them...`);
   }
 
   private roomNo = 0; // (so a room that took too long to open can't come back to haunt us)
   private async openRoom(): Promise<void> {
     const no = ++this.roomNo;
-    const { showWaiting } = this.onlineUi();
     try {
-      // (quietly: whether anyone still wants to see it is decided below)
-      const host = await OnlineGame.host({ ...this.deps(), ui: { ...this.onlineUi(), showWaiting: () => {} } }, this.rules);
-      if (no !== this.roomNo || !(this.friendly.isOpen || this.rulesScreen.isOpen)) return host.leave();
-      this.setOnline(host);
-      host.setRules(this.rules); // (they may have changed meanwhile)
-      if (this.friendly.isOpen) showWaiting(host.code);
-      else this.friendly.setRoom({ code: host.code, link: shareLink(host.code) });
+      const room = await HostRoom.create();
+      if (no !== this.roomNo || !(this.friendly.isOpen || this.rulesScreen.isOpen)) return room.close(); // (nobody wants to see it any more)
+      this.useRoom(room);
     } catch (err) {
       if (no === this.roomNo) this.friendly.setStatus((err as Error).message, true);
     }
@@ -677,6 +776,7 @@ export class App {
   }
 
   private async joinMatch(code: string): Promise<void> {
+    this.teams = false;
     this.leaveRoom(() => this.friendly.open(ruleWords(this.rules)));
     this.setSession(null);
     this.lab = false;
@@ -684,9 +784,13 @@ export class App {
     this.friendly.setStatus(`Joining ${code.toUpperCase()}...`);
     const no = this.roomNo;
     try {
-      const guest = await OnlineGame.join(code, this.deps());
+      const guest = await joinRoom(code, this.deps(), this.teamDeps());
       if (no !== this.roomNo || !(this.friendly.isOpen || this.charSelect.isOpen)) guest.leave(); // backed out meanwhile
-      else this.setOnline(guest);
+      else {
+        if (guest.phase === 'closed') return; // (it's over already, and it said why)
+        this.setOnline(guest);
+        if (guest instanceof TeamGame) this.teamUi().showRoom(guest);
+      }
     } catch (err) {
       if (no !== this.roomNo || !this.friendly.isOpen) return;
       this.toasts.show('join', "Couldn't join", (err as Error).message);
@@ -774,7 +878,7 @@ export class App {
     // Match finished: show the end screen (once the K.O. has sunk in).
     if (s.matchOver && this.renderer.juice.koAge > 2 && !this.matchOverMenu.isOpen) {
       const m = rs.world.match!;
-      const winner = rs.world.fighters.find((f) => f.side === m.matchWinner);
+      const winner = m.matchWinner === s.player.side ? s.player : rs.world.fighters.find((f) => f.side === m.matchWinner);
       const reason = (s as { endReason?: string | null }).endReason;
       const won = m.matchWinner === s.player.side;
       const fight = this.gauntletFight;
@@ -790,7 +894,8 @@ export class App {
       }
       const ranked = this.online instanceof RankedGame ? this.online : null;
       this.matchOverMenu.show(won, winner?.classId ?? '', this.renderer.juice.stats, reason ? `${reason}.` : '', ranked ? 'Next duel' : 'Rematch');
-      if (this.online) this.matchOverMenu.setThem(!!profile() && this.online.rival.dp !== null, !!ranked);
+      if (this.duel) this.matchOverMenu.setThem(!!profile() && this.duel.rival.dp !== null, !!ranked);
+      if (this.team && !won) this.matchOverMenu.setTitle('They got you');
       if (ranked?.result) this.showResult(ranked.result);
       else if (ranked) this.matchOverMenu.setDp('Counting points...');
     }

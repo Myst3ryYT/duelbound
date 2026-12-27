@@ -72,8 +72,9 @@ export class Chat {
     this.box.blur();
   }
 
-  /** They wrote something. */
+  /** They wrote something. (`from` nobody: news about the room.) */
   receive(from: string, text: string): void {
+    if (!from) return this.add('', text, false);
     this.heard = [...this.heard, text].slice(-6);
     if (this.muted || !allowed(this.got)) return;
     this.add(from, text, false);

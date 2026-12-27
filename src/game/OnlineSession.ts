@@ -8,8 +8,9 @@ import type { Keybinds } from '../config/keybinds.ts';
 import type { InputSource } from '../input/InputSource.ts';
 import type { Fighter, MatchState, PlayerInput, World } from '../sim/types.ts';
 import { createMatchWorld } from '../sim/world.ts';
+import { isDown } from '../sim/teams.ts';
 import type { Renderer } from '../render/Renderer.ts';
-import { Rollback, type InputPacket } from '../net/rollback.ts';
+import { Rollback, type InputPacket, type LinkPlayers } from '../net/rollback.ts';
 import type { PlayerCard } from '../net/protocol.ts';
 import { cleanTuning } from '../net/trust.ts';
 import { rankOf, RANKS, tierOf } from '../config/ranks.ts';
@@ -20,15 +21,17 @@ type Pos = { x: number; y: number };
 
 export interface OnlineSetup {
   matchNo: number;
-  side: 0 | 1;
-  classes: [string, string];
-  names: [string, string];
+  seat: number; // which of the fighters we are (1v1: the same as our side)
+  classes: string[];
+  names: string[];
   tuning: unknown; // the host's numbers
-  them: PlayerCard;
+  them?: PlayerCard; // 1v1: the other player
   pingMs: number;
+  links?: LinkPlayers[]; // 2v2: our connections, and whose inputs go over them (as seats)
 }
 
 export class OnlineSession extends Session {
+  private seat: number;
   readonly side: 0 | 1;
   readonly rollback: Rollback;
   /** Set when the match was cut short (someone left): the reason to show. */
@@ -36,24 +39,29 @@ export class OnlineSession extends Session {
   /** The connection is gone since then (seconds), or null. */
   lostAt: number | null = null;
   private forcedWinner: 0 | 1 | null = null;
-  private them: PlayerCard;
-  private send: (p: InputPacket) => void;
+  private them?: PlayerCard;
+  private links: number;
+  private send: (p: InputPacket, link: number) => void;
   private drawn = new Map<number, Pos>(); // where everything was drawn last tick
   private offsets = new Map<number, Pos>(); // how far each thing is drawn from its real place (corrections fade out)
 
-  constructor(keybinds: Keybinds, input: InputSource, renderer: Renderer, setup: OnlineSetup, send: (p: InputPacket) => void) {
+  constructor(keybinds: Keybinds, input: InputSource, renderer: Renderer, setup: OnlineSetup, send: (p: InputPacket, link: number) => void) {
     // A copy of its own, so the dev panel can't change a running online match.
     const tuning: Tuning = cleanTuning(setup.tuning);
     super(tuning, keybinds, input, renderer);
-    this.side = setup.side;
+    this.seat = setup.seat;
+    this.side = setup.seat < setup.classes.length / 2 ? 0 : 1;
     this.send = send;
     this.them = setup.them;
-    this.rivalName = setup.names[1 - setup.side];
+    this.rivalName = setup.links ? 'the host' : setup.names[1 - setup.seat];
     this.world = createMatchWorld(tuning, 'online', setup.classes, setup.names);
     // A tiny delay on your own inputs (17 to 50 ms, by ping) saves most corrections.
     const delay = setup.pingMs < 40 ? 1 : setup.pingMs < 110 ? 2 : 3;
     NET_STATS.delay = delay;
-    this.rollback = new Rollback(this.world, tuning, this.player.id, this.opponent.id, delay, setup.matchNo);
+    const ids = (seats: number[]) => seats.map((i) => this.world.fighters[i].id);
+    const others = setup.links?.map((l) => ({ from: ids(l.from), to: ids(l.to) })) ?? this.opponent.id;
+    this.links = setup.links?.length ?? 1;
+    this.rollback = new Rollback(this.world, tuning, this.player.id, others, delay, setup.matchNo);
     this.rollback.onEvents = (events, world) => this.playEvents(events, world);
     renderer.reset();
   }
@@ -65,10 +73,15 @@ export class OnlineSession extends Session {
     return this.rollback.speed;
   }
   get player(): Fighter {
-    return this.world.fighters.find((f) => f.side === this.side)!;
+    return this.world.fighters[this.seat];
   }
   get opponent(): Fighter {
     return this.world.fighters.find((f) => f.side !== this.side)!;
+  }
+
+  /** 2v2, host only: what the bots do. */
+  protected botInputs(): Map<number, PlayerInput> | undefined {
+    return undefined;
   }
 
   protected gatherInputs(): Map<number, PlayerInput> {
@@ -96,7 +109,7 @@ export class OnlineSession extends Session {
     this.prev = new Map(this.drawn);
     if (!rb.waiting) {
       const me = this.player;
-      rb.advance(this.input.sample(this.renderer.view.screenToWorld, me.x, me.y));
+      rb.advance(this.input.sample(this.renderer.view.screenToWorld, me.x, me.y), this.botInputs());
       this.world = rb.world;
       for (const [id, o] of this.offsets) {
         o.x *= this.tuning.net.smoothing;
@@ -106,7 +119,7 @@ export class OnlineSession extends Session {
     }
     this.drawn.clear();
     for (const t of this.things()) this.drawn.set(t.id, this.shown(t));
-    this.send(rb.packet());
+    for (let i = 0; i < this.links; i++) this.send(rb.packet(i), i);
     NET_STATS.rollback = rb.lastRollback;
     NET_STATS.guessing = rb.tick - rb.confirmed;
   }
@@ -141,7 +154,7 @@ export class OnlineSession extends Session {
     if (this.forcedWinner !== null) match = { ...match, phase: 'matchOver', matchWinner: this.forcedWinner };
     const move = <T extends Pos & { id: number }>(list: T[]) => (this.offsets.size ? list.map((t) => (this.offsets.has(t.id) ? { ...t, ...this.shown(t) } : t)) : list);
     const unsureKo = match.phase === 'fight';
-    const fighters = move(w.fighters).map((f) => (unsureKo && f.hp <= 0 ? { ...f, hp: 1 } : f));
+    const fighters = move(w.fighters).map((f) => (unsureKo && f.hp <= 0 && !this.rollback.certain.fighters.some((c) => c.id === f.id && isDown(c)) ? { ...f, hp: 1 } : f));
     return { world: { ...w, match, fighters, projectiles: move(w.projectiles), objects: move(w.objects) }, prev: this.prev, alpha };
   }
 
@@ -155,8 +168,10 @@ export class OnlineSession extends Session {
 
   banner(): string | null {
     if (this.lostAt === null) return null;
-    const left = Math.max(0, Math.ceil(this.tuning.net.reconnectWait - (performance.now() / 1000 - this.lostAt)));
-    return `Connection trouble: waiting ${left}s for ${this.rivalName}`;
+    return `Connection trouble: waiting ${this.secondsLeft(this.lostAt)}s for ${this.rivalName}`;
+  }
+  protected secondsLeft(since: number): number {
+    return Math.max(0, Math.ceil(this.tuning.net.reconnectWait - (performance.now() / 1000 - since)));
   }
 
   // The dev panel's test buttons don't work online.
@@ -165,7 +180,7 @@ export class OnlineSession extends Session {
   healAll(): void {}
 
   protected threat() {
-    const { dp } = this.them;
+    const dp = this.them?.dp ?? null;
     if (dp === null) return { label: 'Human', level: 3 };
     return { label: `${tierOf(dp).name} ${dp} DP`, level: Math.max(1, RANKS.indexOf(rankOf(dp))) };
   }

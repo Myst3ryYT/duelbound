@@ -16,6 +16,7 @@ import { clamp } from './math.ts';
 import { isReady } from './abilities.ts';
 import { distToZone } from './zones.ts';
 import { WEIGHTS } from './botWeights.ts';
+import { sameTeam } from './teams.ts';
 
 declare function atob(s: string): string; // (built into both browsers and Node)
 declare function btoa(s: string): string;
@@ -96,7 +97,7 @@ export function look(world: World, tuning: Tuning, me: Fighter, enemy: Fighter, 
   for (const z of world.zones) {
     if (z.kind !== 'conductor_track') continue;
     const on = (z.vars?.head ?? -1) >= 0;
-    if (z.ownerId === me.id) {
+    if (sameTeam(world, z.ownerId, me.id)) {
       mine = Math.min(mine, distToZone(z, enemy.x, enemy.y));
       if (on) trainMine = 1;
     } else {
@@ -114,7 +115,7 @@ export function look(world: World, tuning: Tuning, me: Fighter, enemy: Fighter, 
     let bx = 0;
     let by = 0;
     for (const o of [...world.objects, ...world.placeables]) {
-      if ((o.ownerId === me.id) !== own) continue;
+      if (sameTeam(world, o.ownerId, me.id) !== own) continue;
       const od = Math.hypot(o.x - me.x, o.y - me.y);
       if (od < best) [best, bx, by] = [od, o.x - me.x, o.y - me.y];
     }
@@ -126,7 +127,7 @@ export function look(world: World, tuning: Tuning, me: Fighter, enemy: Fighter, 
   let left = 0;
   let right = 0;
   for (const p of world.projectiles) {
-    if (p.ownerId === me.id) continue;
+    if (sameTeam(world, p.ownerId, me.id)) continue;
     const s = side(p.x - me.x, p.y - me.y);
     if (s > 0) left++;
     else right++;

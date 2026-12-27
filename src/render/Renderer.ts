@@ -88,8 +88,8 @@ const STREAK: Record<string, string> = {
 
 export class Renderer {
   readonly juice = new Juice();
-  /** What each side is wearing (config/cosmetics.ts). */
-  looks: [Look, Look] = [{}, {}];
+  /** What everyone is wearing, by fighter id (config/cosmetics.ts). */
+  looks: Record<number, Look> = {};
   private ctx: CanvasRenderingContext2D;
   private backdrop = new Backdrop();
   private born = new Map<number, number>(); // when each structure / object was first drawn, for its build animation
@@ -104,7 +104,8 @@ export class Renderer {
   private dt = 0;
   private clock = 0; // seconds, for animations
   private lastMenuFrame = 0;
-  private localId = 0; // the local player's fighter id (anything owned by someone else is "enemy")
+  private localId = 0; // the local player's fighter id
+  private team = new Set<number>(); // fighter ids on our side, us included (what anyone else owns is "enemy")
   private vis: Tuning['visuals'] | null = null; // copied from tuning every frame (the juice settings)
 
   constructor(
@@ -165,6 +166,8 @@ export class Renderer {
     this.clock += dt;
     this.dt = dt;
     this.localId = local.playerId;
+    const mySide = world.fighters.find((f) => f.id === this.localId)?.side;
+    this.team = new Set(world.fighters.filter((f) => f.side === mySide).map((f) => f.id));
     this.vis = tuning.visuals;
     view.arenaSize = tuning.world.arenaSize;
     view.fit();
@@ -284,7 +287,7 @@ export class Renderer {
     if (phase === 'countdown')
       for (const f of world.fighters) {
         this.pets.delete(f.id);
-        this.hidden.set(f.id, this.clock + entranceFx(this.juice.fx, f.x, f.y, itemOf(this.looks[f.side]?.entrance)));
+        this.hidden.set(f.id, this.clock + entranceFx(this.juice.fx, f.x, f.y, itemOf(this.looks[f.id]?.entrance)));
       }
     if (phase === 'fight') this.hidden.clear(); // (however slow the computer: nobody is invisible in a fight)
     if (phase === 'roundOver') this.wonAt = this.clock + 0.35;
@@ -293,7 +296,7 @@ export class Renderer {
   /** Trots (or floats) after its owner. */
   private drawPet(f: Fighter, at: Pos, dt: number): void {
     if (f.vars.vanishT > 0) return; // (it hides in the smoke too)
-    const name = f.kind === 'player' ? itemOf(this.looks[f.side]?.pet)?.shape : undefined;
+    const name = f.kind === 'player' ? itemOf(this.looks[f.id]?.pet)?.shape : undefined;
     if (!name || this.clock < (this.hidden.get(f.id) ?? 0)) return;
     const side = f.side ? 1 : -1;
     const flies = petFlies(name);
@@ -313,7 +316,7 @@ export class Renderer {
 
   /** The dash trail: an effect every few units of the way. */
   private drawDashTrail(f: Fighter, x: number, y: number, dx: number, dy: number): void {
-    const item = itemOf(this.looks[f.side]?.trail);
+    const item = itemOf(this.looks[f.id]?.trail);
     const go = trailFx(item);
     if (!go) return;
     let d = this.dashes.get(f.id);
@@ -345,7 +348,9 @@ export class Renderer {
     pixelDisc(ctx, 0, down ? 24 : 36, down ? 38 : v.mountT > 0 ? 46 : 26, down ? 14 : 10, 'rgba(11,11,14,0.3)');
 
     // Whose is whose: a coloured ring on the floor.
-    if (!down && f.kind === 'player') pixelRing(ctx, 0, 32, 26, enemy ? ENEMY : 'rgba(11,11,14,0.6)', 1, 3);
+    if (!down && f.kind === 'player') pixelRing(ctx, 0, 32, 26, enemy ? ENEMY : f.id === this.localId ? 'rgba(11,11,14,0.6)' : BLUE, 1, 3);
+    // 2v2: who is who.
+    if (!down && world.fighters.length > 2 && f.id !== this.localId) text(ctx, f.name, 0, v.mountT > 0 ? -98 : -62, 16, enemy ? ENEMY : BLUE, 'center', INK);
     ctx.restore();
 
     // Frog hop: drawn higher up during the hop (an arc), so it reads as a jump.
@@ -378,11 +383,11 @@ export class Renderer {
     const jx = stunned ? (Math.random() < 0.5 ? -P : P) : 0; // rattled
     const moving = Math.hypot(f.vx, f.vy) > 20 && !(v.mountT > 0);
     const sprite = f.kind === 'dummy' ? 'dummy' : (getClass(f.classId)?.sprite ?? 'fighter_default');
-    const dirs = f.kind === 'dummy' ? undefined : dressed(f.classId, this.looks[f.side], this.clock);
+    const dirs = f.kind === 'dummy' ? undefined : dressed(f.classId, this.looks[f.id], this.clock);
     // Cosmetics behind the fighter
-    const aura = f.kind === 'player' && !down ? itemOf(this.looks[f.side]?.aura) : undefined;
+    const aura = f.kind === 'player' && !down ? itemOf(this.looks[f.id]?.aura) : undefined;
     auraFx(aura)?.(ctx, this.juice.fx, x, y, this.clock, this.dt, false, aura!);
-    const party = world.match?.matchWinner === f.side && !down && this.clock > this.wonAt ? itemOf(this.looks[f.side]?.win) : undefined;
+    const party = world.match?.matchWinner === f.side && !down && this.clock > this.wonAt ? itemOf(this.looks[f.id]?.win) : undefined;
     const pose: Pose | void = winFx(party)?.(ctx, this.juice.fx, x, y, this.clock - this.wonAt, this.dt, false, party!);
     if (pose) angle = [Math.PI / 2, 0, -Math.PI / 2, Math.PI][pose.face];
 
@@ -391,7 +396,7 @@ export class Renderer {
       const rush = v.rollT > 0 ? [v.rollDX, v.rollDY] : v.dashT > 0 ? [v.dashDX, v.dashDY] : v.stepT > 0 ? [v.stepDX, v.stepDY] : v.lungeGo > 0 ? [v.lungeDX, v.lungeDY] : null;
       if (rush) {
         const [vx, vy] = rush;
-        for (let i = 3; i >= 1; i--) this.drawCharacter(dirs, f, x - (vx || 0) * i * 24, y - (vy || 0) * i * 24, angle, spin, 0.4 / i, false, trailColor(this.looks[f.side], i, this.clock) ?? (enemy ? ENEMY : INK));
+        for (let i = 3; i >= 1; i--) this.drawCharacter(dirs, f, x - (vx || 0) * i * 24, y - (vy || 0) * i * 24, angle, spin, 0.4 / i, false, trailColor(this.looks[f.id], i, this.clock) ?? (enemy ? ENEMY : INK));
         this.drawDashTrail(f, x, y, vx || 0, vy || 0);
       } else this.dashes.delete(f.id);
       if (!pose?.hidden) this.drawCharacter(dirs, f, x + jx, y - (pose ? pose.up : 0), angle, spin, alpha, moving, white ? '#ffffff' : null, enemy, tuning, down);
@@ -1021,7 +1026,7 @@ export class Renderer {
 
   /** Does this belong to the other side? */
   private isEnemy(ownerId: number): boolean {
-    return ownerId !== this.localId;
+    return !this.team.has(ownerId);
   }
 
   // ------------------------------------------------------------ crosshair ----

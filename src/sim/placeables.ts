@@ -13,6 +13,7 @@ import { closestOnSegment, dist, distToSegment, segmentCapsule, segmentCircle, s
 import { emitFx, emitSound } from './events.ts';
 import { getPlaceableKind } from './classes/registry.ts';
 import { DMath } from './dmath.ts';
+import { isDown, sameTeam } from './teams.ts';
 
 // ------------------------------------------------------------- geometry ----
 
@@ -78,7 +79,7 @@ export function bounceNormal(p: Placeable, fromX: number, fromY: number, hitX: n
 export function canPlaceAt(world: World, tuning: Tuning, x: number, y: number, r: number): boolean {
   const size = tuning.world.arenaSize;
   if (x - r < 0 || y - r < 0 || x + r > size || y + r > size) return false;
-  for (const f of world.fighters) if (dist(x, y, f.x, f.y) < r + Math.max(f.radius, tuning.player.placementCheckRadius)) return false;
+  for (const f of world.fighters) if (!isDown(f) && dist(x, y, f.x, f.y) < r + Math.max(f.radius, tuning.player.placementCheckRadius)) return false;
   for (const p of world.placeables) if (distanceTo(p, x, y) < r + p.radius) return false;
   return true;
 }
@@ -91,7 +92,7 @@ export function canPlaceSegment(world: World, tuning: Tuning, x1: number, y1: nu
     [x2, y2],
   ])
     if (x < 0 || y < 0 || x > size || y > size) return false;
-  for (const f of world.fighters) if (distToSegment(f.x, f.y, x1, y1, x2, y2) < r + Math.max(f.radius, tuning.player.placementCheckRadius)) return false;
+  for (const f of world.fighters) if (!isDown(f) && distToSegment(f.x, f.y, x1, y1, x2, y2) < r + Math.max(f.radius, tuning.player.placementCheckRadius)) return false;
   for (const p of world.placeables) {
     const d = p.shape === 'segment' ? segmentSegmentDistance(x1, y1, x2, y2, p.x1, p.y1, p.x2, p.y2) : distToSegment(p.x, p.y, x1, y1, x2, y2);
     if (d < r + p.radius) return false;
@@ -104,14 +105,14 @@ export function canStandAt(world: World, tuning: Tuning, self: Fighter, x: numbe
   const r = self.radius;
   const size = tuning.world.arenaSize;
   if (x - r < 0 || y - r < 0 || x + r > size || y + r > size) return false;
-  for (const f of world.fighters) if (f !== self && dist(x, y, f.x, f.y) < r + f.radius) return false;
-  for (const p of world.placeables) if (!passes(p, self.id) && distanceTo(p, x, y) < r + p.radius) return false;
+  for (const f of world.fighters) if (f !== self && !isDown(f) && dist(x, y, f.x, f.y) < r + f.radius) return false;
+  for (const p of world.placeables) if (!passes(world, p, self.id) && distanceTo(p, x, y) < r + p.radius) return false;
   return true;
 }
 
-/** Can this fighter walk straight through this structure? (the Mage through her own crystals) */
-export function passes(p: Placeable, fighterId: number): boolean {
-  return p.ownerPasses && p.ownerId === fighterId;
+/** Can this fighter walk straight through this structure? (the Mage and her teammate through her crystals) */
+export function passes(world: World, p: Placeable, fighterId: number): boolean {
+  return p.ownerPasses && sameTeam(world, p.ownerId, fighterId);
 }
 
 // --------------------------------------------------------- create/update ----
@@ -189,9 +190,9 @@ export function removePlaceable(world: World, p: Placeable): void {
 /** Push fighters out of structures so they can't walk through them. */
 export function collideFightersWithPlaceables(world: World): void {
   for (const f of world.fighters) {
-    if (f.kind === 'dummy' || f.vars.airT > 0) continue; // airborne (Frog hop): sails over structures
+    if (f.kind === 'dummy' || f.vars.airT > 0 || isDown(f)) continue; // airborne (Frog hop): sails over structures
     for (const p of world.placeables) {
-      if (passes(p, f.id)) continue;
+      if (passes(world, p, f.id)) continue;
       const overlap = f.radius + p.radius - distanceTo(p, f.x, f.y);
       if (overlap <= 0) continue;
       const n = surfaceNormal(p, f.x, f.y);

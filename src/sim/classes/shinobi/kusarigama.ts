@@ -21,6 +21,7 @@ import { emitFx, emitSound } from '../../events.ts';
 import { dist, distToSegment, lerp, segmentCircle } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
 import { busy } from './busy.ts';
+import { canHit, sameTeam } from '../../teams.ts';
 
 const TAU = Math.PI * 2;
 const STEPS = 4; // checks per tick on the way round
@@ -44,7 +45,7 @@ export const kusarigama: AbilityDef = {
       if (v.kamaT > k.swingTime) return; // still winding up
       for (let i = 0; i < STEPS; i++) {
         v.kamaA += (v.kamaDir * TAU * dt) / k.swingTime / STEPS;
-        const target = world.fighters.find((t) => t.id !== f.id && t.invulnT <= 0 && t.hp > 0 && touches(world, k.reach, f, t));
+        const target = world.fighters.find((t) => canHit(world, f.id, t) && t.invulnT <= 0 && t.hp > 0 && touches(world, k.reach, f, t));
         if (target) return hook(world, tuning, f, target);
       }
       return;
@@ -64,8 +65,8 @@ function touches(world: World, reach: number, f: Fighter, t: Fighter): boolean {
   const a = f.vars.kamaA;
   const [x, y] = [f.x + DMath.cos(a) * reach, f.y + DMath.sin(a) * reach];
   if (distToSegment(t.x, t.y, f.x, f.y, x, y) > t.radius + 8) return false;
-  if (world.placeables.some((p) => p.ownerId !== f.id && pathHits(p, f.x, f.y, t.x, t.y, 0) >= 0)) return false;
-  return !world.objects.some((o) => getObjectKind(o.kind)?.solid && o.ownerId !== f.id && segmentCircle(f.x, f.y, t.x, t.y, o.x, o.y, o.radius) >= 0);
+  if (world.placeables.some((p) => !sameTeam(world, p.ownerId, f.id) && pathHits(p, f.x, f.y, t.x, t.y, 0) >= 0)) return false;
+  return !world.objects.some((o) => getObjectKind(o.kind)?.solid && !sameTeam(world, o.ownerId, f.id) && segmentCircle(f.x, f.y, t.x, t.y, o.x, o.y, o.radius) >= 0);
 }
 
 /** Got them: turn around. */

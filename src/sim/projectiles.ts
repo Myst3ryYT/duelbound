@@ -15,6 +15,7 @@ import { getLandHook, getObjectKind, getProjectileHook } from './classes/registr
 import { damageObject } from './objects.ts';
 import { applyHitstun } from './status.ts';
 import { DMath } from './dmath.ts';
+import { canHit, sameTeam } from './teams.ts';
 
 const STEP = 24; // world units per collision sub-step
 
@@ -81,7 +82,7 @@ function startAtFirstObstacle(world: World, tuning: Tuning, p: Projectile, fromX
   const hitR = p.radius * tuning.projectiles.hitboxScale;
   let best = -1;
   for (const pl of world.placeables) {
-    if (pl.ownerId === p.ownerId && !pl.blocksOwn && (!pl.reflective || pl.ownerPasses)) continue; // shots pass through your own structures
+    if (sameTeam(world, pl.ownerId, p.ownerId) && !pl.blocksOwn && (!pl.reflective || pl.ownerPasses)) continue; // shots pass through your team's structures
     const t = pathHits(pl, fromX, fromY, p.x, p.y, hitR);
     if (t >= 0 && (best < 0 || t < best)) best = t;
   }
@@ -151,7 +152,7 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
       // Find the structure this step touches FIRST (matters where two meet).
       let first: { pl: (typeof world.placeables)[number]; t: number; n: { x: number; y: number } } | null = null;
       for (const pl of world.placeables) {
-        if (pl.ownerId === p.ownerId && !pl.blocksOwn && (!pl.reflective || pl.ownerPasses)) continue;
+        if (sameTeam(world, pl.ownerId, p.ownerId) && !pl.blocksOwn && (!pl.reflective || pl.ownerPasses)) continue;
         const t = pathHits(pl, ox, oy, nx, ny, hitR);
         if (t < 0 || (first && t >= first.t)) continue;
         const n = bounceNormal(pl, ox, oy, ox + (nx - ox) * t, oy + (ny - oy) * t);
@@ -160,7 +161,7 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
       }
       if (first) {
         const { pl, t, n } = first;
-        const own = pl.ownerId === p.ownerId;
+        const own = sameTeam(world, pl.ownerId, p.ownerId);
         const hx = ox + (nx - ox) * t;
         const hy = oy + (ny - oy) * t;
         if (!own) damagePlaceable(world, pl, p.damage);
@@ -184,11 +185,11 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
       for (const o of world.objects) {
         if (p.behavior === 'lasso' || p.behavior === 'tie') continue; // ropes fly straight through objects
         const kind = getObjectKind(o.kind);
-        if (o.air > 0 || kind?.flies || (kind?.ownShotsPass && o.ownerId === p.ownerId)) continue;
+        if (o.air > 0 || kind?.flies || (kind?.ownShotsPass && sameTeam(world, o.ownerId, p.ownerId))) continue;
         const solid = kind?.solid;
         if (segmentCircle(ox, oy, nx, ny, o.x, o.y, o.radius + hitR) < 0) continue;
         if (solid) {
-          if (o.ownerId !== p.ownerId) damageObject(world, o, p.damage); // your own shots don't hurt your furniture
+          if (!sameTeam(world, o.ownerId, p.ownerId)) damageObject(world, o, p.damage); // your team's shots don't hurt your furniture
           const sp = DMath.hypot(p.vx, p.vy) || 1;
           const push = p.damage * (getObjectKind(o.kind)?.shotImpulse?.(tuning) ?? 0) * p.physics; // heavy things budge a little
           o.vx += (p.vx / sp) * push;
@@ -207,7 +208,7 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
 
       // ---- Fighters ----
       for (const f of world.fighters) {
-        if (f.id === p.ownerId || f.invulnT > 0) continue;
+        if (f.invulnT > 0 || !canHit(world, p.ownerId, f)) continue;
         const bodyR = hitRadius(f, tuning);
         if (!hitPoints(f).some((h) => segmentCircle(ox, oy, nx, ny, h.x, h.y, bodyR + hitR) >= 0)) continue;
         applyDamage(world, f, p.damage * (f.stunT > 0 ? p.stunnedMultiplier : 1), p.ownerId);

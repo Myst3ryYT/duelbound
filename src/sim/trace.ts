@@ -10,9 +10,10 @@ import { segmentCircle } from './math.ts';
 import { bounceNormal, closestPoint, pathHits } from './placeables.ts';
 import { hitPoints, hitRadius } from './hitbox.ts';
 import { DMath } from './dmath.ts';
+import { canHit, sameTeam } from './teams.ts';
 
 export interface TraceOptions {
-  ownerId: number; // never hits its owner, passes through the owner's non-mirror structures
+  ownerId: number; // never hits its owner's team, passes through their non-mirror structures
   length: number; // total length including bounces
   radius: number; // thickness of the thing travelling (0 = a thin line)
   bounces: number; // bounces off walls and non-mirror structures
@@ -54,7 +55,7 @@ export function tracePath(world: World, tuning: Tuning, x: number, y: number, an
       }
 
     for (const f of world.fighters) {
-      if (f.id === o.ownerId || f.invulnT > 0) continue;
+      if (f.invulnT > 0 || !canHit(world, o.ownerId, f)) continue;
       for (const h of hitPoints(f)) {
         const t = segmentCircle(x, y, ex, ey, h.x, h.y, hitRadius(f, tuning) + o.radius);
         if (t >= 0 && t < bestT) {
@@ -66,7 +67,7 @@ export function tracePath(world: World, tuning: Tuning, x: number, y: number, an
 
     for (const p of world.placeables) {
       if (p.id === ignorePlaceable) continue;
-      if (p.ownerId === o.ownerId && !p.blocksOwn && (!p.reflective || p.ownerPasses)) continue;
+      if (sameTeam(world, p.ownerId, o.ownerId) && !p.blocksOwn && (!p.reflective || p.ownerPasses)) continue;
       const t = pathHits(p, x, y, ex, ey, o.radius);
       if (t >= 0 && t < bestT) {
         bestT = t;

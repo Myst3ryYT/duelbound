@@ -14,6 +14,7 @@ import { emitSound } from '../../events.ts';
 import { inArc } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
 import { lunging } from './lunge.ts';
+import { canHit } from '../../teams.ts';
 
 export const cut: AbilityDef = {
   id: 'fencer_cut',
@@ -35,7 +36,7 @@ export const cut: AbilityDef = {
 
     let hit = false;
     for (const target of world.fighters) {
-      if (target.id === f.id || target.invulnT > 0 || !inArc(f, f.aimAngle, c.range, c.arcDegrees, target.x, target.y, target.radius)) continue;
+      if (!canHit(world, f.id, target) || target.invulnT > 0 || !inArc(f, f.aimAngle, c.range, c.arcDegrees, target.x, target.y, target.radius)) continue;
       applyDamage(world, target, c.damage, f.id);
       applyHitstun(target, tuning.hitstun.cut, tuning.world.tickRate);
       applyKnockback(target, DMath.atan2(target.y - f.y, target.x - f.x), c.knockback);

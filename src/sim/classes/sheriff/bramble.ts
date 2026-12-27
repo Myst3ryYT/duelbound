@@ -13,6 +13,7 @@ import { spawnObject } from '../../objects.ts';
 import { applyDamage } from '../../damage.ts';
 import { emitFeat, emitFx, emitSound } from '../../events.ts';
 import { DMath } from '../../dmath.ts';
+import { canHit } from '../../teams.ts';
 
 export const bramble: AbilityDef = {
   id: 'sheriff_bramble',
@@ -51,7 +52,7 @@ export const brambleObject: ObjectKindDef = {
   friction: (t) => t.sheriff.bramble.friction,
   weight: (t) => t.sheriff.bramble.weight,
   onTouch(world, tuning, o, f) {
-    if (f.id === o.ownerId) return false; // your own tumbleweed rolls right past you
+    if (!canHit(world, o.ownerId, f)) return false; // your own team's tumbleweed rolls right past you
     const b = tuning.sheriff.bramble;
     applyDamage(world, f, b.damage, o.ownerId);
     if (f.pullById === o.ownerId) emitFeat(world, 'hogtied', o.ownerId);

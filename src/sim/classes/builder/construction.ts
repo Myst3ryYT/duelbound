@@ -19,6 +19,7 @@ import { distanceTo } from '../../placeables.ts';
 import { emitFeat, emitFx, emitSound } from '../../events.ts';
 import { dist } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
+import { canHit, isDown } from '../../teams.ts';
 
 /** The furniture types (each one is a sprite in config/assets.ts). */
 export const FURNITURE = ['builder_furniture_chair', 'builder_furniture_table', 'builder_furniture_couch'];
@@ -35,7 +36,7 @@ function spot(world: World, tuning: Tuning, f: Fighter, x: number, y: number): {
     py >= c.size &&
     px <= size - c.size &&
     py <= size - c.size &&
-    !world.fighters.some((o) => dist(px, py, o.x, o.y) < c.size + o.radius) &&
+    !world.fighters.some((o) => !isDown(o) && dist(px, py, o.x, o.y) < c.size + o.radius) &&
     !world.placeables.some((p) => distanceTo(p, px, py) < c.size + p.radius) &&
     !world.objects.some((o) => dist(px, py, o.x, o.y) < c.size + o.radius);
   return { x: px, y: py, free };
@@ -93,7 +94,7 @@ export const furnitureObjects: ObjectKindDef[] = FURNITURE.map((kind) => ({
       o.armed = 0; // slowed down: harmless again
       return false;
     }
-    if (f.id === o.ownerId) return false;
+    if (!canHit(world, o.ownerId, f)) return false;
     applyDamage(world, f, tuning.builder.furniture.flingDamage * o.power, o.ownerId);
     emitFeat(world, 'delivery', o.ownerId);
     applyHitstun(f, tuning.hitstun.furniture, tuning.world.tickRate);

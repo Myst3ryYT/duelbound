@@ -17,7 +17,7 @@ const INK = '#0b0b0e';
 const PAPER = '#e9e7df';
 const HOT = '#ff2a1a';
 const HOLD = 14; // seconds per fighter
-const TICKER = 'DUELBOUND /// ONE ON ONE /// BUILD IT. BOUNCE IT. BLOW IT UP. /// NO TEAMS, NO EXCUSES /// ';
+const TICKER = 'DUELBOUND /// ONE ON ONE /// BUILD IT. BOUNCE IT. BLOW IT UP. /// BRING A FRIEND, OR THREE /// ';
 
 export class Backdrop {
   private c = document.createElement('canvas');

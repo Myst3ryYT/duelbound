@@ -1,6 +1,6 @@
 /**
  * SLUGGER - the baseball. There is one per Slugger, and it's always in the arena.
- * It hurts whoever did NOT touch it last, as long as it's going fast, and the faster it's going the more it
+ * It hurts the team that did NOT touch it last, as long as it's going fast, and the faster it's going the more it
  * hurts. Every bat hit sends it off faster than the last (o.power, 1 = a fresh ball), up to a limit. Popping it
  * up or taking it in hand for a curveball starts over with a fresh, slow one.
  * It never stops by itself in front of anyone: bouncing off someone, a wall or a structure only bends its way
@@ -25,6 +25,7 @@ import { emitFeat, emitFx, emitSound } from '../../events.ts';
 import { clamp, dist, lerp } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
 import { pitch } from './curveball.ts';
+import { canHit, isDown } from '../../teams.ts';
 
 export const BALL = 'slugger_ball';
 
@@ -68,7 +69,7 @@ export function smash(world: World, tuning: Tuning, f: Fighter, o: PhysObject, a
 /** After a bounce: bend its way towards its owner, keeping its speed. (nx, ny) points away from what it hit. */
 function bendHome(world: World, tuning: Tuning, o: PhysObject, nx: number, ny: number): void {
   const f = world.fighters.find((x) => x.id === o.ownerId);
-  if (!f) return;
+  if (!f || isDown(f)) return;
   const d = dist(o.x, o.y, f.x, f.y) || 1;
   const dx = (f.x - o.x) / d;
   const dy = (f.y - o.y) / d;
@@ -121,7 +122,7 @@ export const ballObject: ObjectKindDef = {
   friction: (t, o) => (o.curveT > 0 ? 0 : DMath.hypot(o.vx, o.vy) >= t.slugger.ball.minSpeed ? t.slugger.ball.friction : t.slugger.ball.slowFriction),
   onTouch(world, tuning, o, f) {
     const b = tuning.slugger.ball;
-    if (f.id === o.ownerId || !o.armed || DMath.hypot(o.vx, o.vy) < b.minSpeed) return false; // rolls right past
+    if (!canHit(world, o.ownerId, f) || !o.armed || DMath.hypot(o.vx, o.vy) < b.minSpeed) return false; // rolls right past
     applyDamage(world, f, ballDamage(tuning, o), o.ownerId);
     if (o.power > 4) emitFeat(world, 'homerun', o.ownerId); // (1 = not batted yet)
     applyHitstun(f, tuning.hitstun.ball, tuning.world.tickRate);

@@ -18,7 +18,7 @@ export type ToServer =
   | { t: 'quit'; id: string; mine: boolean } // mine = I'm walking out (false = we couldn't get it going)
   | { t: 'relay'; id: string; d: string } // for the other player (when no direct connection works)
   | { t: 'busy'; on: boolean } // in a match (friends see that)
-  | { t: 'invite'; to: string; code: string } // ask a friend into your room
+  | { t: 'invite'; to: string; code: string; team?: boolean } // ask a friend into your room
   | { t: 'uninvite' }; // the room is gone or full: take back my invites
 
 export type FromServer =
@@ -32,7 +32,7 @@ export type FromServer =
   | { t: 'relay'; id: string; d: string }
   | { t: 'friends' } // something about your friends changed: ask for the list again
   | { t: 'profile' } // something about your account changed (coins, admin): look it up again
-  | { t: 'invite'; from: PlayerCard; code: string }
+  | { t: 'invite'; from: PlayerCard; code: string; team?: boolean }
   | { t: 'uninvite'; name: string } // that invite is off
   | { t: 'notice'; text: string }; // from an admin, to everyone
 

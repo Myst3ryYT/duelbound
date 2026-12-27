@@ -14,6 +14,8 @@
  *
  * This only works because the simulation gives exactly the same result on both computers (see sim/dmath.ts).
  * To be sure, both compare checksums of the confirmed game twice a second (this also catches cheaters).
+ * With more than two players everyone is connected to the host only, who passes everybody's inputs on. So a
+ * `Link` (a connection) can carry the inputs of several players. The host also plays for bots.
  * No browser code here, so it can be tested without a window (tools/net/test.ts).
  */
 import type { Tuning } from '../config/tuning.ts';
@@ -27,12 +29,36 @@ export type NetInput = [keys: number, aimX: number, aimY: number];
 export interface InputPacket {
   t: 'i';
   m: number; // which match this belongs to
-  k: number; // tick of the first input in `d`
-  d: number[]; // inputs, three numbers each (see NetInput)
-  a: number; // how many of YOUR inputs I have
+  k: number[]; // for each player I tell you about: tick of the first input in `d`
+  d: number[][]; // their inputs, three numbers each (see NetInput)
+  a: number[]; // for each player you tell me about: how many of their inputs I have
   n: number; // the tick I'm at
   v: number; // how many ticks I seem to be ahead of you
   c: [tick: number, sum: number]; // my newest checksum
+}
+
+/** One connection: whose inputs come in over it, and whose we send. (Fighter ids, in the same order on both sides.) */
+export interface LinkPlayers {
+  from: number[];
+  to: number[];
+}
+
+/** What we keep track of for one connection. */
+interface Link extends LinkPlayers {
+  acked: number[]; // how many inputs of each `to` they have
+  sums: Map<number, number>; // their checksums, by tick
+  ahead: number; // smoothed: how far ahead of them we seem to be...
+  theirAhead: number; // ...and how far ahead of us they say they are
+  checkFrom: number; // checksums before this tick don't count any more
+  desynced: boolean;
+}
+
+/** One player's inputs. */
+interface Lane {
+  id: number;
+  local: boolean; // played on this computer
+  inputs: NetInput[];
+  guessed: NetInput[]; // what we used for them, by tick
 }
 
 const MAX_GUESS = 14; // never run further than this ahead of the other player's real inputs (then we wait)
@@ -59,6 +85,8 @@ function unpackInput(n: NetInput): PlayerInput {
   return i;
 }
 
+const STILL: NetInput = [5, 0, 0]; // no keys
+
 const same = (a: NetInput, b: NetInput) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 
 /** A short number that's (almost surely) different if anything at all in the world is different. */
@@ -74,43 +102,40 @@ export class Rollback {
   world: World;
   /** Everything before this tick is certain. */
   confirmed = 0;
-  /** The checksums didn't match at some point: the two games are no longer the same. */
-  desynced = false;
   /** How many ticks the last correction went back (for the network overlay). */
   lastRollback = 0;
 
   /** Something happened that should be heard or seen. Each thing is only reported once. */
   onEvents: (events: GameEvent[], world: World) => void = () => {};
 
-  private mine: NetInput[] = [];
-  private theirs: NetInput[] = [];
-  private guessed: NetInput[] = []; // what we used for them, by tick
+  private lanes: Lane[];
+  private links: Link[];
   private saves: (World | undefined)[] = []; // the world just before each tick (index = tick % KEEP)
   private redoFrom = Infinity; // earliest tick that was guessed wrong
-  private acked = 0; // how many of our inputs they have
   private played: { tick: number; key: string }[] = []; // recently reported events
   private held = new Map<number, { events: GameEvent[]; world: World }>(); // waiting to be certain
   private sums = new Map<number, number>(); // our checksums, by tick
-  private theirSums = new Map<number, number>();
   private newestSum: [number, number] = [0, 0];
-  private ahead = 0; // smoothed: how far ahead of them we seem to be...
-  private theirAhead = 0; // ...and how far ahead of us they say they are
   private pendingState: World | null = null;
 
   readonly delay: number;
   private tuning: Tuning;
   private myId: number;
-  private theirId: number;
   private matchNo: number;
 
-  constructor(world: World, tuning: Tuning, myId: number, theirId: number, delay: number, matchNo = 0) {
+  /** `others` = the other player's id, or every connection we have. Whoever comes in over none of them is played here (bots). */
+  constructor(world: World, tuning: Tuning, myId: number, others: number | LinkPlayers[], delay: number, matchNo = 0) {
     this.world = world;
     this.tuning = tuning;
     this.myId = myId;
-    this.theirId = theirId;
     this.delay = delay;
     this.matchNo = matchNo;
-    for (let i = 0; i < delay; i++) this.mine.push([5, 0, 0]); // (5 = standing still)
+    const links = typeof others === 'number' ? [{ from: [others], to: [myId] }] : others;
+    this.links = links.map((l) => ({ ...l, acked: l.to.map(() => 0), sums: new Map(), ahead: 0, theirAhead: 0, checkFrom: 0, desynced: false }));
+    this.lanes = world.fighters.map(({ id }) => {
+      const local = !links.some((l) => l.from.includes(id));
+      return { id, local, guessed: [], inputs: local ? Array.from({ length: delay }, () => STILL) : [] };
+    });
     if (world.tick !== 0) throw new Error('Rollback needs a fresh world');
   }
 
@@ -118,14 +143,29 @@ export class Rollback {
     return this.world.tick;
   }
 
-  /** Too far ahead of the other player's inputs: we have to wait for them. */
-  get waiting(): boolean {
-    return this.tick - this.theirs.length >= MAX_GUESS;
+  /** How many inputs we have of the player we have the fewest of. */
+  private get known(): number {
+    return Math.min(...this.lanes.map((l) => (l.local ? Infinity : l.inputs.length)), this.tick);
   }
 
-  /** Run a bit slower when we're ahead of the other computer, and a bit faster when behind, so both guess equally little. */
+  /** Too far ahead of somebody's inputs: we have to wait for them. */
+  get waiting(): boolean {
+    return this.tick - this.known >= MAX_GUESS;
+  }
+
+  /** The checksums didn't match at some point: the two games are no longer the same. */
+  get desynced(): boolean {
+    return this.links.some((l) => l.desynced);
+  }
+  /** Is it this connection's game that's different? */
+  isDesynced(link: number): boolean {
+    return this.links[link].desynced;
+  }
+
+  /** Run a bit slower when we're ahead of the other computers, and a bit faster when behind, so both guess equally little. */
   get speed(): number {
-    const off = (this.ahead - this.theirAhead) / 2;
+    if (!this.links.length) return 1;
+    const off = this.links.reduce((sum, l) => sum + (l.ahead - l.theirAhead) / 2, 0) / this.links.length;
     if (Math.abs(off) < 0.6) return 1;
     return 1 - Math.max(-0.3, Math.min(0.3, off * (Math.abs(off) > 6 ? 0.05 : 0.015)));
   }
@@ -140,9 +180,13 @@ export class Rollback {
     return this.saves[(this.tick - 1) % KEEP] ?? this.world;
   }
 
-  /** Move the game one tick on, using this input of ours. Check `waiting` first. */
-  advance(input: PlayerInput): void {
-    this.mine.push(packInput(input));
+  /** Move the game one tick on, using this input of ours (and what the bots we play for do). Check `waiting` first. */
+  advance(input: PlayerInput, bots?: Map<number, PlayerInput>): void {
+    for (const l of this.lanes) {
+      if (!l.local || l.inputs.length > this.tick + this.delay) continue;
+      const i = l.id === this.myId ? input : bots?.get(l.id);
+      l.inputs.push(i ? packInput(i) : STILL);
+    }
     this.simulate();
     this.settle();
   }
@@ -164,16 +208,19 @@ export class Rollback {
 
   private simulate(): void {
     const t = this.world.tick;
-    const them = this.theirs[t] ?? this.theirs[this.theirs.length - 1] ?? [5, 0, 0];
-    this.guessed[t] = them;
+    const inputs = new Map<number, PlayerInput>();
+    for (const l of this.lanes) {
+      l.guessed[t] = l.inputs[t] ?? l.inputs[l.inputs.length - 1] ?? STILL;
+      inputs.set(l.id, unpackInput(l.guessed[t]));
+    }
     this.saves[t % KEEP] = structuredClone(this.world);
-    stepWorld(this.world, new Map([[this.myId, unpackInput(this.mine[t])], [this.theirId, unpackInput(them)]]), this.tuning);
+    stepWorld(this.world, inputs, this.tuning);
     this.report(t);
   }
 
   /** Work out what's certain by now. */
   private settle(): void {
-    const upTo = Math.min(this.theirs.length, this.tick);
+    const upTo = this.known;
     while (this.confirmed < upTo) {
       const h = this.held.get(this.confirmed);
       if (h) {
@@ -186,17 +233,17 @@ export class Rollback {
         this.newestSum = [this.confirmed, sum];
         this.sums.set(this.confirmed, sum);
         this.sums.delete(this.confirmed - CHECK_EVERY * 20);
-        this.compare(this.confirmed);
+        for (const l of this.links) this.compare(l, this.confirmed);
       }
     }
   }
 
-  private compare(tick: number): void {
+  private compare(l: Link, tick: number): void {
     const a = this.sums.get(tick);
-    const b = this.theirSums.get(tick);
+    const b = l.sums.get(tick);
     if (a === undefined || b === undefined) return;
-    this.theirSums.delete(tick);
-    if (a !== b) this.desynced = true;
+    l.sums.delete(tick);
+    if (a !== b && tick >= l.checkFrom) l.desynced = true;
   }
 
   /** Report this tick's events, except the ones already reported before a correction. */
@@ -233,31 +280,56 @@ export class Rollback {
 
   // ------------------------------------------------------------- network ----
 
-  /** What to send them now. */
-  packet(): InputPacket {
-    const from = Math.min(this.acked, this.mine.length);
-    return { t: 'i', m: this.matchNo, k: from, d: this.mine.slice(from, from + MAX_SEND).flat(), a: this.theirs.length, n: this.tick, v: Math.round(this.ahead * 10) / 10, c: this.newestSum };
+  private lane(id: number): Lane {
+    return this.lanes.find((l) => l.id === id)!;
+  }
+
+  /** What to send over this connection now. */
+  packet(link = 0): InputPacket {
+    const l = this.links[link];
+    const from = l.to.map((id, i) => Math.min(l.acked[i], this.lane(id).inputs.length));
+    return { t: 'i', m: this.matchNo, k: from, d: l.to.map((id, i) => this.lane(id).inputs.slice(from[i], from[i] + MAX_SEND).flat()), a: l.from.map((id) => this.lane(id).inputs.length), n: this.tick, v: Math.round(l.ahead * 10) / 10, c: this.newestSum };
+  }
+
+  /** Someone isn't coming back: from now on they're played here (by a bot). Their connection is no longer used. */
+  takeOver(link: number, id: number): void {
+    const l = this.lane(id);
+    l.local = true;
+    const last = l.inputs[l.inputs.length - 1] ?? STILL;
+    while (l.inputs.length < this.tick + this.delay) {
+      const t = l.inputs.push(last) - 1;
+      if (t < this.tick && !same(last, l.guessed[t])) this.redoFrom = Math.min(this.redoFrom, t);
+    }
+    // (Kept, so the others keep their numbers, but it no longer counts for anything.)
+    Object.assign(this.links[link], { from: [], ahead: 0, theirAhead: 0, desynced: false, checkFrom: Infinity });
   }
 
   /** A packet arrived. Anything odd in it is ignored. */
-  receive(p: InputPacket): void {
-    if (p.m !== this.matchNo || !Array.isArray(p.d) || !Array.isArray(p.c)) return;
-    if (![p.k, p.a, p.n, p.v, ...p.d, ...p.c].every((n) => typeof n === 'number' && Number.isFinite(n))) return;
-    if (p.d.length > MAX_SEND * 3 || p.d.length % 3) return;
-    if (p.a > this.acked && p.a <= this.mine.length) this.acked = p.a;
-    for (let i = 0; i * 3 < p.d.length; i++) {
-      const tick = p.k + i;
-      if (tick !== this.theirs.length) continue; // had it already (or a gap: they'll send it again)
-      const input: NetInput = [p.d[i * 3] & 0xfff, Math.round(p.d[i * 3 + 1]), Math.round(p.d[i * 3 + 2])];
-      this.theirs.push(input);
-      if (tick < this.tick && !same(input, this.guessed[tick])) this.redoFrom = Math.min(this.redoFrom, tick);
+  receive(p: InputPacket, link = 0): void {
+    const l = this.links[link];
+    if (!l || p.m !== this.matchNo || ![p.k, p.d, p.a, p.c].every(Array.isArray)) return;
+    if (p.k.length !== l.from.length || p.d.length !== l.from.length || p.a.length !== l.to.length || !l.from.length) return;
+    if (!p.d.every((d) => Array.isArray(d) && d.length <= MAX_SEND * 3 && d.length % 3 === 0)) return;
+    if (![p.n, p.v, ...p.k, ...p.a, ...p.c, ...p.d.flat()].every((n) => typeof n === 'number' && Number.isFinite(n))) return;
+    l.to.forEach((id, i) => p.a[i] > l.acked[i] && p.a[i] <= this.lane(id).inputs.length && (l.acked[i] = p.a[i]));
+    l.from.forEach((id, i) => this.take(this.lane(id), p.k[i], p.d[i]));
+    l.ahead += (this.tick - p.n - l.ahead) * 0.05;
+    l.theirAhead = p.v;
+    if (p.c[0] > 0 && !l.sums.has(p.c[0]) && p.c[0] >= this.newestSum[0] - CHECK_EVERY * 19) {
+      l.sums.set(p.c[0], p.c[1]);
+      if (l.sums.size > 40) l.sums.delete(l.sums.keys().next().value!);
+      this.compare(l, p.c[0]);
     }
-    this.ahead += (this.tick - p.n - this.ahead) * 0.05;
-    this.theirAhead = p.v;
-    if (p.c[0] > 0 && !this.theirSums.has(p.c[0]) && p.c[0] >= this.newestSum[0] - CHECK_EVERY * 19) {
-      this.theirSums.set(p.c[0], p.c[1]);
-      if (this.theirSums.size > 40) this.theirSums.delete(this.theirSums.keys().next().value!);
-      this.compare(p.c[0]);
+  }
+
+  /** New inputs of one player. If we had guessed something else, that has to be played again. */
+  private take(l: Lane, first: number, d: number[]): void {
+    for (let i = 0; i * 3 < d.length; i++) {
+      const tick = first + i;
+      if (tick !== l.inputs.length) continue; // had it already (or a gap: they'll send it again)
+      const input: NetInput = [d[i * 3] & 0xfff, Math.round(d[i * 3 + 1]), Math.round(d[i * 3 + 2])];
+      l.inputs.push(input);
+      if (tick < this.tick && !same(input, l.guessed[tick])) this.redoFrom = Math.min(this.redoFrom, tick);
     }
   }
 
@@ -274,10 +346,14 @@ export class Rollback {
   }
 
   /** After sending or receiving a state, start comparing afresh. */
-  clearDesync(): void {
-    this.desynced = false;
-    this.sums.clear();
-    this.theirSums.clear();
+  clearDesync(link?: number): void {
+    if (link === undefined) this.sums.clear();
+    this.links.forEach((l, i) => {
+      if (link !== undefined && link !== i) return;
+      l.desynced = false;
+      l.sums.clear();
+      l.checkFrom = Math.max(l.checkFrom, this.newestSum[0] + 1);
+    });
   }
 
   private adoptState(): void {

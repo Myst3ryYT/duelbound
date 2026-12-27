@@ -27,6 +27,7 @@ import { getObjectKind } from '../registry.ts';
 import { emitFeat, emitFx, emitSound } from '../../events.ts';
 import { clamp, dist, lerp } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
+import { canHit, isDown, sameTeam } from '../../teams.ts';
 
 const STEP = 10; // world units per collision check on the way
 
@@ -81,7 +82,7 @@ export function lungePlan(world: World, tuning: Tuning, f: Fighter, aim: number)
   const k = clamp(f.vars.lungeT / l.chargeTime, 0, 1);
   const damage = lerp(l.minDamage, l.maxDamage, k);
   const reach = lerp(l.minRange, l.maxRange, k);
-  const target = world.fighters.find((o) => o.id !== f.id && o.vars.daggerT > 0 && DMath.cos(DMath.atan2(o.y - f.y, o.x - f.x) - aim) > 0);
+  const target = world.fighters.find((o) => o.vars.daggerBy === f.id && o.vars.daggerT > 0 && DMath.cos(DMath.atan2(o.y - f.y, o.x - f.x) - aim) > 0);
   if (!target) return { angle: aim, reach, damage };
   return { angle: DMath.atan2(target.y - f.y, target.x - f.x), reach: Math.max(reach, dist(f.x, f.y, target.x, target.y) + 30), damage, target };
 }
@@ -120,9 +121,9 @@ function hop(world: World, tuning: Tuning, f: Fighter, dt: number): void {
     const x = clamp(f.x + (v.lungeDX * tuning.fencer.lunge.speed * time) / steps, f.radius, size);
     const y = clamp(f.y + (v.lungeDY * tuning.fencer.lunge.speed * time) / steps, f.radius, size);
     const solid =
-      world.placeables.some((p) => !passes(p, f.id) && distanceTo(p, x, y) < f.radius + p.radius) ||
+      world.placeables.some((p) => !passes(world, p, f.id) && distanceTo(p, x, y) < f.radius + p.radius) ||
       world.objects.some((o) => getObjectKind(o.kind)?.solid && dist(o.x, o.y, x, y) < f.radius + o.radius) ||
-      world.fighters.some((o) => o.id !== f.id && dist(o.x, o.y, x, y) < f.radius + o.radius);
+      world.fighters.some((o) => o.id !== f.id && !isDown(o) && dist(o.x, o.y, x, y) < f.radius + o.radius);
     if (solid) return;
     f.x = x;
     f.y = y;
@@ -146,21 +147,21 @@ function fly(world: World, tuning: Tuning, f: Fighter, dt: number): void {
     f.x += (v.lungeDX * l.speed * time) / steps;
     f.y += (v.lungeDY * l.speed * time) / steps;
     for (const t of world.fighters) {
-      if (t.id === f.id || t.invulnT > 0 || dist(f.x, f.y, t.x, t.y) > f.radius + t.radius + l.tip) continue;
+      if (!canHit(world, f.id, t) || t.invulnT > 0 || dist(f.x, f.y, t.x, t.y) > f.radius + t.radius + l.tip) continue;
       return strike(world, tuning, f, t);
     }
     if (f.x < f.radius || f.y < f.radius || f.x > size - f.radius || f.y > size - f.radius) return miss(world, tuning, f);
     // Walls, mirrors, furniture: he runs right into them. (Not the ones he's leaning against while lunging away.)
     for (const p of world.placeables) {
-      if (passes(p, f.id) || distanceTo(p, f.x, f.y) > f.radius + p.radius) continue;
+      if (passes(world, p, f.id) || distanceTo(p, f.x, f.y) > f.radius + p.radius) continue;
       const n = surfaceNormal(p, f.x, f.y);
       if (n.x * v.lungeDX + n.y * v.lungeDY >= 0) continue;
-      if (p.ownerId !== f.id) damagePlaceable(world, p, l.structureDamage);
+      if (!sameTeam(world, p.ownerId, f.id)) damagePlaceable(world, p, l.structureDamage);
       return miss(world, tuning, f);
     }
     for (const o of world.objects) {
       if (!getObjectKind(o.kind)?.solid || dist(o.x, o.y, f.x, f.y) > f.radius + o.radius || (o.x - f.x) * v.lungeDX + (o.y - f.y) * v.lungeDY <= 0) continue;
-      damageObject(world, o, l.structureDamage);
+      if (o.ownerId === f.id || !sameTeam(world, o.ownerId, f.id)) damageObject(world, o, l.structureDamage);
       return miss(world, tuning, f);
     }
   }
@@ -172,7 +173,7 @@ function fly(world: World, tuning: Tuning, f: Fighter, dt: number): void {
 function strike(world: World, tuning: Tuning, f: Fighter, t: Fighter): void {
   const l = tuning.fencer.lunge;
   const v = f.vars;
-  const dagger = t.vars.daggerT > 0; // driven right through: more damage, and they go flying
+  const dagger = t.vars.daggerT > 0 && t.vars.daggerBy === f.id; // driven right through: more damage, and they go flying
   applyDamage(world, t, v.lungeHit + (dagger ? l.daggerBonus : 0), f.id);
   applyHitstun(t, tuning.hitstun.lunge, tuning.world.tickRate);
   applyKnockback(t, DMath.atan2(v.lungeDY, v.lungeDX), dagger ? l.daggerKnockback : l.knockback);
@@ -181,7 +182,7 @@ function strike(world: World, tuning: Tuning, f: Fighter, t: Fighter): void {
     emitFx(world, 'ring', t.x, t.y, '#ffffff', 130, 0.3);
     emitSound(world, 'kama_fling', t.x, t.y);
   }
-  t.vars.daggerT = 0; // he takes it back out
+  if (dagger) t.vars.daggerT = 0; // he takes it back out
   v.lungeGo = 0;
   v.lungeBack = l.hang + l.returnTime;
   v.lungeBX = f.x;

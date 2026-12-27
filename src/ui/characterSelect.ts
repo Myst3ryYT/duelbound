@@ -37,7 +37,7 @@ export class CharacterSelect extends Screen {
   private mode: CharSelectMode = 'training';
   private sel: CharSelection = { classId: CLASS_ORDER[0], botClass: 'random', difficulty: 'normal' };
   private ready = false;
-  private theirs = ''; // the fighter the other player has picked
+  private theirs: string[] = []; // what the other side has picked
   private rules: Rules = {};
   private handlers: Handlers = { back: () => {} };
 
@@ -79,7 +79,7 @@ export class CharacterSelect extends Screen {
     this.mode = mode;
     this.sel = { ...this.sel, ...initial };
     this.ready = false;
-    this.theirs = '';
+    this.theirs = [];
     this.rules = {};
     this.handlers = handlers;
     this.setNote('');
@@ -108,8 +108,25 @@ export class CharacterSelect extends Screen {
   setOpponent(who: string, classId: string, ready: boolean): void {
     const name = getClass(classId)?.name ?? classId;
     this.el('opponent').textContent = ready ? `${who} is ready as ${name}.` : `${who} is choosing... (${name})`;
-    if (this.theirs === classId) return;
-    this.theirs = classId;
+    this.setTheirs([classId]);
+  }
+
+  /** 2v2: the other three. */
+  setOthers(people: { name: string; classId: string; ready: boolean; mate: boolean }[]): void {
+    this.el('opponent').replaceChildren(
+      ...[...people].sort((a, b) => Number(b.mate) - Number(a.mate)).map((p) => {
+        const line = document.createElement('div');
+        line.className = p.mate ? 'mate' : 'foe';
+        line.textContent = `${p.name}: ${getClass(p.classId)?.name ?? ''}${p.ready ? ', ready' : '...'}`;
+        return line;
+      }),
+    );
+    this.setTheirs(people.filter((p) => !p.mate).map((p) => p.classId));
+  }
+
+  private setTheirs(ids: string[]): void {
+    if (this.theirs.join() === ids.join()) return;
+    this.theirs = ids;
     this.refresh();
   }
 
@@ -164,7 +181,7 @@ export class CharacterSelect extends Screen {
         if (this.mode !== 'online') return;
         this.ready = false;
         this.handlers.change?.(id, false);
-      }, `${id === classId ? 'selected' : ''} ${id === this.theirs ? 'theirs' : ''}`),
+      }, `${id === classId ? 'selected' : ''} ${this.theirs.includes(id) ? 'theirs' : ''}`),
     );
     while (tiles.length % PER_ROW || tiles.length < PER_ROW * 2) tiles.push(Object.assign(document.createElement('i'), { className: 'tile empty' }));
     this.el('tiles').replaceChildren(...tiles);

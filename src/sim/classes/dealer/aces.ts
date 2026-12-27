@@ -3,7 +3,7 @@
  *  - An ace that hits stays stuck in them. Nothing sticks for a while: they fall off again, one by one.
  *  - Five aces = a FLUSH. They spin around whoever it is for a moment, and then it blows up.
  *  - An ace that misses lands on the floor. It just lies there until he calls it back (reshuffle.ts).
- * Variables on whoever they're stuck in: aces = how many, acesT = seconds until one falls off,
+ * Variables on whoever they're stuck in: aces = how many, acesBy = the Dealer who threw the last one, acesT = seconds until one falls off,
  * flushT = seconds until the flush blows up (0 = no flush).
  * Numbers: tuning.dealer.ace, tuning.dealer.flush
  */
@@ -57,7 +57,7 @@ export const ace: AbilityDef = {
   },
 };
 
-export const aceHit: ProjectileHook = (world, tuning, _p, target) => stick(world, tuning, target, 1);
+export const aceHit: ProjectileHook = (world, tuning, p, target) => stick(world, tuning, p.ownerId, target, 1);
 
 /** It missed: there it lies. */
 export const aceLands: LandHook = (world, tuning, p) => {
@@ -67,11 +67,12 @@ export const aceLands: LandHook = (world, tuning, p) => {
   capZones(world, p.ownerId, FLOOR_CARD, a.maxFloor);
 };
 
-/** `n` more aces are stuck in them. */
-export function stick(world: World, tuning: Tuning, target: Fighter, n: number): void {
+/** `n` more of Dealer `by`'s aces are stuck in them. */
+export function stick(world: World, tuning: Tuning, by: number, target: Fighter, n: number): void {
   const v = target.vars;
   if (v.flushT > 0 || target.hp <= 0) return; // it's already going up
   v.aces = Math.min(FLUSH, (v.aces ?? 0) + n);
+  v.acesBy = by;
   v.acesT = tuning.dealer.ace.stuckTime;
   emitSound(world, 'card_stick', target.x, target.y);
   if (v.aces < FLUSH) return;
@@ -84,7 +85,7 @@ export function updateAces(world: World, tuning: Tuning, f: Fighter, dt: number)
   const { ace: a, flush } = tuning.dealer;
   for (const t of world.fighters) {
     const v = t.vars;
-    if (t.id === f.id || !(v.aces > 0)) continue;
+    if (v.acesBy !== f.id || !(v.aces > 0)) continue; // (each Dealer looks after his own)
     if (v.flushT > 0) {
       v.flushT -= dt;
       if (v.flushT > 0) continue;

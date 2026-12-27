@@ -940,6 +940,70 @@ body {
 .menu-box.friendly {
   width: calc(520 * var(--u));
 }
+.friendly .modes {
+  align-self: flex-start;
+}
+.friendly .modes button {
+  min-width: calc(60 * var(--u));
+}
+.friendly [data-id='room'] {
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+}
+.friendly [data-id='room'][hidden],
+.friendly [hidden] {
+  display: none;
+}
+.seats section > div {
+  display: flex;
+  flex-direction: column;
+  gap: calc(3 * var(--u));
+}
+.seat {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+  height: calc(24 * var(--u));
+  padding: 0 calc(3 * var(--u)) 0 calc(6 * var(--u));
+  background: #fff;
+}
+.seat.free {
+  background: none;
+  outline: calc(1 * var(--u)) dashed var(--dim);
+  padding-left: calc(3 * var(--u));
+}
+.seat.mine {
+  background: var(--blue);
+}
+.seat b {
+  font-weight: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat span {
+  flex: 1;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.seat.mine span {
+  color: var(--ink);
+}
+.menu-box .seat button {
+  padding: calc(3 * var(--u)) calc(5 * var(--u)) calc(2 * var(--u));
+}
+.menu-box .seat button.free {
+  flex: 1;
+}
+#ui-root .select .status:has(div) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(8 * var(--u));
+}
+.select .status .foe {
+  color: #d01808;
+}
 .menu-box.rules {
   width: calc(600 * var(--u));
   gap: calc(4 * var(--u));

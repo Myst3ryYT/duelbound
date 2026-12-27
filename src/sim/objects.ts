@@ -12,6 +12,7 @@ import { closestPoint, distanceTo, surfaceNormal } from './placeables.ts';
 import { hitPoints } from './hitbox.ts';
 import { emitFx, emitSound } from './events.ts';
 import { DMath } from './dmath.ts';
+import { isDown } from './teams.ts';
 
 const STEP = 12; // world units per collision sub-step
 
@@ -128,7 +129,7 @@ export function updateObjects(world: World, tuning: Tuning, dt: number): void {
 
       // Fighters: the object's own behaviour decides what touching does
       for (const f of world.fighters) {
-        if (f.vars.airT > 0) continue; // airborne (Frog hop): sails over objects
+        if (f.vars.airT > 0 || isDown(f)) continue; // airborne (Frog hop): sails over objects
         if (!hitPoints(f).some((h) => dist(o.x, o.y, h.x, h.y) <= o.radius + f.radius)) continue;
         if (f.invulnT <= 0 && kind?.onTouch(world, tuning, o, f)) {
           alive = false;

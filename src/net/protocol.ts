@@ -9,6 +9,7 @@ import type { World } from '../sim/types.ts';
 import type { Look } from '../config/cosmetics.ts';
 import type { Rules } from '../config/rules.ts';
 import type { InputPacket } from './rollback.ts';
+import type { BotDifficulty } from '../sim/bot.ts';
 
 /** What the other player gets to know about someone. */
 export interface PlayerCard {
@@ -29,3 +30,41 @@ export type NetMsg =
   | { t: 'rematch' }
   | { t: 'chat'; text: string }
   | { t: 'leave' }; // leaving on purpose
+
+// ---- 2v2 (game/TeamGame.ts): the same ideas, but everyone only talks to the host ----
+
+export interface RoomSeat {
+  name: string;
+  dp: number | null;
+  look?: Look;
+  classId: string;
+  ready: boolean;
+  again: boolean; // wants a rematch
+  bot: boolean;
+  away: boolean; // their connection dropped
+}
+
+/** Everything there is to know about a 2v2 room. */
+export interface RoomState {
+  phase: 'room' | 'pick' | 'match';
+  seats: (RoomSeat | null)[]; // 0 and 1 against 2 and 3
+  skill: BotDifficulty; // how good the bots are
+  rules: Rules;
+  n: number; // version of the rules
+  tweaked: boolean;
+}
+
+export type TeamMsg =
+  | { t: 'hello'; v: string; card: PlayerCard; team?: true; key?: string }
+  | { t: 'no'; why: string } // host: you can't come in (or: you have to go)
+  | { t: 'room'; room: RoomState; you: number } // host: how things are now, and which seat is yours
+  | { t: 'seat'; seat: number } // guest: I'd like to sit there
+  | { t: 'pick'; classId: string; ready: boolean; rules: number }
+  | { t: 'start'; m: number; seat: number; tuning: unknown; classes: string[]; names: string[] }
+  | InputPacket
+  | { t: 'sync'; m: number; world: World }
+  | { t: 'ping'; at: number }
+  | { t: 'pong'; at: number }
+  | { t: 'rematch' }
+  | { t: 'chat'; from?: string; text: string } // the host passes it on with a name (none = news about the room)
+  | { t: 'leave' };

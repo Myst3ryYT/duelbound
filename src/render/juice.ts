@@ -86,8 +86,9 @@ export class Juice {
   /** Totals for the end screen (since the match started). */
   stats = { dealt: 0, taken: 0, hits: 0, bestCombo: 0, bestHit: 0 };
 
-  /** What each side is wearing (set by the Renderer). */
-  looks: [Look, Look] = [{}, {}];
+  /** What everyone is wearing, by fighter id (set by the Renderer). */
+  looks: Record<number, Look> = {};
+  private koId = 0; // who that was
 
   private localId = 0;
   private vis: Tuning['visuals'] | null = null;
@@ -142,7 +143,9 @@ export class Juice {
   private hit(e: Extract<GameEvent, { type: 'damage' }>, world: World, localId: number, v: Tuning['visuals']): void {
     const target = world.fighters.find((f) => f.id === e.targetId);
     const source = world.fighters.find((f) => f.id === e.sourceId);
-    const mine = e.targetId !== localId;
+    const others = world.fighters.length > 2 && e.sourceId !== localId && e.targetId !== localId; // 2v2: between the others
+    const mine = e.targetId !== localId && !others;
+    const friend = target?.side === world.fighters.find((f) => f.id === localId)?.side;
     const big = e.amount >= v.shakeMinDamage;
 
     // Number: quick hits on the same target add up into one.
@@ -153,7 +156,7 @@ export class Juice {
       old.pop = 1;
       old.x = e.x;
       old.y = e.y - 60;
-    } else this.numbers.push({ targetId: e.targetId, amount: e.amount, x: e.x + rand(-14, 14), y: e.y - 60, vx: rand(-26, 26), age: 0, pop: 1, mine });
+    } else this.numbers.push({ targetId: e.targetId, amount: e.amount, x: e.x + rand(-14, 14), y: e.y - 60, vx: rand(-26, 26), age: 0, pop: 1, mine: !friend });
 
     // Which way the hit came from.
     let dx = 0;
@@ -187,10 +190,10 @@ export class Juice {
       s.hits++;
       s.bestCombo = Math.max(s.bestCombo, c.hits);
       s.bestHit = Math.max(s.bestHit, e.amount);
-    } else this.hurt = Math.max(this.hurt, Math.min(1, 0.25 + e.amount / 70));
+    } else if (!others) this.hurt = Math.max(this.hurt, Math.min(1, 0.25 + e.amount / 70));
 
-    if (!mine) this.stats.taken += e.amount;
-    if (target && target.hp <= 0 && target.kind === 'player' && this.koAge > 1) this.knockout(target, a);
+    if (e.targetId === localId) this.stats.taken += e.amount;
+    if (target && target.hp <= 0 && target.kind === 'player' && (this.koAge > 1 || this.koId !== target.id)) this.knockout(target, a, e.sourceId);
   }
 
   /** PARRY! Freeze, flash, a burst of lines, a shower of sparks the way it went. */
@@ -209,16 +212,17 @@ export class Juice {
   }
 
   /** Someone's HP hit zero: the biggest moment in the game. */
-  private knockout(f: Fighter, a: number): void {
+  private knockout(f: Fighter, a: number, by: number): void {
     this.koAge = 0;
+    this.koId = f.id;
     this.koAt = { x: f.x, y: f.y };
     this.shake(18, Math.cos(a), Math.sin(a));
     for (const [r, t] of [[130, 0.35], [260, 0.55], [420, 0.8]]) this.waves.push({ x: f.x, y: f.y, color: t < 0.5 ? '#0b0b0e' : '#ff2a1a', radius: r, duration: t, age: 0, thick: 2 });
     this.spray(f.x, f.y, 46, SPARK, 620, 0.9);
     this.puffs(f.x, f.y, 18, DUST, 200, 0.9);
     this.blot(f.x, f.y, 21, 'rgba(30,14,28,0.5)');
-    // The winner's own knock-out effect, from the shop.
-    koFx(this.fx, f.x, f.y, itemOf(this.looks[1 - f.side]?.ko), { mark: (x, y, r, c) => this.blot(x, y, r, c), shake: (n) => this.shake(n) });
+    // The knock-out effect of whoever did it, from the shop.
+    koFx(this.fx, f.x, f.y, itemOf(this.looks[by]?.ko), { mark: (x, y, r, c) => this.blot(x, y, r, c), shake: (n) => this.shake(n) });
     // Their hat (or hood, or helmet) flies off.
     const front = findSprite(getClass(f.classId)?.sprite ?? '');
     if (front) {

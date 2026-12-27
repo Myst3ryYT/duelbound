@@ -18,6 +18,7 @@ import { flingDanger } from './classes/builder/hammer.ts';
 import { pathHits } from './placeables.ts';
 import { getObjectKind } from './classes/registry.ts';
 import { DMath } from './dmath.ts';
+import { canHit, sameTeam } from './teams.ts';
 
 const MIN_SPEED = 150; // slower than this, an object is just standing around
 
@@ -55,7 +56,7 @@ function land(world: World, tuning: Tuning, f: Fighter): void {
 
   let hit = false;
   for (const target of world.fighters) {
-    if (target.id === f.id || target.invulnT > 0 || !reaches(target.x, target.y, target.radius)) continue;
+    if (!canHit(world, f.id, target) || target.invulnT > 0 || !reaches(target.x, target.y, target.radius)) continue;
     applyDamage(world, target, k.damage, f.id);
     if (target.hp <= 0) emitFeat(world, 'boot', f.id);
     applyHitstun(target, tuning.hitstun.kick, tuning.world.tickRate);
@@ -65,13 +66,13 @@ function land(world: World, tuning: Tuning, f: Fighter): void {
   }
   for (const o of world.objects) {
     if (!getObjectKind(o.kind)?.big || !reaches(o.x, o.y, o.radius)) continue;
-    // Their furniture becomes ours and hurts them a little if it bumps into them.
-    if (o.ownerId !== f.id) {
+    // Their furniture becomes ours and hurts them a little if it bumps into them. (A teammate's stays theirs.)
+    if (!sameTeam(world, o.ownerId, f.id)) {
+      o.ownerId = f.id;
       o.armed = 1;
       o.power = k.shovePower;
       o.life = Math.min(o.life, k.takenLife);
     }
-    o.ownerId = f.id;
     o.air = o.curveT = 0;
     o.vx = DMath.cos(f.aimAngle) * k.shoveSpeed;
     o.vy = DMath.sin(f.aimAngle) * k.shoveSpeed;
@@ -82,8 +83,8 @@ function land(world: World, tuning: Tuning, f: Fighter): void {
 }
 
 /** Is this a big thing, thrown at `f`? */
-function comingAt(f: Fighter, o: PhysObject): boolean {
-  if (o.ownerId === f.id || DMath.hypot(o.vx, o.vy) < MIN_SPEED) return false;
+function comingAt(world: World, f: Fighter, o: PhysObject): boolean {
+  if (sameTeam(world, o.ownerId, f.id) || DMath.hypot(o.vx, o.vy) < MIN_SPEED) return false;
   if (!getObjectKind(o.kind)?.big || (!o.armed && o.kind !== 'sheriff_bramble')) return false;
   return (f.x - o.x) * o.vx + (f.y - o.y) * o.vy > 0;
 }
@@ -95,7 +96,7 @@ function parryThrown(world: World, tuning: Tuning, f: Fighter): void {
   let power = 0; // of the strongest thing we sent back (0 = nothing)
   let n = 0;
   for (const o of world.objects) {
-    if (!comingAt(f, o) || dist(o.x, o.y, f.x, f.y) > reach + o.radius) continue;
+    if (!comingAt(world, f, o) || dist(o.x, o.y, f.x, f.y) > reach + o.radius) continue;
     const speed = clamp(DMath.hypot(o.vx, o.vy) * k.parrySpeedup, k.parryMinSpeed, k.parryMaxSpeed);
     const a = f.aimAngle + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 0.07; // (two at once: they fan out a little)
     n++;
@@ -146,7 +147,7 @@ export function nextParry(world: World, tuning: Tuning, f: Fighter, horizon: num
     if (t <= horizon && (!best || t < best.t)) best = { id, t };
   };
   for (const o of world.objects) {
-    if (!comingAt(f, o)) continue;
+    if (!comingAt(world, f, o)) continue;
     // Seen from where we're walking: stepping out of its way counts too.
     const vx = o.vx - f.vx;
     const vy = o.vy - f.vy;
@@ -158,7 +159,7 @@ export function nextParry(world: World, tuning: Tuning, f: Fighter, horizon: num
     add(o.id, Math.max(0, d - f.radius - tuning.kick.parryReach - o.radius) / speed);
   }
   for (const b of world.fighters) {
-    const t = b.id === f.id ? null : flingDanger(world, tuning, b, f);
+    const t = sameTeam(world, b.id, f.id) ? null : flingDanger(world, tuning, b, f);
     if (t !== null) add(-b.id, t);
   }
   return best;

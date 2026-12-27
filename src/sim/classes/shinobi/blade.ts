@@ -14,6 +14,7 @@ import { emitFeat, emitFx, emitSound } from '../../events.ts';
 import { distToSegment } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
 import { busy } from './busy.ts';
+import { sameTeam } from '../../teams.ts';
 
 /** What a shot he sent back is marked with. (Its own special effect is gone: a stolen ace doesn't stick.) */
 export const RETURNED = 'shinobi_returned';
@@ -55,7 +56,7 @@ export const blade: AbilityDef = {
     };
 
     world.projectiles = world.projectiles.filter((p) => {
-      if (p.ownerId === f.id || !reaches(p)) return true;
+      if (sameTeam(world, p.ownerId, f.id) || !reaches(p)) return true;
       if (p.behavior === 'lasso' || p.behavior === 'tie') {
         v.bladeHitT = 0;
         emitSound(world, 'blade_deflect', f.x, f.y);
@@ -71,7 +72,7 @@ export const blade: AbilityDef = {
     });
     // Tumbleweeds, flung furniture, a baseball, a bat.
     for (const o of world.objects) {
-      if (o.ownerId === f.id || o.air > 0 || (!o.armed && o.kind !== 'sheriff_bramble') || DMath.hypot(o.vx, o.vy) < 100 || !reaches(o)) continue;
+      if (sameTeam(world, o.ownerId, f.id) || o.air > 0 || (!o.armed && o.kind !== 'sheriff_bramble') || DMath.hypot(o.vx, o.vy) < 100 || !reaches(o)) continue;
       knock(o, Math.max(DMath.hypot(o.vx, o.vy), b.minSpeed));
       o.armed = 1;
       o.curveT = 0;

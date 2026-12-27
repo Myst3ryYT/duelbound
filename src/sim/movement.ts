@@ -5,6 +5,7 @@ import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, PlayerInput } from './types.ts';
 import { clamp, length } from './math.ts';
 import { DMath } from './dmath.ts';
+import { isDown } from './teams.ts';
 
 /**
  * Move one fighter for one tick.
@@ -50,6 +51,7 @@ export function separateFighters(fighters: Fighter[]): void {
       const a = fighters[i];
       const b = fighters[j];
       if (a.vars.vanishT > 0 || b.vars.vanishT > 0) continue; // the Shinobi isn't there right now
+      if (isDown(a) || isDown(b)) continue; // (step right over them)
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const d = length(dx, dy);

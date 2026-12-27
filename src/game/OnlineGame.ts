@@ -9,7 +9,7 @@ import type { Tuning } from '../config/tuning.ts';
 import type { Keybinds } from '../config/keybinds.ts';
 import type { InputSource } from '../input/InputSource.ts';
 import type { Renderer } from '../render/Renderer.ts';
-import { HostRoom, GuestPeer, makeKey, type NetLink } from '../platform/peer.ts';
+import { type HostRoom, type GuestPeer, makeKey, type NetLink } from '../platform/peer.ts';
 import { cleanLook } from '../config/cosmetics.ts';
 import { applyRules, cleanRules, type Rules } from '../config/rules.ts';
 import { TUNING } from '../config/tuning.ts';
@@ -53,7 +53,7 @@ export interface OnlineDeps {
 
 type Phase = 'waiting' | 'lobby' | 'match' | 'closed';
 
-const QUIET = 4; // seconds without hearing anything before we call the connection dead
+export const QUIET = 4; // seconds without hearing anything before we call the connection dead
 const now = () => performance.now() / 1000;
 
 export class OnlineGame {
@@ -90,29 +90,32 @@ export class OnlineGame {
     this.timer = window.setInterval(() => this.watch(), 500);
   }
 
-  /** Open a room for a friend. Rejects with a readable error if that fails. */
-  static async host(deps: OnlineDeps, rules: Rules): Promise<OnlineGame> {
-    const room = await HostRoom.create();
+  get hosting(): boolean {
+    return this.side === 0;
+  }
+
+  /** Wait for a friend in this room. */
+  static host(deps: OnlineDeps, rules: Rules, room: HostRoom): OnlineGame {
     const g = new OnlineGame(0, room.code, deps);
     g.rules = rules;
     g.useRoom(room);
-    deps.ui.showWaiting(room.code);
     return g;
   }
 
-  /** Connect to a room code. Rejects with a readable error if that fails. */
-  static async join(code: string, deps: OnlineDeps): Promise<OnlineGame> {
-    const peer = new GuestPeer();
-    try {
-      const link = await peer.join(code);
-      const g = new OnlineGame(1, code, deps);
-      g.peer = peer;
-      g.attach(link);
-      return g;
-    } catch (err) {
-      peer.close();
-      throw err;
-    }
+  /** We're in a friend's room (joinRoom.ts). */
+  static joined(code: string, deps: OnlineDeps, peer: GuestPeer, link: NetLink): OnlineGame {
+    const g = new OnlineGame(1, code, deps);
+    g.peer = peer;
+    g.attach(link);
+    return g;
+  }
+
+  /** Nobody has come yet and the room is needed for something else (a 2v2): hand it over. */
+  giveRoom(): HostRoom | null {
+    const room = this.room;
+    this.room = null;
+    this.close();
+    return room;
   }
 
   protected useRoom(room: HostRoom): void {
@@ -309,7 +312,7 @@ export class OnlineGame {
       case 'start':
         if (this.side !== 1 || this.phase !== 'lobby' || !Number.isFinite(m.m)) return;
         if (!Array.isArray(m.classes) || m.classes.length !== 2 || !m.classes.every((c) => getClass(c))) return;
-        this.start({ matchNo: m.m, side: 1, classes: m.classes, names: [this.them.name, this.deps.me.name], tuning: m.tuning, them: this.them, pingMs: NET_STATS.pingMs });
+        this.start({ matchNo: m.m, seat: 1, classes: m.classes, names: [this.them.name, this.deps.me.name], tuning: m.tuning, them: this.them, pingMs: NET_STATS.pingMs });
         return;
       case 'sync':
         if (this.side === 1 && m.m === this.matchNo && this.session) {
@@ -362,14 +365,14 @@ export class OnlineGame {
     if (this.side !== 0 || this.phase !== 'lobby' || !this.mine.ready || !this.theirs.ready || !this.link) return;
     const setup: OnlineSetup = {
       matchNo: this.matchNo + 1,
-      side: 0,
+      seat: 0,
       classes: [this.mine.classId, this.theirs.classId],
       names: [this.deps.me.name, this.them.name],
       tuning: this.numbers(),
       them: this.them,
       pingMs: NET_STATS.pingMs,
     };
-    this.send({ t: 'start', m: setup.matchNo, tuning: setup.tuning, classes: setup.classes, names: setup.names });
+    this.send({ t: 'start', m: setup.matchNo, tuning: setup.tuning, classes: [this.mine.classId, this.theirs.classId], names: [this.deps.me.name, this.them.name] });
     this.start(setup);
   }
 
@@ -425,7 +428,7 @@ export class OnlineGame {
   }
 }
 
-function cleanName(name: unknown): string {
+export function cleanName(name: unknown, or = 'Rival'): string {
   const s = String(name ?? '').replace(/[^\w \-]/g, '').trim().slice(0, 14);
-  return s || 'Rival';
+  return s || or;
 }

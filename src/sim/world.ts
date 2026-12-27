@@ -16,7 +16,8 @@ import { runKick } from './kick.ts';
 import { updateZones } from './zones.ts';
 import { updateDummy } from './training.ts';
 import { getClass } from './classes/registry.ts';
-import { checkRoundEnd, newMatchState, spawnPoint, updateMatch } from './match.ts';
+import { checkRoundEnd, newMatchState, resetFighter, updateMatch } from './match.ts';
+import { isDown } from './teams.ts';
 
 export { applyDamage, resetHp } from './damage.ts';
 
@@ -127,6 +128,10 @@ export function stepWorld(world: World, inputs: Map<number, PlayerInput>, tuning
 
   updateZones(world, tuning, dt); // slime puddles etc. (sets each fighter's speed multiplier)
   for (const f of world.fighters) {
+    if (isDown(f)) {
+      updateKnockback(f, tuning.player.knockFriction, dt); // (they still slide to a stop)
+      continue;
+    }
     tickStatusTimers(f, dt);
     updatePull(world, f, dt);
     updateKnockback(f, tuning.player.knockFriction, dt);
@@ -167,11 +172,10 @@ export function stepWorld(world: World, inputs: Map<number, PlayerInput>, tuning
 }
 
 /**
- * Build a real match: two players, round flow on.
- * classes and 
-ames are [left player, right player].
+ * Build a real match: one against one, or two against two, round flow on.
+ * classes and names: the left team first, then the right one.
  */
-export function createMatchWorld(tuning: Tuning, mode: 'bot' | 'online', classes: [string, string], names: [string, string]): World {
+export function createMatchWorld(tuning: Tuning, mode: 'bot' | 'online', classes: string[], names: string[]): World {
   const world: World = {
     mode,
     tick: 0,
@@ -186,20 +190,22 @@ export function createMatchWorld(tuning: Tuning, mode: 'bot' | 'online', classes
     nextId: 1,
     options: { cooldownsDisabled: false, dummyFires: false, damage: 1 },
   };
-  for (const side of [0, 1] as const) {
-    const p = spawnPoint(tuning, side);
+  classes.forEach((classId, i) => {
     newFighter(world, {
       kind: 'player',
-      side,
-      classId: classes[side],
-      name: names[side],
-      x: p.x,
-      y: p.y,
+      side: i < classes.length / 2 ? 0 : 1,
+      classId,
+      name: names[i],
+      x: 0,
+      y: 0,
       hp: tuning.player.maxHp,
       maxHp: tuning.player.maxHp,
-      radius: tuning.player.bodyRadius,
-      aimAngle: side === 0 ? 0 : Math.PI,
     });
+  });
+  for (const f of world.fighters) {
+    resetFighter(world, f, tuning);
+    f.aimX = f.x;
+    f.aimY = f.y;
   }
   return world;
 }

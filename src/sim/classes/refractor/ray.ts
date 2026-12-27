@@ -14,6 +14,7 @@ import { applyDamage } from '../../damage.ts';
 import { damagePlaceable } from '../../placeables.ts';
 import { emitSound } from '../../events.ts';
 import { DMath } from '../../dmath.ts';
+import { sameTeam } from '../../teams.ts';
 
 /** The beam's current path for this fighter (also used to draw it). */
 export function traceRay(world: World, tuning: Tuning, f: Fighter, angle: number): TraceResult {
@@ -63,6 +64,6 @@ export const ray: AbilityDef = {
     const target = world.fighters.find((x) => x.id === beam.hitFighterId);
     if (target) applyDamage(world, target, damage, f.id);
     const structure = world.placeables.find((p) => p.id === beam.hitPlaceableId);
-    if (structure && structure.ownerId !== f.id) damagePlaceable(world, structure, damage);
+    if (structure && !sameTeam(world, structure.ownerId, f.id)) damagePlaceable(world, structure, damage);
   },
 };

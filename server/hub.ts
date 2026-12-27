@@ -403,11 +403,11 @@ export class Hub extends DurableObject<Env> {
     for (const f of this.friendIds(id)) if (here.has(f)) this.tell(f, { t: 'friends' });
   }
 
-  private invite(p: Player, ws: WebSocket, seat: Seat, to: string, code: string): void {
+  private invite(p: Player, ws: WebSocket, seat: Seat, to: string, code: string, team: boolean): void {
     const other = this.byName(to);
     if (!other || !/^[A-Z0-9]{4,12}$/.test(code) || !this.friendIds(p.id).includes(other.id)) return;
     setSeat(ws, { ...seat, invited: [...new Set([...(seat.invited ?? []), other.id])].slice(-20) });
-    this.tell(other.id, { t: 'invite', from: { name: p.name, dp: p.dp }, code });
+    this.tell(other.id, { t: 'invite', from: { name: p.name, dp: p.dp }, code, team });
   }
 
   private uninvite(ws: WebSocket, seat: Seat): void {
@@ -620,7 +620,7 @@ export class Hub extends DurableObject<Env> {
         setSeat(ws, { ...seat, busy: m.on === true });
         return this.tellFriends(seat.player);
       case 'invite':
-        return this.invite(this.byId(seat.player)!, ws, seat, String(m.to), String(m.code));
+        return this.invite(this.byId(seat.player)!, ws, seat, String(m.to), String(m.code), m.team === true);
       case 'uninvite':
         return this.uninvite(ws, seat);
       case 'relay': {

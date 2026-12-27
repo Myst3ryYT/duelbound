@@ -16,6 +16,7 @@ import { applyHitstun } from '../../status.ts';
 import { emitFeat, emitFx, emitSound } from '../../events.ts';
 import { distToSegment } from '../../math.ts';
 import { crystalsOf } from './crystal.ts';
+import { canHit } from '../../teams.ts';
 
 export interface Line {
   x: number;
@@ -71,7 +72,7 @@ export function updateLeyLines(world: World, tuning: Tuning, f: Fighter, dt: num
   }
   if (v.leyHitT > 0) return;
   for (const t of world.fighters) {
-    if (t.id === f.id || t.invulnT > 0) continue;
+    if (!canHit(world, f.id, t) || t.invulnT > 0) continue;
     const touched = linesOf(world, tuning, f).some((s) => {
       if (distToSegment(t.x, t.y, s.x, s.y, s.x2, s.y2) <= t.radius + l.width / 2) return true;
       return s.x === f.x && s.y === f.y && inTriangle(t, from, f, { x: s.x2, y: s.y2 }); // swept across them since the last tick

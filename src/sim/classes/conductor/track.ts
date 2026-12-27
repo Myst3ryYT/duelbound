@@ -17,6 +17,7 @@ import { emitFx, emitSound } from '../../events.ts';
 import { clamp } from '../../math.ts';
 import { updateTrain } from './train.ts';
 import { DMath } from '../../dmath.ts';
+import { sameTeam } from '../../teams.ts';
 
 export const track: AbilityDef = {
   id: 'conductor_track',
@@ -82,8 +83,8 @@ export function ownTracks(world: World, f: Fighter): Zone[] {
 export const trackZone: ZoneKindDef = {
   kind: 'conductor_track',
 
-  onFighter(_world, tuning, z, f) {
-    if (f.id === z.ownerId) f.vars.speedMult = tuning.conductor.track.ownSpeedMult;
+  onFighter(world, tuning, z, f) {
+    if (sameTeam(world, f.id, z.ownerId)) f.vars.speedMult = tuning.conductor.track.ownSpeedMult;
   },
 
   update(world: World, tuning: Tuning, z: Zone, dt: number) {

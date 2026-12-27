@@ -45,6 +45,7 @@ import { distToZone } from './zones.ts';
 import { BALL, nextSpeed, ownBall } from './classes/slugger/ball.ts';
 import { curvePath } from './classes/slugger/curveball.ts';
 import { look, run, trainedNet, type Advice } from './botNet.ts';
+import { canHit, isDown, sameTeam } from './teams.ts';
 
 /** Small, repeatable random number generator (same seed = same bot decisions). */
 function makeRng(seed: number): () => number {
@@ -197,12 +198,23 @@ export class BotBrain {
     return (this.rng() + this.rng() + this.rng() - 1.5) * 2;
   }
 
+  /** Who to fight: the closest one. It only changes its mind if someone else is a good bit closer. */
+  private pickEnemy(world: World, me: Fighter): Fighter | undefined {
+    const foes = world.fighters.filter((f) => canHit(world, me.id, f));
+    const far = (f: Fighter) => dist(me.x, me.y, f.x, f.y) - (f.id === this.enemyId ? 150 : 0);
+    const best = foes.length < 2 ? foes[0] : foes.reduce((a, b) => (far(b) < far(a) ? b : a));
+    if (best && best.id !== this.enemyId) this.memory = []; // (what it knew was about the other one)
+    this.enemyId = best?.id ?? 0;
+    return best;
+  }
+  private enemyId = 0;
+
   private decideTick(world: World, tuning: Tuning): PlayerInput {
     const input = emptyInput();
     input.seq = ++this.seq;
     const me = world.fighters.find((f) => f.id === this.fighterId);
-    const enemy = world.fighters.find((f) => f.id !== this.fighterId);
-    if (!me || !enemy) return input;
+    const enemy = me && this.pickEnemy(world, me);
+    if (!me || !enemy || isDown(me)) return input;
     const b = tuning.bot;
     const skill = b[this.difficulty] ?? b.normal;
     const dt = 1 / tuning.world.tickRate;
@@ -547,7 +559,7 @@ export class BotBrain {
       const wreck =
         this.smart &&
         !c.los &&
-        world.placeables.some((p) => p.ownerId !== me.id && distanceTo(p, me.x, me.y) < reach + p.radius && pathHits(p, me.x, me.y, enemy.x, enemy.y, 6) >= 0);
+        world.placeables.some((p) => !sameTeam(world, p.ownerId, me.id) && distanceTo(p, me.x, me.y) < reach + p.radius && pathHits(p, me.x, me.y, enemy.x, enemy.y, 6) >= 0);
       const near = d < reach + enemy.radius + 10;
       if ((near || fling || smash || wreck) && !me.prevButtons.secondary) {
         this.script = this.swing(tuning, near && !fling && !smash, c.skill.leadFactor);
@@ -747,7 +759,7 @@ export class BotBrain {
 
     // Glove up: just keep facing them (the throw goes out by itself).
     if (v.gloveT > 0 || v.gloveThrowT > 0) return;
-    const incoming = world.projectiles.filter((p) => p.ownerId !== me.id && (me.x - p.x) * p.vx + (me.y - p.y) * p.vy > 0 && dist(p.x, p.y, me.x, me.y) < 420).length;
+    const incoming = world.projectiles.filter((p) => !sameTeam(world, p.ownerId, me.id) && (me.x - p.x) * p.vx + (me.y - p.y) * p.vy > 0 && dist(p.x, p.y, me.x, me.y) < 420).length;
     if (isReady(me, 'ability1') && !me.prevButtons.ability1 && !v.batId && d > 170 && ((c.threat && this.rng() < 0.12) || (this.smart && incoming >= 3 && c.tryAbility()))) {
       input.buttons.ability1 = true;
       return;
@@ -1076,12 +1088,12 @@ export class BotBrain {
   private findThreat(world: World, tuning: Tuning, me: Fighter, enemy: Fighter, skill: Skill): Threat | null {
     const movers: { id: number; x: number; y: number; vx: number; vy: number; r: number }[] = [];
     for (const p of world.projectiles) {
-      if (p.ownerId === me.id) continue;
+      if (sameTeam(world, p.ownerId, me.id)) continue;
       movers.push({ id: p.id, x: p.x, y: p.y, vx: p.vx, vy: p.vy, r: tuning.player.projectileHitRadius + p.radius * tuning.projectiles.hitboxScale - me.radius });
     }
     if (skill.avoidHazards >= 1) {
       for (const o of world.objects) {
-        if (o.ownerId === me.id || (!o.armed && o.kind !== 'sheriff_bramble')) continue;
+        if (sameTeam(world, o.ownerId, me.id) || (!o.armed && o.kind !== 'sheriff_bramble')) continue;
         if (Math.hypot(o.vx, o.vy) < 150) continue;
         movers.push({ id: o.id, x: o.x, y: o.y, vx: o.vx, vy: o.vy, r: o.radius });
       }
@@ -1134,7 +1146,7 @@ export class BotBrain {
     // A train is coming down rails we're standing on: get off them, whatever else is going on.
     if (skill.avoidHazards >= 1) {
       for (const z of world.zones) {
-        const eta = z.ownerId === me.id ? Infinity : trainArrival(z, tuning, me);
+        const eta = sameTeam(world, z.ownerId, me.id) ? Infinity : trainArrival(z, tuning, me);
         const id = -z.id - 10;
         if (eta === Infinity) {
           this.firstSeen.delete(id);
@@ -1331,12 +1343,12 @@ function onlyEnemyInTheWay(world: World, me: Fighter, enemy: Fighter): boolean {
   let any = false;
   for (const p of world.placeables) {
     if (pathHits(p, me.x, me.y, enemy.x, enemy.y, 6) < 0) continue;
-    if (p.ownerId === me.id) return false;
+    if (sameTeam(world, p.ownerId, me.id)) return false;
     any = true;
   }
   for (const o of world.objects) {
     if (segmentCircle(me.x, me.y, enemy.x, enemy.y, o.x, o.y, o.radius + 6) < 0) continue;
-    if (o.ownerId === me.id) return false;
+    if (sameTeam(world, o.ownerId, me.id)) return false;
     any = true;
   }
   return any;
@@ -1353,9 +1365,9 @@ function hazardPush(world: World, me: Fighter, trackFear: number): { x: number; 
     x += ((me.x - hx) / d) * k;
     y += ((me.y - hy) / d) * k;
   };
-  for (const o of world.objects) if (o.kind === 'sheriff_bramble' && o.ownerId !== me.id) away(o.x, o.y, o.radius + me.radius + 90, 2);
+  for (const o of world.objects) if (o.kind === 'sheriff_bramble' && !sameTeam(world, o.ownerId, me.id)) away(o.x, o.y, o.radius + me.radius + 90, 2);
   for (const z of world.zones) {
-    if (z.ownerId === me.id || z.kind === FLOOR_CARD) continue; // (aces that missed are harmless)
+    if (sameTeam(world, z.ownerId, me.id) || z.kind === FLOOR_CARD) continue; // (aces that missed are harmless)
     if (z.kind !== 'conductor_track') away(z.x, z.y, z.radius + me.radius + 20, 1.5);
     else if (trainOn(z)) {
       const on = closestOnSegment(me.x, me.y, z.x, z.y, z.x2 ?? z.x, z.y2 ?? z.y);

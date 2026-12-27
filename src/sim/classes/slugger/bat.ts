@@ -23,6 +23,7 @@ import { dist, inArc } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
 import { BALL, smash } from './ball.ts';
 import { pitch } from './curveball.ts';
+import { canHit, sameTeam } from '../../teams.ts';
 
 export const BAT = 'slugger_bat';
 
@@ -74,7 +75,7 @@ function swing(world: World, tuning: Tuning, f: Fighter): void {
   const reach = (x: number, y: number, size: number) => inArc(f, v.batAngle, b.range, b.arcDegrees, x, y, size);
 
   for (const target of world.fighters) {
-    if (target.id === f.id || v.batHit || target.invulnT > 0 || !reach(target.x, target.y, target.radius)) continue;
+    if (!canHit(world, f.id, target) || v.batHit || target.invulnT > 0 || !reach(target.x, target.y, target.radius)) continue;
     v.batHit = 1;
     applyDamage(world, target, b.damage, f.id);
     applyHitstun(target, tuning.hitstun.bat, tuning.world.tickRate);
@@ -88,7 +89,10 @@ function swing(world: World, tuning: Tuning, f: Fighter): void {
       v.batBall = 1;
       smash(world, tuning, f, o, DMath.atan2(f.aimY - o.y, f.aimX - o.x));
     } else if (first && o.ownerId !== f.id && o.kind !== BAT) {
-      if (o.maxHp > 0) damageObject(world, o, b.structureDamage);
+      if (o.maxHp > 0) {
+        if (sameTeam(world, o.ownerId, f.id)) continue;
+        damageObject(world, o, b.structureDamage);
+      }
       else {
         o.vx = DMath.cos(v.batAngle) * b.throwSpeed; // a tumbleweed: knock it away
         o.vy = DMath.sin(v.batAngle) * b.throwSpeed;
@@ -99,7 +103,7 @@ function swing(world: World, tuning: Tuning, f: Fighter): void {
   if (!first) return;
   for (const p of [...world.placeables]) {
     const c = closestPoint(p, f.x, f.y);
-    if (p.ownerId !== f.id && reach(c.x, c.y, p.radius)) damagePlaceable(world, p, b.structureDamage);
+    if (!sameTeam(world, p.ownerId, f.id) && reach(c.x, c.y, p.radius)) damagePlaceable(world, p, b.structureDamage);
   }
 }
 
@@ -152,7 +156,7 @@ export function updateBat(world: World, tuning: Tuning, f: Fighter, dt: number):
     const s = tuning.world.arenaSize - o.radius - 1;
     let stopped = o.x <= o.radius + 1 || o.y <= o.radius + 1 || o.x >= s || o.y >= s;
     for (const p of [...world.placeables]) {
-      if (p.ownerId === f.id || distanceTo(p, o.x, o.y) > p.radius + o.radius) continue;
+      if (sameTeam(world, p.ownerId, f.id) || distanceTo(p, o.x, o.y) > p.radius + o.radius) continue;
       damagePlaceable(world, p, b.structureDamage);
       stopped = true;
     }
@@ -193,7 +197,7 @@ export const batObject: ObjectKindDef = {
   restitution: () => 0.5,
   friction: () => 0,
   onTouch(world, tuning, o, f) {
-    if (!o.armed || f.id === o.ownerId) return false;
+    if (!o.armed || !canHit(world, o.ownerId, f)) return false;
     const b = tuning.slugger.bat;
     applyDamage(world, f, b.throwDamage * o.power, o.ownerId);
     applyHitstun(f, tuning.hitstun.bat, tuning.world.tickRate);

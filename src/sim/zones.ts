@@ -11,6 +11,7 @@ import type { Tuning } from '../config/tuning.ts';
 import type { World, Zone } from './types.ts';
 import { distToSegment } from './math.ts';
 import { allZoneKinds, getZoneKind } from './classes/registry.ts';
+import { isDown } from './teams.ts';
 
 export function spawnZone(world: World, props: Omit<Zone, 'id' | 'maxLife'>): Zone {
   const z: Zone = { id: world.nextId++, maxLife: props.life, ...props };
@@ -38,6 +39,7 @@ export function updateZones(world: World, tuning: Tuning, dt: number): void {
   for (const z of world.zones) getZoneKind(z.kind)?.update?.(world, tuning, z, dt);
 
   for (const f of world.fighters) {
+    if (isDown(f)) continue;
     f.vars.speedMult = 1;
     if (f.vars.airT > 0) continue; // hopping over it
     // Each kind of zone counts once per fighter, however many of its puddles overlap.

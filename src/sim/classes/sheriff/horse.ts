@@ -23,6 +23,7 @@ import { applyHitstun, applyKnockback } from '../../status.ts';
 import { emitFeat, emitFx, emitSound } from '../../events.ts';
 import { dist } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
+import { canHit } from '../../teams.ts';
 
 export const horse: AbilityDef = {
   id: 'sheriff_horse',
@@ -108,7 +109,7 @@ function trample(world: World, tuning: Tuning, f: Fighter): void {
   const h = tuning.sheriff.horse;
   if (f.vars.trampleCd > 0) return;
   for (const target of world.fighters) {
-    if (target.id === f.id || target.invulnT > 0) continue;
+    if (!canHit(world, f.id, target) || target.invulnT > 0) continue;
     if (dist(f.x, f.y, target.x, target.y) > f.radius + target.radius + 4) continue;
     applyDamage(world, target, h.trampleDamage, f.id);
     if (target.pullById === f.id) emitFeat(world, 'hogtied', f.id);

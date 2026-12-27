@@ -5,6 +5,7 @@
 import type { Fighter, World } from './types.ts';
 import { dist } from './math.ts';
 import { DMath } from './dmath.ts';
+import { isDown } from './teams.ts';
 
 export function tickStatusTimers(f: Fighter, dt: number): void {
   f.rootedT = Math.max(0, f.rootedT - dt);
@@ -84,7 +85,7 @@ function endPull(f: Fighter): void {
  */
 export function updatePull(world: World, f: Fighter, dt: number): void {
   if (!f.pullById) return;
-  const puller = world.fighters.find((p) => p.id === f.pullById);
+  const puller = world.fighters.find((p) => p.id === f.pullById && !isDown(p));
   f.pullT -= dt;
   // The drag ends if time runs out, or either fighter gets stunned (a bramble, for example).
   if (puller && puller.stunT > 0) f.vars.pullHold = 0; // stunning whoever threw it breaks the rope or chain

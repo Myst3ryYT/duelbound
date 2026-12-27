@@ -3,7 +3,7 @@
  * Calls a train on your track closest to the crosshair. The rails flash, and a blink later
  * the train thunders through the whole arena: it hits the enemy very hard and throws
  * them off the rails, smashes structures, sends objects flying and blocks enemy shots.
- * It never hurts you. The train belongs to its track: its state lives in the zone's `vars`
+ * It never hurts your own team. The train belongs to its track: its state lives in the zone's `vars`
  *   warnT = seconds of warning left,  head = how far along the track its nose is (-1 = no train)
  * Numbers: tuning.conductor.train
  */
@@ -19,6 +19,7 @@ import { emitFeat, emitFx, emitSound } from '../../events.ts';
 import { clamp, dist, distToSegment } from '../../math.ts';
 import { ownTracks } from './track.ts';
 import { DMath } from '../../dmath.ts';
+import { canHit, sameTeam } from '../../teams.ts';
 
 export const train: AbilityDef = {
   id: 'conductor_train',
@@ -91,7 +92,7 @@ export function updateTrain(world: World, tuning: Tuning, z: Zone, dt: number): 
   };
 
   for (const f of world.fighters) {
-    if (f.id === z.ownerId || f.invulnT > 0 || v['hit' + f.id] || !hits(f.x, f.y, f.radius)) continue;
+    if (!canHit(world, z.ownerId, f) || f.invulnT > 0 || v['hit' + f.id] || !hits(f.x, f.y, f.radius)) continue;
     v['hit' + f.id] = 1; // one hit per train
     applyDamage(world, f, t.damage, z.ownerId);
     if (f.vars.tiedT > 0 || f.pullById === z.ownerId) emitFeat(world, 'ontime', z.ownerId);
@@ -108,7 +109,7 @@ export function updateTrain(world: World, tuning: Tuning, z: Zone, dt: number): 
     o.vy = DMath.sin(a) * t.objectFling;
   }
   world.projectiles = world.projectiles.filter((p) => {
-    if (p.ownerId === z.ownerId || !hits(p.x, p.y, 0)) return true;
+    if (sameTeam(world, p.ownerId, z.ownerId) || !hits(p.x, p.y, 0)) return true;
     emitFx(world, 'burst', p.x, p.y, '#ffd34d', 14, 0.2); // pings off the side of the train
     return false;
   });

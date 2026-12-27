@@ -2,6 +2,15 @@
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
     date: '27 December 2026',
+    title: '2v2',
+    items: [
+      'Friendly matches can be two against two now. Click Friendly match, then 2v2, and send your friends the code.',
+      'Not enough friends around? Fill the empty seats with bots.',
+      'Your team can\'t hurt each other, and a round goes on until both of a team are down.',
+    ],
+  },
+  {
+    date: '27 December 2026',
     title: 'The Shinobi, and a better Fencer',
     items: [
       'A ninth fighter: shuriken, smoke, a sickle on a chain, and a sword that sends your shots back.',

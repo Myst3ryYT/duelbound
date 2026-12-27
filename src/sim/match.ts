@@ -4,13 +4,15 @@
  *   countdown (3 s, nobody moves) -> fight (90 s clock) -> round result -> countdown ...
  *
  * A round ends when someone reaches 0 HP, or when the clock runs out (more HP
- * wins). An exact tie (same HP, or both at 0 together) shows the tie screen and
+ * wins). With two on a side, a round goes on until both of a team are down, and the clock
+ * counts a team's HP together. An exact tie (same HP, or both at 0 together) shows the tie screen and
  * replays the same round. First to win `roundsToWin` rounds wins the match.
  * Numbers: tuning.match
  */
 import type { Tuning } from '../config/tuning.ts';
 import { perAction, type Fighter, type MatchState, type World } from './types.ts';
 import { emitSound } from './events.ts';
+import { isDown, knockOut } from './teams.ts';
 
 export function newMatchState(tuning: Tuning): MatchState {
   return {
@@ -24,15 +26,17 @@ export function newMatchState(tuning: Tuning): MatchState {
   };
 }
 
-/** Where each side starts a round. */
-export function spawnPoint(tuning: Tuning, side: 0 | 1): { x: number; y: number } {
+/** Where someone starts a round: left or right, and teammates one above the other. */
+function spawnPoint(world: World, tuning: Tuning, f: Fighter): { x: number; y: number } {
   const c = tuning.world.arenaSize / 2;
-  return { x: side === 0 ? c - tuning.player.spawnDistance : c + tuning.player.spawnDistance, y: c };
+  const team = world.fighters.filter((o) => o.side === f.side);
+  const { spawnDistance: d, spawnApart } = tuning.player;
+  return { x: f.side === 0 ? c - d : c + d, y: c + (team.indexOf(f) - (team.length - 1) / 2) * spawnApart };
 }
 
 /** Put a fighter back to a fresh start (same id, class and name). */
-export function resetFighter(f: Fighter, tuning: Tuning): void {
-  const p = spawnPoint(tuning, f.side);
+export function resetFighter(world: World, f: Fighter, tuning: Tuning): void {
+  const p = spawnPoint(world, tuning, f);
   Object.assign(f, {
     x: p.x,
     y: p.y,
@@ -59,13 +63,13 @@ export function resetFighter(f: Fighter, tuning: Tuning): void {
   });
 }
 
-/** Clear the arena and reset both players for the next (or replayed) round. */
+/** Clear the arena and reset everyone for the next (or replayed) round. */
 function resetRound(world: World, tuning: Tuning): void {
   world.projectiles = [];
   world.placeables = [];
   world.objects = [];
   world.zones = [];
-  for (const f of world.fighters) resetFighter(f, tuning);
+  for (const f of world.fighters) resetFighter(world, f, tuning);
 }
 
 /**
@@ -112,16 +116,19 @@ export function updateMatch(world: World, tuning: Tuning, dt: number): boolean {
 export function checkRoundEnd(world: World, tuning: Tuning): void {
   const m = world.match;
   if (!m || m.phase !== 'fight') return;
-  const a = world.fighters.find((f) => f.side === 0);
-  const b = world.fighters.find((f) => f.side === 1);
-  if (!a || !b) return;
+  const team = (side: 0 | 1) => world.fighters.filter((f) => f.side === side).reduce((sum, f) => sum + Math.max(0, f.hp), 0);
+  const a = team(0); // HP of everyone on that side together
+  const b = team(1);
 
   let winner: -1 | 0 | 1 | null = null; // null = round continues, -1 = tie
-  if (a.hp <= 0 && b.hp <= 0) winner = -1;
-  else if (a.hp <= 0) winner = 1;
-  else if (b.hp <= 0) winner = 0;
-  else if (m.roundTime <= 0) winner = a.hp === b.hp ? -1 : a.hp > b.hp ? 0 : 1;
-  if (winner === null) return;
+  if (a <= 0 && b <= 0) winner = -1;
+  else if (a <= 0) winner = 1;
+  else if (b <= 0) winner = 0;
+  else if (m.roundTime <= 0) winner = a === b ? -1 : a > b ? 0 : 1;
+  if (winner === null) {
+    for (const f of world.fighters) if (f.hp <= 0 && !isDown(f)) knockOut(world, f, tuning.player.bodyRadius); // their teammate fights on
+    return;
+  }
 
   if (winner === -1) {
     m.phase = 'tie';

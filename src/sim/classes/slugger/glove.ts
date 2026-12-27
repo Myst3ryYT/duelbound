@@ -18,6 +18,7 @@ import { clamp, inArc, lerp } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
 import { BALL, ballDamage } from './ball.ts';
 import { BAT } from './bat.ts';
+import { sameTeam } from '../../teams.ts';
 
 /** How much this would have hurt (0 = it isn't something thrown at us). */
 function worth(t: Tuning, o: PhysObject): number {
@@ -74,8 +75,8 @@ export const glove: AbilityDef = {
           emitSound(world, 'glove_catch', f.x, f.y);
           return true;
         };
-        world.projectiles = world.projectiles.filter((p) => p.ownerId === f.id || !caught(p.x, p.y, p.radius, p.damage));
-        world.objects = world.objects.filter((o) => o.ownerId === f.id || o.air > 0 || !caught(o.x, o.y, o.radius, worth(tuning, o)));
+        world.projectiles = world.projectiles.filter((p) => sameTeam(world, p.ownerId, f.id) || !caught(p.x, p.y, p.radius, p.damage));
+        world.objects = world.objects.filter((o) => sameTeam(world, o.ownerId, f.id) || o.air > 0 || !caught(o.x, o.y, o.radius, worth(tuning, o)));
       }
       if (v.gloveT > 0) return;
       startCooldown(world, f, slot, g.cooldown);

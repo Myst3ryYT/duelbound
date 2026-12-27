@@ -91,6 +91,11 @@ export class MatchOverMenu {
     this.root.hidden = false;
   }
 
+  /** 2v2: it wasn't one fighter who got you. */
+  setTitle(text: string): void {
+    this.el('title').textContent = text;
+  }
+
   /** Ranked: what the match did to your Duel Points. */
   setDp(text: string): void {
     this.el('dp').hidden = !text;

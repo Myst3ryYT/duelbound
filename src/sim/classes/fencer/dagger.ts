@@ -2,7 +2,7 @@
  * FENCER - V - Dagger (instant, projectile)
  * A fast throw. If it hits it stays stuck in them for a few seconds: until then his lunge goes straight at them from any
  * distance, does extra damage and sends them flying (lunge.ts).
- * Variable on whoever it's stuck in: daggerT = seconds left.
+ * Variables on whoever it's stuck in: daggerT = seconds left, daggerBy = whose it is.
  * Numbers: tuning.fencer.dagger
  */
 import type { AbilityDef, ProjectileHook } from '../../abilities.ts';
@@ -42,7 +42,8 @@ export const dagger: AbilityDef = {
   },
 };
 
-export const daggerHit: ProjectileHook = (world, tuning, _p, target) => {
+export const daggerHit: ProjectileHook = (world, tuning, p, target) => {
+  target.vars.daggerBy = p.ownerId;
   target.vars.daggerT = tuning.fencer.dagger.stuck;
   emitSound(world, 'dagger_hit', target.x, target.y);
 };
