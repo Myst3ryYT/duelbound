@@ -33,6 +33,8 @@ export const SHEETS = {
   class_conductor: { file: 'conductor_sheet.png', frames: 9 },
   class_slugger: { file: 'slugger_sheet.png', frames: 9 },
   class_mage: { file: 'mage_sheet.png', frames: 9 },
+  class_fencer: { file: 'fencer_sheet.png', frames: 9 },
+  class_dealer: { file: 'dealer_sheet.png', frames: 9 },
 } as const;
 export const ART_PIXEL = 3; // world units per art pixel (arena art is 360 px wide for the 1080-unit arena)
 
@@ -95,6 +97,16 @@ export const SPRITES = {
   slugger_glove: { file: 'slugger_glove.png', size: 0 }, // held out in front while catching
   slugger_return: { file: 'slugger_return.png', size: 0 }, // everything the glove caught, thrown back
 
+  // ---- Fencer ----
+  held_fencer: { file: 'held_fencer.png', size: 0 }, // the rapier
+  fencer_edge: { file: 'fencer_edge.png', size: 0 }, // the crescent that flies off a cut
+  fencer_dagger: { file: 'fencer_dagger.png', size: 0 }, // thrown, and stuck in someone
+
+  // ---- Dealer ----
+  held_dealer: { file: 'held_dealer.png', size: 0 }, // a hand of cards
+  dealer_ace: { file: 'dealer_ace.png', size: 0 }, // the ace of spades: thrown, on the floor and stuck in someone
+  dealer_hole: { file: 'dealer_hole.png', size: 0 }, // the big card on the floor, face down
+
   // ---- Training ----
   dummy_shot: { file: 'dummy_shot.png', size: 0 }, // what the dummy shoots
 
@@ -129,6 +141,16 @@ export const SPRITES = {
   icon_slugger_glove: { file: 'icon_slugger_glove.png', size: 80 },
   icon_slugger_curveball: { file: 'icon_slugger_curveball.png', size: 80 },
   icon_slugger_dash: { file: 'icon_slugger_dash.png', size: 64 },
+  icon_fencer_cut: { file: 'icon_fencer_cut.png', size: 80 },
+  icon_fencer_lunge: { file: 'icon_fencer_lunge.png', size: 80 },
+  icon_fencer_step: { file: 'icon_fencer_step.png', size: 80 },
+  icon_fencer_dagger: { file: 'icon_fencer_dagger.png', size: 80 },
+  icon_fencer_dash: { file: 'icon_fencer_dash.png', size: 80 },
+  icon_dealer_ace: { file: 'icon_dealer_ace.png', size: 80 },
+  icon_dealer_deal: { file: 'icon_dealer_deal.png', size: 80 },
+  icon_dealer_reshuffle: { file: 'icon_dealer_reshuffle.png', size: 80 },
+  icon_dealer_hole: { file: 'icon_dealer_hole.png', size: 80 },
+  icon_dealer_dash: { file: 'icon_dealer_dash.png', size: 80 },
   icon_kick: { file: 'icon_kick.png', size: 80 },
   icon_frog_tongue: { file: 'icon_frog_tongue.png', size: 64 },
   icon_frog_belch: { file: 'icon_frog_belch.png', size: 64 },
@@ -210,6 +232,23 @@ export const SOUNDS = {
   glove_open: { file: 'glove_open.wav' }, // Slugger C
   glove_catch: { file: 'glove_catch.wav' }, // Slugger C caught something
   glove_throw: { file: 'glove_throw.wav' }, // Slugger C throws it all back
+  blade_cut: { file: 'blade_cut.wav' }, // Fencer LC: a slash
+  blade_hit: { file: 'blade_hit.wav' }, // Fencer LC: the blade reached them
+  lunge_charge: { file: 'lunge_charge.wav' }, // Fencer RC held: drawing back
+  lunge_go: { file: 'lunge_go.wav' }, // Fencer RC: off he goes
+  lunge_hit: { file: 'lunge_hit.wav' }, // Fencer RC: run through
+  lunge_miss: { file: 'lunge_miss.wav' }, // Fencer RC: nobody there
+  sidestep: { file: 'sidestep.wav' }, // Fencer C
+  riposte: { file: 'riposte.wav' }, // Fencer C: a perfect one, the next lunge is charged
+  dagger_throw: { file: 'dagger_throw.wav' }, // Fencer V
+  dagger_hit: { file: 'dagger_hit.wav' }, // Fencer V: it stuck
+  card_throw: { file: 'card_throw.wav' }, // Dealer LC and RC: an ace is thrown
+  card_stick: { file: 'card_stick.wav' }, // an ace stuck in someone
+  card_shuffle: { file: 'card_shuffle.wav' }, // Dealer C: the aces fly back
+  card_place: { file: 'card_place.wav' }, // Dealer V: a card slides across the floor
+  card_flip: { file: 'card_flip.wav' }, // Dealer V: someone stepped on it
+  flush_deal: { file: 'flush_deal.wav' }, // five aces: the moment before
+  flush: { file: 'flush.wav' }, // a flush blows up
   ability_ready: { file: 'ability_ready.wav' }, // one of your abilities is back
   big_hit: { file: 'big_hit.wav' }, // extra thump under a heavy hit
   ko: { file: 'ko.wav' }, // someone was knocked out

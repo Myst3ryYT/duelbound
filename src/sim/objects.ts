@@ -15,10 +15,10 @@ import { DMath } from './dmath.ts';
 
 const STEP = 12; // world units per collision sub-step
 
-type Defaults = 'id' | 'spin' | 'hp' | 'maxHp' | 'armed' | 'power' | 'air' | 'curve' | 'curveT';
+type Defaults = 'id' | 'makerId' | 'spin' | 'hp' | 'maxHp' | 'armed' | 'power' | 'air' | 'curve' | 'curveT';
 
 export function spawnObject(world: World, props: Omit<PhysObject, Defaults> & Partial<Pick<PhysObject, 'hp' | 'maxHp'>>): PhysObject {
-  const o: PhysObject = { id: world.nextId++, spin: 0, hp: 0, maxHp: 0, armed: 0, power: 1, air: 0, curve: 0, curveT: 0, ...props };
+  const o: PhysObject = { id: world.nextId++, makerId: props.ownerId, spin: 0, hp: 0, maxHp: 0, armed: 0, power: 1, air: 0, curve: 0, curveT: 0, ...props };
   world.objects.push(o);
   return o;
 }

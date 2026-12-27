@@ -69,8 +69,8 @@ export const construction: AbilityDef = {
     }
     const kind = nextKind(world, f);
     spawnObject(world, { ownerId: f.id, kind, x, y, vx: 0, vy: 0, radius: c.size, life: c.life, hp: c.hp, maxHp: c.hp });
-    const mine = world.objects.filter((o) => o.ownerId === f.id && o.kind.startsWith('builder_furniture'));
-    if (mine.length >= c.maxFurniture) mine[0].life = 0; // the oldest falls apart
+    const mine = world.objects.filter((o) => o.makerId === f.id && o.kind.startsWith('builder_furniture')); // (the ones they kicked away from us count too)
+    if (mine.length > c.maxFurniture) mine[0].life = 0; // the oldest falls apart
     startCooldown(world, f, slot, c.chargeTime);
     emitSound(world, 'furniture_build', x, y);
     emitFx(world, 'burst', x, y, '#c8a060', c.size * 1.5, 0.3);
@@ -81,6 +81,7 @@ export const construction: AbilityDef = {
 export const furnitureObjects: ObjectKindDef[] = FURNITURE.map((kind) => ({
   kind,
   solid: true,
+  big: true,
   restitution: (t) => t.builder.furniture.restitution,
   pushShare: (t) => t.builder.furniture.pushShare,
   shotImpulse: (t) => t.builder.furniture.shotImpulse,

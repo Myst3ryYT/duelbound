@@ -11,7 +11,7 @@ import { applyDamage } from './damage.ts';
 import { bounceNormal, closestPoint, damagePlaceable, pathHits } from './placeables.ts';
 import { hitPoints, hitRadius } from './hitbox.ts';
 import { emitFx, emitSound } from './events.ts';
-import { getObjectKind, getProjectileHook } from './classes/registry.ts';
+import { getLandHook, getObjectKind, getProjectileHook } from './classes/registry.ts';
 import { damageObject } from './objects.ts';
 import { applyHitstun } from './status.ts';
 import { DMath } from './dmath.ts';
@@ -135,6 +135,7 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
     const steps = Math.max(1, Math.ceil(travel / STEP));
     const sdt = dt / steps;
     let alive = true;
+    let hitSomeone = false;
 
     for (let s = 0; s < steps && alive; s++) {
       const ox = p.x;
@@ -213,6 +214,7 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
         applyHitstun(f, p.hitstun, tuning.world.tickRate);
         getProjectileHook(p.behavior)?.(world, tuning, p, f);
         emitFx(world, 'burst', nx, ny, '#ffffff', 14, 0.2);
+        hitSomeone = true;
         alive = false;
         break;
       }
@@ -253,6 +255,7 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
     p.life -= dt;
     if (p.life <= 0) alive = false;
     if (alive) survivors.push(p);
+    else if (!hitSomeone) getLandHook(p.behavior)?.(world, tuning, p);
   }
   world.projectiles = survivors;
 }

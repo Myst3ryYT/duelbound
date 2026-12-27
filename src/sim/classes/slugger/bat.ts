@@ -3,11 +3,11 @@
  * Tap: swing. It hits the enemy in front of you, and any baseball in reach flies where you're aiming.
  * Hold for a moment and let go: throw the bat. It spins out, stops, and comes back to you, hitting the enemy
  * once on each trip and sending the ball at your crosshair if it runs into it. No bat, no swinging.
- * A thrown bat can be parried: then it's coming for you. You get it back a moment later.
+ * If a glove catches it, you get it back a moment later.
  * Fighter variables: batT = seconds held so far (0 = not), batSwingT = seconds left of the swing,
  * batAngle = its direction, batHit / batBall = 1 once this swing (or trip) hit the enemy / the ball,
  * batId = the bat that's out there (0 = in our hands), batAwayT = seconds until it turns around,
- * batLostT = seconds it has been parried or caught.
+ * batLostT = seconds it has been gone.
  * Numbers: tuning.slugger.bat
  */
 import type { Tuning } from '../../../config/tuning.ts';
@@ -123,7 +123,7 @@ export function updateBat(world: World, tuning: Tuning, f: Fighter, dt: number):
   const o = world.objects.find((x) => x.id === v.batId);
 
   if (!o || o.ownerId !== f.id) {
-    // Parried, or caught by a glove: we only get it back after a moment.
+    // Caught by a glove: we only get it back after a moment.
     v.batLostT += dt;
     if (v.batLostT < b.lostTime) return;
     v.batLostT = 0;

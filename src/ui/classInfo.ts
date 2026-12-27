@@ -31,7 +31,7 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
     moves: {
       primary: 'Four pellets. Each one splits in two off your mirrors.',
       secondary: 'Hold for a beam that bounces off mirrors. Runs on a pool.',
-      ability1: 'Click and drag to place a mirror. You can have three.',
+      ability1: 'Click and drag to place a mirror. You can have two.',
       ability2: 'Shatter every mirror, hurting anyone standing near them.',
       mobility: 'A quick dash the way you are walking.',
     },
@@ -44,7 +44,7 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
       primary: 'Hold to spray thirty nails, then reload.',
       secondary: 'Hold to wind up, let go to swing. Flings furniture and smashes walls into bricks.',
       ability1: 'Click and drag to build a brick wall.',
-      ability2: 'Build a random piece of furniture as cover, or as ammo. Hold to aim it.',
+      ability2: 'Build a random piece of furniture as cover, or as ammo. Hold to aim it. You can store two.',
       mobility: 'A quick dash the way you are walking.',
     },
   },
@@ -82,6 +82,30 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
       ability1: 'Place a crystal. Hold to aim it. You can have three, and the enemy can break them.',
       ability2: 'A heavy charm. Whoever it hits is sent to the crystal nearest your crosshair, dazed.',
       mobility: 'Point at one of your crystals to shoot across the arena to it. Otherwise, a quick dash.',
+    },
+  },
+  fencer: {
+    tagline: 'One touch is plenty.',
+    color: '#2fbf5b',
+    combo: 'Stick the dagger in them, hold the lunge, run them through. Be back before they turn around.',
+    moves: {
+      primary: 'A quick slash. Out of reach? The edge of it flies on, for less damage.',
+      secondary: 'Hold to charge, let go to shoot forward, untouchable. Hit: you spring right back. Miss: you are slow and dizzy.',
+      ability1: 'Hop to the side. Nothing can hit you. Dodge something with it and your next lunge is fully charged.',
+      ability2: 'Throw a dagger. While it is stuck in them, your lunge goes straight at them from any distance.',
+      mobility: 'A quick dash the way you are walking.',
+    },
+  },
+  dealer: {
+    tagline: 'Every card is an ace.',
+    color: '#f4f1e8',
+    combo: 'Every ace that hits stays stuck in them. Five make a flush, and the flush blows up.',
+    moves: {
+      primary: 'Hold to throw aces. The ones that miss stay on the floor.',
+      secondary: 'Deal four aces in one quick burst.',
+      ability1: 'Every ace on the floor flies back to you, through anyone in between.',
+      ability2: 'A face-down card on the floor. Whoever steps on it is held there with two aces in them. Hold to aim it.',
+      mobility: 'A quick dash the way you are walking.',
     },
   },
 };

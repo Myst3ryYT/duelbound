@@ -3,7 +3,7 @@
 A top-down 1v1 arena fighting game for keyboard and mouse, playable in the browser.
 The full design spec is in [GAME_BRIEF.md](GAME_BRIEF.md).
 
-Pixel art with a brutalist Y2K look, six classes (Sheriff, Refractor, Builder, Conductor, Slugger, Mage), a training yard, best-of-3 against
+Pixel art with a brutalist Y2K look, eight classes (Sheriff, Refractor, Builder, Conductor, Slugger, Mage, Fencer, Dealer), a training yard, best-of-3 against
 bots that trained themselves (Easy / Normal / Hard / Expert / Insane), a gauntlet with trophies, and online 1v1
 by room code or link.
 
@@ -100,11 +100,11 @@ The code is in `src/game/gauntlet.ts`, its screen in `src/ui/gauntletScreen.ts`.
 | ` (the key left of 1) | open the dev panel |
 | Esc | pause menu (sound, music, mute, leave match). Online games keep running while it's open. |
 
-**Kick and parry.** F shoves whoever is right in front of you and interrupts a hammer being wound up. Press it just before
-something thrown hits you (flung furniture, bricks, tumbleweeds) and you send it back where you're aiming, faster and harder.
-Parry a hammer swing and the Builder is staggered. Four small corners snap shut around you just before something arrives: when they
-turn pink, kick. A parry gives you the kick straight back, so you can volley. Kick enemy furniture that's just standing there and
-it becomes yours. (To practise: training, G makes the dummy shoot, and those shots can be parried.) Code: `src/sim/kick.ts`.
+**Kick and parry.** F shoves whoever is right in front of you and interrupts whatever they're winding up (a hammer, a lunge, a bat).
+Press it just before something **big** hits you and it flies back, faster: flung furniture and tumbleweeds, nothing else. Four small corners
+snap shut around you just before one arrives: when they turn pink, kick. A parry gives you the kick straight back, so you can volley. Kick enemy
+furniture that's just standing there and it becomes yours, for a moment. (Something new that should be parryable: `big: true` in its
+`ObjectKindDef`.) Code: `src/sim/kick.ts`.
 
 **Dashes.** Everyone's Space dash is back after 1.5 seconds, but you can't attack until a moment after it: good for getting away,
 risky for going in. The two little bars under your feet show your dash and kick; an ability that comes back pops up over your head with a sound.
@@ -125,7 +125,7 @@ risky for going in. The two little bars under your feet show your dash and kick;
 | --- | --- |
 | Left click | Mind Shotgun: 4 pellets. Pellets that bounce off your own mirror double (up to 3 mirrors: 4 → 8 → 16 → 32). |
 | Right click | Mind Ray: hold for a strong beam (bounces off mirrors). Uses the purple bar by the crosshair, which refills slowly. |
-| C | Mirror: press C, then hold left click where the mirror starts, drag, and release where it ends. Then you're straight back to shooting. C again or right click cancels. (3 stored uses, shown as diamonds above the crosshair). Mirrors break after 8 seconds. |
+| C | Mirror: press C, then hold left click where the mirror starts, drag, and release where it ends. Then you're straight back to shooting. C again or right click cancels. (2 stored uses, shown as diamonds above the crosshair). Mirrors break after 8 seconds. |
 | V | Shatter: breaks every mirror; enemies near a mirror take damage for each one |
 | Space | Dash in the direction you're walking |
 
@@ -136,7 +136,7 @@ risky for going in. The two little bars under your feet show your dash and kick;
 | Left click | Nail Gun: hold to spray fast, weak nails. 30 nails, then it reloads by itself. Nails barely push tumbleweeds and furniture. |
 | Right click | Sledge Hammer: **hold** to raise it (0.25 s, you walk slower), **let go** to swing. Letting go too early does nothing. The floor shows what it will hit. Hurts the enemy and knocks them back, wrecks enemy structures, smashes your own brick walls into a volley of bricks (they fly straight out of the wall on the crosshair's side, slowing to a stop), and flings your own furniture. Missing everything leaves you open for a moment. |
 | C | Brick wall: placed like a mirror (press C, then drag with left click). Lots of health, blocks everyone's shots (yours too). 2 stored uses. |
-| V | Construction: hold V to see where it goes, let go to build a random piece of furniture in front of you (3 stored uses). It's heavy, movable cover: players can shove it, shots nudge it, it blocks everyone's shots until it's broken. Hit it with the hammer to fling it: 100 damage, as long as it's still flying fast. Once it slows down it does nothing. |
+| V | Construction: hold V to see where it goes, let go to build a random piece of furniture in front of you (2 stored uses, 2 standing at once, they fall apart after 10 s). It's heavy, movable cover: players can shove it, shots nudge it, it blocks everyone's shots until it's broken. Hit it with the hammer to fling it: 100 damage, as long as it's still flying fast. Once it slows down it does nothing. |
 | Space | Dash in the direction you're walking |
 
 **Conductor**
@@ -162,6 +162,30 @@ The idea: lay a track, chain them to it, call the train.
 | Space | Blink: point at one of your crystals to shoot across the arena to it. Otherwise a quick dash. |
 
 The idea: banish them to a crystal, then light the lines. Every line crosses at the crystals.
+
+**Fencer**
+
+| Key | Does |
+| --- | --- |
+| Left click | Cut: a quick slash. If the blade doesn't reach them, its edge flies on for less damage. |
+| Right click | Lunge: hold to charge, let go to shoot forward. Nothing can hit him on the way. Hit: he springs back to where he was. Miss: slow and dizzy. |
+| C | Sidestep: a hop to the side, untouchable. If it dodged something, the next lunge is fully charged. |
+| V | Dagger: while it's stuck in them, the lunge goes straight at them from any distance and hurts more. |
+| Space | Dash in the direction you're walking |
+
+The idea: stick the dagger in them, run them through, and be back before they turn around.
+
+**Dealer**
+
+| Key | Does |
+| --- | --- |
+| Left click | Ace: hold to keep throwing. Every ace that hits stays stuck in them; the ones that miss stay on the floor. |
+| Right click | Deal: four aces in a quick burst. |
+| C | Reshuffle: every ace on the floor flies back to him, through anyone in between. |
+| V | Hole Card: a face-down card. Whoever steps on it is held there with two aces in them. Hold to aim. |
+| Space | Dash in the direction you're walking |
+
+The idea: five aces in someone are a flush, and a flush blows up.
 
 **Frog** (parked: hidden from the menus, set `hidden` to false in `frog/index.ts` to bring him back; the green bar by the crosshair is his slime pool; it refills after a short rest)
 
@@ -258,7 +282,7 @@ Screen shake, hit-stop, slow motion, flashes, particles: the numbers are the `vi
 
 ### Abilities and classes
 
-The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` `conductor:`, `slugger:` and `mage:` groups; the kick and parry are `kick:`).
+The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` `conductor:`, `slugger:`, `mage:`, `fencer:` and `dealer:` groups; the kick and parry are `kick:`).
 
 How an ability *behaves* is in `src/sim/classes/<class>/`, one file per ability, for example
 `src/sim/classes/mage/staff.ts`. Each file starts with a short description. The class's

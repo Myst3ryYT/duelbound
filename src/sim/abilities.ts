@@ -82,6 +82,7 @@ export interface ObjectKindDef {
    * Non-solid ones (tumbleweed) get knocked around by every shot.
    */
   solid?: boolean;
+  big?: boolean; // big and slow enough to kick around: only these can be shoved or parried (kick.ts)
   flies?: boolean; // goes over structures, other objects and shots: it only touches fighters and the arena walls (a thrown bat)
   ownShotsPass?: boolean; // its owner's shots go straight past it (a baseball)
   weight?(t: Tuning): number; // how heavy it is when objects collide (default 1; lower = gets pushed around more)
@@ -103,6 +104,9 @@ export interface ZoneKindDef {
   /** Optional: called every tick for every (non-airborne) fighter, standing in this kind of zone or not, after the onFighter calls. For lingering effects. */
   always?(world: World, tuning: Tuning, f: Fighter, dt: number): void;
 }
+
+/** What a projectile with this `behavior` does when it ends without hitting a fighter: out of range, or stopped by a wall or structure. */
+export type LandHook = (world: World, tuning: Tuning, p: Projectile) => void;
 
 /** Extra effect when a projectile with this `behavior` hits a fighter (after damage). */
 export type ProjectileHook = (world: World, tuning: Tuning, p: Projectile, target: Fighter) => void;
@@ -128,6 +132,7 @@ export interface ClassDef {
   /** Optional: runs once per tick before the abilities (e.g. refilling a class resource like the Frog's slime). */
   tick?(world: World, tuning: Tuning, f: Fighter, dt: number): void;
   projectileHooks?: Record<string, ProjectileHook>;
+  landHooks?: Record<string, LandHook>;
   /** Optional bar next to the crosshair, e.g. how far a bat is wound up. */
   crosshairBar?(f: Fighter, t: Tuning): CrosshairBar | null;
   /** Optional: show this ability's stored uses next to the crosshair (e.g. Refractor mirrors). */

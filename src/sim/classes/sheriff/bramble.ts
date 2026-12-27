@@ -46,6 +46,7 @@ export const bramble: AbilityDef = {
 /** How a tumbleweed behaves as a physics object. */
 export const brambleObject: ObjectKindDef = {
   kind: 'sheriff_bramble',
+  big: true,
   restitution: (t) => t.sheriff.bramble.restitution,
   friction: (t) => t.sheriff.bramble.friction,
   weight: (t) => t.sheriff.bramble.weight,

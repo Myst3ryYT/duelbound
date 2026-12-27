@@ -3,7 +3,7 @@
  * Hold the button to raise the hammer (you walk slower and can't shoot). Let go once it's fully up and it
  * comes down on whatever is in front; let go too early and nothing happens. Both players see the area
  * it will hit. Once it's swinging you can't turn it, and missing everything leaves you open for a moment.
- * Being kicked, stunned or dashing interrupts it, and it can be parried (see sim/kick.ts).
+ * Being kicked, stunned or dashing interrupts it. It can't be parried, but the furniture it flings can (see sim/kick.ts).
  * Everything in the swing:
  *  - enemy players take damage
  *  - your own brick walls break instantly and fire their bricks straight out of the wall (on the crosshair's side)
@@ -23,7 +23,6 @@ import { damageObject } from '../../objects.ts';
 import { spawnProjectile } from '../../projectiles.ts';
 import { emitFx, emitSound } from '../../events.ts';
 import { inArc } from '../../math.ts';
-import { parryHammer } from '../../kick.ts';
 import { DMath } from '../../dmath.ts';
 
 export const hammer: AbilityDef = {
@@ -85,7 +84,6 @@ function swing(world: World, tuning: Tuning, f: Fighter): void {
   let hitSomething = false;
   for (const target of world.fighters) {
     if (target.id === f.id || target.invulnT > 0 || !inSwing(tuning, f, angle, target.x, target.y, target.radius)) continue;
-    if (parryHammer(world, tuning, target, f)) return; // stopped cold
     applyDamage(world, target, h.damage, f.id);
     applyHitstun(target, tuning.hitstun.hammer, tuning.world.tickRate);
     applyKnockback(target, DMath.atan2(target.y - f.y, target.x - f.x), h.knockback);
@@ -160,12 +158,24 @@ function breakWall(world: World, tuning: Tuning, f: Fighter, p: Placeable): void
  * lined up with them. Null if it can't. (He can also hold it up for longer than that.)
  */
 export function hammerDanger(world: World, tuning: Tuning, b: Fighter, f: Fighter): number | null {
+  const s = coming(tuning, b);
+  return s && inSwing(tuning, b, s.angle, f.x, f.y, f.radius) ? s.left : flingDanger(world, tuning, b, f);
+}
+
+/** The swing `b` is winding up: seconds until it could land, and its direction. */
+function coming(tuning: Tuning, b: Fighter): { left: number; angle: number } | null {
   const h = tuning.builder.hammer;
   const { hamT = 0, strikeT = 0, swingAngle } = b.vars;
   if (hamT <= 0 && strikeT <= 0) return null;
-  const left = strikeT > 0 ? strikeT : Math.max(0, h.windup - hamT) + h.strikeTime;
-  const angle = strikeT > 0 ? swingAngle : b.aimAngle;
-  if (inSwing(tuning, b, angle, f.x, f.y, f.radius)) return left;
+  return strikeT > 0 ? { left: strikeT, angle: swingAngle } : { left: Math.max(0, h.windup - hamT) + h.strikeTime, angle: b.aimAngle };
+}
+
+/** The same, for the furniture alone (that's what can be parried). */
+export function flingDanger(world: World, tuning: Tuning, b: Fighter, f: Fighter): number | null {
+  const h = tuning.builder.hammer;
+  const s = coming(tuning, b);
+  if (!s) return null;
+  const { left, angle } = s;
   for (const o of flingable(world, tuning, b, angle, true)) {
     const along = (f.x - o.x) * DMath.cos(angle) + (f.y - o.y) * DMath.sin(angle);
     const miss = Math.abs((f.x - o.x) * DMath.sin(angle) - (f.y - o.y) * DMath.cos(angle));

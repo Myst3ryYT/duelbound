@@ -2,7 +2,7 @@
  * SLUGGER - C - Glove (instant, defensive)
  * For a few seconds a glove held up in front catches everything thrown at you: shots, tumbleweeds, flung
  * furniture, a baseball, a bat. When the time is up (or you press C again) it all goes back at the enemy as one
- * throw doing `giveBack` of the total damage caught. It flashes before it's thrown, and it can be parried.
+ * throw doing `giveBack` of the total damage caught. It flashes before it's thrown.
  * It can't catch beams, trains or structures, it only covers the front, and melee goes right through it.
  * You walk slowly and can't bat while it's up. Nothing caught = nothing thrown.
  * Fighter variables: gloveT = seconds left, gloveSum = damage caught, gloveThrowT = seconds until the throw.

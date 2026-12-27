@@ -176,3 +176,34 @@ def draw_all(Px):
         ['.bbcCCyCCcdd.', 'bbabbCCCcdacd', 'bcabbccccdadd', 'bca.bbccd.add', 'bba.bbccd.acd', 'bba.yyYyy.acd', 'vvabbcacddaCC', 'Hhabbcacddahh', '.H.bbcacdd.h.'],
         ['..bcCyC..', '.bbcccCd.', '.bbccccd.', '.bbccccd.', '..bbccd..', '..yyYYy..', '.bbbccdd.', '.bbbccdd.', '.bbbccdd.'],
         ['.bbccccccddd.', 'bbabbccccdacd', 'bcabbccccdadd', 'bca.bbccd.add', 'bba.bbccd.acd', 'bba.yyyyy.acd', 'vvabbcacddaCC', 'Hhabbcacddahh', '.H.bbcacdd.h.']], legs=robe)
+
+    # Fencer: fencing mask, white jacket with a green sash, a dark ponytail out the back.
+    make('fencer', {
+        's': '#9aa0b0', 'w': '#ccd0da', 'W': '#f6f8fc', 'K': '#1a2028', 'M': '#39434e', 'm': '#566270', 'n': '#a8b8c4', 'r': '#2a1a1c', 'R': '#54322c', 'D': '#14713a', 'G': '#2fbf5b', 'g': '#7ae89a',
+        'a': '#8a90a2', 'b': '#c2c7d2', 'c': '#e6e9ef', 'd': '#ffffff', 'N': '#14713a', 'h': '#2fbf5b', '1': '#9aa0b0', '2': '#ccd0da', '3': '#f6f8fc', '4': '#12301e', '5': '#2a5c3c'}, [
+        ['........wwGWW........', '......swwwGWWWW......', '.....swwwwGWWWWW.....', '.....swKKKKKKKWW.....', '....swKMmMmMmMKWW....', '....swKmMmMmMnKWW....', '....swKMmMmMnMKWW....',
+         '....swKmMmMnMmKWW....', '....ssKMmMnMmMKWW....', '.....swKmMmMmKWW.....', '.....sswKKKKKWWW.....', '......sDGGGGGgg......', '.......sswwWW........'],
+        ['........swwWW........', '......sswwWWWKK......', '.....sswwWWWKmMK.....', '.....swwWWWKmMmMK....', '....DDGGGGGKMmMmK....', '...RsswwWWWKmMmMnK...', '..RRrswwWWWKMmMnMK...',
+         '..RrrsswwWWKmMnMmK...', '..Rrr.swwWWWKmMmK....', '..rr..sswwWWWKKK.....', '..r....sswwWWWW......', '.......DGGGGgg.......'],
+        ['........swwWW........', '......swwwWWWWW......', '.....swrrrRRRRWW.....', '.....srrrrRRRRRW.....', '....swrrrrRRRRRWW....', '....DDGGGGGGGGGgg....', '....swrrrRRRRRRWW....',
+         '.....srrrrRRRRRW.....', '......rrrrRRRRR......', '.......rrrRRRR.......', '........rrRRR........', '.........rRR.........', '.........rRR.........', '.........rrR.........', '..........r..........']], [
+        ['.bbbbcccccdd.', 'bDGGbcccccccd', 'bcDGGbcccaccd', 'bcaDGGcccaccd', 'bbabDGGccaccd', 'bbabbDGGcaccc', 'NNaDDGGGGgahh', 'NhabbbcDGgahh', '.N.bbbacDg.h.'],
+        ['..bbccd..', '.DGbcccd.', '.bDGGccd.', '.bbDGGcd.', '.bbbDGGd.', '.bbbcDGd.', '.DDGGGGg.', '.DGbcccd.', '.DGbbccd.'],
+        ['.bbbbcccccdd.', 'bcccccccGGgcd', 'bcabbbcDGGacd', 'bcabbbDGGcacd', 'bbabbDGGccacd', 'bbabDGGcccacc', 'NNaDDGGGGgahh', 'NhaDGbacccahh', '.N.DGbaccc.h.']],
+        bare={'h': '#2fbf5b'})
+
+    # Dealer: black and white and nothing else. Top hat with an ace in the band, a porcelain mask, tailcoat, white gloves.
+    def coat(px, step, facing, pal):
+        coat_tails(px, facing, pal, ['bbbw.Wccd', 'bbw...Wcd', 'bw.....Wd', 'b.......d'], ['.bbbbccd.', '.bbbw.cd.', '.bbw.....', '.bw......'])
+    make('dealer', {
+        'K': '#0b0b0e', 'k': '#1c1c24', 'l': '#33333f', 'm': '#5a5a6a', 'W': '#ffffff', 'w': '#cfcdc6', 'v': '#918f8b',
+        'a': '#0b0b0e', 'b': '#1d1d26', 'c': '#31313d', 'd': '#525262', 'h': '#ffffff', 'H': '#cfcdc6', '1': '#5e5e6c', '2': '#8c8c9a', '3': '#b8b8c4', '4': '#0b0b0e', '5': '#33333f'}, [
+        ['......kkkkkklmm......', '......kkkkkklmm......', '......kkkkWWWmm......', '......kkkkWKWmm......', '......vwwwWKWWW......', '....kkkkkkWWWlllm....', '...kkkKKKKKKKKklll...',
+         '.....KvwWWWWWWK......'.replace('WWK......', 'WWWK.....'), '.....KwWKWWWKWWK.....', '.....KwWKWWKKKWK.....', '......wWWWWWKWW......', '.......vWKKKWW.......', '........wWWW.........'],
+        ['.......kkkkklmm......', '.......kkkkklmm......', '.......kkkWWWmm......', '.......kkkWKWmm......', '.......vwwWKWWW......', '.....kkkkkWWWllllm...', '....kkKKKKKKKKkklll..',
+         '......KKkvwWWWW......', '......KKkwWWWKW......', '......KkwwWWKKKW.....', '.......kwWWWWKWW.....', '........vwWWKKW......', '.........wWWW........'],
+        ['......kkkkkklmm......', '......kkkkkklmm......', '......kkkkkklmm......', '......kkkkkklmm......', '......vwwwwwWWW......', '....kkkkkkkkklllm....', '...kkkKKKKKKKKklll...',
+         '.....KKkkkkkllKK.....', '.....KKKkkkkllKK.....', '......KKkkkkllK......', '.......KkkkklK.......']], [
+        ['.bbWwKKKwWcd.', 'bbbbWwKwWcccd', 'bcabbWwWccacd', 'bcabbWKWccacd', 'bbabbbWcccacd', 'bbabbcKcccacc', 'WWabbbacccaWW', 'HhabbbacccahH', '.H.bbbaccc.h.'],
+        ['..bcWKW..', '.bbbcWWd.', '.bbbccWd.', '.bbbccWd.', '.bbbcccd.', '.bbbcccd.', '.bbbcccd.', '.bbbcccd.', '.bbbcccd.'],
+        ['.bbbbbbcccdd.', 'bbbbbbbcccccd', 'bcabbbacccacd', 'bcabbbacccacd', 'bbabbbacccacd', 'bbabbWaWccacc', 'WWabbbacccaWW', 'HhabbbacccahH', '.H.bbbaccc.h.']], over=coat)

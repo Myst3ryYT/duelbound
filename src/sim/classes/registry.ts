@@ -2,7 +2,7 @@
  * The list of playable classes. To add a class: make a folder like ./mage/,
  * then add it to CLASSES below, and to config/classIds.ts to put it in the menus.
  */
-import type { ClassDef, ObjectKindDef, PlaceableKindDef, ProjectileHook, ZoneKindDef } from '../abilities.ts';
+import type { ClassDef, LandHook, ObjectKindDef, PlaceableKindDef, ProjectileHook, ZoneKindDef } from '../abilities.ts';
 import { CLASS_IDS } from '../../config/classIds.ts';
 import { MAGE } from './mage/index.ts';
 import { SHERIFF } from './sheriff/index.ts';
@@ -11,6 +11,8 @@ import { BUILDER } from './builder/index.ts';
 import { FROG } from './frog/index.ts';
 import { CONDUCTOR } from './conductor/index.ts';
 import { SLUGGER } from './slugger/index.ts';
+import { FENCER } from './fencer/index.ts';
+import { DEALER } from './dealer/index.ts';
 
 export const CLASSES: Record<string, ClassDef> = {
   sheriff: SHERIFF,
@@ -19,6 +21,8 @@ export const CLASSES: Record<string, ClassDef> = {
   conductor: CONDUCTOR,
   slugger: SLUGGER,
   mage: MAGE,
+  fencer: FENCER,
+  dealer: DEALER,
   frog: FROG,
 };
 
@@ -58,6 +62,12 @@ const ZONE_KINDS = Object.values(CLASSES).flatMap((c) => c.zones ?? []);
 /** Every registered zone kind (for their `always` hooks). */
 export function allZoneKinds(): ZoneKindDef[] {
   return ZONE_KINDS;
+}
+
+export function getLandHook(behavior: string): LandHook | undefined {
+  if (!behavior) return undefined;
+  for (const c of Object.values(CLASSES)) if (c.landHooks?.[behavior]) return c.landHooks[behavior];
+  return undefined;
 }
 
 export function getProjectileHook(behavior: string): ProjectileHook | undefined {

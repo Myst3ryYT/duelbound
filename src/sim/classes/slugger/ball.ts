@@ -5,7 +5,7 @@
  * up or taking it in hand for a curveball starts over with a fresh, slow one.
  * It never stops by itself in front of anyone: bouncing off someone, a wall or a structure only bends its way
  * towards its owner, who still has to get in line to meet it.
- * The enemy can take it over with a kick (see sim/kick.ts).
+ * A kick can't stop it: get out of its way, or put something in it.
  *
  * RC - Pop (instant): the ball hops up from wherever it is, over everything, and lands right in front of
  * you. While it's up there (o.air > 0) it touches nothing.

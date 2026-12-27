@@ -60,6 +60,9 @@ export const TUNING = {
     tie: 4, // Conductor RC: caught by the chain
     train: 14, // Conductor V: hit by a train
     bat: 4, // Slugger LC: hit by the bat, swung or thrown
+    cut: 2, // Fencer LC: hit by the blade itself
+    lunge: 7, // Fencer RC: run through
+    flush: 10, // Dealer: a flush blew up
     ley: 3, // Mage RC: burned by a line
     ball: 6, // Slugger: hit by the baseball, or by what the glove throws back
   },
@@ -74,7 +77,7 @@ export const TUNING = {
     cooldown: 1, // seconds between kicks
     shoveSpeed: 520, // speed of furniture and tumbleweeds you kick while they're just standing there
     shovePower: 0.5, // ...how much of its normal damage such a piece of enemy furniture does to its old owner
-    parryWindow: 0.14, // PARRY: seconds after pressing during which thrown things and hammers bounce off you
+    parryWindow: 0.14, // PARRY: seconds after pressing during which flung furniture and tumbleweeds bounce off you
     parryReach: 55, // PARRY: how far from your body it catches things
     parrySpeedup: 1.2, // PARRY: speed of the returned thing, times how fast it came in
     parryMinSpeed: 1100, // PARRY: ...but at least this fast
@@ -83,7 +86,7 @@ export const TUNING = {
     parryMaxPower: 2, // PARRY: most that can add up to
     parryCooldown: 0.25, // PARRY: seconds before you can kick again after a parry (so you can rally)
     parrySafe: 0.2, // PARRY: seconds nothing can hit you after one
-    stagger: 0.7, // PARRY: seconds a Builder is stunned when his hammer is parried
+    takenLife: 3, // seconds furniture or a tumbleweed you kicked or parried lasts after that
     warning: 0.24, // PARRY: the hint shows this many seconds before the moment to kick (only for things that are really going to hit you)
   },
 
@@ -139,6 +142,20 @@ export const TUNING = {
       ability2: 1, // V
       mobility: 1, // SPACE
     },
+    fencer: {
+      primary: 1, // LC
+      secondary: 1, // RC
+      ability1: 1, // C
+      ability2: 1, // V
+      mobility: 1, // SPACE
+    },
+    dealer: {
+      primary: 1, // LC
+      secondary: 1, // RC
+      ability1: 1, // C
+      ability2: 1, // V
+      mobility: 1, // SPACE
+    },
   },
 
   training: {
@@ -178,7 +195,7 @@ export const TUNING = {
       lineOfSight: 0, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 0, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 0.1, // chance it kicks (F) when you get right up close
-      parryChance: 0.03, // chance it parries each thing thrown (or hammer swung) at it
+      parryChance: 0.03, // chance it parries each tumbleweed or piece of furniture coming at it
       brain: 0, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.32, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
       handSpeed: 6, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
@@ -201,7 +218,7 @@ export const TUNING = {
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 0, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 0.35, // chance it kicks (F) when you get right up close
-      parryChance: 0.12, // chance it parries each thing thrown (or hammer swung) at it
+      parryChance: 0.12, // chance it parries each tumbleweed or piece of furniture coming at it
       brain: 0.3, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.24, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
       handSpeed: 8, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
@@ -224,7 +241,7 @@ export const TUNING = {
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 1, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 0.7, // chance it kicks (F) when you get right up close
-      parryChance: 0.25, // chance it parries each thing thrown (or hammer swung) at it
+      parryChance: 0.25, // chance it parries each tumbleweed or piece of furniture coming at it
       brain: 0.7, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.17, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
       handSpeed: 10.5, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
@@ -247,7 +264,7 @@ export const TUNING = {
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 1, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 0.9, // chance it kicks (F) when you get right up close
-      parryChance: 0.35, // chance it parries each thing thrown (or hammer swung) at it
+      parryChance: 0.35, // chance it parries each tumbleweed or piece of furniture coming at it
       brain: 1, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.13, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
       handSpeed: 13, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
@@ -270,7 +287,7 @@ export const TUNING = {
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 1, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 1, // chance it kicks (F) when you get right up close
-      parryChance: 0.5, // chance it parries each thing thrown (or hammer swung) at it
+      parryChance: 0.5, // chance it parries each tumbleweed or piece of furniture coming at it
       brain: 1, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.1, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
       handSpeed: 16, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
@@ -292,6 +309,8 @@ export const TUNING = {
     rangeBuilder: 430, // all difficulties: distance it likes to keep as a Builder
     rangeFrog: 130, // all difficulties: distance it likes to keep as a Frog
     rangeConductor: 340, // all difficulties: distance it likes to keep as a Conductor
+    rangeFencer: 250, // all difficulties: distance it likes to keep as a Fencer
+    rangeDealer: 360, // all difficulties: distance it likes to keep as a Dealer
     rangeSlugger: 270, // all difficulties: distance it likes to keep as a Slugger
     campRange: 520, // all difficulties: further away than this it never backs off, so it can't hide in a corner
     parryLook: 0.5, // all difficulties: how many seconds ahead it looks for something to parry
@@ -432,9 +451,9 @@ export const TUNING = {
       width: 8, // RC: beam thickness (looks only)
     },
     mirror: {
-      maxMirrors: 3, // C: mirrors you can have at once (placing another removes your oldest)
-      charges: 3, // C: uses stored up
-      chargeTime: 4, // C: seconds for one use to come back
+      maxMirrors: 2, // C: mirrors you can have at once (placing another removes your oldest)
+      charges: 2, // C: uses stored up
+      chargeTime: 4.5, // C: seconds for one use to come back
       maxLength: 220, // C: longest mirror (dragging further places it automatically)
       minLength: 40, // C: shortest mirror (shorter drags are ignored)
       hp: 150, // C: mirror health
@@ -496,15 +515,15 @@ export const TUNING = {
       brickRange: 450, // C: distance over which a brick slows to a stop (then it vanishes)
     },
     furniture: {
-      charges: 3, // V: pieces of furniture stored up (like walls)
-      chargeTime: 2.7, // V: seconds for one stored piece to come back
-      maxFurniture: 6, // V: furniture you can have at once (building more removes your oldest)
+      charges: 2, // V: pieces of furniture stored up (like walls)
+      chargeTime: 5, // V: seconds for one stored piece to come back
+      maxFurniture: 2, // V: furniture you can have at once (building more removes your oldest)
       pushShare: 0.7, // V: when a player shoves it, this share of the movement goes to the furniture (1 = slides like nothing, 0 = immovable)
       shotImpulse: 1.5, // V: speed added to it per point of damage of a shot that hits it (gunfire nudges it)
       hp: 200, // V: damage it takes from the enemy before it breaks
       size: 40, // V: radius of the furniture
       spawnDistance: 75, // V: how far in front of the Builder it appears
-      life: 30, // V: seconds before it falls apart by itself
+      life: 10, // V: seconds before it falls apart by itself
       flingDamage: 100, // V: damage when flung furniture hits the enemy (as long as it's faster than minFlingSpeed)
       friction: 3, // V: how quickly it stops sliding when standing around
       flungFriction: 0.6, // V: how quickly it slows down after being flung (lower = flies further)
@@ -674,7 +693,7 @@ export const TUNING = {
       hang: 0.12, // LC: seconds it spins in place before coming back
       returnSpeed: 1250, // LC: speed it comes back at
       catchDelay: 0.1, // LC: seconds after catching it before you can swing
-      lostTime: 1, // LC: seconds until you get it back after it was parried or caught by a glove
+      lostTime: 1, // LC: seconds until you get it back after a glove caught it
     },
     pop: {
       time: 0.22, // RC: seconds the ball takes to fly back to you
@@ -700,6 +719,108 @@ export const TUNING = {
       minReach: 200, // V: it crosses your line of aim at the crosshair, but never closer than this
       maxReach: 750, // V: ...and never further away
       cooldown: 4, // V: seconds before using it again
+    },
+    dash: {
+      distance: 200, // SPACE: how far the dash goes
+      duration: 0.14, // SPACE: seconds the dash takes
+    },
+  },
+
+  // ------------------------------------------------------------- FENCER -----
+  fencer: {
+    cut: {
+      damage: 38, // LC: damage when the blade itself reaches them
+      range: 66, // LC: reach of the blade, from the edge of your body
+      arcDegrees: 110, // LC: how wide the slash is (degrees)
+      knockback: 180, // LC: how hard the blade shoves them
+      interval: 0.38, // LC: seconds between cuts (hold to keep cutting)
+      swingTime: 0.14, // LC: length of the slash animation (looks only)
+      edgeDamage: 22, // LC: damage of the crescent that flies on when the blade doesn't reach them
+      edgeSpeed: 1350, // LC: its starting speed
+      edgeRange: 620, // LC: it slows down over this distance, then it's gone
+      edgeSize: 17, // LC: its radius
+      physics: 0.5, // LC: how hard it shoves tumbleweeds and furniture (1 = normal)
+    },
+    lunge: {
+      minCharge: 0.16, // RC: seconds he always draws back for, even on a quick tap
+      chargeTime: 0.75, // RC: seconds of holding for a full lunge
+      slow: 0.6, // RC: walking speed while charging (1 = normal)
+      minRange: 190, // RC: how far a quick one goes
+      maxRange: 430, // RC: ...and a full one
+      minDamage: 40, // RC: damage of a quick one
+      maxDamage: 90, // RC: ...and a full one
+      daggerBonus: 25, // RC: extra damage if his dagger is stuck in them
+      speed: 2300, // RC: how fast he goes
+      tip: 20, // RC: how far the blade sticks out in front of him
+      knockback: 350, // RC: how hard they're shoved
+      hang: 0.07, // RC: after a hit: seconds he stays there before springing back
+      returnTime: 0.14, // RC: seconds the way back takes
+      missTime: 0.85, // RC: after a miss: seconds he's dizzy and can only stagger around
+      missSlow: 0.4, // RC: walking speed while he's dizzy
+      structureDamage: 60, // RC: damage to a structure or furniture he runs into
+      cooldown: 1.7, // RC: seconds before the next one
+    },
+    step: {
+      distance: 130, // C: how far the sidestep goes
+      duration: 0.12, // C: seconds it takes
+      invincible: 0.2, // C: seconds nothing can hit him, from the start
+      closeCall: 22, // C: something has to pass this close to where he stood to count as a perfect sidestep
+      riposteTime: 2, // C: seconds to use the free full charge after a perfect one
+      cooldown: 4, // C: seconds before using it again
+    },
+    dagger: {
+      damage: 15, // V: damage
+      speed: 1500, // V: how fast it flies
+      range: 850, // V: how far it flies
+      size: 12, // V: radius
+      stuck: 3.5, // V: seconds it stays stuck in them
+      cooldown: 6, // V: seconds before throwing another
+    },
+    dash: {
+      distance: 200, // SPACE: how far the dash goes
+      duration: 0.14, // SPACE: seconds the dash takes
+    },
+  },
+
+  // ------------------------------------------------------------- DEALER -----
+  dealer: {
+    ace: {
+      damage: 12, // LC: damage per ace
+      interval: 0.34, // LC: seconds between throws (hold to keep throwing)
+      speed: 1100, // LC: how fast aces fly
+      range: 640, // LC: how far they fly before landing on the floor
+      size: 11, // LC: radius
+      physics: 0.4, // LC: how hard they shove tumbleweeds and furniture (1 = normal)
+      stuckTime: 5, // seconds aces stay stuck in someone after the last one hit
+      dropTime: 0.8, // ...then one more falls off every this many seconds
+      floorTime: 9, // seconds an ace that missed stays on the floor
+      maxFloor: 8, // aces on the floor at once (the oldest disappears)
+    },
+    flush: {
+      fuse: 0.45, // seconds between the fifth ace and the explosion
+      damage: 85, // damage of a flush
+    },
+    deal: {
+      cards: 4, // RC: aces in the burst
+      interval: 0.055, // RC: seconds between them
+      damage: 8, // RC: damage per ace
+      spread: 13, // RC: how scattered they are (degrees)
+      cooldown: 5, // RC: seconds before dealing again
+    },
+    reshuffle: {
+      damage: 10, // C: damage of an ace on its way back
+      speed: 950, // C: how fast they come back
+      cooldown: 5, // C: seconds before using it again
+    },
+    hole: {
+      range: 420, // V: how far away he can put it
+      radius: 34, // V: how close counts as stepping on it
+      settle: 0.5, // V: seconds before it works
+      life: 14, // V: seconds it lies there
+      damage: 15, // V: damage when it turns over
+      aces: 2, // V: aces that stick in them
+      hold: 0.8, // V: seconds they can't walk
+      cooldown: 9, // V: seconds before placing another
     },
     dash: {
       distance: 200, // SPACE: how far the dash goes

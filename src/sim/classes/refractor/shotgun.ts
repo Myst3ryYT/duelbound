@@ -2,7 +2,7 @@
  * REFRACTOR - LC - Mind Shotgun (instant, projectile)
  * Fires a tight spread of pellets. Hold to keep firing.
  * A pellet that bounces off one of YOUR mirrors becomes two. Each pellet can double
- * off up to 3 mirrors (copies inherit their parent's count), so through 3 mirrors a
+ * off up to 3 mirrors (copies inherit their parent's count), so through 3 mirrors (yours and theirs) a
  * volley goes 4 -> 8 -> 16 -> 32.
  * The doubling itself happens in sim/projectiles.ts (splitPellet).
  * Numbers: tuning.refractor.shotgun

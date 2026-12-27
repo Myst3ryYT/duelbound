@@ -139,7 +139,8 @@ export interface Placeable {
  */
 export interface PhysObject {
   id: number;
-  ownerId: number;
+  ownerId: number; // whose it is now (a kick can take it over)
+  makerId: number; // who made it
   kind: string; // which behaviour + sprite
   x: number;
   y: number;

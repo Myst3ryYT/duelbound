@@ -32,6 +32,8 @@ import { clamp, dist, segmentCircle, segmentIntersect } from './math.ts';
 import { isReady } from './abilities.ts';
 import { canPlaceSegment, distanceTo, isBuilt, pathHits } from './placeables.ts';
 import { traceRay } from './classes/refractor/ray.ts';
+import { lungePlan } from './classes/fencer/lunge.ts';
+import { FLOOR_CARD, FLUSH } from './classes/dealer/aces.ts';
 import { hammerDanger } from './classes/builder/hammer.ts';
 import { nextParry } from './kick.ts';
 import { ownTracks } from './classes/conductor/track.ts';
@@ -341,6 +343,8 @@ export class BotBrain {
     else if (me.classId === 'conductor') this.playConductor(c);
     else if (me.classId === 'slugger') this.playSlugger(c);
     else if (me.classId === 'mage') this.playMage(c);
+    else if (me.classId === 'fencer') this.playFencer(c);
+    else if (me.classId === 'dealer') this.playDealer(c);
     else if (me.classId === 'frog') this.playFrog(c);
     this.maybeKick(c);
     if (ad) this.applyGates(ad, input, me, skill.brain, dt);
@@ -916,12 +920,76 @@ export class BotBrain {
       const far = Math.min(m.crystal.range, d * (0.7 + this.rng() * 0.6));
       const edge = tuning.world.arenaSize - 60;
       const at = { x: clamp(me.x + Math.cos(a) * far, 60, edge), y: clamp(me.y + Math.sin(a) * far, 60, edge) };
-      const press: ScriptStep = (i) => {
-        i.aimX = at.x;
-        i.aimY = at.y;
-        i.buttons.ability1 = true;
-      };
-      this.script = [point(at, 40), press, press, press, press, press, press, (i) => { i.aimX = at.x; i.aimY = at.y; }];
+      this.script = placeAt('ability1', at);
+    }
+  }
+
+  private playFencer(c: Ctx): void {
+    const { me, enemy, d, input, tuning, skill } = c;
+    const l = tuning.fencer.lunge;
+    if (d < tuning.fencer.cut.edgeRange * 0.9 && this.canShoot(c)) input.buttons.primary = true;
+
+    // About to be hit: hop out of the way, as late as it dares (that charges the next lunge). Otherwise dash.
+    if (c.threat && isReady(me, 'ability1') && !me.prevButtons.ability1) {
+      input.moveX = c.threat.sideX;
+      input.moveY = c.threat.sideY;
+      input.buttons.ability1 = !this.smart || c.threat.time < 0.2;
+      return;
+    }
+    if (c.threat && isReady(me, 'mobility')) input.buttons.mobility = true;
+
+    // Lunge: at someone with the dagger in them, or who can't move; otherwise now and then, when they're close enough.
+    const open = enemy.vars.daggerT > 0.3 || enemy.stunT > 0.3 || enemy.vars.recoverT > 0.3 || me.vars.riposteT > 0;
+    const reach = enemy.vars.daggerT > 0.3 ? 900 : l.maxRange * 0.9;
+    if (isReady(me, 'secondary') && !me.prevButtons.secondary && c.los && d < reach && enemy.invulnT <= 0 && (open || (!this.smart && c.tryAbility()) || (d < 330 && c.tryAbility()))) {
+      this.script = this.chargeLunge(tuning, skill.leadFactor, d, enemy.vars.daggerT > 0);
+      return;
+    }
+    // Dagger, when a lunge can follow it.
+    if (isReady(me, 'ability2') && !me.prevButtons.ability2 && c.los && d < 650 && enemy.invulnT <= 0 && this.off < 60 && me.cooldowns.secondary < 0.4 && c.tryAbility()) {
+      this.aimAhead(input, me, enemy, tuning.fencer.dagger.speed, skill.leadFactor);
+      input.buttons.ability2 = true;
+    }
+  }
+
+  /** Hold the lunge until it's long enough to get there (or full, if they can't get away), then let go. */
+  private chargeLunge(tuning: Tuning, lead: number, d: number, full: boolean): ScriptStep[] {
+    const l = tuning.fencer.lunge;
+    const far = clamp((d + 50 - l.minRange) / (l.maxRange - l.minRange), 0.25, 1);
+    const until = (full ? 1 : far) * l.chargeTime + 0.02 + this.rng() * 0.1;
+    let t = 0;
+    return [
+      (i, me, enemy) => {
+        this.aimAhead(i, me, enemy, l.speed, lead);
+        i.buttons.secondary = true;
+        t += 1 / 60;
+        return t >= until && enemy.invulnT <= 0;
+      },
+      (i, me, enemy) => this.aimAhead(i, me, enemy, l.speed, lead),
+    ];
+  }
+
+  private playDealer(c: Ctx): void {
+    const { world, me, enemy, d, input, tuning, skill } = c;
+    const ready = (slot: ActionName) => isReady(me, slot) && !me.prevButtons[slot];
+    const aces = enemy.vars.flushT > 0 ? FLUSH : (enemy.vars.aces ?? 0);
+    if (d < tuning.dealer.ace.range && this.canShoot(c)) input.buttons.primary = true;
+    if (c.threat && isReady(me, 'mobility')) input.buttons.mobility = true;
+
+    // Four at once: to finish a flush, or when they're close enough for most of them to hit.
+    const held = enemy.vars.pinnedT > 0.1 || enemy.stunT > 0.1;
+    if (ready('secondary') && c.los && d < 480 && enemy.invulnT <= 0 && aces < FLUSH && this.off < 50 && (held || (aces >= 1 && (this.smart || c.tryAbility())))) input.buttons.secondary = true;
+
+    // Call the cards back when enough of them would come through the enemy.
+    if (ready('ability1') && aces < FLUSH) {
+      const through = world.zones.filter((z) => z.kind === FLOOR_CARD && z.ownerId === me.id && distToSegment(enemy.x, enemy.y, z.x, z.y, me.x, me.y) < enemy.radius + 25).length;
+      if (through >= (this.smart ? Math.min(2, FLUSH - aces) : 1) && c.tryAbility()) input.buttons.ability1 = true;
+    }
+
+    // The hole card: where they're walking.
+    if (ready('ability2') && d < 620 && c.tryAbility()) {
+      const t = 0.6 * skill.leadFactor;
+      this.script = placeAt('ability2', { x: c.seen.x + enemy.vx * t, y: c.seen.y + enemy.vy * t });
     }
   }
 
@@ -1054,6 +1122,17 @@ export class BotBrain {
       }
     }
 
+    // A Fencer is drawing back and we're standing in the lane.
+    const lane = enemy.vars.lungeT > 0 ? lungePlan(world, tuning, enemy, enemy.aimAngle) : null;
+    if (!best && lane && skill.avoidHazards >= 1) {
+      const [lx, ly] = [Math.cos(lane.angle), Math.sin(lane.angle)];
+      const wide = distToSegment(me.x, me.y, enemy.x, enemy.y, enemy.x + lx * lane.reach, enemy.y + ly * lane.reach) < me.radius * 2 + 20;
+      if (wide && enemy.vars.lungeT > skill.reactionTime + 0.1) {
+        const s = (me.x - enemy.x) * -ly + (me.y - enemy.y) * lx >= 0 ? 1 : -1;
+        best = { id: LANE_ID - Math.floor(world.time), time: 0.25, ...this.safeSide(tuning, me, -ly * s, lx * s) };
+      }
+    }
+
     // The Mind Ray is a beam, not a projectile: step out of it sideways.
     if (!best && skill.avoidHazards >= 1 && enemy.vars.rayOn && traceRay(world, tuning, enemy, enemy.aimAngle).hitFighterId === me.id) {
       if (!this.firstSeen.has(BEAM_ID)) this.firstSeen.set(BEAM_ID, world.time);
@@ -1077,7 +1156,7 @@ export class BotBrain {
 }
 
 /** Abilities that take more than one press, so the network can't just press them. */
-const NOT_INSTANT = new Set(['buildersecondary', 'refractorability1', 'builderability1', 'refractorsecondary', 'mageability1', 'magesecondary', 'frogsecondary', 'conductorability1', 'builderability2', 'sluggerability2', 'sluggersecondary']);
+const NOT_INSTANT = new Set(['buildersecondary', 'refractorability1', 'builderability1', 'refractorsecondary', 'mageability1', 'magesecondary', 'frogsecondary', 'conductorability1', 'builderability2', 'sluggerability2', 'sluggersecondary', 'fencersecondary', 'dealerability2']);
 
 /** Seconds until an enemy train gets to us (Infinity = it won't hit us). */
 function trainArrival(z: Zone, tuning: Tuning, me: Fighter): number {
@@ -1091,6 +1170,7 @@ function trainArrival(z: Zone, tuning: Tuning, me: Fighter): number {
 }
 
 const BEAM_ID = -1_000_000; // threat id used for an enemy Mind Ray
+const LANE_ID = -2_000_000; // ...and for a Fencer's lunge
 
 /** Do-nothing ticks in a script. */
 function wait(n: number): ScriptStep[] {
@@ -1105,6 +1185,16 @@ function point(p: Point, close = 25): ScriptStep {
     i.aimY = y;
     return dist(hand.x, hand.y, x, y) < close;
   };
+}
+
+/** Aim at a spot, hold the ability's button there for a moment, let go: something is placed. */
+function placeAt(slot: 'ability1' | 'ability2', at: Point): ScriptStep[] {
+  const press: ScriptStep = (i) => {
+    i.aimX = at.x;
+    i.aimY = at.y;
+    i.buttons[slot] = true;
+  };
+  return [point(at, 40), press, press, press, press, press, press, (i) => { i.aimX = at.x; i.aimY = at.y; }];
 }
 
 /** Hold an ability's button for a bit (so the other player sees the preview), then let go. */
@@ -1225,7 +1315,7 @@ function onlyEnemyInTheWay(world: World, me: Fighter, enemy: Fighter): boolean {
   return any;
 }
 
-/** A push away from nearby enemy tumbleweeds, enemy slime and rails with a train coming. */
+/** A push away from nearby enemy tumbleweeds, slime, hole cards and rails with a train coming. */
 function hazardPush(world: World, me: Fighter, trackFear: number): { x: number; y: number } {
   let x = 0;
   let y = 0;
@@ -1238,7 +1328,7 @@ function hazardPush(world: World, me: Fighter, trackFear: number): { x: number; 
   };
   for (const o of world.objects) if (o.kind === 'sheriff_bramble' && o.ownerId !== me.id) away(o.x, o.y, o.radius + me.radius + 90, 2);
   for (const z of world.zones) {
-    if (z.ownerId === me.id) continue;
+    if (z.ownerId === me.id || z.kind === FLOOR_CARD) continue; // (aces that missed are harmless)
     if (z.kind !== 'conductor_track') away(z.x, z.y, z.radius + me.radius + 20, 1.5);
     else if (trainOn(z)) {
       const on = closestOnSegment(me.x, me.y, z.x, z.y, z.x2 ?? z.x, z.y2 ?? z.y);
@@ -1307,6 +1397,8 @@ function reflectPoint(p: Placeable, x: number, y: number): { x: number; y: numbe
 
 function preferredRange(classId: string, t: Tuning): number {
   if (classId === 'mage') return t.bot.rangeMage;
+  if (classId === 'fencer') return t.bot.rangeFencer;
+  if (classId === 'dealer') return t.bot.rangeDealer;
   if (classId === 'sheriff') return t.bot.rangeSheriff;
   if (classId === 'builder') return t.bot.rangeBuilder;
   if (classId === 'frog') return t.bot.rangeFrog;
@@ -1318,6 +1410,8 @@ function preferredRange(classId: string, t: Tuning): number {
 /** How fast this fighter's main weapon flies right now (for leading shots). Infinity = instant. */
 function weaponSpeed(f: Fighter, t: Tuning): number {
   if (f.classId === 'mage') return t.mage.staff.speed;
+  if (f.classId === 'fencer') return t.fencer.cut.edgeSpeed * 0.8; // (it slows down)
+  if (f.classId === 'dealer') return t.dealer.ace.speed;
   if (f.classId === 'sheriff') return t.sheriff.gun.speed;
   if (f.classId === 'builder') return t.builder.nailgun.speed;
   if (f.classId === 'frog') return (t.frog.belch.minSpeed + t.frog.belch.maxSpeed) / 2;

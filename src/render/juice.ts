@@ -12,6 +12,7 @@ import { itemOf, type Look } from '../config/cosmetics.ts';
 import { COMFORT } from '../platform/comfort.ts';
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, GameEvent, World } from '../sim/types.ts';
+import { flushFx } from './cards.ts';
 import { Particles, pick, rand } from './particles.ts';
 import { findSprite } from './sprites.ts';
 import { koFx } from './vfx.ts';
@@ -46,6 +47,7 @@ interface Wave {
 
 const SPARK = ['#ffffff', '#ffd800', '#ff5a1f', '#0b0b0e'] as const;
 const TEALS = ['#ffffff', '#16c7c0', '#a8fbf0'];
+const CARDS = ['#ffffff', '#0b0b0e'];
 const EMBER = ['#ffd800', '#ff7a1f', '#d8281a', '#0b0b0e'] as const;
 const DUST = ['#d6d7d4', '#c4c6c3', '#98999a'] as const;
 const STEAM = ['#ffffff', '#dfe6ee', '#a8b0c4', '#7a8098'] as const;
@@ -278,6 +280,17 @@ export class Juice {
       case 'ball_pop': this.puffs(x, y + 8, 6, DUST, 110, 0.4); break;
       case 'bat_catch': case 'pitch': if (who) this.recoil.set(who.id, 1); break;
       case 'glove_catch': case 'glove_throw': if (who) { this.recoil.set(who.id, 1); this.puffs(muzzle(46).x, muzzle(46).y, 7, DUST, 160, 0.4); } break;
+      case 'blade_hit': this.spray(x, y, 9, ['#ffffff', '#2fbf5b'], 420, 0.25); break;
+      case 'lunge_go': this.puffs(x, y + 24, 12, DUST, 200, 0.5); break;
+      case 'lunge_hit': this.spray(x, y, 26, ['#ffffff', '#2fbf5b', '#ffffff'], 900, 0.35); this.waves.push({ x, y, color: '#ffffff', radius: 90, duration: 0.25, age: 0, thick: 2 }); break;
+      case 'lunge_miss': this.puffs(x, y + 24, 10, DUST, 140, 0.6); break;
+      case 'riposte': this.spray(x, y, 14, ['#ffffff', PINK], 420, 0.35); break;
+      case 'dagger_hit': this.spray(x, y, 10, ['#ffffff', '#c4ccd8'], 380, 0.3); break;
+      case 'card_throw': fired(CARDS, 3, 0.6, 0.8, 50); break;
+      case 'card_stick': this.spray(x, y, 5, CARDS, 260, 0.25); break;
+      case 'card_shuffle': this.spray(x, y, 14, CARDS, 420, 0.3); break;
+      case 'card_flip': this.fx.toss(x, y, 4, 'card', ['#ffffff'], 200, 0.6); this.waves.push({ x, y, color: '#0b0b0e', radius: 70, duration: 0.3, age: 0, thick: 2 }); break;
+      case 'flush': flushFx(this.fx, x, y); this.shake(14); this.blot(x, y, 18, 'rgba(11,11,14,0.6)'); break;
       case 'track_lay': this.puffs(x, y, 10, DUST, 160, 0.5); break;
       case 'train_hit': this.debris(x, y, 24, EMBER, 620); this.puffs(x, y, 14, STEAM, 260, 0.8); break;
       case 'match_win': if (world.fighters.find((f) => f.id === this.localId)?.side === world.match?.matchWinner) this.confetti(); break;

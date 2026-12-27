@@ -29,6 +29,10 @@ import { pixelBar, pixelDisc, pixelRing, snap, text } from './pixels.ts';
 import { flingable } from '../sim/classes/builder/hammer.ts';
 import { Juice } from './juice.ts';
 import { drawCurves, drawGlove, drawHeldBall } from './baseball.ts';
+import { drawLane, drawRiposte, drawThrust } from './fencing.ts';
+import { stuckAces } from './cards.ts';
+import { FLOOR_CARD } from '../sim/classes/dealer/aces.ts';
+import { HOLE_CARD } from '../sim/classes/dealer/holeCard.ts';
 import { drawBlink, drawBlinkTarget, drawLeyLines } from './magic.ts';
 import { Backdrop } from './backdrop.ts';
 import { petFlies } from './shapes.ts';
@@ -71,6 +75,9 @@ const STREAK: Record<string, string> = {
   mage_shard: '#16c7c0',
   mage_banish: '#16c7c0',
   slugger_return: '#ffffff',
+  fencer_edge: '#2fbf5b',
+  fencer_dagger: '#ffffff',
+  dealer_ace: '#ffffff',
   frog_belch: '#a8d05a',
   frog_glob: '#7ad05a',
 };
@@ -193,7 +200,11 @@ export class Renderer {
     ctx.drawImage(floor.image, 0, 0, size, size);
     juice.drawFloor(ctx);
 
-    for (const z of world.zones) z.kind === 'conductor_track' ? drawTrack(ctx, z, tuning, this.isEnemy(z.ownerId), this.clock) : this.drawPuddle(z);
+    for (const z of world.zones) {
+      if (z.kind === 'conductor_track') drawTrack(ctx, z, tuning, this.isEnemy(z.ownerId), this.clock);
+      else if (z.kind === FLOOR_CARD || z.kind === HOLE_CARD) this.drawCard(z, tuning);
+      else this.drawPuddle(z);
+    }
     for (const p of world.placeables) this.drawPlaceable(p, tuning);
     for (const o of world.objects) {
       const op = pos(o.id, o.x, o.y);
@@ -210,6 +221,7 @@ export class Renderer {
     juice.drawParryBurst(ctx);
     for (const f of world.fighters) if (f.vars.leyT > 0) drawLeyLines(ctx, world, tuning, f, at.get(f.id)!, this.isEnemy(f.id) ? ENEMY : '', this.clock);
     for (const f of world.fighters) if (f.vars.hamT > 0 || f.vars.strikeT > 0) this.drawHammerArea(world, f, at.get(f.id)!, f.id === local.playerId && local.aim ? local.aim : null, tuning);
+    for (const f of world.fighters) if (f.vars.lungeT > 0) drawLane(ctx, world, tuning, f, at.get(f.id)!, f.id === local.playerId ? local.aim : null, this.isEnemy(f.id) ? ENEMY : INK, this.clock);
     // Whoever stands lower on the screen is in front.
     for (const f of [...world.fighters].sort((a, b) => a.y - b.y)) {
       const fp = at.get(f.id)!;
@@ -337,6 +349,11 @@ export class Renderer {
     if (v.rayOn) this.drawBeam(world, tuning, f, angle, enemy);
 
     drawBlink(ctx, f, { x, y }, enemy ? ENEMY : '');
+    drawThrust(ctx, f, { x, y }, enemy ? ENEMY : '#2fbf5b');
+    drawRiposte(ctx, f, { x, y }, this.clock);
+    if (v.lungeGo > 0 || v.lungeBack > 0) angle = Math.atan2(v.lungeDY, v.lungeDX); // facing the way he went
+    if (v.pinnedT > 0) pixelRing(ctx, x, y + 20, f.radius + 6, '#ffffff', 2, 2); // held by the Dealer's card
+    this.drawAces(f, x, y, enemy, tuning, false);
     let alpha = 1;
     // Marked by Frog slime
     if ((v.markUntil ?? 0) > world.time) pixelRing(ctx, x, y, f.radius + 8, '#7ad05a', 1, 2);
@@ -362,9 +379,9 @@ export class Renderer {
 
     if (dirs) {
       // Dash: solid-colour after-images behind.
-      if (v.dashT > 0 || v.rollT > 0) {
-        const vx = v.rollT > 0 ? v.rollDX : v.dashDX;
-        const vy = v.rollT > 0 ? v.rollDY : v.dashDY;
+      const rush = v.rollT > 0 ? [v.rollDX, v.rollDY] : v.dashT > 0 ? [v.dashDX, v.dashDY] : v.stepT > 0 ? [v.stepDX, v.stepDY] : v.lungeGo > 0 ? [v.lungeDX, v.lungeDY] : null;
+      if (rush) {
+        const [vx, vy] = rush;
         for (let i = 3; i >= 1; i--) this.drawCharacter(dirs, f, x - (vx || 0) * i * 24, y - (vy || 0) * i * 24, angle, spin, 0.4 / i, false, trailColor(this.looks[f.side], i, this.clock) ?? (enemy ? ENEMY : INK));
         this.drawDashTrail(f, x, y, vx || 0, vy || 0);
       } else this.dashes.delete(f.id);
@@ -381,14 +398,17 @@ export class Renderer {
     else if (v.hamT > 0) this.drawRaised('held_hammer', x, y, angle, v.hamT / tuning.builder.hammer.windup);
     if (v.batSwingT > 0) this.drawSwing('held_slugger', f, x, y, tuning.slugger.bat, v.batSwingT, v.batAngle, enemy);
     else if (v.batT > 0) this.drawRaised('held_slugger', x, y, angle, v.batT / tuning.slugger.bat.holdTime);
+    if (v.cutT > 0) this.drawSwing('held_fencer', f, x, y, tuning.fencer.cut, v.cutT, v.cutAngle, enemy);
+    this.drawAces(f, x, y, enemy, tuning, true);
+    if (v.daggerT > 0 && (v.daggerT > 0.8 || Math.floor(this.clock * 14) % 2)) this.drawSprite(getSprite('fencer_dagger'), x + 14, y - 8, 2.4, 1, false, false, undefined, enemy ? INK : ENEMY); // stuck in them
     if (v.gloveT > 0 || v.gloveThrowT > 0) drawGlove(ctx, f, x, y, angle, tuning, this.clock, enemy ? ENEMY : INK, this.juice.recoil.get(f.id) ?? 0);
     if (v.hand > 0) drawHeldBall(ctx, f, x, y, angle, enemy ? ENEMY : INK);
     if (v.parryT > 0) pixelRing(ctx, x, y, f.radius + 16, '#ffffff', 1); // braced: thrown things bounce off now
     if (v.tiedT > 0) this.drawChains(x, y);
     if (tuning.kick.cooldown - f.kickCd < 0.14 && f.kickCd > 0) this.drawArc(x, y, f.radius + tuning.kick.range, f.aimAngle, (tuning.kick.arcDegrees * Math.PI) / 360, (tuning.kick.cooldown - f.kickCd) / 0.14, enemy ? ENEMY : INK);
 
-    // Stunned: little stars circling over the head.
-    if (f.stunT > 0) {
+    // Stunned, or dizzy after a lunge that missed: little stars circling over the head.
+    if (f.stunT > 0 || v.dizzyT > 0) {
       ctx.fillStyle = INK;
       for (let i = 0; i < 3; i++) {
         const a = this.clock * 6 + (i * Math.PI * 2) / 3;
@@ -426,11 +446,14 @@ export class Renderer {
 
     const weapon = () => {
       const s = findSprite('held_' + f.classId);
-      if (!s || !tuning || down || f.vars.swingT > 0 || f.vars.hamT > 0 || f.vars.rollT > 0) return;
+      if (!s || !tuning || down || f.vars.swingT > 0 || f.vars.hamT > 0 || f.vars.rollT > 0 || f.vars.cutT > 0) return;
       if (f.vars.batId || f.vars.batT > 0 || f.vars.batSwingT > 0 || f.vars.gloveT > 0 || f.vars.gloveThrowT > 0) return; // (the bat is busy)
       // Recoil: guns jump back, the shovel jabs forward.
       const rc = this.juice.recoil.get(f.id) ?? 0;
-      const reach = 6 + (f.classId === 'conductor' ? rc * 18 - 6 : -rc * 12);
+      // The rapier: drawn back while a lunge charges, stretched out during it.
+      const { lungeT = 0, lungeGo = 0, lungeBack = 0 } = f.vars;
+      const stretch = lungeGo > 0 || lungeBack > 0 ? 18 : lungeT > 0 ? -24 * Math.min(1, lungeT / tuning.fencer.lunge.chargeTime) : 0;
+      const reach = 6 + stretch + (f.classId === 'conductor' ? rc * 18 - 6 : -rc * 12);
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(px, py + 10);
@@ -670,7 +693,7 @@ export class Renderer {
     const sprite = findSprite(p.kind);
     // Code-drawn placeholders are scaled to the hitbox; real art keeps its own size.
     const scale = sprite && sprite.size === 0 ? p.radius * 2.5 : undefined;
-    const turn = loop ? this.clock * 14 : p.kind === 'builder_brick' || p.kind === 'conductor_coal' || p.kind === 'mage_banish' ? this.clock * 16 + p.id : Math.atan2(p.vy, p.vx);
+    const turn = loop ? this.clock * 14 : p.kind === 'builder_brick' || p.kind === 'conductor_coal' || p.kind === 'mage_banish' || p.kind === 'dealer_ace' ? this.clock * 16 + p.id : Math.atan2(p.vy, p.vx);
     if (sprite) this.drawSprite(sprite, x, y, turn, 1, enemy, false, scale, INK);
 
     // Frog belch: a few flies buzzing around it.
@@ -711,6 +734,23 @@ export class Renderer {
     // Rolling things turn; standing furniture stays square to the arena.
     this.drawSprite(sprite, x, y - (o.kind === 'sheriff_bramble' ? Math.abs(Math.sin(o.spin * 1.5)) * Math.min(12, speed * 0.03) : 0), turn, blink ? 0.45 : 1, enemy, false, scale, sport ? INK : '');
     if (o.maxHp > 0 && o.hp < o.maxHp) pixelBar(ctx, x, y - o.radius - 14, 48, o.hp / o.maxHp, enemy ? ENEMY : BLUE);
+  }
+
+  /** A card on the floor: an ace that missed (it lies there any old way), or the face-down one you don't want to step on. */
+  private drawCard(z: Zone, tuning: Tuning): void {
+    const enemy = this.isEnemy(z.ownerId);
+    const hole = z.kind === HOLE_CARD;
+    const settling = hole && z.maxLife - z.life < tuning.dealer.hole.settle;
+    const blink = (z.life < 1.2 || settling) && Math.floor(z.life * 12) % 2;
+    this.drawSprite(getSprite(hole ? 'dealer_hole' : 'dealer_ace'), z.x, z.y, hole ? 0 : z.id * 2.4, blink ? 0.35 : 1, enemy);
+    if (hole && !settling) pixelRing(this.ctx, z.x, z.y, z.radius + 8, enemy ? ENEMY : INK, 1, 2);
+  }
+
+  /** The aces stuck in this fighter: the ones behind them first, the ones in front later. */
+  private drawAces(f: Fighter, x: number, y: number, enemy: boolean, tuning: Tuning, front: boolean): void {
+    if (!(f.vars.aces > 0)) return;
+    const white = f.vars.flushT > 0 && Math.floor(this.clock * 20) % 2 > 0;
+    for (const c of stuckAces(f, { x, y }, this.clock, tuning.dealer.flush.fuse, front)) this.drawSprite(getSprite('dealer_ace'), c.x, c.y, c.turn, 1, !enemy, white);
   }
 
   /** 0..1: how far along something's build animation is (it starts when we first see it). */

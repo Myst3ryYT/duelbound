@@ -17,7 +17,7 @@ export class HelpScreen extends Screen {
       ['Your abilities', `${k('primary')} is your weapon. ${k('secondary')} ${k('ability1')} ${k('ability2')} are what makes your fighter special, and they work best together.`],
       ['Dash', `${k('mobility')} gets you out of trouble, then takes a moment to come back.`],
       ['Kick', `${k('kick')} shoves people away. It works for everyone, and it never runs out for long.`],
-      ['Parry', `Kick something just before it hits you and it flies back, faster. Four pink corners mean: now.`],
+      ['Parry', `Kick a tumbleweed or flying furniture just before it hits you and it goes back, faster. Four pink corners mean: now. Nothing else can be parried.`],
     ].map(([title, text]) => `<div><h2>${title}</h2><p>${text}</p></div>`).join('');
     super.show();
   }
