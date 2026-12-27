@@ -345,6 +345,7 @@ export class BotBrain {
     else if (me.classId === 'mage') this.playMage(c);
     else if (me.classId === 'fencer') this.playFencer(c);
     else if (me.classId === 'dealer') this.playDealer(c);
+    else if (me.classId === 'shinobi') this.playShinobi(c);
     else if (me.classId === 'frog') this.playFrog(c);
     this.maybeKick(c);
     if (ad) this.applyGates(ad, input, me, skill.brain, dt);
@@ -414,6 +415,7 @@ export class BotBrain {
     if (!this.trigger(c)) return false;
     if (c.skill.lineOfSight >= 1 && !c.los && !onlyEnemyInTheWay(c.world, c.me, c.enemy)) return false; // (their stuff can be shot down)
     if (this.smart && c.enemy.invulnT > 0) return false;
+    if (this.smart && c.enemy.vars.bladeT > 0) return false; // it would only come back
     return true;
   }
 
@@ -993,6 +995,36 @@ export class BotBrain {
     }
   }
 
+  private playShinobi(c: Ctx): void {
+    const { me, enemy, d, input, tuning, threat } = c;
+    const n = tuning.shinobi;
+    const ready = (slot: ActionName) => isReady(me, slot) && !me.prevButtons[slot];
+    if (me.vars.vanishT > 0) {
+      // Come back right next to them, on the side they aren't looking.
+      input.aimX = enemy.x - Math.cos(enemy.aimAngle) * 110;
+      input.aimY = enemy.y - Math.sin(enemy.aimAngle) * 110;
+      return;
+    }
+    if (me.vars.bladeT > 0) return; // (it keeps aiming at them)
+    if (d < n.shuriken.range * 0.85 && this.canShoot(c)) input.buttons.primary = true;
+
+    // Something is coming: sword or dash. A full volley is worth the sword.
+    if (threat && ready('ability2') && (enemy.classId !== 'refractor' || !enemy.vars.rayOn)) {
+      input.buttons.ability2 = true;
+      return;
+    }
+    if (threat && isReady(me, 'mobility')) input.buttons.mobility = true;
+
+    // Close enough for the sickle.
+    if (ready('secondary') && c.los && d < n.kusarigama.reach * (this.smart ? 0.9 : 1.05) && enemy.invulnT <= 0 && c.tryAbility()) {
+      input.buttons.secondary = true;
+      return;
+    }
+    // Smoke: in when the sickle can follow, out when it's going badly.
+    const losing = me.hp < me.maxHp * 0.3 && d < 220;
+    if (ready('ability1') && d > 200 && d < n.smoke.range + 60 && !losing && (!this.smart || me.cooldowns.secondary < 0.5) && c.tryAbility()) input.buttons.ability1 = true;
+  }
+
   private playFrog(c: Ctx): void {
     const { me, enemy, d, input, tuning, threat } = c;
     const fr = tuning.frog;
@@ -1399,6 +1431,7 @@ function preferredRange(classId: string, t: Tuning): number {
   if (classId === 'mage') return t.bot.rangeMage;
   if (classId === 'fencer') return t.bot.rangeFencer;
   if (classId === 'dealer') return t.bot.rangeDealer;
+  if (classId === 'shinobi') return t.bot.rangeShinobi;
   if (classId === 'sheriff') return t.bot.rangeSheriff;
   if (classId === 'builder') return t.bot.rangeBuilder;
   if (classId === 'frog') return t.bot.rangeFrog;
@@ -1412,6 +1445,7 @@ function weaponSpeed(f: Fighter, t: Tuning): number {
   if (f.classId === 'mage') return t.mage.staff.speed;
   if (f.classId === 'fencer') return t.fencer.cut.edgeSpeed * 0.8; // (it slows down)
   if (f.classId === 'dealer') return t.dealer.ace.speed;
+  if (f.classId === 'shinobi') return t.shinobi.shuriken.speed;
   if (f.classId === 'sheriff') return t.sheriff.gun.speed;
   if (f.classId === 'builder') return t.builder.nailgun.speed;
   if (f.classId === 'frog') return (t.frog.belch.minSpeed + t.frog.belch.maxSpeed) / 2;

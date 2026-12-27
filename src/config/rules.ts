@@ -47,7 +47,7 @@ export const PRESETS: { name: string; about: string; rules: Rules }[] = [
   {
     name: 'One fewer',
     about: 'Everyone loses the ability that overlaps most with the rest of their kit.',
-    rules: without({ sheriff: ['ability1'], refractor: ['ability2'], builder: ['ability1'], conductor: ['secondary'], slugger: ['ability1'], mage: ['ability2'], fencer: ['ability1'], dealer: ['secondary'] }),
+    rules: without({ sheriff: ['ability1'], refractor: ['ability2'], builder: ['ability1'], conductor: ['secondary'], slugger: ['ability1'], mage: ['ability2'], fencer: ['ability1'], dealer: ['secondary'], shinobi: ['ability1'] }),
   },
   { name: 'Weapons only', about: 'Left click, dash and kick. That is all.', rules: everyone('secondary', 'ability1', 'ability2') },
   { name: 'Glass cannon', about: 'Everything hurts three times as much.', rules: { 'rules.damage': 3, 'match.roundsToWin': 3 } },

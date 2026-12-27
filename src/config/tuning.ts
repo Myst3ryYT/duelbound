@@ -63,6 +63,7 @@ export const TUNING = {
     cut: 2, // Fencer LC: hit by the blade itself
     lunge: 7, // Fencer RC: run through
     flush: 10, // Dealer: a flush blew up
+    kusarigama: 4, // Shinobi RC: caught by the sickle
     ley: 3, // Mage RC: burned by a line
     ball: 6, // Slugger: hit by the baseball, or by what the glove throws back
   },
@@ -150,6 +151,13 @@ export const TUNING = {
       mobility: 1, // SPACE
     },
     dealer: {
+      primary: 1, // LC
+      secondary: 1, // RC
+      ability1: 1, // C
+      ability2: 1, // V
+      mobility: 1, // SPACE
+    },
+    shinobi: {
       primary: 1, // LC
       secondary: 1, // RC
       ability1: 1, // C
@@ -311,6 +319,7 @@ export const TUNING = {
     rangeConductor: 340, // all difficulties: distance it likes to keep as a Conductor
     rangeFencer: 250, // all difficulties: distance it likes to keep as a Fencer
     rangeDealer: 360, // all difficulties: distance it likes to keep as a Dealer
+    rangeShinobi: 330, // all difficulties: distance it likes to keep as a Shinobi
     rangeSlugger: 270, // all difficulties: distance it likes to keep as a Slugger
     campRange: 520, // all difficulties: further away than this it never backs off, so it can't hide in a corner
     parryLook: 0.5, // all difficulties: how many seconds ahead it looks for something to parry
@@ -821,6 +830,49 @@ export const TUNING = {
       aces: 2, // V: aces that stick in them
       hold: 0.8, // V: seconds they can't walk
       cooldown: 9, // V: seconds before placing another
+    },
+    dash: {
+      distance: 200, // SPACE: how far the dash goes
+      duration: 0.14, // SPACE: seconds the dash takes
+    },
+  },
+
+  // ------------------------------------------------------------ SHINOBI -----
+  shinobi: {
+    shuriken: {
+      count: 3, // LC: stars per throw
+      damage: 11, // LC: damage per star
+      spread: 5, // LC: degrees between them
+      interval: 0.45, // LC: seconds between throws (hold to keep throwing)
+      speed: 1250, // LC: how fast they fly
+      range: 800, // LC: how far they fly
+      size: 9, // LC: radius
+      physics: 0.3, // LC: how hard they shove tumbleweeds and furniture (1 = normal)
+    },
+    kusarigama: {
+      windup: 0.14, // RC: seconds before the sickle starts moving
+      swingTime: 0.42, // RC: seconds for the whole circle
+      reach: 175, // RC: length of the chain
+      slow: 0.7, // RC: walking speed while swinging (1 = normal)
+      damage: 40, // RC: damage when it catches someone
+      carryTime: 0.4, // RC: seconds a whole circle back would take with someone on it
+      flingDamage: 20, // RC: damage when they're let go
+      fling: 1900, // RC: how hard they fly off behind him
+      cooldown: 5, // RC: seconds before using it again
+    },
+    smoke: {
+      range: 420, // C: how far away he can come back
+      time: 0.55, // C: seconds he's gone
+      warning: 0.22, // C: seconds before he's back that the second smoke goes up (and he can't change his mind any more)
+      safe: 0.1, // C: seconds nothing can hit him after coming back
+      cooldown: 7, // C: seconds before using it again
+    },
+    blade: {
+      time: 2, // V: seconds the sword is out
+      reach: 34, // V: how far from his body it knocks things away
+      scatter: 26, // V: how scattered they fly back (degrees, from one side to the other)
+      minSpeed: 900, // V: they fly back at least this fast
+      cooldown: 10, // V: seconds before using it again
     },
     dash: {
       distance: 200, // SPACE: how far the dash goes

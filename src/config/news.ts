@@ -1,6 +1,11 @@
 /** What's new: newest first. Shown from the main menu, with a dot while someone hasn't seen the top one. */
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
+    date: '27 December 2026',
+    title: 'The Shinobi',
+    items: ['A ninth fighter: shuriken, smoke, a sickle on a chain, and a sword that sends your shots back.'],
+  },
+  {
     date: '26 December 2026',
     title: 'Ready for everyone',
     items: [

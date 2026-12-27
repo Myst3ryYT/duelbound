@@ -49,6 +49,7 @@ export function separateFighters(fighters: Fighter[]): void {
     for (let j = i + 1; j < fighters.length; j++) {
       const a = fighters[i];
       const b = fighters[j];
+      if (a.vars.vanishT > 0 || b.vars.vanishT > 0) continue; // the Shinobi isn't there right now
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const d = length(dx, dy);

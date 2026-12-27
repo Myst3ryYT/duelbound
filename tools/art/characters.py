@@ -207,3 +207,16 @@ def draw_all(Px):
         ['.bbWwKKKwWcd.', 'bbbbWwKwWcccd', 'bcabbWwWccacd', 'bcabbWKWccacd', 'bbabbbWcccacd', 'bbabbcKcccacc', 'WWabbbacccaWW', 'HhabbbacccahH', '.H.bbbaccc.h.'],
         ['..bcWKW..', '.bbbcWWd.', '.bbbccWd.', '.bbbccWd.', '.bbbcccd.', '.bbbcccd.', '.bbbcccd.', '.bbbcccd.', '.bbbcccd.'],
         ['.bbbbbbcccdd.', 'bbbbbbbcccccd', 'bcabbbacccacd', 'bcabbbacccacd', 'bbabbbacccacd', 'bbabbWaWccacc', 'WWabbbacccaWW', 'HhabbbacccahH', '.H.bbbaccc.h.']], over=coat)
+
+    # Shinobi: grey hood and mask with only the eyes showing, a steel plate on an acid yellow headband, and a long scarf.
+    hood = ['.....................', '.......bccccdd.......', '......bbccccddd......', '.....bbbccccdddd.....', '.....bbbcccccddd.....']
+    make('shinobi', {
+        'a': '#1c2230', 'b': '#2c3446', 'c': '#3d4860', 'd': '#56637e', 'D': '#7a9400', 'G': '#c6f000', 'g': '#ecff7a', 's': '#8a94a4', 'W': '#e6ebf2',
+        '1': '#1c2230', '2': '#2c3446', '3': '#3d4860', '4': '#10131c', '5': '#39404e'}, [
+        hood + ['.....DGGsWWWsGGg.....', '.....DGGsWsWsGGgG....', '.....abooooooocd.Gg..', '.....abAqAAAqAcd..Gg.', '.....abbbbcccccd.....', '.....aabbbccccdd.....', '......aabbcccdd......', '.....DGGGGGGGGGg.....', '......DDGGGGGgg......'],
+        ['.....................', '.......bcccdd........', '......bbccccdd.......', '.....bbbccccddd......', '.....bbbbccccdd......', '..g.GDGGGGGsWWs......', '.gGGGDGGGGGsWsW......', 'gG.G.aabbboooAo......', '..G..aabbbAAAqA......',
+         '.....aabbbbbcccc.....', '.....aabbbbccccd.....', '......aabbbcccd......', '...gGGDGGGGGGgg......', '.gGGG.DDGGGGgg.......', 'gGG.G................'],
+        hood + ['.....DGGGGGGGGGg.....', '.....DGGGDDGGGGg.....', '.....abbDGgbcccd.....', '.....abbDGbGgccd.....', '.....aabDbbcGgcd.....', '.....aabbbccccdd.....', '......aabbcccdd......', '.....DGGGGGGGGGg.....', '......DDGGGGGgg......', '.........DGG.........', '.........DGg.........', '..........DG.........']], [
+        ['.bbbDGGgcccd.', 'bbabbaccbaccd', 'bcabbbacccadd', 'bcasbbacccadd', 'bbabsbacccacd', 'bbabbsacccacd', 'WWaDGGGGGgaWW', 'HhabbDGcccahh', '.H.bbDGccc.h.'],
+        ['..bbccd..', '.bbbbccd.', '.bsbbccd.', '.bbsbccd.', '.bbbsccd.', '.bbbbccd.', '.DGGGGGg.', '.DGbbccd.', '.DGbbccd.'],
+        ['.bbDGGGGccdd.', 'bbabbDGcccacd', 'bcabbbacccadd', 'bcabbbaccsadd', 'bbabbbacscacd', 'bbabbbasccacd', 'WWaDGGGGGgaWW', 'HhabbbacccahH', '.H.bbbaccc.h.']])

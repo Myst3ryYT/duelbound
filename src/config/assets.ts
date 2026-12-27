@@ -35,6 +35,7 @@ export const SHEETS = {
   class_mage: { file: 'mage_sheet.png', frames: 9 },
   class_fencer: { file: 'fencer_sheet.png', frames: 9 },
   class_dealer: { file: 'dealer_sheet.png', frames: 9 },
+  class_shinobi: { file: 'shinobi_sheet.png', frames: 9 },
 } as const;
 export const ART_PIXEL = 3; // world units per art pixel (arena art is 360 px wide for the 1080-unit arena)
 
@@ -107,6 +108,12 @@ export const SPRITES = {
   dealer_ace: { file: 'dealer_ace.png', size: 0 }, // the ace of spades: thrown, on the floor and stuck in someone
   dealer_hole: { file: 'dealer_hole.png', size: 0 }, // the big card on the floor, face down
 
+  // ---- Shinobi ----
+  held_shinobi: { file: 'held_shinobi.png', size: 0 }, // a star between his fingers
+  shinobi_shuriken: { file: 'shinobi_shuriken.png', size: 0 }, // thrown
+  shinobi_kama: { file: 'shinobi_kama.png', size: 0 }, // the sickle at the end of the chain
+  shinobi_sword: { file: 'shinobi_sword.png', size: 0 }, // while he's knocking shots away
+
   // ---- Training ----
   dummy_shot: { file: 'dummy_shot.png', size: 0 }, // what the dummy shoots
 
@@ -151,6 +158,11 @@ export const SPRITES = {
   icon_dealer_reshuffle: { file: 'icon_dealer_reshuffle.png', size: 80 },
   icon_dealer_hole: { file: 'icon_dealer_hole.png', size: 80 },
   icon_dealer_dash: { file: 'icon_dealer_dash.png', size: 80 },
+  icon_shinobi_shuriken: { file: 'icon_shinobi_shuriken.png', size: 80 },
+  icon_shinobi_kusarigama: { file: 'icon_shinobi_kusarigama.png', size: 80 },
+  icon_shinobi_smoke: { file: 'icon_shinobi_smoke.png', size: 80 },
+  icon_shinobi_blade: { file: 'icon_shinobi_blade.png', size: 80 },
+  icon_shinobi_dash: { file: 'icon_shinobi_dash.png', size: 80 },
   icon_kick: { file: 'icon_kick.png', size: 80 },
   icon_frog_tongue: { file: 'icon_frog_tongue.png', size: 64 },
   icon_frog_belch: { file: 'icon_frog_belch.png', size: 64 },
@@ -249,6 +261,14 @@ export const SOUNDS = {
   card_flip: { file: 'card_flip.wav' }, // Dealer V: someone stepped on it
   flush_deal: { file: 'flush_deal.wav' }, // five aces: the moment before
   flush: { file: 'flush.wav' }, // a flush blows up
+  shuriken_throw: { file: 'shuriken_throw.wav' }, // Shinobi LC
+  kama_swing: { file: 'kama_swing.wav' }, // Shinobi RC: the sickle goes round
+  kama_hook: { file: 'kama_hook.wav' }, // Shinobi RC: it caught someone
+  kama_fling: { file: 'kama_fling.wav' }, // Shinobi RC: and lets them go
+  smoke_out: { file: 'smoke_out.wav' }, // Shinobi C: gone
+  smoke_in: { file: 'smoke_in.wav' }, // Shinobi C: smoke goes up where he'll be
+  blade_draw: { file: 'blade_draw.wav' }, // Shinobi V
+  blade_deflect: { file: 'blade_deflect.wav' }, // Shinobi V: something was knocked back
   ability_ready: { file: 'ability_ready.wav' }, // one of your abilities is back
   coins: { file: 'coins.wav' }, // you got coins, or an achievement
   big_hit: { file: 'big_hit.wav' }, // extra thump under a heavy hit

@@ -34,6 +34,7 @@ import { drawLane, drawRiposte, drawThrust } from './fencing.ts';
 import { stuckAces } from './cards.ts';
 import { FLOOR_CARD } from '../sim/classes/dealer/aces.ts';
 import { HOLE_CARD } from '../sim/classes/dealer/holeCard.ts';
+import { drawBlade, drawSickle, drawSmokeSpot, LIME } from './shinobi.ts';
 import { drawBlink, drawBlinkTarget, drawLeyLines } from './magic.ts';
 import { Backdrop } from './backdrop.ts';
 import { petFlies } from './shapes.ts';
@@ -79,6 +80,7 @@ const STREAK: Record<string, string> = {
   fencer_edge: '#2fbf5b',
   fencer_dagger: '#ffffff',
   dealer_ace: '#ffffff',
+  shinobi_shuriken: LIME,
   frog_belch: '#a8d05a',
   frog_glob: '#7ad05a',
 };
@@ -183,7 +185,8 @@ export class Renderer {
     // Fighters move by whole screen pixels, not whole art pixels: on the art grid, x and y jump at different
     // moments, which makes anyone walking diagonally jitter.
     for (const f of world.fighters) {
-      const p = pos(f.id, f.x, f.y);
+      const was = prev.get(f.id);
+      const p = was && Math.hypot(f.x - was.x, f.y - was.y) > 150 ? f : pos(f.id, f.x, f.y); // (jumped there: nothing in between)
       at.set(f.id, { x: view.snap(p.x), y: view.snap(p.y) });
     }
 
@@ -230,6 +233,7 @@ export class Renderer {
       const angle = f.id === local.playerId && local.aim ? Math.atan2(local.aim.y - fp.y, local.aim.x - fp.x) : f.aimAngle;
       this.drawFighter(world, f, fp.x, fp.y, angle, tuning);
     }
+    for (const f of world.fighters) if (f.vars.kamaT > 0 || f.vars.hookId > 0) drawSickle(ctx, f, at.get(f.id)!, tuning, this.isEnemy(f.id) ? ENEMY : LIME, at.get(f.vars.hookId));
     this.updateTrails(world);
     this.drawTrails();
     for (const p of world.projectiles) {
@@ -247,7 +251,8 @@ export class Renderer {
     const you = world.fighters.find((f) => f.id === local.playerId);
     if (you && you.vars.hand > 0) drawCurves(ctx, at.get(you.id)!, local.aim ?? { x: you.aimX, y: you.aimY }, tuning, this.clock);
     if (you?.classId === 'mage' && local.aim) drawBlinkTarget(ctx, world, tuning, you, local.aim, this.clock);
-    if (you && you.hp > 0) this.drawReadiness(you, at.get(you.id)!, tuning);
+    if (you && you.vars.vanishT > 0) drawSmokeSpot(ctx, you, tuning, local.aim ?? { x: you.aimX, y: you.aimY }, this.clock);
+    else if (you && you.hp > 0) this.drawReadiness(you, at.get(you.id)!, tuning);
     if (local.parry) this.drawParryCue(at.get(local.playerId)!, local.parry);
     juice.drawParticles(ctx, dt);
     this.drawHurtEdge(size);
@@ -286,6 +291,7 @@ export class Renderer {
 
   /** Trots (or floats) after its owner. */
   private drawPet(f: Fighter, at: Pos, dt: number): void {
+    if (f.vars.vanishT > 0) return; // (it hides in the smoke too)
     const name = f.kind === 'player' ? itemOf(this.looks[f.side]?.pet)?.shape : undefined;
     if (!name || this.clock < (this.hidden.get(f.id) ?? 0)) return;
     const side = f.side ? 1 : -1;
@@ -325,6 +331,7 @@ export class Renderer {
 
   private drawFighter(world: World, f: Fighter, x: number, y: number, angle: number, tuning: Tuning): void {
     if (this.clock < (this.hidden.get(f.id) ?? 0)) return; // still making an entrance
+    if (f.vars.vanishT > 0) return; // gone up in smoke
     const { ctx } = this;
     const enemy = this.isEnemy(f.id);
     const feet = y + 36;
@@ -400,6 +407,7 @@ export class Renderer {
     if (v.batSwingT > 0) this.drawSwing('held_slugger', f, x, y, tuning.slugger.bat, v.batSwingT, v.batAngle, enemy);
     else if (v.batT > 0) this.drawRaised('held_slugger', x, y, angle, v.batT / tuning.slugger.bat.holdTime);
     if (v.cutT > 0) this.drawSwing('held_fencer', f, x, y, tuning.fencer.cut, v.cutT, v.cutAngle, enemy);
+    drawBlade(ctx, f, { x, y }, angle, tuning, this.clock, enemy ? ENEMY : LIME);
     this.drawAces(f, x, y, enemy, tuning, true);
     if (v.daggerT > 0 && (v.daggerT > 0.8 || Math.floor(this.clock * 14) % 2)) this.drawSprite(getSprite('fencer_dagger'), x + 14, y - 8, 2.4, 1, false, false, undefined, enemy ? INK : ENEMY); // stuck in them
     if (v.gloveT > 0 || v.gloveThrowT > 0) drawGlove(ctx, f, x, y, angle, tuning, this.clock, enemy ? ENEMY : INK, this.juice.recoil.get(f.id) ?? 0);
@@ -448,6 +456,7 @@ export class Renderer {
     const weapon = () => {
       const s = findSprite('held_' + f.classId);
       if (!s || !tuning || down || f.vars.swingT > 0 || f.vars.hamT > 0 || f.vars.rollT > 0 || f.vars.cutT > 0) return;
+      if (f.vars.bladeT > 0 || f.vars.kamaT > 0 || f.vars.hookId > 0) return; // (the Shinobi has something else in his hand)
       if (f.vars.batId || f.vars.batT > 0 || f.vars.batSwingT > 0 || f.vars.gloveT > 0 || f.vars.gloveThrowT > 0) return; // (the bat is busy)
       // Recoil: guns jump back, the shovel jabs forward.
       const rc = this.juice.recoil.get(f.id) ?? 0;
@@ -694,7 +703,7 @@ export class Renderer {
     const sprite = findSprite(p.kind);
     // Code-drawn placeholders are scaled to the hitbox; real art keeps its own size.
     const scale = sprite && sprite.size === 0 ? p.radius * 2.5 : undefined;
-    const turn = loop ? this.clock * 14 : p.kind === 'builder_brick' || p.kind === 'conductor_coal' || p.kind === 'mage_banish' || p.kind === 'dealer_ace' ? this.clock * 16 + p.id : Math.atan2(p.vy, p.vx);
+    const turn = loop ? this.clock * 14 : p.kind === 'builder_brick' || p.kind === 'conductor_coal' || p.kind === 'mage_banish' || p.kind === 'dealer_ace' || p.kind === 'shinobi_shuriken' ? this.clock * 16 + p.id : Math.atan2(p.vy, p.vx);
     if (sprite) this.drawSprite(sprite, x, y, turn, 1, enemy, false, scale, INK);
 
     // Frog belch: a few flies buzzing around it.

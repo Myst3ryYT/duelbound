@@ -3,7 +3,7 @@
 A top-down 1v1 arena fighting game for keyboard and mouse, playable in the browser.
 The full design spec is in [GAME_BRIEF.md](GAME_BRIEF.md).
 
-Pixel art with a brutalist Y2K look, eight classes (Sheriff, Refractor, Builder, Conductor, Slugger, Mage, Fencer, Dealer), a training yard, best-of-3 against
+Pixel art with a brutalist Y2K look, nine classes (Sheriff, Refractor, Builder, Conductor, Slugger, Mage, Fencer, Dealer, Shinobi), a training yard, best-of-3 against
 bots that trained themselves (Easy / Normal / Hard / Expert / Insane), a gauntlet with trophies, and online 1v1
 by room code or link.
 
@@ -189,6 +189,18 @@ The idea: stick the dagger in them, run them through, and be back before they tu
 
 The idea: five aces in someone are a flush, and a flush blows up.
 
+**Shinobi**
+
+| Key | Does |
+| --- | --- |
+| Left click | Shuriken: hold to keep throwing three at once in a narrow fan. |
+| Right click | Kusarigama: a sickle on a chain, once around him. Whoever it catches is swung back the other way and thrown out behind his back. |
+| C | Smoke: he's gone, untouchable, and steps out of a second cloud at the crosshair a moment later. |
+| V | Blade: for two seconds everything thrown at him flies back towards his crosshair, a little scattered. Ropes and chains are cut. Beams, trains and melee get through. |
+| Space | Dash in the direction you're walking |
+
+The idea: swap sides. Smoke in, hook them, throw them out behind you, and fill the gap with shuriken.
+
 **Frog** (parked: hidden from the menus, set `hidden` to false in `frog/index.ts` to bring him back; the green bar by the crosshair is his slime pool; it refills after a short rest)
 
 | Key | Does |
@@ -284,7 +296,7 @@ Screen shake, hit-stop, slow motion, flashes, particles: the numbers are the `vi
 
 ### Abilities and classes
 
-The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` `conductor:`, `slugger:`, `mage:`, `fencer:` and `dealer:` groups; the kick and parry are `kick:`).
+The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` `conductor:`, `slugger:`, `mage:`, `fencer:`, `dealer:` and `shinobi:` groups; the kick and parry are `kick:`).
 
 How an ability *behaves* is in `src/sim/classes/<class>/`, one file per ability, for example
 `src/sim/classes/mage/staff.ts`. Each file starts with a short description. The class's

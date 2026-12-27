@@ -119,6 +119,15 @@ const RECIPES: Record<SoundId, Layer[]> = {
   card_flip: [noise(5200, 1200, 0.07, 0.5), tone('square', 330, 165, 0.2, 0.18), tone('square', 392, 196, 0.2, 0.14), rumble(400, 80, 0.16, 0.6)],
   flush_deal: [...tune('square', [262, 311, 392, 523, 622], 0.07, 0.17), noise(400, 7000, 0.42, 0.24)],
   flush: [rumble(900, 30, 0.8, 1), noise(9000, 300, 0.5, 0.8), tone('sawtooth', 130, 33, 0.7, 0.42), tone('square', 65, 40, 0.6, 0.35), ...[1047, 1245, 1568].map((n) => tone('triangle', n, n * 0.98, 0.7, 0.13, 0.05))],
+  // shinobi
+  shuriken_throw: [noise(3000, 9000, 0.06, 0.34), tone('triangle', 2600, 3600, 0.05, 0.09), noise(3600, 9000, 0.05, 0.22, 0.025)],
+  kama_swing: [noise(700, 3200, 0.34, 0.34), ...[0.05, 0.12, 0.19, 0.26].map((at) => tone('square', 1900, 1500, 0.02, 0.06, at)), rumble(400, 160, 0.1, 0.35)],
+  kama_hook: [noise(7000, 1600, 0.08, 0.6), tone('triangle', 1700, 1500, 0.2, 0.22), rumble(700, 90, 0.12, 0.8)],
+  kama_fling: [noise(900, 5200, 0.2, 0.45), rumble(600, 60, 0.22, 0.9), tone('sawtooth', 200, 700, 0.12, 0.12)],
+  smoke_out: [rumble(700, 60, 0.2, 0.9), noise(2600, 500, 0.45, 0.45), noise(6000, 2500, 0.06, 0.3)],
+  smoke_in: [rumble(500, 60, 0.18, 0.75), noise(500, 2200, 0.4, 0.4)],
+  blade_draw: [noise(3500, 9500, 0.22, 0.3), tone('triangle', 2100, 3500, 0.3, 0.18), tone('triangle', 3140, 3500, 0.34, 0.1, 0.06)],
+  blade_deflect: [noise(9000, 4000, 0.05, 0.5), tone('triangle', 3000, 2900, 0.22, 0.24), tone('triangle', 4400, 4300, 0.14, 0.12)],
   // parked: frog
   frog_tongue: [tone('triangle', 900, 300, 0.1, 0.25)],
   frog_tongue_hit: [tone('square', 400, 120, 0.15, 0.35)],

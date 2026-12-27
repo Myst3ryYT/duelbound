@@ -108,6 +108,18 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
       mobility: 'A quick dash the way you are walking.',
     },
   },
+  shinobi: {
+    tagline: 'Behind you. No, the other behind you.',
+    color: '#c6f000',
+    combo: 'Smoke in next to them, look at the open floor, and hook them. They fly off behind you with a face full of shuriken.',
+    moves: {
+      primary: 'Hold to throw three stars at once. Up close, they all hit.',
+      secondary: 'Swing a sickle on a chain all the way around you. Whoever it catches is thrown out behind your back.',
+      ability1: 'Vanish in smoke. Nothing can hit you. A moment later you step out at your crosshair.',
+      ability2: 'Draw your sword for two seconds. Everything thrown at you flies back towards your crosshair, a little scattered.',
+      mobility: 'A quick dash the way you are walking.',
+    },
+  },
 };
 
 const PLAIN: ClassInfo = { tagline: '', color: '#d0cec6', combo: '', moves: { primary: '', secondary: '', ability1: '', ability2: '', mobility: '' } };

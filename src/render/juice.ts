@@ -47,6 +47,7 @@ interface Wave {
 
 const SPARK = ['#ffffff', '#ffd800', '#ff5a1f', '#0b0b0e'] as const;
 const TEALS = ['#ffffff', '#16c7c0', '#a8fbf0'];
+const LIMES = ['#ffffff', '#c6f000', '#7a9400'];
 const CARDS = ['#ffffff', '#0b0b0e'];
 const EMBER = ['#ffd800', '#ff7a1f', '#d8281a', '#0b0b0e'] as const;
 const DUST = ['#d6d7d4', '#c4c6c3', '#98999a'] as const;
@@ -58,7 +59,7 @@ const WOOD = ['#c8904e', '#8a5a2c', '#4a2c12'] as const;
 const TWIG = ['#e8c880', '#a8803e', '#5a3c18'] as const;
 
 /** Sounds that shake the screen: how hard. */
-const SHAKES: Record<string, number> = { hammer_hit: 5, wall_break: 7, shatter: 9, furniture_hit: 8, tie_hit: 5, train_hit: 14, structure_destroyed: 4, shotgun_fire: 2.5, gun_fire: 1.6, horse_call: 3, bramble_hit: 4, track_lay: 1.5, bat_hit: 3, bat_crack: 3.5, ball_hit: 6, glove_catch: 3, glove_throw: 5 };
+const SHAKES: Record<string, number> = { hammer_hit: 5, wall_break: 7, shatter: 9, furniture_hit: 8, tie_hit: 5, train_hit: 14, structure_destroyed: 4, shotgun_fire: 2.5, gun_fire: 1.6, horse_call: 3, bramble_hit: 4, track_lay: 1.5, bat_hit: 3, bat_crack: 3.5, ball_hit: 6, glove_catch: 3, glove_throw: 5, kama_hook: 4, kama_fling: 6, blade_deflect: 1.5 };
 
 export class Juice {
   /** Seconds the whole game should freeze for (offline only; the App counts it down). */
@@ -291,6 +292,16 @@ export class Juice {
       case 'card_shuffle': this.spray(x, y, 14, CARDS, 420, 0.3); break;
       case 'card_flip': this.fx.toss(x, y, 4, 'card', ['#ffffff'], 200, 0.6); this.waves.push({ x, y, color: '#0b0b0e', radius: 70, duration: 0.3, age: 0, thick: 2 }); break;
       case 'flush': flushFx(this.fx, x, y); this.shake(14); this.blot(x, y, 18, 'rgba(11,11,14,0.6)'); break;
+      case 'shuriken_throw': fired(LIMES, 3, 0.6, 0.8, 50); break;
+      case 'kama_hook': this.spray(x, y, 14, LIMES, 480, 0.3); break;
+      case 'kama_fling': this.puffs(x, y + 20, 10, DUST, 220, 0.5); this.waves.push({ x, y, color: '#ffffff', radius: 70, duration: 0.22, age: 0, thick: 2 }); break;
+      case 'blade_draw': this.spray(x, y, 10, ['#ffffff', '#c4ccd8'], 380, 0.25); break;
+      case 'blade_deflect': this.spray(x, y, 6, LIMES, 520, 0.2); break;
+      case 'smoke_out': case 'smoke_in': // two layers: a dark cloud that spreads, and a thick white one that hides him
+        this.puffs(x, y + 14, 16, SMOKE, 260, 0.9, 1.6);
+        this.puffs(x, y, 22, STEAM, 170, 0.8, 2.2);
+        this.spray(x, y, 8, LIMES, 420, 0.3);
+        break;
       case 'track_lay': this.puffs(x, y, 10, DUST, 160, 0.5); break;
       case 'train_hit': this.debris(x, y, 24, EMBER, 620); this.puffs(x, y, 14, STEAM, 260, 0.8); break;
       case 'match_win': if (world.fighters.find((f) => f.id === this.localId)?.side === world.match?.matchWinner) this.confetti(); break;
