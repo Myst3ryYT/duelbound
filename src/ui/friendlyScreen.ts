@@ -47,7 +47,7 @@ export class FriendlyScreen extends Screen {
             <h2 data-id="gotCode">Got a code?</h2>
             <form data-id="join"><input class="link" data-id="joinCode" maxlength="5" placeholder="ABCDE" autocomplete="off" spellcheck="false"><button>Join</button></form>
             <button class="rules-strip" data-id="rules"></button>
-            <p class="label">Your two computers connect directly, so only play with people you trust.</p>
+            <p class="label">Computers connect directly when they can, so only play with people you trust.</p>
           </section>
         </div>
         <div data-id="room" hidden>

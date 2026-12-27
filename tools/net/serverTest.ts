@@ -80,6 +80,40 @@ for (let i = 0; ; i++) {
   await wait(500);
 }
 
+// Friendly rooms through the server
+{
+  console.log('Rooms');
+  const line = async (hello: object) => {
+    const l = { got: [] as any[], code: 0, ws: new WebSocket(BASE.replace('http', 'ws') + '/api/room/ABCDE') };
+    l.ws.onmessage = (e) => l.got.push(JSON.parse(String(e.data)));
+    l.ws.onclose = (e) => (l.code = e.code);
+    await new Promise((r) => (l.ws.onopen = r));
+    l.ws.send(JSON.stringify(hello));
+    await wait(250);
+    return l;
+  };
+  const say = async (l: { ws: WebSocket }, m: object) => (l.ws.send(JSON.stringify(m)), await wait(150));
+  check('nobody there: no room', (await line({ key: '' })).code === 4004);
+  const secret = 'a'.repeat(36);
+  const host = await line({ host: secret });
+  check('someone else can\'t take the code', (await line({ host: 'b'.repeat(36) })).code === 4003);
+  const g = [await line({ key: '' }), await line({ key: 'back' }), await line({ key: '' })];
+  const came = host.got.filter((m) => m.hi !== undefined);
+  check('three guests come in', came.length === 3 && came[1].hi === 'back' && g.every((x) => x.got[0]?.ok === 1), host.got);
+  await say(g[2], { hello: 3 });
+  check('guest to host', host.got.at(-1).from === came[2].from && host.got.at(-1).d === '{"hello":3}', host.got.at(-1));
+  await say(host, { to: came[1].from, d: '{"x":1}' });
+  check('host to one guest only', g[1].got.at(-1).x === 1 && g[0].got.length === 1 && g[2].got.length === 1);
+  await say(host, { to: came[0].from, bye: 1 });
+  check('the host hangs up on one', g[0].code === 1000 && g[1].code === 0);
+  const again = await line({ host: secret });
+  check('the host comes back: guests have to come again', again.got[0]?.ok === 1 && g[1].code === 1000 && g[2].code === 1000);
+  const last = await line({ key: '' });
+  again.ws.close();
+  await wait(250);
+  check('the host leaves: everyone out', last.code === 1000);
+}
+
 const A = await new Fake('A_' + tag).signup();
 const B = await new Fake('B_' + tag).signup();
 console.log('Accounts');

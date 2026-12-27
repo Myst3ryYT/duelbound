@@ -5,6 +5,7 @@ export const NEWS: { date: string; title: string; items: string[] }[] = [
     title: '2v2',
     items: [
       'Friendly matches can be two against two now. Click Friendly match, then 2v2, and send your friends the code.',
+      'Friends whose network blocks direct connections can join too now: they come in through our server.',
       'Not enough friends around? Fill the empty seats with bots.',
       'Your team can\'t hurt each other, and a round goes on until both of a team are down.',
     ],

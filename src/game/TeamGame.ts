@@ -43,6 +43,7 @@ interface Guest {
   heard: number; // when we last heard from them
   lostAt: number; // when the connection dropped (0 = it's fine)
   pingMs: number;
+  known: boolean; // they've said who they are
   no: number; // which connection of the rollback is theirs
 }
 
@@ -226,7 +227,7 @@ export class TeamGame {
     const seat = this.room.seats.indexOf(null);
     if (this.closed || this.room.phase !== 'room') return this.dismiss(link, 'They have already started without you.');
     if (seat < 0) return this.dismiss(link, 'That room is full.');
-    const g: Guest = { key: makeKey(), seat, link: null, heard: now(), lostAt: 0, pingMs: 0, no: 0 };
+    const g: Guest = { key: makeKey(), seat, link: null, heard: now(), lostAt: 0, pingMs: 0, known: false, no: 0 };
     this.room.seats[seat] = this.seatFor({ name: 'Guest', dp: null });
     this.guests.push(g);
     this.attach(g, link);
@@ -290,7 +291,7 @@ export class TeamGame {
       this.say(this.session.matchOver ? `${name} left.` : `${name} left. A bot plays on for them.`);
     } else {
       seats[g.seat] = null;
-      this.say(`${name} left.`);
+      if (g.known) this.say(`${name} left.`);
     }
     this.changed();
   }
@@ -305,7 +306,7 @@ export class TeamGame {
 
   /** Guest: we're connected to a 2v2 room. */
   enter(link: NetLink): void {
-    this.host = { key: '', seat: 0, link: null, heard: now(), lostAt: 0, pingMs: 0, no: 0 };
+    this.host = { key: '', seat: 0, link: null, heard: now(), lostAt: 0, pingMs: 0, known: true, no: 0 };
     this.attach(this.host, link);
   }
 
@@ -368,7 +369,8 @@ export class TeamGame {
     g.link = null;
     if (this.closed) return;
     g.lostAt ||= Math.max(now() - QUIET, g.heard);
-    if (this.hosting) {
+    if (this.hosting && !g.known) this.drop(g); // (a connection that never really worked: don't keep a seat for it)
+    else if (this.hosting) {
       this.room.seats[g.seat]!.away = true;
       this.changed();
     } else {
@@ -384,6 +386,7 @@ export class TeamGame {
       try {
         this.attach(g, await this.at.peer.join(this.code, 4000, g.key));
       } catch {
+        this.at.peer.viaServer = true; // (directly doesn't work any more)
         await new Promise((r) => setTimeout(r, 400));
       }
     }
@@ -430,6 +433,7 @@ export class TeamGame {
     const seat = this.room.seats[g.seat]!;
     switch (m.t) {
       case 'hello': {
+        g.known = true;
         if (m.v !== BUILD) return; // (they see the same, and leave by themselves)
         if (this.room.phase === 'match') return;
         const card = { name: String(m.card?.name ?? ''), dp: typeof m.card?.dp === 'number' ? m.card.dp : null, look: cleanLook(m.card?.look) };

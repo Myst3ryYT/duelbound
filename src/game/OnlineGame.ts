@@ -189,6 +189,11 @@ export class OnlineGame {
     return this.peer.join(this.code, 4000, this.key);
   }
 
+  /** Coming back directly didn't work: next time through the server. (Ranked has its own way, see there.) */
+  protected tryServer(): void {
+    if (this.peer) this.peer.viaServer = true;
+  }
+
   private async rejoin(): Promise<void> {
     if (this.side === 0 || this.rejoining) return;
     this.rejoining = true;
@@ -196,6 +201,7 @@ export class OnlineGame {
       try {
         this.attach(await this.reconnect());
       } catch {
+        this.tryServer();
         await new Promise((r) => setTimeout(r, 400));
       }
     }

@@ -41,7 +41,7 @@ The rules are listed in `src/config/rules.ts`. They are ordinary numbers from `t
 Good to know:
 
 - Both players need internet access, even on the same network (a free public service introduces the two browsers; after that they talk directly).
-- Some strict networks (some schools, offices, mobile hotspots) block direct connections. A ranked match then goes through the server instead; a friend match says it could not connect.
+- Some strict networks (some schools, offices, mobile hotspots) block direct connections. The match then goes through the server instead (`server/room.ts` for friendly rooms), which is a little slower.
 - **Rollback netcode:** both computers run the whole game and only send each other their key presses. Your own moves answer within 17 to 50 ms (depending on the ping), on both sides. While the other player's newest presses are still on their way, the game guesses them ("still doing the same"); if that was wrong, it goes back and replays the last few moments with the real ones, and slides everything over so you hardly see it. Code: `src/net/rollback.ts` and `src/game/OnlineSession.ts`.
 - Both computers must work out exactly the same thing, so `src/sim/` may not use `Math.random`, the clock, or `Math.sin` and friends (use `DMath` from `src/sim/dmath.ts`). The two games compare checksums twice a second.
 - `npm run net:test` plays bot matches over pretend bad connections and checks that both sides end up the same. Run it after changing the rules or the netcode.

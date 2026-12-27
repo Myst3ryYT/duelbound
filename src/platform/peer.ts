@@ -4,8 +4,7 @@
  * The host opens a room with a short code; the guest connects to that code.
  * PeerJS's free public server only introduces the two browsers; after that
  * they talk directly. Free STUN servers help them find each other. Some strict
- * networks need a TURN relay (not free), so joining can fail there; the
- * error message says so.
+ * networks don't allow that; then everything goes through our own server (relay.ts).
  *
  * Two channels per connection:
  *  - reliable + ordered (PeerJS's own): lobby, chat, anything that must arrive
@@ -16,6 +15,7 @@
  * so a desktop build or a dedicated server can swap this file out.
  */
 import Peer, { type DataConnection } from 'peerjs';
+import { joinRelay, RelayHost } from './relay.ts';
 
 const ID_PREFIX = 'duelbound-room-';
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L mix-ups
@@ -120,12 +120,13 @@ export function normalizeCode(code: string): string {
   return code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
-/** A hosted room. New guests arrive through `onGuest`. */
+/** A hosted room. New guests arrive through `onGuest`: directly, or through our server if that doesn't work for them. */
 export class HostRoom {
   readonly code: string;
   /** `key` = what a returning guest was given earlier (or ''). */
   onGuest: (link: NetLink, key: string) => void = () => {};
   private peer: Peer;
+  private relay: RelayHost | null = null;
 
   private constructor(peer: Peer, code: string) {
     this.peer = peer;
@@ -146,7 +147,10 @@ export class HostRoom {
       const code = fixedCode ?? makeCode();
       try {
         const peer = await openPeer(ID_PREFIX + code);
-        return new HostRoom(peer, code);
+        const room = new HostRoom(peer, code);
+        // (ranked rooms have a fixed code, and their own way through the server)
+        if (!fixedCode) room.relay = new RelayHost(code, (link, key) => room.onGuest(link, key));
+        return room;
       } catch (err) {
         if ((err as { type?: string }).type !== 'unavailable-id') throw friendlyError(err);
       }
@@ -155,6 +159,7 @@ export class HostRoom {
   }
 
   close(): void {
+    this.relay?.close();
     this.peer.destroy();
   }
 }
@@ -162,9 +167,12 @@ export class HostRoom {
 /** A guest's connection: keeps its own PeerJS identity so it can rejoin after a drop. */
 export class GuestPeer {
   private peer: Peer | null = null;
+  /** Friendly rooms: a direct connection didn't work, so go through the server from now on. */
+  viaServer = false;
 
   /** Connect to a room code. Rejects with a readable message on failure. */
   async join(code: string, timeoutMs = 12000, key = ''): Promise<NetLink> {
+    if (this.viaServer) return joinRelay(normalizeCode(code), key, timeoutMs);
     if (!this.peer || this.peer.destroyed) this.peer = await openPeer();
     if (this.peer.disconnected) this.peer.reconnect();
     const peer = this.peer;
@@ -173,7 +181,7 @@ export class GuestPeer {
       const timer = window.setTimeout(() => {
         cleanup();
         conn.close();
-        reject(new Error('Could not connect. The room may be gone, or your network may block direct connections (a TURN relay would be needed, which this free setup does not have).'));
+        reject(new Error('Could not connect. The room may be gone.'));
       }, timeoutMs);
       const onError = (err: unknown) => {
         cleanup();

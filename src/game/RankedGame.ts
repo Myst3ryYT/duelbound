@@ -7,6 +7,7 @@ import { TUNING } from '../config/tuning.ts';
 import { loadSetting } from '../platform/storage.ts';
 import { NET_STATS } from '../net/netDebug.ts';
 import { GuestPeer, HostRoom, type NetLink } from '../platform/peer.ts';
+import { RelayLink } from '../platform/relay.ts';
 import type { FromServer } from '../net/serverProtocol.ts';
 import type { Matchmaker, Result } from '../net/matchmaker.ts';
 import { OnlineGame, type OnlineDeps } from './OnlineGame.ts';
@@ -80,6 +81,8 @@ export class RankedGame extends OnlineGame {
     if (!this.hidden && this.directTries++ < 1) return super.reconnect();
     return this.newRelay();
   }
+
+  protected tryServer(): void {} // (reconnect does that)
 
   private newRelay(): RelayLink {
     this.relay = new RelayLink((d) => this.server.relay(d));
@@ -186,36 +189,5 @@ export class RankedGame extends OnlineGame {
     if (this.session && this.session.winner >= 0 && !this.reported) this.report(this.session, this.session.winner);
     super.close();
     clearInterval(this.check);
-  }
-}
-
-/** A connection that goes through the server. */
-class RelayLink implements NetLink {
-  open = true;
-  onMessage: (msg: unknown, fast: boolean) => void = () => {};
-  onClose: () => void = () => {};
-  private out: (d: string) => void;
-  private odd = false;
-
-  constructor(out: (d: string) => void) {
-    this.out = out;
-  }
-  send(msg: unknown): void {
-    if (this.open) this.out(JSON.stringify(msg));
-  }
-  sendFast(msg: unknown): void {
-    this.odd = !this.odd;
-    if (this.odd || (msg as { t?: string }).t !== 'i') this.send(msg); // half as often is plenty: every packet repeats the last one
-  }
-  receive(d: string): void {
-    if (!this.open) return;
-    try {
-      this.onMessage(JSON.parse(d), false);
-    } catch {
-      /* garbled */
-    }
-  }
-  close(): void {
-    this.open = false;
   }
 }

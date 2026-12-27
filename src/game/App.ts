@@ -776,6 +776,7 @@ export class App {
   }
 
   private async joinMatch(code: string): Promise<void> {
+    const { teams } = this;
     this.teams = false;
     this.leaveRoom(() => this.friendly.open(ruleWords(this.rules)));
     this.setSession(null);
@@ -794,6 +795,7 @@ export class App {
     } catch (err) {
       if (no !== this.roomNo || !this.friendly.isOpen) return;
       this.toasts.show('join', "Couldn't join", (err as Error).message);
+      this.teams = teams;
       await this.openRoom(); // back to waiting in our own
     }
   }
