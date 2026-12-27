@@ -1,10 +1,15 @@
 /**
- * Friendly match: your room, for a 1v1 or a 2v2 (with its four seats). It opens by itself; invite a friend from the panel (friendsPanel.ts), or send
- * anyone the code or link (that also works without an account).
+ * Friendly match: your room, for a 1v1 or a 2v2. Big slots with everybody's card in them, your team on the left;
+ * an empty one says how to fill it. The code to share is at the bottom, and everything you rarely need (rules, bots'
+ * skill, mixing the teams) is behind "Options". The room opens by itself; anyone with the code or the link can come
+ * in, also without an account.
  */
 import { playSound } from '../audio/sfx.ts';
-import type { RoomState } from '../net/protocol.ts';
+import { profile } from '../net/account.ts';
+import type { RoomSeat, RoomState } from '../net/protocol.ts';
+import { CARD_H, CARD_W, drawCard, type CardInfo } from '../render/card.ts';
 import { BOT_DIFFICULTIES, type BotDifficulty } from '../sim/bot.ts';
+import { CLASS_ORDER } from '../sim/classes/registry.ts';
 import { BACK, Screen } from './screen.ts';
 
 export interface FriendlyActions {
@@ -26,52 +31,49 @@ export interface FriendlyActions {
 }
 
 export class FriendlyScreen extends Screen {
-  private actions!: FriendlyActions;
   private room: { code: string; link: string } | null = null;
+  private teams = false;
+  private host = true; // it's our room
+  private shown = ''; // what the slots look like now (they're only rebuilt when something changed)
+  private cards: { canvas: HTMLCanvasElement; card: CardInfo }[] = [];
+  private timer = 0;
 
-  constructor(parent: HTMLElement, actions: FriendlyActions) {
+  constructor(parent: HTMLElement, private actions: FriendlyActions) {
     super(
       parent,
-      `<div class="menu-box friendly">
-        <h1>${BACK}<span>Friendly match</span></h1>
-        <div class="row modes" data-id="modes"><button class="chip" data-id="one">1v1</button><button class="chip" data-id="teams">2v2</button></div>
-        <div class="two">
-          <section>
-            <h2 data-id="whose">Your room</h2>
-            <div class="room-code" data-id="code"></div>
-            <div class="status" data-id="status"></div>
-            <button class="primary" data-id="friends">Invite a friend</button>
-            <div class="row"><button data-id="copyLink">Copy link</button><button data-id="copyCode">Copy code</button></div>
-          </section>
-          <section>
-            <h2 data-id="gotCode">Got a code?</h2>
-            <form data-id="join"><input class="link" data-id="joinCode" maxlength="5" placeholder="ABCDE" autocomplete="off" spellcheck="false"><button>Join</button></form>
-            <button class="rules-strip" data-id="rules"></button>
-          </section>
-        </div>
-        <div data-id="room" hidden>
-          <div class="two seats">
-            <section><h2>Team 1</h2><div data-id="team0"></div></section>
-            <section><h2>Team 2</h2><div data-id="team1"></div></section>
-          </div>
-          <div class="bot-options" data-id="bots"><span class="label">Bot skill</span><div class="row" data-id="skill"></div></div>
-          <div class="row" data-id="hostRow"><button data-id="mix">Mix the teams</button><button class="primary" data-id="start">Choose fighters</button></div>
-        </div>
-      </div>`,
+      `<header>
+        ${BACK}<h1>Friendly</h1>
+        <div class="tabs" data-id="modes"><button data-id="one">1v1</button><button data-id="teams">2v2</button></div>
+        <span class="note"></span>
+        <form data-id="join"><span>Got a code?</span><input data-id="joinCode" maxlength="5" placeholder="ABCDE" autocomplete="off" spellcheck="false"><button>Join</button></form>
+      </header>
+      <main>
+        <section class="ours"><h2 data-id="oursName"></h2><div data-id="ours"></div></section>
+        <b class="versus">VS</b>
+        <section class="theirs"><h2 data-id="theirsName"></h2><div data-id="theirs"></div></section>
+      </main>
+      <div class="options" data-id="options" hidden>
+        <button class="rules-strip" data-id="rules"></button>
+        <div data-id="bots"><span>Bot skill</span><div class="tabs" data-id="skill"></div></div>
+        <button data-id="mix">Mix the teams</button>
+      </div>
+      <footer>
+        <div class="share-code"><span data-id="whose"></span><b data-id="code"></b></div>
+        <button data-id="copyLink">Copy link</button><button data-id="copyCode">Copy code</button><button data-id="more">Options</button>
+        <div class="status" data-id="status"></div>
+        <button class="start" data-id="start">Choose fighters</button>
+      </footer>`,
+      'full-screen friendly',
     );
     this.onClick('back', actions.back);
     this.onClick('one', () => actions.mode(false));
     this.onClick('teams', () => actions.mode(true));
     this.onClick('mix', actions.mix);
     this.onClick('start', actions.start);
-    this.actions = actions;
-    this.el('friends').addEventListener('click', () => {
-      playSound('ui_click');
-      actions.friends();
-    });
     this.onClick('rules', actions.rules);
+    this.onClick('more', () => this.showOptions(!!this.el('options').hidden));
     const copy = (what: 'link' | 'code') => {
-      if (this.room) void actions.copy(this.room[what]).then((ok) => this.setStatus(ok ? `Copied the ${what}. Waiting for someone to join...` : 'The browser blocked copying: write the code down.'));
+      if (this.room) void actions.copy(this.room[what]).then((ok) => this.setStatus(ok ? `Copied the ${what}. Send it to a friend!` : 'The browser blocked copying: write the code down.'));
     };
     this.onClick('copyLink', () => copy('link'));
     this.onClick('copyCode', () => copy('code'));
@@ -84,61 +86,99 @@ export class FriendlyScreen extends Screen {
     });
   }
 
+  private showOptions(on: boolean): void {
+    this.el('options').hidden = !on;
+    this.el('more').classList.toggle('selected', on);
+  }
+
   open(rules: string[], teams = false): void {
     this.setRules(rules);
-    this.setMode(teams);
+    this.showOptions(false);
     this.el<HTMLInputElement>('joinCode').value = '';
+    this.setMode(teams);
+    const me = profile();
+    this.fill([{ name: me?.name ?? 'You', dp: me?.dp ?? null, look: me?.look, classId: '' }, ...(teams ? [null] : [])], teams ? [null, null] : [null], 0, null);
     this.show();
+  }
+
+  show(): void {
+    super.show();
+    clearInterval(this.timer);
+    this.timer = window.setInterval(() => (this.isOpen ? this.draw() : clearInterval(this.timer)), 60);
+  }
+
+  private draw(): void {
+    const now = performance.now() / 1000;
+    for (const { canvas, card } of this.cards) {
+      const g = canvas.getContext('2d')!;
+      g.clearRect(0, 0, canvas.width, canvas.height);
+      drawCard(g, card, 0, 0, 1, now);
+    }
   }
 
   /** `host` = it's our room. */
   private setMode(teams: boolean, host = true): void {
+    this.teams = teams;
+    this.host = host;
+    this.root.classList.toggle('teams', teams);
     this.el('one').classList.toggle('selected', !teams);
     this.el('teams').classList.toggle('selected', teams);
-    this.el('modes').hidden = !host;
-    this.el('room').hidden = true; // (until there is one: setSeats)
+    this.el('modes').hidden = this.el('join').hidden = !host;
+    for (const id of ['bots', 'mix', 'start']) this.el(id).hidden = !teams || !host;
+    this.el<HTMLButtonElement>('start').disabled = true;
     this.el('whose').textContent = host ? 'Your room' : "Your friend's room";
-    for (const id of ['gotCode', 'join', 'friends']) this.el(id).hidden = !host;
+    this.el('oursName').textContent = teams ? 'Your team' : 'You';
+    this.el('theirsName').textContent = teams ? 'Their team' : 'Your rival';
   }
 
   /** 2v2: who sits where. */
   setSeats(room: RoomState, mySeat: number, host: boolean): void {
     this.setMode(true, host);
-    this.el('room').hidden = false;
-    for (const id of ['bots', 'hostRow']) this.el(id).hidden = !host;
-    const button = (label: string, className: string, go: (() => void) | null) => {
-      const b = document.createElement('button');
-      b.textContent = label;
-      b.className = className;
-      b.disabled = !go;
-      b.addEventListener('click', () => {
-        playSound('ui_click');
-        go?.();
-      });
-      return b;
-    };
-    for (const team of [0, 1])
-      this.el(`team${team}`).replaceChildren(
-        ...[0, 1].map((i) => {
-          const at = team * 2 + i;
-          const s = room.seats[at];
-          const row = document.createElement('div');
-          row.className = `seat ${s ? '' : 'free'} ${at === mySeat ? 'mine' : ''}`;
-          if (s) {
-            const skill = BOT_DIFFICULTIES.find((d) => d.id === room.skill)!.name;
-            row.append(Object.assign(document.createElement('b'), { textContent: s.name }), Object.assign(document.createElement('span'), { textContent: at === mySeat ? 'You' : s.bot ? skill : s.away ? 'Connection lost...' : '' }));
-            if (host && at !== mySeat) row.append(button('Remove', '', () => this.actions.remove(at)));
-          } else {
-            row.append(button('Sit here', 'free', () => this.actions.sit(at)));
-            if (host) row.append(button('Add bot', '', () => this.actions.addBot(at)));
-          }
-          return row;
-        }),
-      );
-    this.el('skill').replaceChildren(...BOT_DIFFICULTIES.map((d) => button(d.name, `chip ${d.id === room.skill ? 'selected' : ''}`, () => this.actions.skill(d.id))));
+    const mine = mySeat < 2 ? 0 : 2;
+    this.fill(room.seats.slice(mine, mine + 2), room.seats.slice(2 - mine, 4 - mine), mySeat, room);
+    this.el('skill').replaceChildren(...BOT_DIFFICULTIES.map((d) => this.button(d.name, d.id === room.skill ? 'selected' : '', () => this.actions.skill(d.id))));
     const free = room.seats.filter((s) => !s).length;
     this.el<HTMLButtonElement>('start').disabled = free > 0;
-    this.setStatus(free ? `${4 - free} of 4 here.${host ? ' Invite friends or add bots.' : ' Waiting for more...'}` : host ? 'Everyone is here. Choose fighters!' : 'Everyone is here. Waiting for the host to start...');
+    this.setStatus(free ? `${4 - free} of 4 here` : host ? 'Everyone is here!' : 'Everyone is here. The host can start.');
+  }
+
+  private button(label: string, className: string, go: () => void): HTMLButtonElement {
+    const b = Object.assign(document.createElement('button'), { textContent: label, className });
+    b.addEventListener('click', () => {
+      playSound('ui_click');
+      go();
+    });
+    return b;
+  }
+
+  /** Both teams' slots, ours first. `room` = null: nobody but us yet. */
+  private fill(ours: Partial<RoomSeat | null>[], theirs: Partial<RoomSeat | null>[], mySeat: number, room: RoomState | null): void {
+    const now = JSON.stringify([ours, theirs, mySeat, room?.skill, this.host, this.teams]);
+    if (now === this.shown) return;
+    this.shown = now;
+    this.cards = [];
+    const first = mySeat < 2 ? 0 : 2;
+    this.el('ours').replaceChildren(...ours.map((s, i) => this.slot(s, first + i, mySeat, room, true)));
+    this.el('theirs').replaceChildren(...theirs.map((s, i) => this.slot(s, 2 - first + i, mySeat, room, false)));
+    this.draw();
+  }
+
+  private slot(s: Partial<RoomSeat> | null, at: number, mySeat: number, room: RoomState | null, ours: boolean): HTMLElement {
+    const box = document.createElement('div');
+    box.className = `slot ${s ? '' : 'free'} ${s?.away ? 'away' : ''}`;
+    if (!s) {
+      box.append(Object.assign(document.createElement('i'), { textContent: '+' }), this.button('Invite friend', 'main', () => this.actions.friends()));
+      if (room && this.host) box.append(this.button('Add bot', '', () => this.actions.addBot(at)));
+      if (room && !ours) box.append(this.button('Switch to here', '', () => this.actions.sit(at)));
+      return box;
+    }
+    const canvas = Object.assign(document.createElement('canvas'), { width: CARD_W + 8, height: CARD_H + 8 });
+    this.cards.push({ canvas, card: { name: s.name ?? '', dp: s.dp ?? null, look: s.look, face: s.bot ? CLASS_ORDER[(at * 3 + 1) % CLASS_ORDER.length] : s.classId || undefined } });
+    const tag = document.createElement('span');
+    tag.textContent = at === mySeat && ours ? 'You' : s.bot ? `${BOT_DIFFICULTIES.find((d) => d.id === room?.skill)?.name ?? ''} bot` : s.away ? 'Connection lost...' : '';
+    box.append(canvas, tag);
+    if (this.host && at !== mySeat) box.append(this.button('Remove', 'remove', () => this.actions.remove(at)));
+    return box;
   }
 
   /** Null = still opening. */

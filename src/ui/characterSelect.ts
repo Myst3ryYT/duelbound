@@ -27,6 +27,13 @@ export interface CharSelection {
   difficulty: BotDifficulty;
 }
 
+interface Person {
+  name: string;
+  classId: string;
+  ready: boolean;
+  mate: boolean; // on our side
+}
+
 interface Handlers {
   confirm?: (sel: CharSelection) => void; // training / bot
   change?: (classId: string, ready: boolean) => void; // online: every new pick and every "ready"
@@ -40,6 +47,7 @@ export class CharacterSelect extends Screen {
   private ready = false;
   private form = 0; // the Shifter: which animal's moves are shown
   private theirs: string[] = []; // what the other side has picked
+  private people: Person[] = []; // online: everyone but us
   private rules: Rules = {};
   private handlers: Handlers = { back: () => {} };
 
@@ -60,8 +68,8 @@ export class CharacterSelect extends Screen {
           <span class="label">Bot plays</span><div class="tiles small" data-id="botClasses"></div>
           <span class="label">Skill</span><div class="row" data-id="difficulty"></div>
         </div>
+        <div class="lineup" data-id="lineup"></div>
         <div class="row bottom">
-          <div class="status" data-id="opponent"></div>
           <button class="primary" data-id="confirm"></button>
         </div>
       </div>`,
@@ -82,13 +90,14 @@ export class CharacterSelect extends Screen {
     this.sel = { ...this.sel, ...initial };
     this.ready = false;
     this.theirs = [];
+    this.people = [];
     this.form = 0;
     this.rules = {};
     this.handlers = handlers;
     this.setNote('');
     this.el('botOptions').hidden = mode !== 'bot';
     this.el('rules').hidden = !handlers.rules;
-    this.el('opponent').textContent = mode === 'online' ? 'Waiting for the other player...' : '';
+    this.el('lineup').hidden = mode !== 'online';
     this.refresh();
     this.show();
     this.animate();
@@ -109,22 +118,31 @@ export class CharacterSelect extends Screen {
 
   /** Online: what the other player (`who`) is doing. */
   setOpponent(who: string, classId: string, ready: boolean): void {
-    const name = getClass(classId)?.name ?? classId;
-    this.el('opponent').textContent = ready ? `${who} is ready as ${name}.` : `${who} is choosing... (${name})`;
-    this.setTheirs([classId]);
+    this.setOthers([{ name: who, classId, ready, mate: false }]);
   }
 
   /** 2v2: the other three. */
-  setOthers(people: { name: string; classId: string; ready: boolean; mate: boolean }[]): void {
-    this.el('opponent').replaceChildren(
-      ...[...people].sort((a, b) => Number(b.mate) - Number(a.mate)).map((p) => {
-        const line = document.createElement('div');
-        line.className = p.mate ? 'mate' : 'foe';
-        line.textContent = `${p.name}: ${getClass(p.classId)?.name ?? ''}${p.ready ? ', ready' : '...'}`;
-        return line;
-      }),
-    );
+  setOthers(people: Person[]): void {
+    this.people = [...people].sort((a, b) => Number(b.mate) - Number(a.mate));
+    this.showLineup();
     this.setTheirs(people.filter((p) => !p.mate).map((p) => p.classId));
+  }
+
+  /** Online: everyone in a row, our side first. Whoever is ready is green all over. */
+  private showLineup(): void {
+    if (this.mode !== 'online') return;
+    const all: (Person & { me?: boolean })[] = [{ name: 'You', classId: this.sel.classId, ready: this.ready, mate: true, me: true }, ...this.people];
+    this.el('lineup').replaceChildren(...all.map((p) => {
+      const d = document.createElement('div');
+      d.className = `${p.ready ? 'ready' : ''} ${p.mate ? 'mate' : 'foe'}`;
+      const c = Object.assign(document.createElement('canvas'), { width: 21, height: 21 });
+      c.style.background = classInfo(p.classId).color;
+      drawHead(c, p.classId);
+      const words = document.createElement('div');
+      words.append(Object.assign(document.createElement('b'), { textContent: p.name }), Object.assign(document.createElement('span'), { textContent: getClass(p.classId)?.name ?? '' }));
+      d.append(c, words, Object.assign(document.createElement('em'), { textContent: p.ready ? 'Ready' : 'Choosing' }));
+      return d;
+    }));
   }
 
   private setTheirs(ids: string[]): void {
@@ -206,8 +224,9 @@ export class CharacterSelect extends Screen {
     }
     this.showDetails();
     const confirm = this.el('confirm');
-    confirm.textContent = this.mode === 'online' ? (this.ready ? 'Ready!' : 'Ready up') : 'Start';
-    confirm.classList.toggle('selected', this.ready);
+    confirm.textContent = this.mode === 'online' ? (this.ready ? "You're ready! Click to undo" : 'Ready up') : 'Start';
+    this.root.classList.toggle('is-ready', this.mode === 'online' && this.ready);
+    this.showLineup();
   }
 
   /** The right-hand side: ratings and what every button does. */

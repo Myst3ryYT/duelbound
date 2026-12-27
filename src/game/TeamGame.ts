@@ -224,7 +224,8 @@ export class TeamGame {
   private welcome(link: NetLink, key: string): void {
     const back = key ? this.guests.find((g) => g.key === key) : undefined;
     if (back) return this.attach(back, link);
-    const seat = this.room.seats.indexOf(null);
+    let seat = this.room.seats.indexOf(null);
+    if (seat < 0) seat = this.room.seats.findIndex((s) => s?.bot); // (people go before bots)
     if (this.closed || this.room.phase !== 'room') return this.dismiss(link, 'They have already started without you.');
     if (seat < 0) return this.dismiss(link, 'That room is full.');
     const g: Guest = { key: makeKey(), seat, link: null, heard: now(), lostAt: 0, pingMs: 0, known: false, no: 0 };

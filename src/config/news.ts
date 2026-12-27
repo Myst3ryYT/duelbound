@@ -2,6 +2,16 @@
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
     date: '27 December 2026',
+    title: 'Before and after the fight',
+    items: [
+      'Ranked matches open with both cards: your records, and how many points you win or lose.',
+      'A new screen after every match, with the winner\'s card, a lot more numbers, every round, and a big button for the next one.',
+      'Friendly rooms are rebuilt: a big slot for everyone, your team on the left, and the settings tucked away under Options. Joining a full 2v2 takes a bot\'s place, and guests can invite their friends too.',
+      'Ready is green now. All of it.',
+    ],
+  },
+  {
+    date: '27 December 2026',
     title: 'Your own card',
     items: [
       'You have a card now: a fighter you choose, your background, your title and one of 23 new frames. It is your profile picture too, so friends see it.',

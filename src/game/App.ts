@@ -773,9 +773,11 @@ export class App {
 
   /** From the panel: ask a friend into our room, opening one if there isn't any. */
   private async inviteFriend(name: string): Promise<void> {
-    if (!(this.friendly.isOpen && this.online?.hosting)) await this.openFriendly();
-    if (!this.online?.hosting) return;
-    this.matchmaker.invite(name, this.online.code, this.teams);
+    const room = () => (this.friendly.isOpen && (this.online?.hosting || this.team) ? this.online : null); // (a 2v2 guest can ask people in too)
+    if (!room()) await this.openFriendly();
+    const at = room();
+    if (!at) return;
+    this.matchmaker.invite(name, at.code, !!this.team);
     this.friendly.setStatus(`Invited ${name}. Waiting for them...`);
   }
 

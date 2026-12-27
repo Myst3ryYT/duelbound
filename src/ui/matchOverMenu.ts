@@ -178,6 +178,7 @@ export class MatchOverMenu {
 function headline({ won, side, stats: s }: MatchOver): string {
   const rounds = s.rounds.filter(Boolean);
   const lost = rounds.filter((r) => r.winner !== side).length;
+  if (!rounds.length) return won ? 'That was quick' : 'Next time'; // (someone left)
   if (!won) return lost < rounds.length ? 'So close' : s.dealt > s.taken ? 'You hit harder. They won anyway' : 'Shake it off';
   if (!s.taken && s.dealt) return 'Not a scratch';
   if (!lost) return 'Flawless';
