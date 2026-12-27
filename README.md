@@ -69,9 +69,10 @@ Good to know:
 The server is one small Cloudflare Worker with a database (`server/`, set up by `wrangler.jsonc`); it's deployed together with the website and fits in the free plan.
 To run it on your own computer: `npm run build` once, then `npm run server` next to `npm run dev`. `npm run server:test` tries everything out with made-up players, on a server and database of its own. Local accounts are separate from the real ones.
 
-## Coins, shop, admins
+## Coins, achievements, shop, admins
 
-- **Coins:** winning a ranked match gives 40, losing one 15, the first win of the day 100 more, and every gauntlet win and new division pays once. There's no real money anywhere.
+- **Coins:** `src/config/coins.ts` has every way to earn them: a daily gift (a random amount), ranked wins, reaching a new division, gauntlet trophies, all the stars on a trophy, and achievements. Friendly matches, bot matches and single gauntlet fights pay nothing. The server pays them and sends the reason along, so every notice says what it was for. There's no real money anywhere.
+- **Achievements:** the list is `src/config/achievements.ts`. Each watches one number and is done when it reaches its goal. The numbers are counted in `src/game/feats.ts` (ranked, bots and gauntlet only); an ability reports its special moment with `emitFeat()`.
 - **Shop and locker:** about 170 cosmetics in nine kinds: paint, trails, auras, pets, entrances, knock-outs, victories, cards and titles. The shop shows different ones every day (at midnight UTC); the locker is where you wear them. They only change looks. Items and prices: `src/config/cosmetics.ts`; the effects behind them: `src/render/vfx.ts` (add an effect there, then name it in an item's `fx`). The server keeps the coins and checks every purchase.
 - **Admins:** the account named **GARDNN** (`OWNER` in `server/hub.ts`) is the owner. It sees *Admin panel* and *Test lab* on the main menu. The owner can make other people admins; admins can give coins, ban, and send everyone online a message.
 - **Test lab:** the match rules plus *Every number* (the dev panel), against the dummy, a bot or a friend. Nothing you change there touches ranked or the gauntlet.

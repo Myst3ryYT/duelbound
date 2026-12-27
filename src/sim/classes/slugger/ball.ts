@@ -21,7 +21,7 @@ import { isReady, startCooldown } from '../../abilities.ts';
 import { spawnObject } from '../../objects.ts';
 import { applyDamage } from '../../damage.ts';
 import { applyHitstun } from '../../status.ts';
-import { emitFx, emitSound } from '../../events.ts';
+import { emitFeat, emitFx, emitSound } from '../../events.ts';
 import { clamp, dist, lerp } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
 import { pitch } from './curveball.ts';
@@ -123,6 +123,7 @@ export const ballObject: ObjectKindDef = {
     const b = tuning.slugger.ball;
     if (f.id === o.ownerId || !o.armed || DMath.hypot(o.vx, o.vy) < b.minSpeed) return false; // rolls right past
     applyDamage(world, f, ballDamage(tuning, o), o.ownerId);
+    if (o.power > 4) emitFeat(world, 'homerun', o.ownerId); // (1 = not batted yet)
     applyHitstun(f, tuning.hitstun.ball, tuning.world.tickRate);
     // It bounces off them, slower, and more or less back to where it came from.
     const d = dist(o.x, o.y, f.x, f.y) || 1;

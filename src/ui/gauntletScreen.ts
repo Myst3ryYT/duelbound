@@ -2,6 +2,7 @@
  * The Gauntlet: a full screen of its own. Down the left, the five difficulties with their trophies. In the
  * middle, everyone to beat on the chosen one. Along the bottom, who you play (it doesn't matter), and FIGHT.
  */
+import { COINS } from '../config/coins.ts';
 import { playSound } from '../audio/sfx.ts';
 import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
 import { BOT_DIFFICULTIES, type BotDifficulty } from '../sim/bot.ts';
@@ -68,7 +69,10 @@ export class GauntletScreen extends Screen {
 
     const left = CLASS_ORDER.length - beatenOn(difficulty).length;
     this.el('title').textContent = BOT_DIFFICULTIES.find((d) => d.id === difficulty)!.name;
-    this.el('left').textContent = left ? `Beat all ${CLASS_ORDER.length} for the trophy. ${left} to go.` : 'Trophy won. Win without losing a round for the stars.';
+    const pays = COINS.trophy[difficulty];
+    this.el('left').textContent = left
+      ? `Beat all ${CLASS_ORDER.length} for the trophy and ${pays} coins. ${left} to go.`
+      : trophyOf(difficulty) === 'flawless' ? 'Trophy won, with every star.' : `Trophy won. A star on all of them (no round lost) is ${pays} coins more.`;
     // Everyone in one row while there's room, then two rows, then three.
     const rows = CLASS_ORDER.length <= 7 ? 1 : CLASS_ORDER.length <= 14 ? 2 : 3;
     this.el('enemies').dataset.rows = String(rows);

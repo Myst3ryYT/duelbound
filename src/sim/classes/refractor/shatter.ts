@@ -10,7 +10,7 @@ import { isReady, startCooldown } from '../../abilities.ts';
 import { distanceTo, isBuilt } from '../../placeables.ts';
 import { applyDamage } from '../../damage.ts';
 import { applyHitstun } from '../../status.ts';
-import { emitFx, emitSound } from '../../events.ts';
+import { emitFeat, emitFx, emitSound } from '../../events.ts';
 
 export const shatter: AbilityDef = {
   id: 'refractor_shatter',
@@ -31,6 +31,7 @@ export const shatter: AbilityDef = {
       const near = mirrors.filter((m) => distanceTo(m, target.x, target.y) <= s.radius).length;
       if (near > 0) {
         applyDamage(world, target, s.damage * near, f.id);
+        if (near > 1) emitFeat(world, 'glazing', f.id);
         applyHitstun(target, tuning.hitstun.shatter, tuning.world.tickRate);
       }
     }

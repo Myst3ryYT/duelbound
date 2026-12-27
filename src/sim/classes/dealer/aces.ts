@@ -15,7 +15,7 @@ import { spawnProjectile } from '../../projectiles.ts';
 import { capZones, spawnZone } from '../../zones.ts';
 import { applyDamage } from '../../damage.ts';
 import { applyHitstun } from '../../status.ts';
-import { emitSound } from '../../events.ts';
+import { emitFeat, emitSound } from '../../events.ts';
 import { clamp, dist } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
 
@@ -90,6 +90,7 @@ export function updateAces(world: World, tuning: Tuning, f: Fighter, dt: number)
       if (v.flushT > 0) continue;
       v.aces = v.flushT = 0;
       applyDamage(world, t, flush.damage, f.id);
+      emitFeat(world, 'flush', f.id);
       applyHitstun(t, tuning.hitstun.flush, tuning.world.tickRate);
       emitSound(world, 'flush', t.x, t.y);
       continue;

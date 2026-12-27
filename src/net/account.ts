@@ -5,6 +5,8 @@
  */
 import { combine, getProgress, onProgress, setProgress, type Progress } from '../game/gauntlet.ts';
 import { cleanLook, type Look } from '../config/cosmetics.ts';
+import type { News } from '../config/coins.ts';
+import type { Tally } from '../config/achievements.ts';
 import type { AdminView, FriendList, PastMatch, Role } from './serverProtocol.ts';
 import { loadSetting, saveSetting } from '../platform/storage.ts';
 
@@ -24,6 +26,9 @@ export interface Profile {
   coins: number;
   owned: string[]; // shop items
   look: Look; // the ones they're wearing
+  news: News[]; // coins they just got, and why (each is only sent once)
+  tally: Tally; // achievement numbers only the server knows
+  done: string[]; // achievements that are done and paid
 }
 export interface BoardRow {
   name: string;
@@ -61,7 +66,7 @@ export async function logout(): Promise<void> {
   await pushProgress().catch(() => {});
   await call('POST', '/api/logout').catch(() => {});
   forget();
-  setProgress({ wins: {} }); // it's safe on the server; the next person starts fresh
+  setProgress({ wins: {}, stats: {} }); // it's safe on the server; the next person starts fresh
 }
 
 /** Look up the logged-in player again (after a match, or when the game opens). */
@@ -133,10 +138,8 @@ function queueSave(): void {
   saveTimer = window.setTimeout(() => void pushProgress().catch(() => {}), 1500);
 }
 async function pushProgress(): Promise<void> {
-  const { coins } = await call('PUT', '/api/save', getProgress());
-  if (!me || typeof coins !== 'number' || coins === me.coins) return;
-  me.coins = coins; // (a first gauntlet win pays)
-  changed();
+  const answer = await call('PUT', '/api/save', getProgress());
+  if (me) accept(answer); // (it may have paid something)
 }
 onProgress(queueSave);
 

@@ -9,7 +9,7 @@ import type { AbilityDef, ZoneKindDef } from '../../abilities.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { applyDamage } from '../../damage.ts';
 import { applyHitstun } from '../../status.ts';
-import { emitSound } from '../../events.ts';
+import { emitFeat, emitSound } from '../../events.ts';
 import { paintOf } from './paint.ts';
 
 export const SPIKES = 'inkwell_spikes';
@@ -45,6 +45,7 @@ export const spikesZone: ZoneKindDef = {
     if (f.id === z.ownerId || f.invulnT > 0 || f.vars.spikedT > 0) return;
     f.vars.spikedT = 1;
     applyDamage(world, f, tuning.inkwell.spikes.damage, z.ownerId);
+    if (f.rootedT > 0) emitFeat(world, 'masterpiece', z.ownerId);
     applyHitstun(f, tuning.hitstun.spikes, tuning.world.tickRate);
     emitSound(world, 'ink_stab', f.x, f.y);
   },

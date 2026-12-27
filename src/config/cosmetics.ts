@@ -258,15 +258,6 @@ export const ITEMS: Item[] = [
   title('duelist', 'Duelist', 0, 'Duelist'),
 ];
 
-export const COINS = {
-  start: 200, // a new account's pocket money
-  rankedWin: 40,
-  rankedLoss: 15,
-  firstWin: 100, // on top, for your first ranked win of the day
-  division: 50, // the first time you ever reach a division
-  gauntlet: { easy: 10, normal: 20, hard: 30, expert: 50, insane: 80 } as Record<string, number>, // the first time you beat each fighter on it
-};
-
 /** What someone is wearing: an item id per slot. */
 export type Look = Partial<Record<Slot, string>>;
 

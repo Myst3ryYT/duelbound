@@ -16,7 +16,7 @@ import { spawnObject } from '../../objects.ts';
 import { applyDamage } from '../../damage.ts';
 import { applyHitstun } from '../../status.ts';
 import { distanceTo } from '../../placeables.ts';
-import { emitFx, emitSound } from '../../events.ts';
+import { emitFeat, emitFx, emitSound } from '../../events.ts';
 import { dist } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
 
@@ -95,6 +95,7 @@ export const furnitureObjects: ObjectKindDef[] = FURNITURE.map((kind) => ({
     }
     if (f.id === o.ownerId) return false;
     applyDamage(world, f, tuning.builder.furniture.flingDamage * o.power, o.ownerId);
+    emitFeat(world, 'delivery', o.ownerId);
     applyHitstun(f, tuning.hitstun.furniture, tuning.world.tickRate);
     emitSound(world, 'furniture_hit', o.x, o.y);
     emitFx(world, 'burst', o.x, o.y, '#c8a060', o.radius * 2.5, 0.4);

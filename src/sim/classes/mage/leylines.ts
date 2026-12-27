@@ -13,7 +13,7 @@ import type { Fighter, World } from '../../types.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { applyDamage } from '../../damage.ts';
 import { applyHitstun } from '../../status.ts';
-import { emitFx, emitSound } from '../../events.ts';
+import { emitFeat, emitFx, emitSound } from '../../events.ts';
 import { distToSegment } from '../../math.ts';
 import { crystalsOf } from './crystal.ts';
 
@@ -65,7 +65,10 @@ export function updateLeyLines(world: World, tuning: Tuning, f: Fighter, dt: num
   v.leyX = f.x;
   v.leyY = f.y;
   if (v.leyT > l.time) return;
-  if (!wasHot) emitSound(world, 'ley_fire', f.x, f.y);
+  if (!wasHot) {
+    v.leyHits = 0;
+    emitSound(world, 'ley_fire', f.x, f.y);
+  }
   if (v.leyHitT > 0) return;
   for (const t of world.fighters) {
     if (t.id === f.id || t.invulnT > 0) continue;
@@ -75,6 +78,7 @@ export function updateLeyLines(world: World, tuning: Tuning, f: Fighter, dt: num
     });
     if (!touched) continue;
     v.leyHitT = l.hitGap;
+    if (++v.leyHits === 3) emitFeat(world, 'dots', f.id);
     applyDamage(world, t, l.damage, f.id);
     applyHitstun(t, tuning.hitstun.ley, tuning.world.tickRate);
     emitFx(world, 'burst', t.x, t.y, '#16c7c0', 30, 0.25);

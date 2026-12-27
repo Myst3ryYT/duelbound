@@ -1,5 +1,7 @@
-/** Little notices in the top right corner: a friend's invite, coins earned, a message from an admin. */
+/** Little notices in the top right corner: a friend's invite, coins and achievements, a message from an admin. */
+import type { News } from '../config/coins.ts';
 import { playSound } from '../audio/sfx.ts';
+import { iconFile } from './achievementsScreen.ts';
 
 export class Toasts {
   private root = document.createElement('div');
@@ -8,6 +10,19 @@ export class Toasts {
   constructor(parent: HTMLElement) {
     this.root.className = 'toasts';
     parent.appendChild(this.root);
+  }
+
+  private count = 0;
+  /** Coins, always with what they're for. */
+  earned(n: News): void {
+    const id = `news ${this.count++}`;
+    this.show(id, n.title, n.text, [], 9);
+    const box = this.open.get(id)!;
+    box.className = `earned ${n.kind}`;
+    const icon = Object.assign(document.createElement('img'), { src: iconFile(n.kind === 'achievement' ? 'medal' : n.kind === 'gift' ? 'gift' : 'coin'), alt: '' });
+    box.prepend(icon);
+    if (n.coins) box.append(Object.assign(document.createElement('em'), { textContent: `+${n.coins}` }));
+    playSound('coins');
   }
 
   /** `id`: a new one with the same id replaces the old one. */

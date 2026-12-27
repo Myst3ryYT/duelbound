@@ -269,6 +269,7 @@ export const SOUNDS = {
   ink_spikes: { file: 'ink_spikes.wav' }, // Inkwell V: spikes
   ink_stab: { file: 'ink_stab.wav' }, // Inkwell V: someone was standing on it
   ability_ready: { file: 'ability_ready.wav' }, // one of your abilities is back
+  coins: { file: 'coins.wav' }, // you got coins, or an achievement
   big_hit: { file: 'big_hit.wav' }, // extra thump under a heavy hit
   ko: { file: 'ko.wav' }, // someone was knocked out
   countdown: { file: 'countdown.wav' }, // 3, 2, 1

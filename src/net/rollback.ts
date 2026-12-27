@@ -301,6 +301,7 @@ function eventKey(e: GameEvent): string {
     case 'sound': return `s${e.sound}`;
     case 'bounce': return `b${e.projectileId}`;
     case 'parry': return `p${e.fighterId}`;
+    case 'feat': return `a${e.feat}${e.fighterId}`;
     case 'fx': return `f${e.fx}${e.color}${e.radius | 0}`;
   }
 }

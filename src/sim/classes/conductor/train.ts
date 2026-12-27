@@ -15,7 +15,7 @@ import { applyDamage } from '../../damage.ts';
 import { applyHitstun, applyKnockback } from '../../status.ts';
 import { distanceTo } from '../../placeables.ts';
 import { distToZone } from '../../zones.ts';
-import { emitFx, emitSound } from '../../events.ts';
+import { emitFeat, emitFx, emitSound } from '../../events.ts';
 import { clamp, dist, distToSegment } from '../../math.ts';
 import { ownTracks } from './track.ts';
 import { DMath } from '../../dmath.ts';
@@ -94,6 +94,7 @@ export function updateTrain(world: World, tuning: Tuning, z: Zone, dt: number): 
     if (f.id === z.ownerId || f.invulnT > 0 || v['hit' + f.id] || !hits(f.x, f.y, f.radius)) continue;
     v['hit' + f.id] = 1; // one hit per train
     applyDamage(world, f, t.damage, z.ownerId);
+    if (f.vars.tiedT > 0 || f.pullById === z.ownerId) emitFeat(world, 'ontime', z.ownerId);
     applyHitstun(f, tuning.hitstun.train, tuning.world.tickRate);
     applyKnockback(f, offRails(f.x, f.y), t.knockback);
     emitFx(world, 'ring', f.x, f.y, '#ffb347', 90, 0.35);

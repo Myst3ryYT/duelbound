@@ -11,7 +11,7 @@ import type { AbilityDef, ObjectKindDef } from '../../abilities.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { spawnObject } from '../../objects.ts';
 import { applyDamage } from '../../damage.ts';
-import { emitFx, emitSound } from '../../events.ts';
+import { emitFeat, emitFx, emitSound } from '../../events.ts';
 import { DMath } from '../../dmath.ts';
 
 export const bramble: AbilityDef = {
@@ -54,6 +54,7 @@ export const brambleObject: ObjectKindDef = {
     if (f.id === o.ownerId) return false; // your own tumbleweed rolls right past you
     const b = tuning.sheriff.bramble;
     applyDamage(world, f, b.damage, o.ownerId);
+    if (f.pullById === o.ownerId) emitFeat(world, 'hogtied', o.ownerId);
     f.stunT = Math.max(f.stunT, b.stun); // stopped dead and stunned
     f.vx = 0;
     f.vy = 0;

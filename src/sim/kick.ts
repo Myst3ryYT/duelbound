@@ -12,7 +12,7 @@ import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, PhysObject, PlayerInput, World } from './types.ts';
 import { applyDamage } from './damage.ts';
 import { applyHitstun, applyKnockback } from './status.ts';
-import { emitFx, emitSound } from './events.ts';
+import { emitFeat, emitFx, emitSound } from './events.ts';
 import { clamp, dist, inArc } from './math.ts';
 import { flingDanger } from './classes/builder/hammer.ts';
 import { pathHits } from './placeables.ts';
@@ -57,6 +57,7 @@ function land(world: World, tuning: Tuning, f: Fighter): void {
   for (const target of world.fighters) {
     if (target.id === f.id || target.invulnT > 0 || !reaches(target.x, target.y, target.radius)) continue;
     applyDamage(world, target, k.damage, f.id);
+    if (target.hp <= 0) emitFeat(world, 'boot', f.id);
     applyHitstun(target, tuning.hitstun.kick, tuning.world.tickRate);
     applyKnockback(target, DMath.atan2(target.y - f.y, target.x - f.x), k.knockback);
     target.vars.hamT = target.vars.strikeT = target.vars.batT = target.vars.lungeT = 0; // whatever they were winding up is interrupted

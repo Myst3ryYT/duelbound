@@ -181,6 +181,7 @@ export type GameEvent =
   | { type: 'sound'; sound: string; x: number; y: number }
   | { type: 'bounce'; projectileId: number; x: number; y: number } // so trails can show the exact corner
   | { type: 'parry'; fighterId: number; x: number; y: number; angle: number; power: number } // a kick sent something back
+  | { type: 'feat'; feat: string; fighterId: number } // they did something there's an achievement for (config/achievements.ts)
   | { type: 'fx'; fx: 'ring' | 'burst'; x: number; y: number; color: string; radius: number; duration: number };
 
 /** Match modes. */

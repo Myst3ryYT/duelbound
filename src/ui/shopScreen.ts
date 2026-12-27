@@ -14,6 +14,8 @@ export interface WardrobeActions {
   back: () => void;
   /** To the locker (from the shop) or the shop (from the locker). */
   other: () => void;
+  /** To the list of ways to earn coins. */
+  earn: () => void;
 }
 const DARK = '#24242c';
 const ORDER = { common: 0, rare: 1, epic: 2, legendary: 3 };
@@ -38,7 +40,7 @@ abstract class Wardrobe extends Screen {
       parent,
       `<header>
         <button data-id="back">Back</button><h1>${name}</h1><span class="note" data-id="note"></span>
-        <b class="coins" data-id="coins"></b><button data-id="other">${other}</button>
+        <b class="coins" data-id="coins"></b><button data-id="earn">Get coins</button><button data-id="other">${other}</button>
       </header>
       <aside>
         <div class="stage"><canvas data-id="stage"></canvas><button data-id="prev" title="Another fighter">&lt;</button><button data-id="next" title="Another fighter">&gt;</button></div>
@@ -53,6 +55,7 @@ abstract class Wardrobe extends Screen {
     this.stage.floor = '#d6d7d4';
     this.onClick('back', actions.back);
     this.onClick('other', actions.other);
+    this.onClick('earn', actions.earn);
     this.onClick('act', () => (profile() ? void this.act() : actions.login()));
     const step = (n: number) => {
       this.classId = CLASS_ORDER[(CLASS_ORDER.indexOf(this.classId) + n + CLASS_ORDER.length) % CLASS_ORDER.length];

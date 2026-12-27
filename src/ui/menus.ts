@@ -22,6 +22,7 @@ const PLAY = [
 const MORE = [
   ['shop', 'Shop'],
   ['locker', 'Locker'],
+  ['achievements', 'Achievements'],
   ['training', 'Training'],
   ['lab', 'Test lab'], // these two: admins only
   ['admin', 'Admin'],

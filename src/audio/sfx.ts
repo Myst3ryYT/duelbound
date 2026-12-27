@@ -27,6 +27,7 @@ const RECIPES: Record<SoundId, Layer[]> = {
   // rounds and menus
   reset: tune('triangle', [440, 660, 880], 0.06, 0.25),
   ability_ready: [tone('triangle', 880, 880, 0.05, 0.13), tone('triangle', 1320, 1320, 0.09, 0.15, 0.05)],
+  coins: [tone('square', 988, 988, 0.07, 0.13), tone('square', 1319, 1319, 0.3, 0.14, 0.07), tone('triangle', 2637, 2637, 0.2, 0.08, 0.07)],
   ui_click: [tone('square', 520, 780, 0.05, 0.14), rumble(500, 200, 0.05, 0.4)],
   ui_hover: [tone('square', 880, 880, 0.02, 0.05)],
   countdown: [tone('square', 392, 392, 0.12, 0.22), rumble(300, 80, 0.12, 0.6)],
@@ -140,7 +141,7 @@ const RECIPES: Record<SoundId, Layer[]> = {
 };
 
 /** Always exactly on pitch (melodies and menu sounds). */
-const STEADY = new Set<SoundId>(['reset', 'ui_click', 'ui_hover', 'countdown', 'fight_start', 'round_win', 'round_tie', 'match_win']);
+const STEADY = new Set<SoundId>(['reset', 'ui_click', 'coins', 'ui_hover', 'countdown', 'fight_start', 'round_win', 'round_tie', 'match_win']);
 
 export interface PlayOptions {
   x?: number; // where in the arena (0..1080): panned left / right

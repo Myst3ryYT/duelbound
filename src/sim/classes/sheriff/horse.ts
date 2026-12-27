@@ -20,7 +20,7 @@ import { isReady, startCooldown } from '../../abilities.ts';
 import { applyDamage } from '../../damage.ts';
 import { distanceTo, removePlaceable } from '../../placeables.ts';
 import { applyHitstun, applyKnockback } from '../../status.ts';
-import { emitFx, emitSound } from '../../events.ts';
+import { emitFeat, emitFx, emitSound } from '../../events.ts';
 import { dist } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
 
@@ -111,6 +111,7 @@ function trample(world: World, tuning: Tuning, f: Fighter): void {
     if (target.id === f.id || target.invulnT > 0) continue;
     if (dist(f.x, f.y, target.x, target.y) > f.radius + target.radius + 4) continue;
     applyDamage(world, target, h.trampleDamage, f.id);
+    if (target.pullById === f.id) emitFeat(world, 'hogtied', f.id);
     applyHitstun(target, tuning.hitstun.trample, tuning.world.tickRate);
     applyKnockback(target, DMath.atan2(target.y - f.y, target.x - f.x), h.trampleKnockback);
     f.vars.trampleCd = h.trampleDelay;

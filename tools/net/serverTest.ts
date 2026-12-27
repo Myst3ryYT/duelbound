@@ -5,6 +5,8 @@
  */
 import { execSync, spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
+import { CLASS_IDS } from '../../src/config/classIds.ts';
+import { COINS } from '../../src/config/coins.ts';
 import { ITEMS, shopOn, today } from '../../src/config/cosmetics.ts';
 import type { FromServer, MatchReport, ToServer } from '../../src/net/serverProtocol.ts';
 
@@ -112,7 +114,8 @@ m.host.send({ t: 'report', id: m.id, r: report(0) });
 check('the other is asked about a claim', (await m.guest.next('claim')).id === m.id);
 m.guest.send({ t: 'report', id: m.id, r: report(0) });
 const [win, loss] = [await m.host.next('result'), await m.guest.next('result')];
-check('a first win counts double, plus coins for the first of the day', win.outcome === 'win' && win.change >= 40 && win.dp === win.change && win.coins === 140, win);
+check('a first win counts double, and pays', win.outcome === 'win' && win.change >= 40 && win.dp === win.change && win.coins === COINS.rankedWin, win);
+check('losing pays nothing', loss.coins === 0, loss);
 check('loser never goes below 0', loss.outcome === 'loss' && loss.dp === 0, loss);
 
 m = await meet(A, B);
@@ -160,15 +163,25 @@ check('the 4th match in a day gives nothing', fourth.outcome === 'win' && fourth
 
 console.log('Coins and the shop');
 const mine = async (x: Fake) => (await call('GET', '/api/me', undefined, x.token)).me;
-check('coins for matches and gauntlet wins', (await mine(A)).coins >= 10 && (await mine(B)).coins > 0, await mine(A));
-const had = (await mine(A)).coins;
-const wins = { 'sheriff.easy': 'clear', 'mage.insane': 'clear', 'nobody.insane': 'clear' };
-await Promise.all([1, 2, 3].map(() => call('PUT', '/api/save', { wins }, A.token)));
-check('each gauntlet win pays once', (await mine(A)).coins === had + 80, [had, (await mine(A)).coins]);
+const before = await mine(A);
+check('coins come with a reason', (await mine(B)).coins >= COINS.start && before.coins > COINS.start && before.news.every((n: any) => n.title && n.text && n.coins > 0), before);
+check('...told only once', (await mine(A)).news.length === 0);
+const put = async (save: object) => (await call('PUT', '/api/save', save, A.token)).me;
+const some = Object.fromEntries(CLASS_IDS.slice(1).map((c) => [`${c}.easy`, 'flawless']));
+check('single gauntlet fights pay nothing', (await put({ wins: some })).coins === before.coins);
+const wins = { ...some, 'sheriff.easy': 'clear' };
+const three = await Promise.all([1, 2, 3].map(() => put({ wins })));
+check('a trophy pays once', (await mine(A)).coins === before.coins + COINS.trophy.easy, three);
+check('...and says so', three.flatMap((x) => x.news).filter((n: any) => n.title === 'Easy trophy').length === 1, three);
+check('all its stars pay as much again', (await put({ wins: { ...wins, 'sheriff.easy': 'flawless' } })).coins === before.coins + 2 * COINS.trophy.easy);
+const feat = await put({ wins, stats: { wins: 3, flush: 1, nonsense: 5, untouched: 'lots' } });
+check('achievements', feat.done.includes('first') && feat.done.includes('dealer') && !feat.done.includes('untouched') && !feat.done.includes('ten') && feat.news.length === 2, feat);
+check('...pay once', (await put({ wins, stats: { wins: 4, flush: 2 } })).coins === feat.coins);
+const had = feat.coins;
 const { featured, daily } = shopOn(today());
 const cheap = daily.filter((i) => i.slot === 'title').sort((x, y) => x.price - y.price)[0];
 const bought = await call('POST', '/api/shop', { buy: cheap.id }, A.token);
-check('buying', bought.status === 200 && bought.me.coins === had + 80 - cheap.price && bought.me.look.title === cheap.id, bought);
+check('buying', bought.status === 200 && bought.me.coins === had - cheap.price && bought.me.look.title === cheap.id, bought);
 check("can't buy it twice", (await call('POST', '/api/shop', { buy: cheap.id }, A.token)).status === 409);
 check("can't buy what you can't pay", (await call('POST', '/api/shop', { buy: featured[0].id }, A.token)).status === 402);
 const gone = ITEMS.find((i) => !i.rank && ![...featured, ...daily].includes(i))!;

@@ -476,6 +476,23 @@ def icons():
     # ---- Everyone ----
     def kick(b): b.poly([(3, 2), (10, 2), (10, 11), (15, 12.6), (18, 15), (18, 19), (3, 19)], w).rect(3, 20.2, 15, 1.9, w).path([(19, 7), (22, 4.6)], 1.7, w).path([(20.4, 11), (23, 11)], 1.7, w).path([(15, 5.6), (16, 2)], 1.7, w).rect(3, 5, 7, 1, None)
     def dash(b): [b.path([(x, 4), (x + 7, 12), (x, 20)], 3.4, w) for x in (5, 13)]
+    # ---- Coins and achievements ----
+    def coin(b): b.oval(12, 12, 10, 10, w).arc(12, 12, 7.2, 1.3, 0, 360, None).poly([(12, 7), (17, 12), (12, 17), (7, 12)], None)
+    def gift(b): b.rect(2, 7.6, 20, 5, w).rect(3.6, 14, 16.8, 8, w).rect(10.6, 7.6, 2.8, 15, None).path([(12, 7), (7.4, 2.4), (5, 5.4), (12, 7)], 1.7, w).path([(12, 7), (16.6, 2.4), (19, 5.4), (12, 7)], 1.7, w)
+    def sword(b): b.poly([(22, 2), (22, 6.4), (10.4, 17), (7, 13.6), (17.6, 2)], w).path([(4, 12.4), (11.6, 20)], 2.4, w).path([(7, 17), (3, 21)], 2.8, w)
+    def crown(b): b.poly([(2, 6), (7.4, 11), (12, 3.4), (16.6, 11), (22, 6), (20, 17), (4, 17)], w).rect(4, 18.6, 16, 2.6, w)
+    def people(b): [b.oval(x, y, r, r, w).poly([(x - 4.6, 21), (x - 3.4, y + r + 1.6), (x + 3.4, y + r + 1.6), (x + 4.6, 21)], w) for x, y, r in ((6, 8, 3.4), (18, 8, 3.4))]
+    def shirt(b): b.poly([(8, 3), (16, 3), (23, 7.4), (20, 12), (17.4, 10.6), (17.4, 21.4), (6.6, 21.4), (6.6, 10.6), (4, 12), (1, 7.4)], w).oval(12, 2.6, 2.8, 2.4, None)
+    def shield(b): b.poly([(12, 1.6), (21, 5), (20, 14), (12, 22.4), (4, 14), (3, 5)], w).poly([(12, 5), (12, 18), (6.6, 12.6), (6, 7.2)], None)
+    def heart(b): b.oval(7.4, 8.4, 5.2, 5.2, w).oval(16.6, 8.4, 5.2, 5.2, w).poly([(2.8, 10.8), (21.2, 10.8), (12, 21.6)], w).path([(12.6, 4), (10, 9), (14, 12), (11.4, 17)], 1.4, None)
+    def clock(b): b.arc(12, 12.6, 9.4, 2.4, 0, 360, w).path([(12, 7), (12, 13), (16, 15)], 2, w).rect(9.4, 0.6, 5.2, 2, w)
+    def up(b): b.poly([(12, 1.6), (21.6, 11.4), (16, 11.4), (16, 15), (8, 15), (8, 11.4), (2.4, 11.4)], w).rect(8, 17, 8, 2, w).rect(8, 20.6, 8, 1.8, w)
+    def burst(b): b.poly([(14, 1), (4, 13.4), (10.6, 13.4), (8, 23), (20, 9.6), (13, 9.6), (17.4, 1)], w)
+    def cup(b): b.poly([(6, 2), (18, 2), (17, 11), (13.6, 14), (13.6, 18), (17.6, 21.6), (6.4, 21.6), (10.4, 18), (10.4, 14), (7, 11)], w).arc(5.4, 6.6, 3.6, 1.7, 80, 280, w).arc(18.6, 6.6, 3.6, 1.7, -100, 100, w)
+    def star(b): b.poly([(12 + math.sin(math.pi * i / 5) * (4.6 if i % 2 else 11), 12.8 - math.cos(math.pi * i / 5) * (4.6 if i % 2 else 11)) for i in range(10)], w)
+    def medal(b): b.poly([(4, 1), (9.4, 1), (12, 6), (14.6, 1), (20, 1), (15.6, 10), (8.4, 10)], w).oval(12, 15.4, 7, 7, w).oval(12, 15.4, 3, 3, None)
+    def skull(b): b.oval(12, 9.6, 9.4, 8.4, w).rect(7, 15, 10, 6.6, w).oval(8.2, 10.4, 2.4, 2.6, None).oval(15.8, 10.4, 2.4, 2.6, None).poly([(12, 13), (13.6, 16), (10.4, 16)], None).rect(9.6, 18, 1.2, 4, None).rect(13.2, 18, 1.2, 4, None)
+    for n, f in (('coin', coin), ('gift', gift), ('sword', sword), ('crown', crown), ('people', people), ('shirt', shirt), ('shield', shield), ('heart', heart), ('clock', clock), ('up', up), ('burst', burst), ('cup', cup), ('star', star), ('medal', medal), ('skull', skull)): ico(n, f)
     for n, f in (('sheriff_gun', gun), ('sheriff_lasso', lasso), ('sheriff_bramble', weed), ('sheriff_horse', steed), ('sheriff_roll', roll), ('refractor_shotgun', pump), ('refractor_ray', ray), ('refractor_mirror', mirror), ('refractor_dash', dash),
                  ('refractor_shatter', shatter), ('builder_nailgun', nail), ('builder_hammer', hammer), ('builder_wall', wall), ('builder_construction', chair), ('builder_dash', dash), ('conductor_coal', coal), ('conductor_tie', chain), ('conductor_track', rail),
                  ('conductor_train', train), ('conductor_dash', dash), ('kick', kick), ('slugger_bat', bat), ('slugger_pop', setdown), ('slugger_glove', mitt), ('slugger_curveball', curve), ('slugger_dash', dash),

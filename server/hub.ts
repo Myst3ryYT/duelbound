@@ -9,8 +9,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import { dpChange, LEAVE_COST, LEAVE_LOCK, DODGE, NEW_SKILL, newSeasonDp, newSeasonSkill, PLACEMENTS, rankOf, SAME_OPPONENT_LIMIT, seasonOf, skillChange, tierOf, TIERS } from '../src/config/ranks.ts';
 import { isRude, NAME_RULE } from '../src/config/names.ts';
-import { cleanLook, COINS, itemOf, owns, shopOn, SLOTS, today, type Item, type Look } from '../src/config/cosmetics.ts';
-import { CLASS_IDS } from '../src/config/classIds.ts';
+import { ACHIEVEMENTS, isDone, tally, trophies, type Tally } from '../src/config/achievements.ts';
+import { COINS, type News } from '../src/config/coins.ts';
+import { cleanLook, itemOf, owns, shopOn, SLOTS, today, type Item, type Look } from '../src/config/cosmetics.ts';
 import type { AdminView, FriendList, FriendState, FromServer, MatchReport, Role, ToServer } from '../src/net/serverProtocol.ts';
 import type { Env } from './worker.ts';
 
@@ -38,7 +39,9 @@ interface Player {
   coins: number;
   owned: string; // JSON list of shop items
   look: string; // JSON: what they're wearing
-  paid: string; // JSON list of gauntlet wins that already gave coins
+  paid: string; // JSON list of what already gave its coins: 'trophy.easy', 'stars.easy', 'done.first' (an achievement)
+  news: string; // JSON list of coins they haven't been told about yet
+  gift: number; // the day of their last daily gift
   skill: number; // hidden rating (config/ranks.ts). 0 = an account from before there was one
   best: number; // most Duel Points ever (-1 = placements not done yet)
   tiers: number; // how many divisions already paid their coins
@@ -46,7 +49,6 @@ interface Player {
   games: number;
   swins: number;
   streak: number; // wins in a row
-  winday: number; // the day of their last ranked win (the first one every day pays extra)
   locked: number; // no ranked until then (left too many matches)
 }
 interface Match {
@@ -102,7 +104,7 @@ export class Hub extends DurableObject<Env> {
     const later: Record<string, Record<string, string>> = {
       players: {
         admin: number, banned: number, coins: number, owned: "TEXT NOT NULL DEFAULT '[]'", look: "TEXT NOT NULL DEFAULT '{}'", paid: "TEXT NOT NULL DEFAULT '[]'",
-        skill: number, best: 'INTEGER NOT NULL DEFAULT -1', tiers: number, season: number, games: number, swins: number, streak: number, winday: number, locked: number,
+        skill: number, best: 'INTEGER NOT NULL DEFAULT -1', tiers: number, season: number, games: number, swins: number, streak: number, locked: number, gift: number, news: "TEXT NOT NULL DEFAULT '[]'",
       },
       matches: { dropped: number },
     };
@@ -153,13 +155,17 @@ export class Hub extends DurableObject<Env> {
     const salt = random(16);
     const hash = await sha256(salt + key);
     if (this.byName(name)) return fail(409, 'That name is taken'); // (someone was faster just now)
-    this.sql.exec('INSERT INTO players (name, lower, salt, hash, created, coins, skill, season) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', name, name.toLowerCase(), salt, hash, Date.now(), COINS.start, NEW_SKILL, seasonOf());
+    this.sql.exec('INSERT INTO players (name, lower, salt, hash, created, skill, season, gift) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', name, name.toLowerCase(), salt, hash, Date.now(), NEW_SKILL, seasonOf(), today());
     this.note('signup ' + request.headers.get('x-ip'));
-    return this.welcome(this.byName(name)!);
+    const p = this.byName(name)!;
+    this.earn(p.id, COINS.start, { kind: 'gift', title: `Welcome, ${name}`, text: 'Something to spend in the shop.' });
+    return this.welcome(p);
   }
 
   private async login(request: Request): Promise<Response> {
-    return this.welcome(await this.checkPassword(request, await credentials(request)));
+    const p = await this.checkPassword(request, await credentials(request));
+    this.pay(p.id);
+    return this.welcome(p);
   }
 
   /** The player with this name and password, or a refusal. */
@@ -211,7 +217,7 @@ export class Hub extends DurableObject<Env> {
     const token = random(32);
     this.sql.exec('DELETE FROM tokens WHERE expires < ?', Date.now());
     this.sql.exec('INSERT INTO tokens VALUES (?, ?, ?)', await sha256(token), p.id, Date.now() + TOKEN_LIFE);
-    return Response.json({ token, me: this.profile(p) });
+    return Response.json({ token, me: this.profile(p.id) });
   }
 
   private async logout(request: Request): Promise<Response> {
@@ -221,8 +227,8 @@ export class Hub extends DurableObject<Env> {
 
   private async me(request: Request): Promise<Response> {
     const p = await this.byToken(bearer(request));
-    this.payGauntlet(p, p.save); // (wins from before there were coins)
-    return Response.json({ me: this.profile(this.byId(p.id)!) });
+    this.pay(p.id);
+    return Response.json({ me: this.profile(p.id) });
   }
 
   private async saveProgress(request: Request): Promise<Response> {
@@ -231,8 +237,8 @@ export class Hub extends DurableObject<Env> {
     const save: unknown = parse(text);
     if (!save || typeof save !== 'object' || Array.isArray(save)) return fail(400, 'Not a save');
     this.sql.exec('UPDATE players SET save = ? WHERE id = ?', JSON.stringify(save), p.id);
-    const coins = this.payGauntlet(p, text);
-    return Response.json({ coins });
+    this.pay(p.id);
+    return Response.json({ me: this.profile(p.id) });
   }
 
   private leaderboard(): Response {
@@ -245,28 +251,59 @@ export class Hub extends DurableObject<Env> {
     return Response.json({ past: this.sql.exec('SELECT foe, won, change, at FROM past WHERE player = ? ORDER BY id DESC LIMIT 10', p.id).toArray() });
   }
 
-  private profile(p: Player) {
+  /** Everything about their account, for themselves. Takes the news with it: each is told once. */
+  private profile(id: number) {
+    const p = this.byId(id)!;
+    if (p.news !== '[]') this.sql.exec("UPDATE players SET news = '[]' WHERE id = ?", id);
     const place = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM players WHERE dp > ? AND season = ? AND games > 0 AND banned = 0', p.dp, p.season).one().n + 1;
-    return { name: p.name, dp: p.dp, wins: p.wins, losses: p.losses, place, best: p.best, season: p.season, games: p.games, seasonWins: p.swins, streak: p.streak, locked: Math.max(0, Math.ceil((p.locked - Date.now()) / 1000)), save: parse(p.save) ?? {}, role: roleOf(p), coins: p.coins, owned: parse(p.owned) ?? [], look: this.lookOf(p) };
+    return { name: p.name, dp: p.dp, wins: p.wins, losses: p.losses, place, best: p.best, season: p.season, games: p.games, seasonWins: p.swins, streak: p.streak, locked: Math.max(0, Math.ceil((p.locked - Date.now()) / 1000)), save: parse(p.save) ?? {}, role: roleOf(p), coins: p.coins, owned: parse(p.owned) ?? [], look: this.lookOf(p), news: (parse(p.news) ?? []) as News[], tally: this.tallyOf(p), done: this.paidFor(p).filter((x) => x.startsWith('done.')).map((x) => x.slice(5)) };
   }
 
   // -------------------------------------------------------- coins and shop ----
 
-  /** Coins for gauntlet wins that haven't paid yet. (The game says what was won; each fight only ever pays once.) Returns their coins. */
-  private payGauntlet(who: Player, save: string): number {
-    const p = this.byId(who.id)!; // (fresh, so two saves at once can't both be paid)
-    const wins = (parse(save) as { wins?: Record<string, unknown> } | null)?.wins ?? {};
-    const paid = new Set((parse(p.paid) as string[] | null) ?? []);
-    let coins = 0;
-    for (const id of CLASS_IDS)
-      for (const [difficulty, worth] of Object.entries(COINS.gauntlet)) {
-        const fight = `${id}.${difficulty}`;
-        if (!wins[fight] || paid.has(fight)) continue;
-        paid.add(fight);
-        coins += worth;
-      }
-    if (coins) this.sql.exec('UPDATE players SET coins = coins + ?, paid = ? WHERE id = ?', coins, JSON.stringify([...paid]), p.id);
-    return p.coins + coins;
+  /** Give someone coins, and remember to tell them what for (config/coins.ts has every way to earn them). */
+  private earn(id: number, coins: number, why: Omit<News, 'coins'>): void {
+    this.sql.exec('UPDATE players SET coins = coins + ? WHERE id = ?', coins, id);
+    if (coins <= 0) return;
+    const news = [...((parse(this.byId(id)!.news) ?? []) as News[]), { ...why, coins }].slice(-20);
+    this.sql.exec('UPDATE players SET news = ? WHERE id = ?', JSON.stringify(news), id);
+  }
+
+  private paidFor(p: Player): string[] {
+    return (parse(p.paid) as string[] | null) ?? [];
+  }
+
+  /** The achievement numbers only the server knows. */
+  private tallyOf(p: Player): Tally {
+    return { ranked: p.wins, placed: p.best >= 0 ? 1 : 0, streak: p.streak, worn: Object.keys(this.lookOf(p)).length, friends: this.friendIds(p.id).length };
+  }
+
+  /**
+   * Whatever they've earned that hasn't been paid yet: today's gift, trophies, achievements. Each only ever
+   * pays once. (Trophies and most achievements are the game's word: playing bots happens on their computer.)
+   */
+  private pay(id: number): void {
+    const p = this.byId(id)!; // (fresh, so two saves at once can't both be paid)
+    const save = (parse(p.save) ?? {}) as Parameters<typeof tally>[0];
+    const paid = new Set(this.paidFor(p));
+    const once = (what: string, coins: number, why: Omit<News, 'coins'>) => {
+      if (paid.has(what)) return;
+      paid.add(what);
+      this.earn(id, coins, why);
+    };
+    if (p.gift < today()) {
+      const { least, most } = COINS.gift;
+      this.sql.exec('UPDATE players SET gift = ? WHERE id = ?', today(), id);
+      this.earn(id, least + Math.floor(Math.random() * (most - least + 1)), { kind: 'gift', title: 'Daily gift', text: 'Congrats, random coins! Good job showing up.' });
+    }
+    for (const t of trophies(save)) {
+      const name = t.id[0].toUpperCase() + t.id.slice(1);
+      once(`trophy.${t.id}`, COINS.trophy[t.id], { kind: 'coins', title: `${name} trophy`, text: 'You beat everyone in the gauntlet on it.' });
+      if (t.stars) once(`stars.${t.id}`, COINS.trophy[t.id], { kind: 'coins', title: `${name} trophy, all stars`, text: 'Not a single round lost.' });
+    }
+    const numbers = tally(save, this.tallyOf(p));
+    for (const x of ACHIEVEMENTS) if (isDone(x, numbers)) once(`done.${x.id}`, x.coins, { kind: 'achievement', title: x.name, text: x.about });
+    if (paid.size > this.paidFor(p).length) this.sql.exec('UPDATE players SET paid = ? WHERE id = ?', JSON.stringify([...paid]), id);
   }
 
   /** Bought it, or earned it with their rank. */
@@ -302,7 +339,8 @@ export class Hub extends DurableObject<Env> {
     const off = SLOTS.find((s) => s.id === b?.off);
     if (off) delete look[off.id];
     this.sql.exec('UPDATE players SET look = ? WHERE id = ?', JSON.stringify(look), p.id);
-    return Response.json({ me: this.profile(this.byId(p.id)!) });
+    this.pay(p.id);
+    return Response.json({ me: this.profile(p.id) });
   }
 
   // ------------------------------------------------------------- friends ----
@@ -415,7 +453,7 @@ export class Hub extends DurableObject<Env> {
         this.sql.exec('UPDATE players SET admin = ? WHERE id = ?', b.do === 'admin' ? 1 : 0, p.id);
         break;
       case 'coins':
-        this.sql.exec('UPDATE players SET coins = MAX(0, coins + ?) WHERE id = ?', Math.max(-100_000, Math.min(100_000, Math.trunc(Number(b.n) || 0))), p.id);
+        this.earn(p.id, Math.max(-p.coins, -100_000, Math.min(100_000, Math.trunc(Number(b.n) || 0))), { kind: 'gift', title: 'A present', text: `From ${me.name}.` });
         break;
       case 'pardon': // may play ranked again right away
         this.sql.exec('UPDATE players SET locked = 0 WHERE id = ?', p.id);
@@ -459,8 +497,8 @@ export class Hub extends DurableObject<Env> {
       p.best = p.wins + p.losses >= PLACEMENTS ? p.dp : -1;
       this.sql.exec('UPDATE players SET skill = ?, best = ?, tiers = ?, season = ?, games = ?, swins = ? WHERE id = ?', Math.max(NEW_SKILL, Math.round(800 + p.dp / 2)), p.best, p.best < 0 ? 0 : TIERS.indexOf(tierOf(p.best)) + 1, now, p.wins + p.losses, p.wins, p.id);
     } else if (p.season < now) {
-      const coins = p.games >= PLACEMENTS ? rankOf(p.dp).season : 0;
-      this.sql.exec('UPDATE players SET dp = ?, skill = ?, coins = coins + ?, season = ?, games = 0, swins = 0, streak = 0 WHERE id = ?', newSeasonDp(p.dp), newSeasonSkill(p.skill), coins, now, p.id);
+      if (p.games >= PLACEMENTS) this.earn(p.id, rankOf(p.dp).season, { kind: 'coins', title: `Season ${p.season} is over`, text: `You finished it in ${rankOf(p.dp).name}.` });
+      this.sql.exec('UPDATE players SET dp = ?, skill = ?, season = ?, games = 0, swins = 0, streak = 0 WHERE id = ?', newSeasonDp(p.dp), newSeasonSkill(p.skill), now, p.id);
     } else return p;
     return this.byId(p.id)!;
   }
@@ -740,21 +778,16 @@ export class Hub extends DurableObject<Env> {
     const dp = p.dp + change;
     const games = p.games + 1;
     const best = p.best >= 0 || games >= PLACEMENTS ? Math.max(p.best, dp) : -1;
-    let coins = won ? COINS.rankedWin : left ? 0 : COINS.rankedLoss;
-    if (won && p.winday < today()) {
-      coins += COINS.firstWin;
-      notes.push(`First win of the day: ${COINS.firstWin} more coins`);
-    }
     const tiers = best < 0 ? 0 : TIERS.indexOf(tierOf(best)) + 1;
-    if (tiers > p.tiers) {
-      coins += (tiers - p.tiers) * COINS.division;
-      notes.push(`New best, ${tierOf(best).name}: ${(tiers - p.tiers) * COINS.division} more coins`);
-    }
-    this.sql.exec('UPDATE players SET dp = ?, skill = ?, best = ?, tiers = ?, games = ?, swins = swins + ?, wins = wins + ?, losses = losses + ?, streak = ?, coins = coins + ?, winday = ? WHERE id = ?',
-      dp, p.skill + skillChange(won, p.skill, theirSkill, p.wins + p.losses), best, Math.max(tiers, p.tiers), games, won ? 1 : 0, won ? 1 : 0, won ? 0 : 1, won ? p.streak + 1 : 0, coins, won ? today() : p.winday, p.id);
+    const up = Math.max(0, tiers - p.tiers) * COINS.rankUp;
+    if (won) this.earn(p.id, COINS.rankedWin, { kind: 'coins', title: 'Ranked win', text: `You beat ${foe}.` });
+    if (up) this.earn(p.id, up, { kind: 'coins', title: 'Rank up', text: `${tierOf(best).name}, for the first time.` });
+    this.sql.exec('UPDATE players SET dp = ?, skill = ?, best = ?, tiers = ?, games = ?, swins = swins + ?, wins = wins + ?, losses = losses + ?, streak = ? WHERE id = ?',
+      dp, p.skill + skillChange(won, p.skill, theirSkill, p.wins + p.losses), best, Math.max(tiers, p.tiers), games, won ? 1 : 0, won ? 1 : 0, won ? 0 : 1, won ? p.streak + 1 : 0, p.id);
+    this.pay(p.id); // (the ranked achievements)
     this.sql.exec('INSERT INTO past (player, foe, won, change, at) VALUES (?, ?, ?, ?, ?)', p.id, foe, won ? 1 : 0, change, Date.now());
     this.sql.exec('DELETE FROM past WHERE player = ? AND id NOT IN (SELECT id FROM past WHERE player = ? ORDER BY id DESC LIMIT 20)', p.id, p.id);
-    return { change, coins, notes };
+    return { change, coins: (won ? COINS.rankedWin : 0) + up, notes };
   }
 
   // --------------------------------------------------------------- timer ----

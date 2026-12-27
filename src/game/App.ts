@@ -6,7 +6,7 @@
  *             -> Play vs Bot -> character select (+ bot class, difficulty) -> bot match
  *             -> Gauntlet    -> who to beat -> a bot match -> back to who's left
  *             -> Training    -> character select -> training
- *             -> Shop <-> Locker, Settings, How to play
+ *             -> Shop <-> Locker, Achievements (and how to earn coins), Settings, How to play
  *   Top right: the player icon, with the friends panel behind it (Account, invites)
  *             -> Test lab, Admin panel (admins only) -> any rules you like, against a bot or the dummy
  *
@@ -45,7 +45,11 @@ import { clearRoomFromUrl, copyText, roomFromUrl, shareLink } from '../platform/
 import type { Session } from './Session.ts';
 import { TrainingSession } from './TrainingSession.ts';
 import { BotMatchSession } from './BotMatchSession.ts';
-import { beatenOn, recordWin, type GauntletFight } from './gauntlet.ts';
+import { Feats } from './feats.ts';
+import { ACHIEVEMENTS } from '../config/achievements.ts';
+import type { News } from '../config/coins.ts';
+import { AchievementsScreen, doneIds } from '../ui/achievementsScreen.ts';
+import { beatenOn, onProgress, recordWin, type GauntletFight } from './gauntlet.ts';
 import { BUILD, OnlineGame, type OnlineUi } from './OnlineGame.ts';
 import { RankedGame } from './RankedGame.ts';
 import { Matchmaker, type Result } from '../net/matchmaker.ts';
@@ -80,6 +84,7 @@ export class App {
   private adminScreen: AdminScreen;
   private shopScreen: ShopScreen;
   private lockerScreen: LockerScreen;
+  private achievements: AchievementsScreen;
   private friendsPanel: FriendsPanel;
   private settingsScreen: SettingsScreen;
   private helpScreen: HelpScreen;
@@ -134,6 +139,7 @@ export class App {
       friendly: () => void this.openFriendly(),
       shop: () => this.openShop(),
       locker: () => this.openLocker(),
+      achievements: () => this.openAchievements(),
       settings: () => this.showOnly(() => this.settingsScreen.show()),
       help: () => this.showOnly(() => this.helpScreen.show()),
       admin: () => this.showOnly(() => this.adminScreen.open()),
@@ -152,8 +158,9 @@ export class App {
     });
     this.rulesScreen = new RulesScreen(uiRoot, () => this.devPanel.toggle());
     this.adminScreen = new AdminScreen(uiRoot, { lab: () => this.openLab(), numbers: () => this.devPanel.toggle(), back: () => this.toMenu() });
-    this.shopScreen = new ShopScreen(uiRoot, { login: () => this.showOnly(() => this.accountScreen.open(() => this.openShop())), back: () => this.toMenu(), other: () => this.openLocker() });
-    this.lockerScreen = new LockerScreen(uiRoot, { login: () => this.showOnly(() => this.accountScreen.open(() => this.openLocker())), back: () => this.toMenu(), other: () => this.openShop() });
+    this.shopScreen = new ShopScreen(uiRoot, { login: () => this.showOnly(() => this.accountScreen.open(() => this.openShop())), back: () => this.toMenu(), other: () => this.openLocker(), earn: () => this.openAchievements() });
+    this.lockerScreen = new LockerScreen(uiRoot, { login: () => this.showOnly(() => this.accountScreen.open(() => this.openLocker())), back: () => this.toMenu(), other: () => this.openShop(), earn: () => this.openAchievements() });
+    this.achievements = new AchievementsScreen(uiRoot, { back: () => this.toMenu(), shop: () => this.openShop(), login: () => this.showOnly(() => this.accountScreen.open(() => this.openAchievements())) });
     this.friendsPanel = new FriendsPanel(uiRoot, {
       invite: (name) => void this.inviteFriend(name),
       account: () => this.leaveRoom(() => this.accountScreen.open(() => this.toMenu())),
@@ -177,11 +184,12 @@ export class App {
       healAll: () => this.session?.healAll(),
     });
 
-    this.screens = [this.mainMenu, this.gauntlet, this.rankedScreen, this.accountScreen, this.friendly, this.rulesScreen, this.adminScreen, this.shopScreen, this.lockerScreen, this.settingsScreen, this.helpScreen, this.charSelect, this.messageScreen];
+    this.screens = [this.mainMenu, this.gauntlet, this.rankedScreen, this.accountScreen, this.friendly, this.rulesScreen, this.adminScreen, this.shopScreen, this.lockerScreen, this.achievements, this.settingsScreen, this.helpScreen, this.charSelect, this.messageScreen];
     new MenuFx(uiRoot);
     if (COMFORT.calm) setComfort({});
 
     onProfile(() => this.profileChanged());
+    onProgress(() => this.newAchievements());
     this.profileChanged();
 
     // Opened from a shared link? Go straight to joining that room.
@@ -212,6 +220,10 @@ export class App {
     this.showOnly(() => this.lockerScreen.open(this.lastClass));
   }
 
+  private openAchievements(): void {
+    this.showOnly(() => this.achievements.open());
+  }
+
   /** Back to the main menu, leaving any online game. */
   private toMenu(): void {
     this.online?.leave();
@@ -221,12 +233,33 @@ export class App {
     this.showOnly(() => this.mainMenu.show());
   }
 
+  private news: News[] = []; // waiting to be shown
+  private nextNews = 0;
+  /** Coins and achievements: one after the other, and never in the middle of a fight. */
+  private showNews(now: number): void {
+    if (!this.news.length || now < this.nextNews || (this.session && !this.session.matchOver && !(this.session instanceof TrainingSession))) return;
+    this.nextNews = now + 700;
+    if (this.news.length > 5) {
+      // Lots at once (the first time someone logs in): just the sum.
+      const coins = this.news.reduce((n, x) => n + x.coins, 0);
+      this.news = [{ kind: 'coins', title: `${this.news.length} rewards`, text: 'For everything you had already done. See Achievements.', coins }];
+    }
+    this.toasts.earned(this.news.shift()!);
+  }
+
+  /** Not logged in: nobody pays, but say so when one is done. (Logged in, the server's news has it.) */
+  private newAchievements(): void {
+    const seen = new Set(loadSetting<string[]>('achievements', []));
+    const done = doneIds();
+    if (!profile()) for (const a of ACHIEVEMENTS) if (done.has(a.id) && !seen.has(a.id)) this.news.push({ kind: 'achievement', title: a.name, text: `${a.about} Log in to collect ${a.coins} coins.`, coins: 0 });
+    saveSetting('achievements', [...done]);
+  }
+
   /** Someone logged in or out, or has more coins, or became admin. */
-  private coins: number | null = null;
   private profileChanged(): void {
     const me = profile();
-    if (me && this.coins !== null && me.coins > this.coins) this.toasts.show('coins', `+${me.coins - this.coins} coins`, `You have ${me.coins}. Spend them in the shop.`);
-    this.coins = me?.coins ?? null;
+    if (me) this.news.push(...me.news.splice(0));
+    if (this.achievements.isOpen) this.achievements.refresh();
     this.matchmaker.online(!!me);
     this.mainMenu.refresh();
     this.friendsPanel.refresh(this.lastClass);
@@ -265,6 +298,7 @@ export class App {
   private setSession(s: Session | null): void {
     this.session?.dispose();
     this.session = s;
+    if (s && !this.lab && (s instanceof BotMatchSession || this.online instanceof RankedGame)) s.feats = new Feats(s.numbers, s instanceof BotMatchSession && s.difficulty === 'insane');
     const mine = profile()?.look ?? {};
     const theirs = this.online?.rival.look ?? {};
     this.renderer.looks = s?.player.side === 1 ? [theirs, mine] : [mine, theirs];
@@ -604,6 +638,7 @@ export class App {
     this.accumulator += dt * slow;
     while (this.accumulator >= tickTime) {
       s.step();
+      s.feats?.tick(s.world, s.player);
       this.accumulator -= tickTime;
     }
   }
@@ -612,6 +647,7 @@ export class App {
     const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
     const s = this.session;
+    this.showNews(now);
     this.netOverlay.update(!!s?.online && s.ready);
     this.friendsPanel.visible = this.mainMenu.isOpen || this.friendly.isOpen;
     this.matchmaker.busy(!!this.online && this.online.phase !== 'waiting');

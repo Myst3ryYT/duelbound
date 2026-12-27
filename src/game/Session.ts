@@ -3,6 +3,7 @@
  * the simulation's events into sounds and visuals. Training and bot matches are
  * all sessions, and so are online matches. This base class holds what they share.
  */
+import type { Feats } from './feats.ts';
 import type { Tuning } from '../config/tuning.ts';
 import type { Keybinds } from '../config/keybinds.ts';
 import type { InputSource } from '../input/InputSource.ts';
@@ -219,8 +220,12 @@ export abstract class Session {
     this.world.events.length = 0;
   }
 
+  /** Watches for achievements, in matches that count (the App decides). */
+  feats: Feats | null = null;
+
   /** Play sounds and effects for simulation events. */
   protected playEvents(events: GameEvent[], world: World): void {
+    this.feats?.see(events, world, this.player);
     for (const e of events) {
       this.renderer.onEvent(e, world);
       if (e.type === 'damage') {

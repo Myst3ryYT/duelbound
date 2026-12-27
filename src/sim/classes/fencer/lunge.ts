@@ -21,7 +21,7 @@ import { applyHitstun, applyKnockback } from '../../status.ts';
 import { damagePlaceable, distanceTo, passes, surfaceNormal } from '../../placeables.ts';
 import { damageObject } from '../../objects.ts';
 import { getObjectKind } from '../registry.ts';
-import { emitFx, emitSound } from '../../events.ts';
+import { emitFeat, emitFx, emitSound } from '../../events.ts';
 import { clamp, dist, lerp } from '../../math.ts';
 import { DMath } from '../../dmath.ts';
 
@@ -135,6 +135,7 @@ function strike(world: World, tuning: Tuning, f: Fighter, t: Fighter): void {
   applyDamage(world, t, v.lungeHit + (t.vars.daggerT > 0 ? l.daggerBonus : 0), f.id);
   applyHitstun(t, tuning.hitstun.lunge, tuning.world.tickRate);
   applyKnockback(t, DMath.atan2(v.lungeDY, v.lungeDX), l.knockback);
+  if (t.vars.daggerT > 0) emitFeat(world, 'giveback', f.id);
   t.vars.daggerT = 0; // he takes it back out
   v.lungeGo = 0;
   v.lungeBack = l.hang + l.returnTime;

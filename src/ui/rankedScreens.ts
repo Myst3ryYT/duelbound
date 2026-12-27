@@ -5,7 +5,8 @@
  *  - RankChange     after a ranked match: the bar filling up (or not)
  *  - QueuePill      the little "searching" tab that stays on screen while you do something else
  */
-import { COINS, ITEMS, SLOTS } from '../config/cosmetics.ts';
+import { COINS } from '../config/coins.ts';
+import { ITEMS, SLOTS } from '../config/cosmetics.ts';
 import { LEAVE_COST, LEAVE_LOCK, PLACEMENTS, rankOf, RANKS, SAME_OPPONENT_LIMIT, seasonEnd, seasonOf, tierOf, TIERS } from '../config/ranks.ts';
 import { NAME_HELP } from '../config/names.ts';
 import { changePassword, deleteAccount, leaderboard, login, logout, pastMatches, profile, signup } from '../net/account.ts';
@@ -125,6 +126,7 @@ const RULES = [
   ['Your opponents', "You're matched by a hidden skill rating and by ping, not by DP. Your DP move faster until they fit your skill."],
   ['Leaving', `Walking out is a loss, ${LEAVE_COST} more DP, and ${LEAVE_LOCK[0]} minutes without ranked. It gets longer every time that day. If your connection drops you have 12 seconds to come back.`],
   ['The same opponent', `Only ${SAME_OPPONENT_LIMIT} matches a day against the same person count.`],
+  ['Coins', `${COINS.rankedWin} for every win, and ${COINS.rankUp} the first time you reach each division.`],
   ['Seasons', 'Three months each. Then you get coins for your rank, everyone moves part of the way back down, and placements start again. Rank rewards stay yours.'],
 ];
 
@@ -261,7 +263,7 @@ export class RankedScreen extends Screen {
         const line = make('div', '', `line ${m.won ? 'won' : 'lost'}`);
         line.append(make('i', m.won ? 'Won' : 'Lost'), make('b', m.foe), make('span', ago(m.at)), make('em', `${m.change > 0 ? '+' : ''}${m.change}`));
         return line;
-      }), `No matches yet. Your first win of the day is worth ${COINS.rankedWin + COINS.firstWin} coins.`), failed);
+      }), `No matches yet. A win is worth ${COINS.rankedWin} coins.`), failed);
   }
 }
 
@@ -302,7 +304,7 @@ export class RankChange {
       drawEmblem(emblem, dp, s + 0.01);
       const moved = TIERS.indexOf(tier) - TIERS.indexOf(tierOf(from));
       head.textContent = moved > 0 ? `Up to ${tier.name}` : moved < 0 ? `Down to ${tier.name}` : tier.name;
-      words.textContent = `${dp} DP  ${r.change > 0 ? '+' : ''}${r.change || 'no change'}`;
+      words.textContent = `${dp} DP  ${r.change > 0 ? '+' : ''}${r.change || 'no change'}${r.coins ? `   +${r.coins} coins` : ''}`;
       fill.style.width = `${tier.to === Infinity ? 100 : ((dp - tier.from) / (tier.to - tier.from)) * 100}%`;
       if (!this.root.isConnected || !this.root.offsetParent) clearInterval(this.timer);
     };
