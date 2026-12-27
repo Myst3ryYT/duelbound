@@ -889,6 +889,11 @@ body {
   margin: 0;
   padding: 0;
 }
+.forms {
+  display: flex;
+  gap: calc(3 * var(--u));
+  margin-bottom: calc(4 * var(--u));
+}
 .details li {
   display: flex;
   gap: calc(6 * var(--u));

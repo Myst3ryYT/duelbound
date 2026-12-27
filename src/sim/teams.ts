@@ -29,7 +29,7 @@ export function canHit(world: World, ownerId: number, f: Fighter): boolean {
  * Ordinary shots that are already in the air fly on.
  */
 export function knockOut(world: World, f: Fighter, bodyRadius: number): void {
-  f.vars = { down: 1 };
+  f.vars = f.vars.animal ? { down: 1, animal: f.vars.animal } : { down: 1 }; // (the Shifter stays the animal he was)
   f.placing = null;
   f.radius = bodyRadius; // (off the horse)
   f.vx = f.vy = f.rootedT = f.stunT = f.hitstunT = f.invulnT = f.pullById = f.pullT = 0;
@@ -41,5 +41,6 @@ export function knockOut(world: World, f: Fighter, bodyRadius: number): void {
     if (o.pullById === f.id) o.pullById = o.vars.pullHold = 0;
     if (o.vars.acesBy === f.id) o.vars.aces = o.vars.flushT = 0;
     if (o.vars.daggerBy === f.id) o.vars.daggerT = 0;
+    if (o.vars.venomBy === f.id) o.vars.venomT = 0;
   }
 }

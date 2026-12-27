@@ -11,7 +11,7 @@ import { keyLabel } from '../input/keyLabels.ts';
 import { ACTIONS, type Fighter, type GameEvent, type PlayerInput, type World } from '../sim/types.ts';
 import { applyDamage, resetHp, stepWorld } from '../sim/world.ts';
 import { getClass } from '../sim/classes/registry.ts';
-import { buildPreview, isOff, isReady } from '../sim/abilities.ts';
+import { abilityNow, buildPreview, isOff, isReady } from '../sim/abilities.ts';
 import type { LocalView, Renderer } from '../render/Renderer.ts';
 import type { HudAbility, HudInfo } from '../render/hud.ts';
 import { playRise, playSound, playSoundByName } from '../audio/sfx.ts';
@@ -25,6 +25,7 @@ export abstract class Session {
   protected keybinds: Keybinds;
   protected input: InputSource;
   protected renderer: Renderer;
+  private form = 0; // the Shifter: which animal we were a moment ago
   private coolingDown = new Set<string>(); // which of our abilities were cooling down a moment ago
   private risingFor = 0; // id of the thing the rising parry sound was last played for
 
@@ -123,12 +124,16 @@ export abstract class Session {
 
   /** One of our abilities just came back: play a sound and pop its icon up over our head. (Not for the quick ones.) */
   private noticeReady(me: Fighter): void {
+    // (another animal: other abilities, nothing came back)
+    const form = me.vars.animal ?? 0;
+    if (form !== this.form) this.coolingDown.clear();
+    this.form = form;
     for (const slot of ACTIONS) {
       if (slot === 'primary' || slot === 'mobility' || me.cooldownTotals[slot] < 2) continue;
       if (!isReady(me, slot)) this.coolingDown.add(slot);
       else if (this.coolingDown.delete(slot) && me.hp > 0 && this.world.match?.phase !== 'countdown') {
         playSound('ability_ready');
-        this.renderer.juice.popIcon(getClass(me.classId)!.abilities[slot].icon);
+        this.renderer.juice.popIcon(abilityNow(getClass(me.classId)!, me, slot).icon);
       }
     }
   }
@@ -186,12 +191,11 @@ export abstract class Session {
     };
     return [...ACTIONS.map((slot) => ({
       basic: slot === 'mobility',
-      icon: cls.abilities[slot].icon,
-      name: cls.abilities[slot].name,
+      ...abilityNow(cls, me, slot),
       key: keyLabel(this.keybinds[slot][0]),
       cooldown: me.cooldowns[slot] * (slot === 'primary' ? 1 : slow),
       total: me.cooldownTotals[slot] * (slot === 'primary' ? 1 : slow),
-      active: me.placing === slot || (slot === 'secondary' && me.vars.hamT > 0) || (slot === 'ability1' && me.vars.gloveT > 0) || (slot === 'ability2' && me.vars.hand > 0) || ACTIONS[me.vars.holding - 1] === slot,
+      active: me.placing === slot || (slot === 'secondary' && me.vars.hamT > 0) || (slot === 'ability1' && me.vars.gloveT > 0) || (slot === 'ability2' && (me.vars.hand > 0 || me.vars.choosing > 0)) || (slot === 'secondary' && me.vars.clapT > 0) || ACTIONS[me.vars.holding - 1] === slot,
       count: slot === 'primary' ? cls.ammo?.(me, this.tuning)?.current : undefined,
       charges: me.chargeMax[slot] > 0 ? me.charges[slot] : undefined,
       chargeMax: me.chargeMax[slot] > 0 ? me.chargeMax[slot] : undefined,

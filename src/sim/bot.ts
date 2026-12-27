@@ -26,6 +26,7 @@
  * Five difficulties: easy, normal, hard, expert, insane. Their numbers are in
  * tuning.bot.<difficulty>; the bot only notices a shot reactionTime seconds after it appears.
  */
+import { BAMBOO, busy as busyShifting, PICKS } from './classes/shifter/names.ts';
 import type { Tuning } from '../config/tuning.ts';
 import { ACTIONS, emptyInput, type ActionName, type Fighter, type Placeable, type PlayerInput, type World, type Zone } from './types.ts';
 import { clamp, dist, segmentCircle, segmentIntersect } from './math.ts';
@@ -253,7 +254,7 @@ export class BotBrain {
       this.strafeDir = this.rng() < skill.pauseChance ? 0 : this.rng() < 0.5 ? -1 : 1;
       this.smart = this.rng() < skill.tactics;
     }
-    let range = preferredRange(me.classId, tuning);
+    let range = preferredRange(me, tuning);
     if (this.smart) range = this.tacticalRange(tuning, me, enemy, range);
     if (ad) range = Math.max(60, range + ad.range * 220 * skill.brain);
     const toX = (enemy.x - me.x) / (d || 1);
@@ -358,6 +359,7 @@ export class BotBrain {
     else if (me.classId === 'fencer') this.playFencer(c);
     else if (me.classId === 'dealer') this.playDealer(c);
     else if (me.classId === 'shinobi') this.playShinobi(c);
+    else if (me.classId === 'shifter') this.playShifter(c);
     else if (me.classId === 'frog') this.playFrog(c);
     this.maybeKick(c);
     if (ad) this.applyGates(ad, input, me, skill.brain, dt);
@@ -1032,6 +1034,65 @@ export class BotBrain {
     if (ready('ability1') && d > 200 && d < n.smoke.range + 60 && !losing && me.cooldowns.secondary < 0.5 && c.tryAbility()) input.buttons.ability1 = true;
   }
 
+  private playShifter(c: Ctx): void {
+    const { world, me, enemy, d, input, tuning, threat } = c;
+    const s = tuning.shifter;
+    const v = me.vars;
+    const ready = (slot: ActionName) => isReady(me, slot) && !me.prevButtons[slot];
+    const gap = d - me.radius - enemy.radius;
+    const animal = v.animal ?? 0;
+    if (v.leapT > 0 || v.coilT > 0) return;
+    if (v.rollingT > 0) {
+      // Bend the roll into them, or towards some bamboo if it needs the health.
+      const food = me.hp < me.maxHp * 0.6 ? world.placeables.find((p) => p.kind === BAMBOO && p.ownerId === me.id) : undefined;
+      const to = food ?? enemy;
+      [input.moveX, input.moveY] = [Math.sign(Math.round((to.x - me.x) / 60)), Math.sign(Math.round((to.y - me.y) / 60))];
+      return;
+    }
+    const turnInto = (to: number) => (this.script = [(i) => { i.buttons.ability2 = true; }, ...wait(4), (i) => { i.buttons[PICKS[to]] = true; }, ...wait(2)]);
+    if (v.choosing) return void (input.buttons.ability2 = !me.prevButtons.ability2); // (got interrupted: never mind)
+
+    const caught = enemy.stunT > 0.35;
+    const weak = me.hp < me.maxHp * 0.45;
+    if (ready('ability2') && !busyShifting(me)) {
+      if (caught && animal !== 0 && d < s.gorilla.clap.range && (this.smart || c.tryAbility())) return void turnInto(0);
+      // Hurt: roll it off as the Panda. Otherwise the Cobra to catch them, or the Gorilla if his clap is back.
+      const clapBack = (v.ready0secondary ?? 0) <= world.time;
+      const coilBack = (v.ready2secondary ?? 0) <= world.time;
+      const rollBack = (v.ready1secondary ?? 0) <= world.time;
+      const want = (weak && rollBack) || d > 560 ? 1 : animal === 1 && !weak && d < 480 ? (coilBack ? 2 : clapBack ? 0 : 1) : d < 260 && animal !== 0 && clapBack && !ready('secondary') ? 0 : animal === 0 && !ready('secondary') && coilBack && d > 200 ? 2 : animal;
+      if (want !== animal && (this.smart || c.tryAbility())) return void turnInto(want);
+    }
+
+    if (animal === 0) {
+      if (gap < s.gorilla.swing.range && this.trigger(c)) input.buttons.primary = true;
+      if (ready('secondary') && c.los && d < s.gorilla.clap.range * 0.85 && (caught || c.tryAbility())) {
+        let t = 0;
+        const until = s.gorilla.clap.windup + 0.04 + this.rng() * 0.15;
+        this.script = [(i, _me, foe) => { i.buttons.secondary = true; i.aimX = foe.x; i.aimY = foe.y; return (t += c.dt) >= until; }, (i, _me, foe) => { i.aimX = foe.x; i.aimY = foe.y; }];
+        return;
+      }
+      if (ready('ability1') && d > 340 && c.tryAbility()) {
+        input.aimX = c.seen.x + enemy.vx * s.gorilla.leap.time * 0.5;
+        input.aimY = c.seen.y + enemy.vy * s.gorilla.leap.time * 0.5;
+        input.buttons.ability1 = true;
+      }
+    } else if (animal === 1) {
+      if (d < s.panda.dart.range * 0.9 && this.canShoot(c)) input.buttons.primary = true;
+      if (ready('secondary') && (me.hp < me.maxHp * 0.75 || d < 200) && c.tryAbility()) input.buttons.secondary = true;
+      if (ready('ability1') && d > 200 && c.tryAbility()) {
+        const a = Math.atan2(enemy.y - me.y, enemy.x - me.x) + (this.rng() - 0.5);
+        this.script = placeAt('ability1', { x: me.x + Math.cos(a) * 130, y: me.y + Math.sin(a) * 130 });
+        return;
+      }
+    } else {
+      if (gap < s.cobra.bite.range && this.trigger(c)) input.buttons.primary = true;
+      if (ready('secondary') && c.los && d < s.cobra.coil.distance && enemy.invulnT <= 0 && !caught && this.off < 60 && c.tryAbility()) input.buttons.secondary = true;
+      if (ready('ability1') && (threat || me.pullById > 0) && (me.pullById > 0 || c.tryAbility() || this.smart)) return void (input.buttons.ability1 = true);
+    }
+    if (threat && isReady(me, 'mobility')) input.buttons.mobility = true;
+  }
+
   private playFrog(c: Ctx): void {
     const { me, enemy, d, input, tuning, threat } = c;
     const fr = tuning.frog;
@@ -1195,7 +1256,7 @@ export class BotBrain {
 }
 
 /** Abilities that take more than one press, so the network can't just press them. */
-const NOT_INSTANT = new Set(['buildersecondary', 'refractorability1', 'builderability1', 'refractorsecondary', 'mageability1', 'magesecondary', 'frogsecondary', 'conductorability1', 'builderability2', 'sluggerability2', 'sluggersecondary', 'fencersecondary', 'dealerability2']);
+const NOT_INSTANT = new Set(['buildersecondary', 'refractorability1', 'builderability1', 'refractorsecondary', 'mageability1', 'magesecondary', 'frogsecondary', 'conductorability1', 'builderability2', 'sluggerability2', 'sluggersecondary', 'fencersecondary', 'dealerability2', 'shiftersecondary', 'shifterability1', 'shifterability2']);
 
 /** Seconds until an enemy train gets to us (Infinity = it won't hit us). */
 function trainArrival(z: Zone, tuning: Tuning, me: Fighter): number {
@@ -1434,7 +1495,8 @@ function reflectPoint(p: Placeable, x: number, y: number): { x: number; y: numbe
   return { x: 2 * fx - x, y: 2 * fy - y };
 }
 
-function preferredRange(classId: string, t: Tuning): number {
+function preferredRange({ classId, vars }: Fighter, t: Tuning): number {
+  if (classId === 'shifter') return [t.bot.rangeGorilla, t.bot.rangePanda, t.bot.rangeCobra][vars.animal ?? 0];
   if (classId === 'mage') return t.bot.rangeMage;
   if (classId === 'fencer') return t.bot.rangeFencer;
   if (classId === 'dealer') return t.bot.rangeDealer;
@@ -1453,6 +1515,7 @@ function weaponSpeed(f: Fighter, t: Tuning): number {
   if (f.classId === 'fencer') return t.fencer.cut.edgeSpeed * 0.8; // (it slows down)
   if (f.classId === 'dealer') return t.dealer.ace.speed;
   if (f.classId === 'shinobi') return t.shinobi.shuriken.speed;
+  if (f.classId === 'shifter') return f.vars.animal === 1 ? t.shifter.panda.dart.speed : Infinity;
   if (f.classId === 'sheriff') return t.sheriff.gun.speed;
   if (f.classId === 'builder') return t.builder.nailgun.speed;
   if (f.classId === 'frog') return (t.frog.belch.minSpeed + t.frog.belch.maxSpeed) / 2;

@@ -77,7 +77,8 @@ function teamProblems(w: World, downBefore: Set<number>): string[] {
   for (const f of w.fighters) {
     if (!f.vars.down) continue;
     if (f.hp !== 0) out.push('down with HP left');
-    if (Object.keys(f.vars).length > 1) out.push(`${f.classId} is down but still has ${Object.keys(f.vars)}`);
+    const kept = Object.keys(f.vars).filter((k) => k !== 'down' && !(k === 'animal' && f.classId === 'shifter'));
+    if (kept.length) out.push(`${f.classId} is down but still has ${kept}`);
     if (w.projectiles.some((p) => p.ownerId === f.id && p.behavior) || w.placeables.some((p) => p.ownerId === f.id) || w.zones.some((z) => z.ownerId === f.id) || w.objects.some((o) => o.makerId === f.id)) out.push(`${f.classId} is down but left something behind`);
     if (w.fighters.some((o) => o.pullById === f.id || (o.vars.aces > 0 && o.vars.acesBy === f.id))) out.push(`someone is still held by a ${f.classId} who is down`);
   }

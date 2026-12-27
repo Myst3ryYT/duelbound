@@ -14,6 +14,8 @@ export interface PauseActions {
   onLeave: () => void;
 }
 
+const FORM_SLOTS: string[] = ['primary', 'secondary', 'ability1']; // what changes with the Shifter's animal
+
 export class PauseMenu {
   private root: HTMLDivElement;
 
@@ -56,7 +58,8 @@ export class PauseMenu {
   }
 
   /** `leave` = what the leave button says. `online` = it can't really pause. */
-  open(classId: string, o: { leave: string; restart: boolean; online: boolean }): void {
+  open(classId: string, o: { leave: string; restart: boolean; online: boolean; form?: number }): void {
+    const form = o.form ?? 0;
     this.el('title').textContent = o.online ? 'Menu' : 'Paused';
     this.el('leave').textContent = o.leave;
     this.el('restart').hidden = !o.restart;
@@ -64,7 +67,12 @@ export class PauseMenu {
     const cls = getClass(classId);
     const move = (icon: string, name: string, key: string, about: string) => `<div><img src="${ICON_FILE(icon)}" alt=""><p><b>${name}</b> <kbd>${key}</kbd><span>${about}</span></p></div>`;
     this.el('moves').innerHTML = cls
-      ? ACTIONS.map((slot) => move(cls.abilities[slot].icon, cls.abilities[slot].name, keyLabel(this.keybinds[slot][0]), classInfo(cls.id).moves[slot])).join('') +
+      ? ACTIONS.map((slot) => {
+          // (the Shifter: the moves of the animal he is right now)
+          const i = FORM_SLOTS.indexOf(slot);
+          const a = (i >= 0 && cls.forms?.[form].abilities[i]) || cls.abilities[slot];
+          return move(a.icon, a.name, keyLabel(this.keybinds[slot][0]), { ...classInfo(cls.id).moves, ...classInfo(cls.id).forms?.[form] }[slot]);
+        }).join('') +
         move('icon_kick', 'Kick', keyLabel(this.keybinds.kick[0]), 'Shoves people away, and sends big things back if you time it.')
       : '';
     this.root.hidden = false;

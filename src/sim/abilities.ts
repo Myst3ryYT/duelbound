@@ -52,7 +52,7 @@ export interface AbilityDef {
   /** Runs every tick for the fighter that has this ability. */
   update?(ctx: AbilityContext): void;
   /** What to show if placed at (x, y): while placing (variable abilities) or while the button is held (holdToPlace). */
-  preview?(world: World, tuning: Tuning, fighter: Fighter, x: number, y: number): PlacementPreview;
+  preview?(world: World, tuning: Tuning, fighter: Fighter, x: number, y: number): PlacementPreview | null;
   /** Variable abilities: the player clicked. Return true if it was placed (starts the cooldown). */
   confirm?(ctx: AbilityContext): boolean;
   /**
@@ -123,6 +123,11 @@ export interface ClassDef {
   name: string;
   sprite: string; // sprite id for the character (config/assets.ts)
   hidden?: boolean; // left out of the menus (still in the game's code)
+  /** For a fighter who changes during a fight (the Shifter): how he looks, and what a button does, right now. */
+  spriteNow?(f: Fighter): string;
+  abilityNow?(f: Fighter, slot: ActionName): { name: string; icon: string };
+  /** ...and everything he can be, for the menus: what left click, right click and C do in each form. */
+  forms?: { name: string; icon: string; sprite: string; abilities: { name: string; icon: string }[] }[];
   /** 1 to 5 stars shown on the character select screen. */
   ratings: { difficulty: number; mobility: number; damage: number; defense: number };
   abilities: Record<ActionName, AbilityDef>;
@@ -160,6 +165,11 @@ export function holdToPlace({ fighter: f, slot, pressed, released, stunned }: Ab
   if (stunned || !released) return false;
   f.vars.holding = 0;
   return true;
+}
+
+/** What a button does for this fighter right now (it changes for a Shifter). */
+export function abilityNow(cls: ClassDef, f: Fighter, slot: ActionName): { name: string; icon: string } {
+  return cls.abilityNow?.(f, slot) ?? cls.abilities[slot];
 }
 
 /** What this fighter is about to build, aiming at (x, y). Null if nothing. Both players get to see it. */

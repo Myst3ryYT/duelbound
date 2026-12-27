@@ -13,7 +13,7 @@ import { classInfo } from '../ui/classInfo.ts';
 import { itemOf, type Look } from '../config/cosmetics.ts';
 import { ART_PIXEL } from '../config/assets.ts';
 import { cardFx } from './vfx.ts';
-import { dressed } from './cosmetics.ts';
+import { dressed, sheetOf } from './cosmetics.ts';
 import { findSprite, getSprite, outlineOf, washed } from './sprites.ts';
 import { barcode, text, textWidth, title } from './pixels.ts';
 import type { Juice } from './juice.ts';
@@ -189,7 +189,7 @@ function portrait(ctx: Ctx, f: Fighter, x: number, y: number, w: number, h: numb
   cardFx(card)?.(ctx, x, y, w, h, u, st.clock, card!);
   ctx.fillStyle = 'rgba(11,11,14,0.18)';
   if (!card) for (let i = 0; i < h; i += 4) ctx.fillRect(x + w - Math.max(0, i - h * 0.3), y + i, w, 4); // without a card: a darker corner, cut on the diagonal
-  const s = f.kind === 'dummy' ? findSprite('dummy') : (dressed(f.classId, st.looks[f.id], st.clock)?.front[0] ?? findSprite(getClass(f.classId)?.sprite ?? 'fighter_default'));
+  const s = f.kind === 'dummy' ? findSprite('dummy') : (dressed(f.classId, st.looks[f.id], st.clock, sheetOf(f))?.front[0] ?? findSprite(sheetOf(f)));
   if (s) {
     const bob = f.hp > 0 && Math.floor(st.clock * 2 + f.side) % 2 ? 0 : u;
     const pw = (s.size / ART_PIXEL) * u;

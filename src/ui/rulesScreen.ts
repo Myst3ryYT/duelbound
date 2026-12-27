@@ -102,7 +102,9 @@ export class RulesScreen extends Screen {
             const on = ruleValue(this.rules, path) !== 0;
             const a = cls.abilities[slot];
             const b = this.button('', `ability ${on ? 'selected' : 'off'}`, () => this.set(withRule(this.rules, path, on ? 0 : 1)), true);
-            b.title = `${a.name}: ${on ? 'allowed' : 'off'}`;
+            const i = ['primary', 'secondary', 'ability1'].indexOf(slot);
+            const name = (i >= 0 && cls.forms?.map((f) => f.abilities[i].name).join(', ')) || a.name; // (the Shifter: all three animals')
+            b.title = `${name}: ${on ? 'allowed' : 'off'}`;
             b.setAttribute('aria-label', b.title);
             b.innerHTML = `<img src="${ICON_FILE(a.icon)}" alt="">`;
             return b;

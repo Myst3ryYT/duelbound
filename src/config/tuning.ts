@@ -64,6 +64,8 @@ export const TUNING = {
     lunge: 7, // Fencer RC: run through
     flush: 10, // Dealer: a flush blew up
     kusarigama: 4, // Shinobi RC: caught by the sickle
+    gorilla: 4, // Shifter LC as the Gorilla
+    clap: 8, // Shifter: the Gorilla's shockwave, or landing on someone
     ley: 3, // Mage RC: burned by a line
     ball: 6, // Slugger: hit by the baseball, or by what the glove throws back
   },
@@ -158,6 +160,13 @@ export const TUNING = {
       mobility: 1, // SPACE
     },
     shinobi: {
+      primary: 1, // LC
+      secondary: 1, // RC
+      ability1: 1, // C
+      ability2: 1, // V
+      mobility: 1, // SPACE
+    },
+    shifter: {
       primary: 1, // LC
       secondary: 1, // RC
       ability1: 1, // C
@@ -320,6 +329,9 @@ export const TUNING = {
     rangeFencer: 250, // all difficulties: distance it likes to keep as a Fencer
     rangeDealer: 360, // all difficulties: distance it likes to keep as a Dealer
     rangeShinobi: 330, // all difficulties: distance it likes to keep as a Shinobi
+    rangeGorilla: 130, // all difficulties: distance it likes to keep as a Shifter, while it's the Gorilla
+    rangePanda: 380, // ...the Panda
+    rangeCobra: 140, // ...the Cobra
     rangeSlugger: 270, // all difficulties: distance it likes to keep as a Slugger
     campRange: 520, // all difficulties: further away than this it never backs off, so it can't hide in a corner
     parryLook: 0.5, // all difficulties: how many seconds ahead it looks for something to parry
@@ -876,6 +888,127 @@ export const TUNING = {
       scatter: 26, // V: how scattered they fly back (degrees, from one side to the other)
       minSpeed: 900, // V: they fly back at least this fast
       cooldown: 10, // V: seconds before using it again
+    },
+    dash: {
+      distance: 200, // SPACE: how far the dash goes
+      duration: 0.14, // SPACE: seconds the dash takes
+    },
+  },
+
+  // ------------------------------------------------------------ SHIFTER -----
+  shifter: {
+    swap: {
+      cooldown: 2.5, // V: seconds after changing before he can change again
+    },
+    gorilla: {
+      walk: 0.95, // walking speed (1 = normal)
+      swing: {
+        windup: 0.09, // LC: seconds from the click to the hit
+        damage: 46, // LC: damage per swing
+        range: 74, // LC: reach, from the edge of his body
+        arcDegrees: 140, // LC: how wide a swing is (degrees)
+        interval: 0.46, // LC: seconds between swings (hold to keep swinging)
+        swingTime: 0.18, // LC: length of the swing animation (looks only)
+        knockback: 260, // LC: how hard they're shoved
+        structureDamage: 70, // LC: damage to enemy structures and furniture
+        fling: 700, // LC: speed of tumbleweeds and baseballs he hits
+      },
+      clap: {
+        windup: 0.45, // RC: seconds to hold before he can clap (let go earlier and nothing happens)
+        slow: 0.55, // RC: walking speed while his arms go up (1 = normal)
+        damage: 60, // RC: damage of the shockwave
+        knockback: 1300, // RC: how hard it shoves people
+        speed: 1500, // RC: how fast it rolls out
+        range: 540, // RC: how far it goes
+        arcDegrees: 70, // RC: how wide it is (degrees)
+        structureDamage: 500, // RC: damage to enemy structures and furniture
+        fling: 1000, // RC: speed of tumbleweeds and baseballs it hits
+        cooldown: 5, // RC: seconds before the next one
+      },
+      leap: {
+        range: 1000, // C: how far he can jump (the arena is 1080 wide)
+        time: 0.8, // C: seconds in the air
+        height: 190, // C: how high it looks
+        radius: 115, // C: everything this close to where he lands is hit
+        damage: 45, // C: damage of the landing
+        knockback: 1000, // C: how hard it shoves people
+        structureDamage: 500, // C: damage to enemy structures and furniture
+        fling: 900, // C: speed of tumbleweeds and baseballs it hits
+        cooldown: 11, // C: seconds before the next one
+      },
+    },
+    panda: {
+      walk: 1, // walking speed (1 = normal)
+      dart: {
+        damage: 26, // LC: damage per dart
+        interval: 0.36, // LC: seconds between darts (hold to keep blowing)
+        speed: 1300, // LC: how fast they fly
+        range: 950, // LC: how far they fly
+        size: 8, // LC: radius
+        physics: 0.5, // LC: how hard they shove tumbleweeds and furniture (1 = normal)
+      },
+      roll: {
+        duration: 1.9, // RC: seconds of rolling
+        speed: 580, // RC: how fast he rolls
+        turn: 150, // RC: how fast the movement keys bend his path (degrees per second)
+        heal: 45, // RC: health he gets back over a whole roll
+        damage: 32, // RC: damage to whoever he rolls into
+        knockback: 1000, // RC: how hard they're shoved
+        ramDelay: 0.8, // RC: seconds before he can hit someone again
+        dizzy: 0.35, // RC: seconds he can only walk after it
+        cooldown: 9, // RC: seconds before the next one
+      },
+      bamboo: {
+        range: 330, // C: how far away he can plant it
+        radius: 22, // C: size
+        hp: 90, // C: health
+        life: 16, // C: seconds it stands
+        max: 2, // C: how many at once (one more replaces the oldest)
+        heal: 40, // C: health for rolling through it
+        spears: 5, // C: spears it turns into when the Gorilla claps at it
+        spread: 34, // C: degrees from the first spear to the last
+        spearDamage: 16, // C: damage per spear
+        spearSpeed: 1500, // C: how fast they fly
+        spearRange: 700, // C: how far they fly
+        spearSize: 8, // C: radius
+        cooldown: 6, // C: seconds before the next one
+      },
+    },
+    cobra: {
+      walk: 1.12, // walking speed (1 = normal)
+      bite: {
+        damage: 24, // LC: damage of the bite itself
+        range: 88, // LC: reach, from the edge of his body
+        arcDegrees: 64, // LC: how wide it is (degrees)
+        interval: 0.34, // LC: seconds between bites (hold to keep biting)
+        biteTime: 0.14, // LC: length of the bite animation (looks only)
+        structureDamage: 20, // LC: damage to enemy structures and furniture
+        fling: 400, // LC: speed of tumbleweeds and baseballs he hits
+      },
+      venom: {
+        time: 2.5, // seconds it lasts (a new bite starts it over)
+        every: 0.5, // seconds between hits
+        damage: 5, // damage per hit
+      },
+      coil: {
+        windup: 0.16, // RC: seconds he draws back first
+        distance: 270, // RC: how far he springs
+        speed: 1500, // RC: how fast
+        reach: 8, // RC: how close is close enough
+        damage: 22, // RC: damage of the squeeze
+        hold: 1.1, // RC: seconds they can't do anything
+        missTime: 0.4, // RC: seconds he can only walk after hitting nobody
+        cooldown: 8, // RC: seconds before the next one
+      },
+      shed: {
+        time: 1.3, // C: seconds he's fast
+        speed: 1.45, // C: how much faster (times his walking speed)
+        safe: 0.25, // C: seconds nothing can hit him
+        size: 22, // C: size of the skin he leaves
+        hp: 60, // C: its health
+        life: 5, // C: seconds it stands
+        cooldown: 9, // C: seconds before the next one
+      },
     },
     dash: {
       distance: 200, // SPACE: how far the dash goes

@@ -17,6 +17,7 @@ import { BACK, Screen } from './screen.ts';
 import { drawHead, drawPortrait } from './uiFeel.ts';
 
 const PER_ROW = 5;
+const FORM_SLOTS: string[] = ['primary', 'secondary', 'ability1']; // what changes with the Shifter's animal
 
 export type CharSelectMode = 'training' | 'bot' | 'online';
 
@@ -37,6 +38,7 @@ export class CharacterSelect extends Screen {
   private mode: CharSelectMode = 'training';
   private sel: CharSelection = { classId: CLASS_ORDER[0], botClass: 'random', difficulty: 'normal' };
   private ready = false;
+  private form = 0; // the Shifter: which animal's moves are shown
   private theirs: string[] = []; // what the other side has picked
   private rules: Rules = {};
   private handlers: Handlers = { back: () => {} };
@@ -80,6 +82,7 @@ export class CharacterSelect extends Screen {
     this.sel = { ...this.sel, ...initial };
     this.ready = false;
     this.theirs = [];
+    this.form = 0;
     this.rules = {};
     this.handlers = handlers;
     this.setNote('');
@@ -100,7 +103,7 @@ export class CharacterSelect extends Screen {
   private animate = (): void => {
     if (!this.isOpen) return;
     const t = performance.now() / 1000;
-    drawPortrait(this.el<HTMLCanvasElement>('big'), this.sel.classId, t, true, 'front', profile()?.look);
+    drawPortrait(this.el<HTMLCanvasElement>('big'), this.sel.classId, t, true, 'front', profile()?.look, getClass(this.sel.classId)?.forms?.[this.form].sprite);
     requestAnimationFrame(this.animate);
   };
 
@@ -178,6 +181,7 @@ export class CharacterSelect extends Screen {
     const tiles: HTMLElement[] = CLASS_ORDER.map((id) =>
       this.tile(id, () => {
         this.sel.classId = id;
+        this.form = 0;
         if (this.mode !== 'online') return;
         this.ready = false;
         this.handlers.change?.(id, false);
@@ -216,14 +220,24 @@ export class CharacterSelect extends Screen {
       return `<div><span>${label}</span><b class="blocks">${'<u></u>'.repeat(n)}${'<i></i>'.repeat(5 - n)}</b></div>`;
     };
     const moves = ACTIONS.map((slot) => {
-      const a = cls.abilities[slot];
+      const i = FORM_SLOTS.indexOf(slot);
+      const a = (i >= 0 && cls.forms?.[this.form].abilities[i]) || cls.abilities[slot];
+      const about = { ...info.moves, ...info.forms?.[this.form] };
       const off = ruleValue(this.rules, allowPath(cls.id, slot)) === 0;
-      return `<li class="${off ? 'off' : ''}"><img src="${ICON_FILE(a.icon)}" alt=""><div><b>${a.name}</b> <kbd>${off ? 'OFF' : keyLabel(this.keybinds[slot][0])}</kbd><p>${off ? 'Not allowed in this match.' : info.moves[slot]}</p></div></li>`;
+      return `<li class="${off ? 'off' : ''}"><img src="${ICON_FILE(a.icon)}" alt=""><div><b>${a.name}</b> <kbd>${off ? 'OFF' : keyLabel(this.keybinds[slot][0])}</kbd><p>${off ? 'Not allowed in this match.' : about[slot]}</p></div></li>`;
     }).join('');
     this.root.style.setProperty('--theme', info.color);
     this.el('details').innerHTML = `<div class="tagline">${info.tagline}</div>
       <div class="ratings">${blocks('Damage', cls.ratings.damage)}${blocks('Mobility', cls.ratings.mobility)}${blocks('Defense', cls.ratings.defense)}${blocks('Difficulty', cls.ratings.difficulty)}</div>
+      ${cls.forms ? `<div class="forms">${cls.forms.map((f, i) => `<button class="chip ${i === this.form ? 'selected' : ''}" data-form="${i}">${f.name}</button>`).join('')}</div>` : ''}
       <ul>${moves}</ul>
       <div class="combo"><b>Try this:</b> ${info.combo}</div>`;
+    this.el('details').querySelectorAll<HTMLElement>('[data-form]').forEach((b) =>
+      b.addEventListener('click', () => {
+        playSound('ui_click');
+        this.form = Number(b.dataset.form);
+        this.showDetails();
+      }),
+    );
   }
 }

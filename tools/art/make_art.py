@@ -11,7 +11,7 @@ import math, os, random, sys
 from collections import Counter
 from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import characters
+import animals, characters
 
 ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'art')
 
@@ -123,6 +123,7 @@ WD, WM, WL = '#4a2c12', '#7a4b22', '#a8703a'
 def drawn(name, rows, pal):
     assert len({len(r) for r in rows}) == 1, (name, [len(r) for r in rows])
     return Px(len(rows[0]), len(rows)).art(0, 0, rows, pal).save(name)
+animals.draw_all(Px, Big, drawn)
 drawn('held_sheriff', ['.KK..KKKKKKKKKK', 'KdaKKabbbbbbbcK', 'KaaabKaaaaaaadK', 'KdaaKbKKKKKKKKK', '.KaaabKK.......', '.KwwKKK........', 'KwWwK..........', 'KWwK...........', '.KK............'],
       {'K': K, 'a': K2, 'b': K3, 'c': '#ffffff', 'd': K1, 'w': WM, 'W': WL})
 drawn('held_refractor', ['..KKKKKKKKKKKKKKK', '.KpvvCCCCCCCCCcxK', 'KppppKKKKKKKKKKKK', 'KpPPpvCCCCCCCCcxK', 'KwPPpKKKKKKKKKKKK', 'KwwKKPpKKK.......', 'KwwK.KKK.........', '.KK..............'],
@@ -477,6 +478,20 @@ def icons():
     def sickle(b): b.poly([(8, 2.6), (15, 1.4), (20.6, 4.4), (23, 11), (18.4, 7.6), (13, 6.6), (8.4, 7.6)], w).path([(8, 5), (8, 14)], 2.8, w); [b.arc(x, y, 2.3, 1.1, 0, 360, w) for x, y in ((8, 18.4), (12, 20.4), (16.2, 19.4), (19.6, 16.4))]
     def puff(b): [b.oval(x, y, r, r, w) for x, y, r in ((7, 15, 5.4), (16.6, 15.4, 5.8), (12, 9, 6), (12, 17, 5))]; b.poly([(7.6, 9.4), (11, 11), (7.6, 12.2)], None).poly([(16.4, 9.4), (13, 11), (16.4, 12.2)], None).rect(3, 21.4, 18, 1.6, w)
     def deflect(b): b.poly([(8.4, 13.6), (19, 2), (22.6, 1), (21.6, 4.6), (10.4, 15.6)], w).path([(5.6, 12.6), (11.4, 18.4)], 2.2, w).path([(7.4, 16.6), (2.8, 21.2)], 3, w).path([(2, 7.4), (9.4, 7.4)], 1.8, w).poly([(4.6, 3), (4.6, 11.8), (.4, 7.4)], w).path([(16.6, 14.6), (16.6, 21)], 1.8, w).poly([(12.2, 19), (21, 19), (16.6, 23.6)], w)
+    # ---- Shifter ----
+    def shift(b): b.arc(12, 12, 8.6, 2.6, 200, 330, w).arc(12, 12, 8.6, 2.6, 20, 150, w).poly([(15.6, 8.6), (23.6, 8.6), (20.4, 2)], w).poly([(8.4, 15.4), (.4, 15.4), (3.6, 22)], w).oval(12, 13.4, 2.6, 2, w); [b.oval(x, y, 1.2, 1.4, w) for x, y in ((8.8, 11), (12, 9.4), (15.2, 11))]
+    def ape(b): b.oval(12, 9, 8, 8, w).oval(3.6, 11, 2.4, 3, w).oval(20.4, 11, 2.4, 3, w).oval(12, 16, 7.4, 6.4, w).rect(5.6, 8, 12.8, 1.8, None).rect(7.4, 10.8, 2.6, 2.4, None).rect(14, 10.8, 2.6, 2.4, None).rect(9.6, 14.6, 1.6, 1.4, None).rect(12.8, 14.6, 1.6, 1.4, None).rect(8, 18.6, 8, 1.3, None)
+    def bear(b): b.oval(4.6, 5, 3.8, 3.8, w).oval(19.4, 5, 3.8, 3.8, w).oval(12, 13, 10.4, 9.4, w).oval(7.4, 12, 2.6, 3.2, None).oval(16.6, 12, 2.6, 3.2, None).oval(8, 11.4, 1, 1, w).oval(16, 11.4, 1, 1, w).poly([(9.8, 15), (14.2, 15), (12, 17.6)], None).path([(9, 19), (12, 19.8), (15, 19)], 1, None)
+    def snake(b): b.poly([(9, 2), (15, 2), (22, 8), (20, 14), (15, 19), (15, 23), (9, 23), (9, 19), (4, 14), (2, 8)], w).poly([(8, 7), (11, 9), (8, 10)], None).poly([(16, 7), (13, 9), (16, 10)], None).path([(12, 12), (12, 15)], 1.2, None).path([(12, 15), (10.6, 17)], 1, None).path([(12, 15), (13.4, 17)], 1, None)
+    def fist(b): b.rect(7, 6, 15, 12, w).rect(2, 8, 5, 8, w); [b.rect(13, y, 9, 1, None) for y in (8.6, 11.6, 14.6)]; b.path([(9, 6), (13, 6)], 3, w).path([(3, 3), (9, 2)], 1.6, w).path([(3, 21), (9, 22)], 1.6, w)
+    def thunder(b): b.poly([(4, 3), (8, 3), (11, 11), (9, 15), (5, 13)], w).poly([(20, 3), (16, 3), (13, 11), (15, 15), (19, 13)], w); [b.arc(12, 8, r, 1.8, 50, 130, w) for r in (10, 14)]; b.path([(1.6, 8), (1.6, 12)], 1.6, w).path([(22.4, 8), (22.4, 12)], 1.6, w)
+    def jump(b): [b.arc(11, 17, 9, 2.6, a, a + 16, w, 14) for a in range(185, 330, 26)]; b.poly([(14.6, 13), (23.6, 13), (19.2, 20)], w).rect(1, 21, 22, 2, w)
+    def pipe(b): b.path([(2, 19), (15, 9)], 3.4, w).path([(6, 13.6), (8.4, 17)], 1.1, None).path([(10.6, 10), (13, 13.4)], 1.1, None).path([(17.6, 7), (23, 2.8)], 1.6, w).poly([(23.4, 1), (23.4, 6), (18.6, 2)], w)
+    def tumble(b): b.oval(13, 12, 8.6, 8.6, w).arc(13, 12, 4.6, 1.5, 0, 260, None).oval(13, 12, 1.4, 1.4, None); [b.rect(x, y, n, 1.8, w) for x, y, n in ((1, 6, 4), (0, 11, 3), (1, 16, 4))]; b.rect(3, 21.4, 19, 1.6, w)
+    def cane(b): [b.rect(x, y, 4, 23 - y, w) for x, y in ((4, 7), (10, 1), (16, 5))]; [b.rect(x - .5, y, 5, 1, None) for x, y in ((4, 12), (4, 18), (10, 6), (10, 12), (10, 18), (16, 10), (16, 16))]; b.poly([(14, 4), (22, 0), (19, 6)], w).poly([(4, 10), (0, 4), (0, 9)], w)
+    def fangs(b): b.poly([(2, 3), (22, 3), (22, 8), (2, 8)], w).poly([(4, 8), (9, 8), (7, 18)], w).poly([(15, 8), (20, 8), (17, 18)], w).poly([(7, 19), (8.6, 21.6), (7, 23.4), (5.4, 21.6)], w).poly([(17, 19), (18.6, 21.6), (17, 23.4), (15.4, 21.6)], w)
+    def coils(b): [b.path([(4, y + 2.4), (12, y + 3.4), (20, y)], 3, w) for y in (7.6, 12.6, 17.6)]; b.path([(5, 6), (12, 4)], 3, w).oval(15, 4, 4, 2.8, w).rect(15.6, 2.8, 1.4, 1.4, None)
+    def molt(b): b.poly([(5, 2), (9, 2), (13, 6), (12, 11), (9, 14), (9, 22), (5, 22), (5, 14), (2, 11), (1, 6)], w).poly([(5.6, 4), (8.4, 4), (11, 7), (10, 10), (7.6, 12), (7.6, 20.6), (6.4, 20.6), (6.4, 12), (4, 10), (3, 7)], None); [b.path([(x, 6), (x + 4, 12), (x, 18)], 2.4, w) for x in (13.6, 18.4)]
     # ---- Everyone ----
     def kick(b): b.poly([(3, 2), (10, 2), (10, 11), (15, 12.6), (18, 15), (18, 19), (3, 19)], w).rect(3, 20.2, 15, 1.9, w).path([(19, 7), (22, 4.6)], 1.7, w).path([(20.4, 11), (23, 11)], 1.7, w).path([(15, 5.6), (16, 2)], 1.7, w).rect(3, 5, 7, 1, None)
     def dash(b): [b.path([(x, 4), (x + 7, 12), (x, 20)], 3.4, w) for x in (5, 13)]
@@ -502,7 +517,9 @@ def icons():
                  ('conductor_train', train), ('conductor_dash', dash), ('kick', kick), ('slugger_bat', bat), ('slugger_pop', setdown), ('slugger_glove', mitt), ('slugger_curveball', curve), ('slugger_dash', dash),
                  ('mage_staff', staff), ('mage_ley', ley), ('mage_crystal', cryst), ('mage_banish', banish), ('mage_blink', blink),
                  ('fencer_cut', slash), ('fencer_lunge', thrust), ('fencer_step', hop), ('fencer_dagger', knife), ('fencer_dash', dash), ('dealer_ace', one), ('dealer_deal', four), ('dealer_reshuffle', back), ('dealer_hole', facedown), ('dealer_dash', dash),
-                 ('shinobi_shuriken', stars3), ('shinobi_kusarigama', sickle), ('shinobi_smoke', puff), ('shinobi_blade', deflect), ('shinobi_dash', dash)): ico(n, f)
+                 ('shinobi_shuriken', stars3), ('shinobi_kusarigama', sickle), ('shinobi_smoke', puff), ('shinobi_blade', deflect), ('shinobi_dash', dash),
+                 ('shifter_swap', shift), ('shifter_gorilla', ape), ('shifter_panda', bear), ('shifter_cobra', snake), ('shifter_swing', fist), ('shifter_clap', thunder), ('shifter_leap', jump), ('shifter_blowdart', pipe),
+                 ('shifter_roll', tumble), ('shifter_bamboo', cane), ('shifter_bite', fangs), ('shifter_coil', coils), ('shifter_shed', molt), ('shifter_dash', dash)): ico(n, f)
 icons()
 
 # ----------------------------------------------------------------- the browser tab's icon, and the picture for shared links ----
@@ -511,8 +528,8 @@ def share():
     def front(name): return Image.open(os.path.join(ART, name + '_sheet.png')).convert('RGBA').crop((0, 0, 21, 27))
     fav = Px(21, 21, '#ff5fae'); fav.im.alpha_composite(front('sheriff').crop((0, 0, 21, 19)), (0, 2)); fav.im.resize((84, 84), 0).save(os.path.join(root, 'favicon.png'))
     o = Px(400, 210, '#e8e6df')
-    for i, (n, c) in enumerate((('sheriff', '#ff8a00'), ('refractor', '#a34dff'), ('builder', '#ffd000'), ('conductor', '#3d6bff'), ('slugger', '#e0203c'), ('mage', '#16c7c0'), ('fencer', '#2fbf5b'), ('dealer', '#f4f1e8'), ('shinobi', '#c6f000'))):
-        o.rect(i * 45, 112, 45, 98, c); o.im.alpha_composite(front(n).resize((42, 54), 0), (i * 45 + 1, 156))
+    for i, (n, c) in enumerate((('sheriff', '#ff8a00'), ('refractor', '#a34dff'), ('builder', '#ffd000'), ('conductor', '#3d6bff'), ('slugger', '#e0203c'), ('mage', '#16c7c0'), ('fencer', '#2fbf5b'), ('dealer', '#f4f1e8'), ('shinobi', '#c6f000'), ('shifter', '#ff7a5a'))):
+        o.rect(i * 40, 112, 40, 98, c); o.im.alpha_composite(front(n).resize((42, 54), 0).crop((1, 0, 41, 54)), (i * 40, 156))
     logo = Image.open(os.path.join(ART, 'logo.png')).convert('RGBA'); logo = logo.crop(logo.getbbox())
     o.im.alpha_composite(logo, ((400 - logo.width) // 2, (112 - logo.height) // 2))
     o.im.convert('RGB').resize((1200, 630), 0).save(os.path.join(root, 'share.png'), optimize=True)

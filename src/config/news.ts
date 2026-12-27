@@ -2,6 +2,14 @@
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
     date: '27 December 2026',
+    title: 'The Shifter',
+    items: [
+      'A tenth fighter, and he is three: a gorilla, a panda and a cobra, each with their own left click, right click and C.',
+      'Press V, then the button of the animal you want.',
+    ],
+  },
+  {
+    date: '27 December 2026',
     title: '2v2',
     items: [
       'Friendly matches can be two against two now. Click Friendly match, then 2v2, and send your friends the code.',

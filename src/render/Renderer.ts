@@ -16,12 +16,13 @@ import { COMFORT } from '../platform/comfort.ts';
 import { BLUE, PINK } from '../config/palette.ts';
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, GameEvent, PhysObject, Placeable, Projectile, World, Zone } from '../sim/types.ts';
-import { buildPreview, type PlacementPreview } from '../sim/abilities.ts';
+import { abilityNow, buildPreview, type PlacementPreview } from '../sim/abilities.ts';
 import { getClass } from '../sim/classes/registry.ts';
 import { traceRay } from '../sim/classes/refractor/ray.ts';
 import { ART_PIXEL, type SpriteId } from '../config/assets.ts';
 import { itemOf, type Look } from '../config/cosmetics.ts';
-import { dressed, trailColor } from './cosmetics.ts';
+import { dressed, sheetOf, trailColor } from './cosmetics.ts';
+import { drawBitten, drawShifter, drawShifterFloor, drawWave, leapHeight } from './shifter.ts';
 import { findSprite, getSprite, outlineOf, washed, type Facings, type Sprite } from './sprites.ts';
 import { SCREEN_H, View } from './view.ts';
 import { drawBigText, drawHud, type HudInfo } from './hud.ts';
@@ -35,6 +36,7 @@ import { stuckAces } from './cards.ts';
 import { FLOOR_CARD } from '../sim/classes/dealer/aces.ts';
 import { HOLE_CARD } from '../sim/classes/dealer/holeCard.ts';
 import { mirrorSight } from '../sim/classes/refractor/vanish.ts';
+import { BAMBOO, SKIN, WAVE } from '../sim/classes/shifter/names.ts';
 import { drawBlade, drawSickle, drawSmokeSpot, LIME } from './shinobi.ts';
 import { drawBlink, drawBlinkTarget, drawLeyLines } from './magic.ts';
 import { Backdrop } from './backdrop.ts';
@@ -82,6 +84,7 @@ const STREAK: Record<string, string> = {
   fencer_dagger: '#ffffff',
   dealer_ace: '#ffffff',
   shinobi_shuriken: LIME,
+  shifter_dart: '#58b848',
   frog_belch: '#a8d05a',
   frog_glob: '#7ad05a',
 };
@@ -211,6 +214,7 @@ export class Renderer {
     for (const z of world.zones) {
       if (z.kind === 'conductor_track') drawTrack(ctx, z, tuning, this.isEnemy(z.ownerId), this.clock);
       else if (z.kind === FLOOR_CARD || z.kind === HOLE_CARD) this.drawCard(z, tuning);
+      else if (z.kind === WAVE) drawWave(ctx, z, tuning, this.isEnemy(z.ownerId) ? ENEMY : INK);
       else this.drawPuddle(z);
     }
     for (const p of world.placeables) this.drawPlaceable(p, tuning, mirrorSight(tuning, world.fighters.find((f) => f.id === p.ownerId), p));
@@ -230,6 +234,7 @@ export class Renderer {
     for (const f of world.fighters) if (f.vars.leyT > 0) drawLeyLines(ctx, world, tuning, f, at.get(f.id)!, this.isEnemy(f.id) ? ENEMY : '', this.clock);
     for (const f of world.fighters) if (f.vars.hamT > 0 || f.vars.strikeT > 0) this.drawHammerArea(world, f, at.get(f.id)!, f.id === local.playerId && local.aim ? local.aim : null, tuning);
     for (const f of world.fighters) if (f.vars.lungeT > 0 && !(f.vars.lungeFake > 0)) drawLane(ctx, world, tuning, f, at.get(f.id)!, f.id === local.playerId ? local.aim : null, this.isEnemy(f.id) ? ENEMY : INK, this.clock);
+    for (const f of world.fighters) if (f.vars.leapT > 0 || f.vars.clapT > 0) drawShifterFloor(ctx, f, at.get(f.id)!, f.id === local.playerId ? local.aim : null, tuning, this.isEnemy(f.id) ? ENEMY : INK, this.clock);
     // Whoever stands lower on the screen is in front.
     for (const f of [...world.fighters].sort((a, b) => a.y - b.y)) {
       const fp = at.get(f.id)!;
@@ -356,6 +361,8 @@ export class Renderer {
     // Frog hop: drawn higher up during the hop (an arc), so it reads as a jump.
     if (f.classId === 'frog' && v.airT > 0) y -= Math.sin(Math.PI * (1 - v.airT / Math.max(0.001, tuning.frog.hop.duration))) * tuning.frog.hop.height;
 
+    y -= leapHeight(f, tuning); // (the Gorilla)
+
     if (v.mountT > 0) {
       this.drawHorse(f, x, y);
       y -= 34; // sitting in the saddle
@@ -382,8 +389,8 @@ export class Renderer {
     const white = stunned || (this.juice.flash.get(f.id) ?? 0) > 0;
     const jx = stunned ? (Math.random() < 0.5 ? -P : P) : 0; // rattled
     const moving = Math.hypot(f.vx, f.vy) > 20 && !(v.mountT > 0);
-    const sprite = f.kind === 'dummy' ? 'dummy' : (getClass(f.classId)?.sprite ?? 'fighter_default');
-    const dirs = f.kind === 'dummy' ? undefined : dressed(f.classId, this.looks[f.id], this.clock);
+    const sprite = f.kind === 'dummy' ? 'dummy' : sheetOf(f);
+    const dirs = f.kind === 'dummy' ? undefined : dressed(f.classId, this.looks[f.id], this.clock, sprite);
     // Cosmetics behind the fighter
     const aura = f.kind === 'player' && !down ? itemOf(this.looks[f.id]?.aura) : undefined;
     auraFx(aura)?.(ctx, this.juice.fx, x, y, this.clock, this.dt, false, aura!);
@@ -391,9 +398,15 @@ export class Renderer {
     const pose: Pose | void = winFx(party)?.(ctx, this.juice.fx, x, y, this.clock - this.wonAt, this.dt, false, party!);
     if (pose) angle = [Math.PI / 2, 0, -Math.PI / 2, Math.PI][pose.face];
 
-    if (dirs) {
+    if (v.rollingT > 0) {
+      // The Panda, rolled up: a ball with a trail behind it.
+      const ball = getSprite('shifter_ball');
+      const turn = this.clock * 13 * (v.rollX < 0 ? -1 : 1);
+      for (let i = 3; i >= 1; i--) this.drawSprite(ball, x - v.rollX * i * 20, y + 8 - v.rollY * i * 20, turn - i * 0.5, 0.35 / i, enemy, true, undefined, INK);
+      this.drawSprite(ball, x + jx, y + 8 - Math.abs(Math.sin(this.clock * 13)) * 6, turn, alpha, enemy, white, undefined, INK);
+    } else if (dirs) {
       // Dash: solid-colour after-images behind.
-      const rush = v.rollT > 0 ? [v.rollDX, v.rollDY] : v.dashT > 0 ? [v.dashDX, v.dashDY] : v.stepT > 0 ? [v.stepDX, v.stepDY] : v.lungeGo > 0 ? [v.lungeDX, v.lungeDY] : null;
+      const rush = v.rollT > 0 ? [v.rollDX, v.rollDY] : v.dashT > 0 ? [v.dashDX, v.dashDY] : v.stepT > 0 ? [v.stepDX, v.stepDY] : v.lungeGo > 0 ? [v.lungeDX, v.lungeDY] : v.coilT > 0 && v.coilT <= tuning.shifter.cobra.coil.distance / tuning.shifter.cobra.coil.speed ? [v.coilX, v.coilY] : null;
       if (rush) {
         const [vx, vy] = rush;
         for (let i = 3; i >= 1; i--) this.drawCharacter(dirs, f, x - (vx || 0) * i * 24, y - (vy || 0) * i * 24, angle, spin, 0.4 / i, false, trailColor(this.looks[f.id], i, this.clock) ?? (enemy ? ENEMY : INK));
@@ -414,6 +427,8 @@ export class Renderer {
     else if (v.batT > 0) this.drawRaised('held_slugger', x, y, angle, v.batT / tuning.slugger.bat.holdTime);
     if (v.cutT > 0) this.drawSwing('held_fencer', f, x, y, tuning.fencer.cut, v.cutT, v.cutAngle, enemy);
     drawBlade(ctx, f, { x, y }, angle, tuning, this.clock, enemy ? ENEMY : LIME);
+    if (f.classId === 'shifter' && !down) drawShifter(ctx, f, { x, y }, angle, tuning, this.clock, enemy ? ENEMY : INK, f.id === this.localId);
+    drawBitten(ctx, f, { x, y }, this.clock);
     this.drawAces(f, x, y, enemy, tuning, true);
     if (v.daggerT > 0 && (v.daggerT > 0.8 || Math.floor(this.clock * 14) % 2)) this.drawSprite(getSprite('fencer_dagger'), x + 14, y - 8, 2.4, 1, false, false, undefined, enemy ? INK : ENEMY); // stuck in them
     if (v.gloveT > 0 || v.gloveThrowT > 0) drawGlove(ctx, f, x, y, angle, tuning, this.clock, enemy ? ENEMY : INK, this.juice.recoil.get(f.id) ?? 0);
@@ -462,6 +477,7 @@ export class Renderer {
     const weapon = () => {
       const s = findSprite('held_' + f.classId);
       if (!s || !tuning || down || f.vars.swingT > 0 || f.vars.hamT > 0 || f.vars.rollT > 0 || f.vars.cutT > 0) return;
+      if (f.classId === 'shifter' && f.vars.animal !== 1) return; // (only the Panda has a blowpipe)
       if (f.vars.bladeT > 0 || f.vars.kamaT > 0 || f.vars.hookId > 0) return; // (the Shinobi has something else in his hand)
       if (f.vars.batId || f.vars.batT > 0 || f.vars.batSwingT > 0 || f.vars.gloveT > 0 || f.vars.gloveThrowT > 0) return; // (the bat is busy)
       // Recoil: guns jump back, the shovel jabs forward.
@@ -886,6 +902,16 @@ export class Renderer {
       if (p.hp < p.maxHp) pixelBar(ctx, p.x, p.y - 26, 48, p.hp / p.maxHp, enemy ? ENEMY : BLUE);
       return;
     }
+    if (p.kind === BAMBOO || p.kind === SKIN) {
+      // Standing on the floor, its foot where it blocks.
+      if (!sprite) return;
+      pixelDisc(ctx, p.x, p.y + p.radius * 0.8, p.radius * 1.2, 9, 'rgba(11,11,14,0.3)');
+      const top = snap(p.y + p.radius - (sprite.size * sprite.aspect) / 2);
+      if (built < 1) this.drawUnbuilt(sprite, p.x, top, built, enemy);
+      else this.drawSprite(sprite, p.x, top, 0, p.breakT < 1.5 && Math.floor(p.breakT * 10) % 2 ? 0.45 : 1, enemy, false, undefined, INK);
+      if (p.hp < p.maxHp) pixelBar(ctx, p.x, top - (sprite.size * sprite.aspect) / 2 - 12, 48, p.hp / p.maxHp, enemy ? ENEMY : BLUE);
+      return;
+    }
     // A crystal: it hovers a little over its shadow, and blinks before it goes.
     pixelDisc(ctx, p.x, p.y + 28, p.radius * 0.9, 8, 'rgba(11,11,14,0.3)');
     const y = p.y - 6 - (Math.floor(this.clock * 2 + p.id) % 2) * P;
@@ -1129,7 +1155,7 @@ export class Renderer {
       }
       ctx.fillRect(at.x - o, at.y - o, w, w);
     }
-    const icon = me.placing ? findSprite(getClass(me.classId)?.abilities[me.placing].icon ?? '') : undefined;
+    const icon = me.placing ? findSprite(abilityNow(getClass(me.classId)!, me, me.placing).icon) : undefined;
     if (icon) ctx.drawImage(icon.image, at.x + r + 8, at.y - r - 34, 40, 40);
   }
 

@@ -36,6 +36,9 @@ export const SHEETS = {
   class_fencer: { file: 'fencer_sheet.png', frames: 9 },
   class_dealer: { file: 'dealer_sheet.png', frames: 9 },
   class_shinobi: { file: 'shinobi_sheet.png', frames: 9 },
+  class_shifter: { file: 'shifter_sheet.png', frames: 9 }, // the Shifter as a gorilla
+  class_panda: { file: 'panda_sheet.png', frames: 9 }, // ...a panda
+  class_cobra: { file: 'cobra_sheet.png', frames: 9 }, // ...a cobra
 } as const;
 export const ART_PIXEL = 3; // world units per art pixel (arena art is 360 px wide for the 1080-unit arena)
 
@@ -114,6 +117,15 @@ export const SPRITES = {
   shinobi_kama: { file: 'shinobi_kama.png', size: 0 }, // the sickle at the end of the chain
   shinobi_sword: { file: 'shinobi_sword.png', size: 0 }, // while he's knocking shots away
 
+  // ---- Shifter ----
+  held_shifter: { file: 'held_shifter.png', size: 0 }, // the Panda's blowpipe
+  shifter_dart: { file: 'shifter_dart.png', size: 0 }, // out of the pipe, and the spears bamboo turns into
+  shifter_ball: { file: 'shifter_ball.png', size: 0 }, // the Panda, rolled up
+  shifter_bamboo: { file: 'shifter_bamboo.png', size: 0 },
+  shifter_fist: { file: 'shifter_fist.png', size: 0 }, // the Gorilla's
+  shifter_fangs: { file: 'shifter_fangs.png', size: 0 }, // the Cobra, biting
+  shifter_skin: { file: 'shifter_skin.png', size: 0 }, // what the Cobra leaves behind
+
   // ---- Training ----
   dummy_shot: { file: 'dummy_shot.png', size: 0 }, // what the dummy shoots
 
@@ -163,6 +175,20 @@ export const SPRITES = {
   icon_shinobi_smoke: { file: 'icon_shinobi_smoke.png', size: 80 },
   icon_shinobi_blade: { file: 'icon_shinobi_blade.png', size: 80 },
   icon_shinobi_dash: { file: 'icon_shinobi_dash.png', size: 80 },
+  icon_shifter_swap: { file: 'icon_shifter_swap.png', size: 80 },
+  icon_shifter_gorilla: { file: 'icon_shifter_gorilla.png', size: 80 },
+  icon_shifter_panda: { file: 'icon_shifter_panda.png', size: 80 },
+  icon_shifter_cobra: { file: 'icon_shifter_cobra.png', size: 80 },
+  icon_shifter_swing: { file: 'icon_shifter_swing.png', size: 80 },
+  icon_shifter_clap: { file: 'icon_shifter_clap.png', size: 80 },
+  icon_shifter_leap: { file: 'icon_shifter_leap.png', size: 80 },
+  icon_shifter_blowdart: { file: 'icon_shifter_blowdart.png', size: 80 },
+  icon_shifter_roll: { file: 'icon_shifter_roll.png', size: 80 },
+  icon_shifter_bamboo: { file: 'icon_shifter_bamboo.png', size: 80 },
+  icon_shifter_bite: { file: 'icon_shifter_bite.png', size: 80 },
+  icon_shifter_coil: { file: 'icon_shifter_coil.png', size: 80 },
+  icon_shifter_shed: { file: 'icon_shifter_shed.png', size: 80 },
+  icon_shifter_dash: { file: 'icon_shifter_dash.png', size: 80 },
   icon_kick: { file: 'icon_kick.png', size: 80 },
   icon_frog_tongue: { file: 'icon_frog_tongue.png', size: 64 },
   icon_frog_belch: { file: 'icon_frog_belch.png', size: 64 },
@@ -269,6 +295,28 @@ export const SOUNDS = {
   smoke_in: { file: 'smoke_in.wav' }, // Shinobi C: smoke goes up where he'll be
   blade_draw: { file: 'blade_draw.wav' }, // Shinobi V
   blade_deflect: { file: 'blade_deflect.wav' }, // Shinobi V: something was knocked back
+  shift_open: { file: 'shift_open.wav' }, // Shifter V: choosing an animal
+  shift_gorilla: { file: 'shift_gorilla.wav' }, // Shifter: now a gorilla
+  shift_panda: { file: 'shift_panda.wav' }, // Shifter: now a panda
+  shift_cobra: { file: 'shift_cobra.wav' }, // Shifter: now a cobra
+  gorilla_swing: { file: 'gorilla_swing.wav' }, // Gorilla LC, hit nothing
+  gorilla_hit: { file: 'gorilla_hit.wav' }, // Gorilla LC, hit something
+  clap_charge: { file: 'clap_charge.wav' }, // Gorilla RC held: arms going up
+  clap: { file: 'clap.wav' }, // Gorilla RC: the shockwave
+  leap: { file: 'leap.wav' }, // Gorilla C: off he goes
+  leap_land: { file: 'leap_land.wav' }, // Gorilla C: and down
+  blowdart: { file: 'blowdart.wav' }, // Panda LC
+  panda_roll: { file: 'panda_roll.wav' }, // Panda RC
+  panda_bounce: { file: 'panda_bounce.wav' }, // Panda RC: off a wall
+  panda_ram: { file: 'panda_ram.wav' }, // Panda RC: into someone
+  bamboo_grow: { file: 'bamboo_grow.wav' }, // Panda C
+  bamboo_eat: { file: 'bamboo_eat.wav' }, // Panda: rolled through his bamboo
+  bamboo_break: { file: 'bamboo_break.wav' }, // Gorilla: clapped at his bamboo
+  cobra_snap: { file: 'cobra_snap.wav' }, // Cobra LC, bit nobody
+  cobra_bite: { file: 'cobra_bite.wav' }, // Cobra LC, bit someone
+  cobra_hiss: { file: 'cobra_hiss.wav' }, // Cobra RC: drawing back
+  cobra_coil: { file: 'cobra_coil.wav' }, // Cobra RC: wrapped around someone
+  cobra_shed: { file: 'cobra_shed.wav' }, // Cobra C
   ability_ready: { file: 'ability_ready.wav' }, // one of your abilities is back
   coins: { file: 'coins.wav' }, // you got coins, or an achievement
   big_hit: { file: 'big_hit.wav' }, // extra thump under a heavy hit

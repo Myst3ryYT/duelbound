@@ -52,6 +52,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   a('fencer', 'Give that back', 'Fencer: lunge at someone who has your dagger stuck in them.', 'fencer_dagger', 'giveback', 1, 50),
   a('dealer', 'Full house', 'Dealer: land a flush.', 'dealer_deal', 'flush', 1, 50),
   a('shinobi', 'I believe this is yours', 'Shinobi: hit someone with their own shot.', 'shinobi_blade', 'returned', 1, 50),
+  a('shifter', 'The whole zoo', 'Shifter: hurt someone as all three animals within 8 seconds.', 'shifter_swap', 'menagerie', 1, 50),
   // ---- Gauntlet and ranked ----
   a('insane', 'You are the bot', 'Beat an Insane bot.', 'skull', 'insane', 1, 200),
   a('cups', 'Full shelf', 'Win all five gauntlet trophies.', 'cup', 'trophies', 5, 400),

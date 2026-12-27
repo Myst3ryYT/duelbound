@@ -9,6 +9,7 @@
 import { BLUE, PINK } from '../config/palette.ts';
 import { ART_PIXEL } from '../config/assets.ts';
 import { itemOf, type Look } from '../config/cosmetics.ts';
+import { sheetOf } from './cosmetics.ts';
 import { COMFORT } from '../platform/comfort.ts';
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, GameEvent, World } from '../sim/types.ts';
@@ -16,7 +17,6 @@ import { flushFx } from './cards.ts';
 import { Particles, pick, rand } from './particles.ts';
 import { findSprite } from './sprites.ts';
 import { koFx } from './vfx.ts';
-import { getClass } from '../sim/classes/registry.ts';
 import { pixelRing, snap, title } from './pixels.ts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -47,6 +47,8 @@ interface Wave {
 
 const SPARK = ['#ffffff', '#ffd800', '#ff5a1f', '#0b0b0e'] as const;
 const TEALS = ['#ffffff', '#16c7c0', '#a8fbf0'];
+const CORALS = ['#ffffff', '#ff7a5a', '#b03a34'];
+const BAMBOO = ['#b0e868', '#58b848', '#2a7a34'];
 const LIMES = ['#ffffff', '#c6f000', '#7a9400'];
 const CARDS = ['#ffffff', '#0b0b0e'];
 const EMBER = ['#ffd800', '#ff7a1f', '#d8281a', '#0b0b0e'] as const;
@@ -59,7 +61,7 @@ const WOOD = ['#c8904e', '#8a5a2c', '#4a2c12'] as const;
 const TWIG = ['#e8c880', '#a8803e', '#5a3c18'] as const;
 
 /** Sounds that shake the screen: how hard. */
-const SHAKES: Record<string, number> = { hammer_hit: 5, wall_break: 7, furniture_hit: 8, tie_hit: 5, train_hit: 14, structure_destroyed: 4, shotgun_fire: 2.5, gun_fire: 1.6, horse_call: 3, bramble_hit: 4, track_lay: 1.5, bat_hit: 3, bat_crack: 3.5, ball_hit: 6, glove_catch: 3, glove_throw: 5, kama_hook: 4, kama_fling: 6, blade_deflect: 1.5 };
+const SHAKES: Record<string, number> = { hammer_hit: 5, wall_break: 7, furniture_hit: 8, tie_hit: 5, train_hit: 14, structure_destroyed: 4, shotgun_fire: 2.5, gun_fire: 1.6, horse_call: 3, bramble_hit: 4, track_lay: 1.5, bat_hit: 3, bat_crack: 3.5, ball_hit: 6, glove_catch: 3, glove_throw: 5, kama_hook: 4, kama_fling: 6, blade_deflect: 1.5, gorilla_hit: 3.5, clap: 11, leap: 3, leap_land: 12, panda_ram: 6, panda_bounce: 2, bamboo_break: 4, cobra_coil: 4 };
 
 export class Juice {
   /** Seconds the whole game should freeze for (offline only; the App counts it down). */
@@ -224,7 +226,7 @@ export class Juice {
     // The knock-out effect of whoever did it, from the shop.
     koFx(this.fx, f.x, f.y, itemOf(this.looks[by]?.ko), { mark: (x, y, r, c) => this.blot(x, y, r, c), shake: (n) => this.shake(n) });
     // Their hat (or hood, or helmet) flies off.
-    const front = findSprite(getClass(f.classId)?.sprite ?? '');
+    const front = findSprite(sheetOf(f));
     if (front) {
       const c = document.createElement('canvas');
       c.width = 21;
@@ -306,6 +308,20 @@ export class Juice {
         this.puffs(x, y, 22, STEAM, 170, 0.8, 2.2);
         this.spray(x, y, 8, LIMES, 420, 0.3);
         break;
+      case 'shift_gorilla': case 'shift_panda': case 'shift_cobra': this.puffs(x, y, 16, STEAM, 200, 0.45, 1.8); this.spray(x, y, 14, CORALS, 420, 0.35); break;
+      case 'gorilla_hit': this.spray(x, y, 9, ['#ffffff', '#ff7a5a'], 420, 0.25); this.puffs(x, y + 16, 4, DUST, 140, 0.4); break;
+      case 'clap': if (who) { const m = muzzle(44); this.spray(m.x, m.y, 26, ['#ffffff', '#ffc0a0', '#ffffff'], 900, 0.3, who.aimAngle, 1.2); this.puffs(m.x, m.y, 10, DUST, 260, 0.5); } break;
+      case 'leap': this.puffs(x, y + 24, 14, DUST, 200, 0.6); this.blot(x, y + 20, 7, 'rgba(11,11,14,0.35)'); break;
+      case 'leap_land': this.puffs(x, y + 16, 26, DUST, 340, 0.8, 1.6); this.debris(x, y + 10, 16, ['#9fa1a0', '#6e7070', '#cfd1cf'], 420); this.blot(x, y + 16, 15, 'rgba(11,11,14,0.5)'); break;
+      case 'blowdart': fired(['#ffffff', '#b0e868'], 4, 0.4, 0.8, 58); break;
+      case 'panda_roll': case 'panda_bounce': this.puffs(x, y + 20, 8, DUST, 160, 0.45); break;
+      case 'panda_ram': this.spray(x, y, 16, ['#ffffff', '#ff7a5a'], 480, 0.3); break;
+      case 'bamboo_grow': this.debris(x, y + 14, 10, BAMBOO, 200); break;
+      case 'bamboo_eat': this.debris(x, y, 16, BAMBOO, 300); this.spray(x, y - 10, 10, ['#7ae89a', '#ffffff'], 220, 0.6); break;
+      case 'bamboo_break': this.debris(x, y, 24, BAMBOO, 460); break;
+      case 'cobra_bite': this.spray(x, y, 6, ['#9be84a', '#ffffff'], 300, 0.25); break;
+      case 'cobra_coil': this.spray(x, y, 14, ['#6fd05a', '#ffffff'], 380, 0.3); break;
+      case 'cobra_shed': this.puffs(x, y + 10, 8, STEAM, 160, 0.4); break;
       case 'track_lay': this.puffs(x, y, 10, DUST, 160, 0.5); break;
       case 'train_hit': this.debris(x, y, 24, EMBER, 620); this.puffs(x, y, 14, STEAM, 260, 0.8); break;
       case 'match_win': if (world.fighters.find((f) => f.id === this.localId)?.side === world.match?.matchWinner) this.confetti(); break;

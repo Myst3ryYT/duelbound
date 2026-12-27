@@ -26,13 +26,12 @@ export function setupUiFeel(root: HTMLElement): void {
 }
 
 /** Draw a class's little portrait onto a canvas (cleared first). `walking` = step through its walk frames. */
-export function drawPortrait(canvas: HTMLCanvasElement, classId: string, time = 0, walking = false, view: 'front' | 'side' = 'front', look?: Look): void {
+export function drawPortrait(canvas: HTMLCanvasElement, classId: string, time = 0, walking = false, view: 'front' | 'side' = 'front', look?: Look, sheet = getClass(classId)?.sprite ?? ''): void {
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = false;
-  const id = getClass(classId)?.sprite ?? '';
-  const set = dressed(classId, look)?.[view];
-  const s = set ? set[walking ? 1 + (Math.floor(time * 7) % 2) : 0] : findSprite(id);
+  const set = dressed(classId, look, 0, sheet)?.[view];
+  const s = set ? set[walking ? 1 + (Math.floor(time * 7) % 2) : 0] : findSprite(sheet);
   if (!s) return;
   const w = canvas.width;
   const h = Math.round(w * s.aspect);

@@ -14,6 +14,7 @@ import { SLUGGER } from './slugger/index.ts';
 import { FENCER } from './fencer/index.ts';
 import { DEALER } from './dealer/index.ts';
 import { SHINOBI } from './shinobi/index.ts';
+import { SHIFTER } from './shifter/index.ts';
 
 export const CLASSES: Record<string, ClassDef> = {
   sheriff: SHERIFF,
@@ -25,6 +26,7 @@ export const CLASSES: Record<string, ClassDef> = {
   fencer: FENCER,
   dealer: DEALER,
   shinobi: SHINOBI,
+  shifter: SHIFTER,
   frog: FROG,
 };
 

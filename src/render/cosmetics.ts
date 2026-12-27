@@ -5,6 +5,7 @@
  */
 import { itemOf, type Look } from '../config/cosmetics.ts';
 import { getClass } from '../sim/classes/registry.ts';
+import type { Fighter } from '../sim/types.ts';
 import { getFacings, type Facings, type Sprite } from './sprites.ts';
 
 /** The colours of each fighter's clothes, dark to light. (A new fighter: list theirs here. Not listed = can't be painted.) */
@@ -17,6 +18,9 @@ const CLOTHES: Record<string, string[]> = {
   fencer: ['#12301e', '#14713a', '#2a5c3c', '#2fbf5b', '#7ae89a'],
   dealer: ['#1c1c24', '#1d1d26', '#31313d', '#33333f', '#525262', '#5a5a6a'],
   shinobi: ['#1c2230', '#2c3446', '#3d4860', '#56637e'],
+  shifter: ['#17171f', '#2b2b38', '#454557', '#6b6b80', '#b03a34', '#ff7a5a', '#ffc0a0'],
+  panda: ['#1a1a24', '#34344a', '#4c4c66', '#b03a34', '#ff7a5a', '#ffc0a0'],
+  cobra: ['#1c5a34', '#b03a34', '#2f9a4c', '#6fd05a', '#ff7a5a', '#b8f078', '#ffc0a0'],
   mage: ['#0a343c', '#14525c', '#143642', '#1f7a80', '#235a6a', '#36a09e', '#3f8898', '#16c7c0', '#a8fbf0'],
 };
 
@@ -34,11 +38,11 @@ const MOVES: Record<string, { frames: (n: number) => number; ramp: (x: number, y
 };
 
 /** This fighter's frames, painted if their look says so. (time in seconds: some paint moves) */
-export function dressed(classId: string, look: Look | undefined, time = 0): Facings | undefined {
-  const plain = getFacings(getClass(classId)?.sprite ?? '');
+export function dressed(classId: string, look: Look | undefined, time = 0, sprite = getClass(classId)?.sprite ?? ''): Facings | undefined {
+  const plain = getFacings(sprite); // (another sheet than usual: the Shifter as another animal)
   const item = itemOf(look?.paint);
   const ramps = item?.ramps ?? (item?.colors ? [item.colors] : null);
-  const clothes = CLOTHES[classId];
+  const clothes = CLOTHES[sprite.replace('class_', '')] ?? CLOTHES[classId];
   if (!plain || !item || !ramps || !clothes) return plain;
   const move = MOVES[item.fx ?? ''];
   const frame = move ? Math.floor(time * 8) % move.frames(ramps.length) : 0;
@@ -68,6 +72,12 @@ function repaint(image: Sprite['image'], swap: (x: number, y: number) => Map<str
   }
   g.putImageData(d, 0, 0);
   return c;
+}
+
+/** The sheet of a fighter in a fight: a Shifter looks like the animal he is. */
+export function sheetOf(f: Fighter): string {
+  const cls = getClass(f.classId);
+  return cls?.spriteNow?.(f) ?? cls?.sprite ?? 'fighter_default';
 }
 
 /** The colour of the n-th after-image of a dash, or null for the usual one. */

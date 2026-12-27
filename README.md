@@ -3,7 +3,7 @@
 A top-down 1v1 (and 2v2 with friends) arena fighting game for keyboard and mouse, playable in the browser.
 The full design spec is in [GAME_BRIEF.md](GAME_BRIEF.md).
 
-Pixel art with a brutalist Y2K look, nine classes (Sheriff, Refractor, Builder, Conductor, Slugger, Mage, Fencer, Dealer, Shinobi), a training yard, best-of-3 against
+Pixel art with a brutalist Y2K look, ten classes (Sheriff, Refractor, Builder, Conductor, Slugger, Mage, Fencer, Dealer, Shinobi, Shifter), a training yard, best-of-3 against
 bots that trained themselves (Easy / Normal / Hard / Expert / Insane), a gauntlet with trophies, and online 1v1
 by room code or link.
 
@@ -203,6 +203,21 @@ The idea: five aces in someone are a flush, and a flush blows up.
 
 The idea: swap sides. Smoke in, hook them, throw them out behind you, and fill the gap with shuriken.
 
+**Shifter** (three animals; V, then left click, right click or C picks one. Each keeps its own cooldowns)
+
+| Key | Gorilla | Panda | Cobra |
+| --- | --- | --- | --- |
+| Left click | Swing: big fists, hold to keep going | Blowdart: hold to keep blowing | Bite: short, but the venom keeps hurting |
+| Right click | Thunder Clap: hold, then let go. A shockwave that shoves people and wrecks what they built | Roll: heals, bowls people over, bounces off walls. Steer with the movement keys | Coil: springs at the crosshair and holds whoever it hits |
+| C | Leap: jumps nearly anywhere | Bamboo: cover to hide behind | Shed Skin: slips out of everything on him and runs. The skin stops shots |
+
+| Key | Does |
+| --- | --- |
+| V | Swap: then left click = Gorilla, right click = Panda, C = Cobra |
+| Space | Dash in the direction you're walking |
+
+The idea: what one animal leaves, the next one uses. A coil holds them still for the clap. Bamboo is food when he rolls through it, and a spray of spears when he claps at it.
+
 **Frog** (parked: hidden from the menus, set `hidden` to false in `frog/index.ts` to bring him back; the green bar by the crosshair is his slime pool; it refills after a short rest)
 
 | Key | Does |
@@ -298,7 +313,7 @@ Screen shake, hit-stop, slow motion, flashes, particles: the numbers are the `vi
 
 ### Abilities and classes
 
-The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` `conductor:`, `slugger:`, `mage:`, `fencer:`, `dealer:` and `shinobi:` groups; the kick and parry are `kick:`).
+The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` `conductor:`, `slugger:`, `mage:`, `fencer:`, `dealer:`, `shinobi:` and `shifter:` groups; the kick and parry are `kick:`).
 
 How an ability *behaves* is in `src/sim/classes/<class>/`, one file per ability, for example
 `src/sim/classes/mage/staff.ts`. Each file starts with a short description. The class's

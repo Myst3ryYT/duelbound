@@ -422,6 +422,7 @@ export class App {
         leave: forfeit ? 'Give up (counts as a loss)' : this.tutorial ? 'End the tutorial' : s instanceof TrainingSession ? 'Leave training' : this.gauntletFight ? 'Back to the gauntlet' : 'Leave match',
         restart: s instanceof BotMatchSession,
         online: s.online,
+        form: s.player.vars.animal,
       });
     this.input.releaseAll();
   }

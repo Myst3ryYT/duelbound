@@ -9,6 +9,7 @@ export interface ClassInfo {
   color: string; // theme colour
   combo: string; // the signature move, shown on character select
   moves: Record<ActionName, string>;
+  forms?: Pick<Record<ActionName, string>, 'primary' | 'secondary' | 'ability1'>[]; // the Shifter: these three, for each animal
 }
 
 export const CLASS_INFO: Record<string, ClassInfo> = {
@@ -119,6 +120,23 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
       ability2: 'Draw your sword for two seconds. Everything thrown at you flies back towards your crosshair, a little scattered.',
       mobility: 'A quick dash the way you are walking.',
     },
+  },
+  shifter: {
+    tagline: 'Three animals. One bad mood.',
+    color: '#ff7a5a',
+    combo: 'Coil around them as the Cobra, swap to the Gorilla while they are stuck, and clap. Hurt? Swap to the Panda and roll it off.',
+    moves: {
+      primary: 'Hold to swing his arms, left and right. Hits everything in front of him.',
+      secondary: 'Hold to raise his arms, let go to clap. The shockwave shoves people and wrecks everything they built.',
+      ability1: 'Jump to your crosshair, nearly anywhere on the map. Nothing can hit you in the air, but they see where you land.',
+      ability2: 'Press it, then pick an animal: left click for the Gorilla, right click for the Panda, C for the Cobra.',
+      mobility: 'A quick dash the way you are walking.',
+    },
+    forms: [
+      { primary: 'Hold to swing his arms, left and right. Hits everything in front of him.', secondary: 'Hold to raise his arms, let go to clap. The shockwave shoves people and wrecks everything they built.', ability1: 'Jump to your crosshair, nearly anywhere on the map. Nothing can hit you in the air, but they see where you land.' },
+      { primary: 'Hold to blow darts through a bamboo pipe.', secondary: 'Curl up and roll. You heal, bowl people over and bounce off walls. Steer with the movement keys.', ability1: 'Plant bamboo as cover. Roll through it to eat it and heal, or clap at it as the Gorilla and it flies off as spears. Hold to aim.' },
+      { primary: 'Hold to bite. The venom keeps hurting for a while.', secondary: 'Spring at your crosshair and wrap around whoever you hit. They stay stuck even when you swap.', ability1: 'Slip out of anything that is on you and slither off fast. Your old skin stays behind and stops shots.' },
+    ],
   },
 };
 
