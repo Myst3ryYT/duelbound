@@ -63,8 +63,6 @@ export const TUNING = {
     cut: 2, // Fencer LC: hit by the blade itself
     lunge: 7, // Fencer RC: run through
     flush: 10, // Dealer: a flush blew up
-    inkFill: 4, // Inkwell C: inside a shape as it fills in
-    spikes: 9, // Inkwell V: on the paint as it comes up
     ley: 3, // Mage RC: burned by a line
     ball: 6, // Slugger: hit by the baseball, or by what the glove throws back
   },
@@ -152,13 +150,6 @@ export const TUNING = {
       mobility: 1, // SPACE
     },
     dealer: {
-      primary: 1, // LC
-      secondary: 1, // RC
-      ability1: 1, // C
-      ability2: 1, // V
-      mobility: 1, // SPACE
-    },
-    inkwell: {
       primary: 1, // LC
       secondary: 1, // RC
       ability1: 1, // C
@@ -320,7 +311,6 @@ export const TUNING = {
     rangeConductor: 340, // all difficulties: distance it likes to keep as a Conductor
     rangeFencer: 250, // all difficulties: distance it likes to keep as a Fencer
     rangeDealer: 360, // all difficulties: distance it likes to keep as a Dealer
-    rangeInkwell: 330, // all difficulties: distance it likes to keep as Inkwell
     rangeSlugger: 270, // all difficulties: distance it likes to keep as a Slugger
     campRange: 520, // all difficulties: further away than this it never backs off, so it can't hide in a corner
     parryLook: 0.5, // all difficulties: how many seconds ahead it looks for something to parry
@@ -831,53 +821,6 @@ export const TUNING = {
       aces: 2, // V: aces that stick in them
       hold: 0.8, // V: seconds they can't walk
       cooldown: 9, // V: seconds before placing another
-    },
-    dash: {
-      distance: 200, // SPACE: how far the dash goes
-      duration: 0.14, // SPACE: seconds the dash takes
-    },
-  },
-
-  // ------------------------------------------------------------ INKWELL -----
-  inkwell: {
-    paint: {
-      life: 11, // seconds paint stays on the floor
-      ownSpeed: 1.35, // his walking speed on his own paint (1 = normal)
-      blotSize: 48, // LC: radius of a blot on the floor
-      maxBlots: 16, // LC: blots at once (the oldest disappears)
-    },
-    blot: {
-      damage: 24, // LC: damage
-      interval: 0.36, // LC: seconds between flicks (hold to keep going)
-      speed: 950, // LC: how fast they fly
-      range: 520, // LC: how far they fly before landing
-      size: 12, // LC: radius
-      physics: 0.5, // LC: how hard they shove tumbleweeds and furniture (1 = normal)
-    },
-    stroke: {
-      damage: 38, // RC: damage of the wave
-      speed: 1250, // RC: how fast it rolls
-      range: 600, // RC: how far it rolls
-      size: 24, // RC: its radius
-      width: 28, // RC: half the width of the stripe it leaves
-      cooldown: 3.5, // RC: seconds before the next one
-    },
-    outline: {
-      time: 3.2, // C: seconds he can keep drawing
-      speed: 1.35, // C: walking speed while drawing (1 = normal)
-      line: 6, // C: half the width of the line while he's drawing
-      leftover: 16, // C: half the width of the stripe that's left if he doesn't close it
-      closeAt: 55, // C: getting this close to where he started closes the shape too
-      minArea: 7000, // C: shapes smaller than this don't count (a person is about 2000)
-      damage: 30, // C: damage to whoever is inside
-      hold: 0.9, // C: seconds they can't walk
-      cooldown: 7, // C: seconds before drawing again
-    },
-    spikes: {
-      warning: 0.45, // V: seconds the paint bubbles before the spikes come up
-      up: 0.3, // V: seconds they stay up (stepping on them hurts too)
-      damage: 90, // V: damage, once, however many
-      cooldown: 7, // V: seconds before using it again
     },
     dash: {
       distance: 200, // SPACE: how far the dash goes

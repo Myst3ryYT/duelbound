@@ -1,3 +1,3 @@
 /** Every class in the game, in menu order (the server needs to know them, but not how they work). */
-export const CLASS_IDS = ['sheriff', 'refractor', 'builder', 'conductor', 'slugger', 'mage', 'fencer', 'dealer', 'inkwell'] as const;
+export const CLASS_IDS = ['sheriff', 'refractor', 'builder', 'conductor', 'slugger', 'mage', 'fencer', 'dealer'] as const;
 export type ClassId = (typeof CLASS_IDS)[number];

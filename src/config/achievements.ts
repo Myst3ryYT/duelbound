@@ -50,7 +50,6 @@ export const ACHIEVEMENTS: Achievement[] = [
   a('mage', 'Connect the dots', 'Mage: burn someone 3 times with one set of Ley Lines.', 'mage_ley', 'dots', 1, 50),
   a('fencer', 'Give that back', 'Fencer: lunge at someone who has your dagger stuck in them.', 'fencer_dagger', 'giveback', 1, 50),
   a('dealer', 'Full house', 'Dealer: land a flush.', 'dealer_deal', 'flush', 1, 50),
-  a('inkwell', 'Masterpiece', 'Inkwell: spike someone who is stuck in your Outline.', 'inkwell_outline', 'masterpiece', 1, 50),
   // ---- Gauntlet and ranked ----
   a('insane', 'You are the bot', 'Beat an Insane bot.', 'skull', 'insane', 1, 200),
   a('cups', 'Full shelf', 'Win all five gauntlet trophies.', 'cup', 'trophies', 5, 400),

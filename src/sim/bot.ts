@@ -42,7 +42,6 @@ import { crystalsOf } from './classes/mage/crystal.ts';
 import { linesOf } from './classes/mage/leylines.ts';
 import { closestOnSegment, distToSegment } from './math.ts';
 import { distToZone } from './zones.ts';
-import { paintOf } from './classes/inkwell/paint.ts';
 import { BALL, nextSpeed, ownBall } from './classes/slugger/ball.ts';
 import { curvePath } from './classes/slugger/curveball.ts';
 import { look, run, trainedNet, type Advice } from './botNet.ts';
@@ -346,7 +345,6 @@ export class BotBrain {
     else if (me.classId === 'mage') this.playMage(c);
     else if (me.classId === 'fencer') this.playFencer(c);
     else if (me.classId === 'dealer') this.playDealer(c);
-    else if (me.classId === 'inkwell') this.playInkwell(c);
     else if (me.classId === 'frog') this.playFrog(c);
     this.maybeKick(c);
     if (ad) this.applyGates(ad, input, me, skill.brain, dt);
@@ -995,36 +993,6 @@ export class BotBrain {
     }
   }
 
-  private playInkwell(c: Ctx): void {
-    const { world, me, enemy, d, input, tuning, skill } = c;
-    const ready = (slot: ActionName) => isReady(me, slot) && !me.prevButtons[slot];
-    if (d < tuning.inkwell.blot.range + 40 && this.canShoot(c)) input.buttons.primary = true;
-    if (c.threat && isReady(me, 'mobility')) input.buttons.mobility = true;
-    if (ready('secondary') && c.los && d < tuning.inkwell.stroke.range && enemy.invulnT <= 0 && this.off < 60 && c.tryAbility()) input.buttons.secondary = true;
-
-    // Spikes: they're standing on the paint, best of all when they can't walk off it.
-    const caught = paintOf(world, me).some((z) => distToZone(z, enemy.x, enemy.y) <= z.radius);
-    if (ready('ability2') && caught && enemy.invulnT <= 0 && (enemy.rootedT > 0.2 || enemy.stunT > 0.2 || (me.cooldowns.ability1 > 1.5 && c.tryAbility()))) input.buttons.ability2 = true;
-
-    // Close enough: run a ring around them.
-    if (ready('ability1') && d < 260 && me.cooldowns.ability2 < 1 && c.tryAbility()) {
-      input.buttons.ability1 = true;
-      const turn = this.rng() < 0.5 ? 0.45 : -0.45;
-      const run: ScriptStep = (i, me, enemy) => {
-        const a = Math.atan2(me.y - enemy.y, me.x - enemy.x) + turn;
-        const r = 135;
-        const size = tuning.world.arenaSize;
-        const to = norm(clamp(enemy.x + Math.cos(a) * r, 40, size - 40) - me.x, clamp(enemy.y + Math.sin(a) * r, 40, size - 40) - me.y);
-        i.moveX = Math.abs(to.x) > 0.38 ? Math.sign(to.x) : 0;
-        i.moveY = Math.abs(to.y) > 0.38 ? Math.sign(to.y) : 0;
-        this.aimAhead(i, me, enemy, tuning.inkwell.blot.speed, skill.leadFactor);
-        i.buttons.primary = true;
-        return !(me.vars.drawT > 0);
-      };
-      this.script = [() => true, run, run, run, run];
-    }
-  }
-
   private playFrog(c: Ctx): void {
     const { me, enemy, d, input, tuning, threat } = c;
     const fr = tuning.frog;
@@ -1361,13 +1329,6 @@ function hazardPush(world: World, me: Fighter, trackFear: number): { x: number; 
   for (const o of world.objects) if (o.kind === 'sheriff_bramble' && o.ownerId !== me.id) away(o.x, o.y, o.radius + me.radius + 90, 2);
   for (const z of world.zones) {
     if (z.ownerId === me.id || z.kind === FLOOR_CARD) continue; // (aces that missed are harmless)
-    if (z.kind.startsWith('inkwell_')) {
-      // Paint is only wet floor until it bubbles.
-      if (!(world.fighters.find((f) => f.id === z.ownerId)!.vars.bubbleT > 0) || distToZone(z, me.x, me.y) > z.radius) continue;
-      const on = z.poly ? z : closestOnSegment(me.x, me.y, z.x, z.y, z.x2 ?? z.x, z.y2 ?? z.y);
-      away(on.x, on.y, 400, 4);
-      continue;
-    }
     if (z.kind !== 'conductor_track') away(z.x, z.y, z.radius + me.radius + 20, 1.5);
     else if (trainOn(z)) {
       const on = closestOnSegment(me.x, me.y, z.x, z.y, z.x2 ?? z.x, z.y2 ?? z.y);
@@ -1438,7 +1399,6 @@ function preferredRange(classId: string, t: Tuning): number {
   if (classId === 'mage') return t.bot.rangeMage;
   if (classId === 'fencer') return t.bot.rangeFencer;
   if (classId === 'dealer') return t.bot.rangeDealer;
-  if (classId === 'inkwell') return t.bot.rangeInkwell;
   if (classId === 'sheriff') return t.bot.rangeSheriff;
   if (classId === 'builder') return t.bot.rangeBuilder;
   if (classId === 'frog') return t.bot.rangeFrog;
@@ -1452,7 +1412,6 @@ function weaponSpeed(f: Fighter, t: Tuning): number {
   if (f.classId === 'mage') return t.mage.staff.speed;
   if (f.classId === 'fencer') return t.fencer.cut.edgeSpeed * 0.8; // (it slows down)
   if (f.classId === 'dealer') return t.dealer.ace.speed;
-  if (f.classId === 'inkwell') return t.inkwell.blot.speed;
   if (f.classId === 'sheriff') return t.sheriff.gun.speed;
   if (f.classId === 'builder') return t.builder.nailgun.speed;
   if (f.classId === 'frog') return (t.frog.belch.minSpeed + t.frog.belch.maxSpeed) / 2;

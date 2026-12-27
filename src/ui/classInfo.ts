@@ -108,18 +108,6 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
       mobility: 'A quick dash the way you are walking.',
     },
   },
-  inkwell: {
-    tagline: 'The floor is a canvas. So are you.',
-    color: '#e0359b',
-    combo: 'Draw a loop around them. It fills in and holds them there. Then bring up the spikes.',
-    moves: {
-      primary: 'Hold to flick paint. It leaves a blot wherever it lands. You run faster on your own paint.',
-      secondary: 'A wave of paint that leaves a long stripe on the floor.',
-      ability1: 'Run fast and draw a line. Cross it, or get back to the start, and the whole shape fills with paint. Anyone inside is stuck.',
-      ability2: 'All your paint bubbles, then shoots up as spikes. That uses it up.',
-      mobility: 'A quick dash the way you are walking.',
-    },
-  },
 };
 
 const PLAIN: ClassInfo = { tagline: '', color: '#d0cec6', combo: '', moves: { primary: '', secondary: '', ability1: '', ability2: '', mobility: '' } };

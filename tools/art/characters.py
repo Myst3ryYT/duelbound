@@ -192,20 +192,6 @@ def draw_all(Px):
         ['.bbbbcccccdd.', 'bcccccccGGgcd', 'bcabbbcDGGacd', 'bcabbbDGGcacd', 'bbabbDGGccacd', 'bbabDGGcccacc', 'NNaDDGGGGgahh', 'NhaDGbacccahh', '.N.DGbaccc.h.']],
         bare={'h': '#2fbf5b'})
 
-    # Inkwell: his head is a glass bottle, half full of ink with two eyes floating in it. Painter's smock, stained hands.
-    mid = lambda rows: [r.center(W, '.') for r in rows]
-    make('inkwell', {
-        'K': '#6a4426', 'k': '#b47c48', 'e': '#7e9cb0', 'g': '#c4dce6', 'G': '#ffffff', 'J': '#8c1a68', 'I': '#c42a88', 'i': '#ff6cbc', 'E': '#ffffff', 'p': '#1a0a18',
-        'a': '#a88a5c', 'b': '#cdb07a', 'c': '#ecd9ac', 'd': '#fff3d2', 'h': '#e0359b', 'H': '#8c1a68', 'S': '#e0359b', 's': '#ff6cbc',
-        '1': '#241a34', '2': '#3a2c50', '3': '#54426e', '4': '#1a1226', '5': '#8c1a68'}, [
-        mid(['KkkkK', 'KkkkK', 'eegGG', 'egggG', 'eegggggGG', 'eegggggggGG', 'egggggggGgG', 'eJIIIIIiiGG', 'eJEpIIEpIiG', 'eJEpIIEpIiG', 'eJJIIIIIIiG', 'eeJJIIIIiGG', 'eeeggggGG']),
-        mid(['KkkkK', 'KkkkK', 'eegGG', 'egggG', 'eegggggGG', 'eegggggggGG', 'egggggggGgG', 'eJIIIIIiiGG', 'eJIIIEpIEpG', 'eJIIIEpIEpG', 'eJJIIIIIIiG', 'eeJJIIIIiGG', 'eeeggggGG']),
-        mid(['KkkkK', 'KkkkK', 'eegGG', 'egggG', 'eegggggGG', 'eegggggggGG', 'egggggggGgG', 'eJIIIIIiiGG', 'eJIIIIIIIiG', 'eJIIIIIIIiG', 'eJJIIIIIIiG', 'eeJJIIIIiGG', 'eeeggggGG'])], [
-        ['.bbbccccddd.'.ljust(13, '.'), 'bbabbccccdacd', 'bcabbcSccdadd', 'bcabbSSccdacd', 'bbabbcSccdacd', 'bbabbccsccacd', 'bbabbccccdacc', 'HhabbcccSdahh', '.H.bbccccd.h.'],
-        ['..bbccd..', '.bbbcccd.', '.bbbccSd.', '.bbbcSSd.', '.bbbccSd.', '.bbbcccd.', '.bbsbccd.', '.bbbcccd.', '.bbbcccd.'],
-        ['.bbbbcccdddd.', 'bbabbccccdacd', 'bcabaaaaadadd', 'bcabbccccdacd', 'bbabbccSSdacd', 'bbabaaaaadacd', 'bbabbccccdacc', 'HhabbccccdahH', '.H.bbccccd.h.']],
-        bare={'h': '#e0359b'})
-
     # Dealer: black and white and nothing else. Top hat with an ace in the band, a porcelain mask, tailcoat, white gloves.
     def coat(px, step, facing, pal):
         coat_tails(px, facing, pal, ['bbbw.Wccd', 'bbw...Wcd', 'bw.....Wd', 'b.......d'], ['.bbbbccd.', '.bbbw.cd.', '.bbw.....', '.bw......'])

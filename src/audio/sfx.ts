@@ -119,15 +119,6 @@ const RECIPES: Record<SoundId, Layer[]> = {
   card_flip: [noise(5200, 1200, 0.07, 0.5), tone('square', 330, 165, 0.2, 0.18), tone('square', 392, 196, 0.2, 0.14), rumble(400, 80, 0.16, 0.6)],
   flush_deal: [...tune('square', [262, 311, 392, 523, 622], 0.07, 0.17), noise(400, 7000, 0.42, 0.24)],
   flush: [rumble(900, 30, 0.8, 1), noise(9000, 300, 0.5, 0.8), tone('sawtooth', 130, 33, 0.7, 0.42), tone('square', 65, 40, 0.6, 0.35), ...[1047, 1245, 1568].map((n) => tone('triangle', n, n * 0.98, 0.7, 0.13, 0.05))],
-  // inkwell
-  ink_flick: [noise(700, 2600, 0.07, 0.4), tone('sine', 300, 620, 0.06, 0.2)],
-  ink_splat: [noise(1700, 350, 0.08, 0.5), tone('sine', 420, 110, 0.09, 0.3)],
-  ink_stroke: [noise(500, 3400, 0.3, 0.5), rumble(420, 90, 0.25, 0.7), tone('sine', 180, 420, 0.24, 0.16)],
-  ink_line: [tone('triangle', 660, 990, 0.12, 0.2), noise(2200, 4200, 0.2, 0.2)],
-  ink_fill: [noise(500, 2800, 0.3, 0.65), rumble(500, 55, 0.35, 0.95), tone('sine', 160, 640, 0.22, 0.32), tone('triangle', 988, 1480, 0.2, 0.14, 0.1)],
-  ink_bubble: [0, 0.08, 0.15, 0.21, 0.27, 0.32, 0.37].map((at, i) => tone('sine', 240 + i * 60, 420 + i * 95, 0.06, 0.26, at)),
-  ink_spikes: [noise(8000, 900, 0.22, 0.75), rumble(900, 45, 0.35, 1), tone('sawtooth', 160, 900, 0.09, 0.22)],
-  ink_stab: [noise(5200, 800, 0.12, 0.65), rumble(700, 60, 0.24, 0.95), tone('square', 520, 100, 0.12, 0.22)],
   // parked: frog
   frog_tongue: [tone('triangle', 900, 300, 0.1, 0.25)],
   frog_tongue_hit: [tone('square', 400, 120, 0.15, 0.35)],

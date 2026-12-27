@@ -16,7 +16,6 @@ const CLOTHES: Record<string, string[]> = {
   slugger: ['#8a1024', '#c01830', '#e0203c', '#ff5c70', '#f4a0aa'],
   fencer: ['#12301e', '#14713a', '#2a5c3c', '#2fbf5b', '#7ae89a'],
   dealer: ['#1c1c24', '#1d1d26', '#31313d', '#33333f', '#525262', '#5a5a6a'],
-  inkwell: ['#a88a5c', '#cdb07a', '#ecd9ac', '#fff3d2'],
   mage: ['#0a343c', '#14525c', '#143642', '#1f7a80', '#235a6a', '#36a09e', '#3f8898', '#16c7c0', '#a8fbf0'],
 };
 

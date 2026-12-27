@@ -13,7 +13,6 @@ import { CONDUCTOR } from './conductor/index.ts';
 import { SLUGGER } from './slugger/index.ts';
 import { FENCER } from './fencer/index.ts';
 import { DEALER } from './dealer/index.ts';
-import { INKWELL } from './inkwell/index.ts';
 
 export const CLASSES: Record<string, ClassDef> = {
   sheriff: SHERIFF,
@@ -24,7 +23,6 @@ export const CLASSES: Record<string, ClassDef> = {
   mage: MAGE,
   fencer: FENCER,
   dealer: DEALER,
-  inkwell: INKWELL,
   frog: FROG,
 };
 

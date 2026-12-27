@@ -33,7 +33,6 @@ import { drawLane, drawRiposte, drawThrust } from './fencing.ts';
 import { stuckAces } from './cards.ts';
 import { FLOOR_CARD } from '../sim/classes/dealer/aces.ts';
 import { HOLE_CARD } from '../sim/classes/dealer/holeCard.ts';
-import { drawInk, drawSpikes } from './ink.ts';
 import { drawBlink, drawBlinkTarget, drawLeyLines } from './magic.ts';
 import { Backdrop } from './backdrop.ts';
 import { petFlies } from './shapes.ts';
@@ -79,8 +78,6 @@ const STREAK: Record<string, string> = {
   fencer_edge: '#2fbf5b',
   fencer_dagger: '#ffffff',
   dealer_ace: '#ffffff',
-  inkwell_blot: '#e0359b',
-  inkwell_wave: '#e0359b',
   frog_belch: '#a8d05a',
   frog_glob: '#7ad05a',
 };
@@ -203,9 +200,7 @@ export class Renderer {
     ctx.drawImage(floor.image, 0, 0, size, size);
     juice.drawFloor(ctx);
 
-    drawInk(ctx, world, tuning, (id) => this.isEnemy(id), this.clock);
     for (const z of world.zones) {
-      if (z.kind.startsWith('inkwell_')) continue;
       if (z.kind === 'conductor_track') drawTrack(ctx, z, tuning, this.isEnemy(z.ownerId), this.clock);
       else if (z.kind === FLOOR_CARD || z.kind === HOLE_CARD) this.drawCard(z, tuning);
       else this.drawPuddle(z);
@@ -227,7 +222,6 @@ export class Renderer {
     for (const f of world.fighters) if (f.vars.leyT > 0) drawLeyLines(ctx, world, tuning, f, at.get(f.id)!, this.isEnemy(f.id) ? ENEMY : '', this.clock);
     for (const f of world.fighters) if (f.vars.hamT > 0 || f.vars.strikeT > 0) this.drawHammerArea(world, f, at.get(f.id)!, f.id === local.playerId && local.aim ? local.aim : null, tuning);
     for (const f of world.fighters) if (f.vars.lungeT > 0) drawLane(ctx, world, tuning, f, at.get(f.id)!, f.id === local.playerId ? local.aim : null, this.isEnemy(f.id) ? ENEMY : INK, this.clock);
-    drawSpikes(ctx, world, (id) => this.isEnemy(id), false);
     // Whoever stands lower on the screen is in front.
     for (const f of [...world.fighters].sort((a, b) => a.y - b.y)) {
       const fp = at.get(f.id)!;
@@ -235,7 +229,6 @@ export class Renderer {
       const angle = f.id === local.playerId && local.aim ? Math.atan2(local.aim.y - fp.y, local.aim.x - fp.x) : f.aimAngle;
       this.drawFighter(world, f, fp.x, fp.y, angle, tuning);
     }
-    drawSpikes(ctx, world, (id) => this.isEnemy(id), true);
     this.updateTrails(world);
     this.drawTrails();
     for (const p of world.projectiles) {
@@ -359,7 +352,7 @@ export class Renderer {
     drawThrust(ctx, f, { x, y }, enemy ? ENEMY : '#2fbf5b');
     drawRiposte(ctx, f, { x, y }, this.clock);
     if (v.lungeGo > 0 || v.lungeBack > 0) angle = Math.atan2(v.lungeDY, v.lungeDX); // facing the way he went
-    if (v.pinnedT > 0) pixelRing(ctx, x, y + 20, f.radius + 6, '#ffffff', 2, 2); // held by the Dealer's card, or in Inkwell's wet paint
+    if (v.pinnedT > 0) pixelRing(ctx, x, y + 20, f.radius + 6, '#ffffff', 2, 2); // held by the Dealer's card
     this.drawAces(f, x, y, enemy, tuning, false);
     let alpha = 1;
     // Marked by Frog slime

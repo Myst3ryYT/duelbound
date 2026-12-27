@@ -18,19 +18,8 @@ export function spawnZone(world: World, props: Omit<Zone, 'id' | 'maxLife'>): Zo
   return z;
 }
 
-/** Is the point inside this shape? (corners: x and y in turn) */
-export function inPolygon(poly: number[], x: number, y: number): boolean {
-  let inside = false;
-  for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2) {
-    const [ax, ay, bx, by] = [poly[i], poly[i + 1], poly[j], poly[j + 1]];
-    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
-  }
-  return inside;
-}
-
-/** Distance from a point to the middle of a zone (its centre, or its line for tracks). Inside a shape = 0, outside = far. */
+/** Distance from a point to the middle of a zone (its centre, or its line for tracks). */
 export function distToZone(z: Zone, x: number, y: number): number {
-  if (z.poly) return inPolygon(z.poly, x, y) ? 0 : Infinity;
   return distToSegment(x, y, z.x, z.y, z.x2 ?? z.x, z.y2 ?? z.y);
 }
 

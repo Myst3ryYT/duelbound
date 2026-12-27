@@ -13,7 +13,6 @@ import { COMFORT } from '../platform/comfort.ts';
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, GameEvent, World } from '../sim/types.ts';
 import { flushFx } from './cards.ts';
-import { INKS } from './ink.ts';
 import { Particles, pick, rand } from './particles.ts';
 import { findSprite } from './sprites.ts';
 import { koFx } from './vfx.ts';
@@ -59,7 +58,7 @@ const WOOD = ['#c8904e', '#8a5a2c', '#4a2c12'] as const;
 const TWIG = ['#e8c880', '#a8803e', '#5a3c18'] as const;
 
 /** Sounds that shake the screen: how hard. */
-const SHAKES: Record<string, number> = { hammer_hit: 5, wall_break: 7, shatter: 9, furniture_hit: 8, tie_hit: 5, train_hit: 14, structure_destroyed: 4, shotgun_fire: 2.5, gun_fire: 1.6, horse_call: 3, bramble_hit: 4, track_lay: 1.5, bat_hit: 3, bat_crack: 3.5, ball_hit: 6, glove_catch: 3, glove_throw: 5, ink_fill: 5, ink_spikes: 6, ink_stab: 7 };
+const SHAKES: Record<string, number> = { hammer_hit: 5, wall_break: 7, shatter: 9, furniture_hit: 8, tie_hit: 5, train_hit: 14, structure_destroyed: 4, shotgun_fire: 2.5, gun_fire: 1.6, horse_call: 3, bramble_hit: 4, track_lay: 1.5, bat_hit: 3, bat_crack: 3.5, ball_hit: 6, glove_catch: 3, glove_throw: 5 };
 
 export class Juice {
   /** Seconds the whole game should freeze for (offline only; the App counts it down). */
@@ -291,11 +290,6 @@ export class Juice {
       case 'card_stick': this.spray(x, y, 5, CARDS, 260, 0.25); break;
       case 'card_shuffle': this.spray(x, y, 14, CARDS, 420, 0.3); break;
       case 'card_flip': this.fx.toss(x, y, 4, 'card', ['#ffffff'], 200, 0.6); this.waves.push({ x, y, color: '#0b0b0e', radius: 70, duration: 0.3, age: 0, thick: 2 }); break;
-      case 'ink_flick': fired(INKS, 4, 0.7, 0.8, 58); break;
-      case 'ink_splat': this.spray(x, y, 7, INKS, 260, 0.3); break;
-      case 'ink_stroke': fired(INKS, 14, 0.9, 4, 58); break;
-      case 'ink_fill': this.spray(x, y, 34, INKS, 620, 0.45); this.waves.push({ x, y, color: '#ffffff', radius: 130, duration: 0.3, age: 0, thick: 2 }); break;
-      case 'ink_stab': this.spray(x, y, 30, [...INKS, '#ffffff'], 760, 0.45); break;
       case 'flush': flushFx(this.fx, x, y); this.shake(14); this.blot(x, y, 18, 'rgba(11,11,14,0.6)'); break;
       case 'track_lay': this.puffs(x, y, 10, DUST, 160, 0.5); break;
       case 'train_hit': this.debris(x, y, 24, EMBER, 620); this.puffs(x, y, 14, STEAM, 260, 0.8); break;
