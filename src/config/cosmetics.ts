@@ -11,12 +11,13 @@
  *    ramps   animated paint: several sets of colours that move over the clothes
  *    rank    not for sale: yours for good once you reach that rank in ranked
  *
- *  The shop sells a different handful every day (shopOn below). The server uses this file too, so prices,
- *  the day's offers and rank rewards can't be faked. There is no real money anywhere.
+ *  The shop sells two of every kind, and changes twice a day (shopOn below). The server uses this file too, so
+ *  prices, offers and rank rewards can't be faked. There is no real money anywhere.
  */
 import { RANKS } from './ranks.ts';
+import { CLASS_IDS } from './classIds.ts';
 
-export type Slot = 'paint' | 'trail' | 'aura' | 'pet' | 'entrance' | 'ko' | 'win' | 'card' | 'title';
+export type Slot = 'paint' | 'trail' | 'aura' | 'pet' | 'entrance' | 'ko' | 'win' | 'card' | 'frame' | 'title';
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 export interface Item {
@@ -32,16 +33,18 @@ export interface Item {
   rank?: string;
 }
 
-export const SLOTS: { id: Slot; name: string; about: string }[] = [
-  { id: 'paint', name: 'Paint', about: 'Dyes the clothes of every fighter you play.' },
-  { id: 'trail', name: 'Trail', about: 'What you leave behind when you dash.' },
-  { id: 'aura', name: 'Aura', about: 'Something that is always going on around you.' },
-  { id: 'pet', name: 'Pet', about: 'Follows you around. Does not help.' },
-  { id: 'entrance', name: 'Entrance', about: 'How you show up at the start of a round.' },
-  { id: 'ko', name: 'Knock-out', about: 'What happens when you finish someone.' },
-  { id: 'win', name: 'Victory', about: 'What you do once you have won.' },
-  { id: 'card', name: 'Card', about: 'The background of your portrait.' },
-  { id: 'title', name: 'Title', about: 'Shown next to your portrait in every match.' },
+/** `half`: what it belongs to. The locker and the shop are sorted by it. */
+export const SLOTS: { id: Slot; half: 'character' | 'card'; name: string; about: string }[] = [
+  { id: 'paint', half: 'character', name: 'Paint', about: 'Dyes the clothes of every fighter you play.' },
+  { id: 'trail', half: 'character', name: 'Trail', about: 'What you leave behind when you dash.' },
+  { id: 'aura', half: 'character', name: 'Aura', about: 'Something that is always going on around you.' },
+  { id: 'pet', half: 'character', name: 'Pet', about: 'Follows you around. Does not help.' },
+  { id: 'entrance', half: 'character', name: 'Entrance', about: 'How you show up at the start of a round.' },
+  { id: 'ko', half: 'character', name: 'Knock-out', about: 'What happens when you finish someone.' },
+  { id: 'win', half: 'character', name: 'Victory', about: 'What you do once you have won.' },
+  { id: 'card', half: 'card', name: 'Background', about: 'What is behind you on your card and your profile picture.' },
+  { id: 'frame', half: 'card', name: 'Frame', about: 'The edge of your card and your profile picture.' },
+  { id: 'title', half: 'card', name: 'Title', about: 'A few words under your name on your card, and in every match.' },
 ];
 
 export const RARITIES: Record<Rarity, { name: string; color: string; price: number }> = {
@@ -54,7 +57,7 @@ export const RARITIES: Record<Rarity, { name: string; color: string; price: numb
 const C: Rarity = 'common', R: Rarity = 'rare', E: Rarity = 'epic', L: Rarity = 'legendary';
 type More = Partial<Pick<Item, 'price' | 'fx' | 'shape' | 'colors' | 'ramps' | 'rank'>>;
 const item = (slot: Slot) => (id: string, name: string, rarity: Rarity, more: More = {}): Item => ({ id: `${slot}.${id}`, slot, name, rarity, price: RARITIES[rarity].price, ...more });
-const paint = item('paint'), trail = item('trail'), aura = item('aura'), pet = item('pet'), entrance = item('entrance'), ko = item('ko'), win = item('win'), card = item('card');
+const paint = item('paint'), trail = item('trail'), aura = item('aura'), pet = item('pet'), entrance = item('entrance'), ko = item('ko'), win = item('win'), card = item('card'), frame = item('frame');
 const title = (id: string, name: string, price: number, rank?: string): Item => ({ id: `title.${id}`, slot: 'title', name, rarity: rank || price >= 300 ? E : price >= 140 ? R : C, price, rank });
 
 const FIRE = ['#fff6b0', '#ffd34d', '#ff8a00', '#ff2a1a', '#6a1408'];
@@ -219,6 +222,31 @@ export const ITEMS: Item[] = [
   card('diamond', 'Diamond plate', L, { rank: 'Diamond', fx: 'facets', colors: ['#1c4ac0', '#43b4ff', '#c8f4ff', '#ffffff'] }),
   card('duelist', 'The last one standing', L, { rank: 'Duelist', fx: 'facets', colors: ['#8a0a3a', '#ff2a6a', '#ff5fb0', '#ffc82a'] }),
 
+  // ---- Card frames (render/vfx.ts, FRAMES) ----
+  frame('ink', 'Black tie', C, { price: 60, fx: 'solid', colors: ['#0b0b0e', '#3c3c48', '#0b0b0e'] }),
+  frame('pink', 'Highlighter', C, { price: 60, fx: 'solid', colors: ['#ff5fb0', '#ffc0de', '#ff5fb0'] }),
+  frame('blue', 'Biro', C, { price: 60, fx: 'solid', colors: ['#1c62b0', '#43b4ff', '#1c62b0'] }),
+  frame('hazard', 'Mind your head', C, { fx: 'stripes', colors: ['#ffd800', '#0b0b0e'] }),
+  frame('candy', 'Candy cane', C, { fx: 'stripes', colors: ['#ffffff', '#e0203c'] }),
+  frame('film', 'Directed by', R, { fx: 'film', colors: ['#0b0b0e', '#f4f2ea'] }),
+  frame('chain', 'Off the chain', R, { fx: 'chain', colors: ['#24242c', '#c8ccd8', '#6a7088'] }),
+  frame('teeth', 'Overbite', R, { fx: 'teeth', colors: ['#8a0a1a', '#ffffff'] }),
+  frame('stitch', 'Handmade', R, { fx: 'stitch', colors: ['#6a2e14', '#ffd34d'] }),
+  frame('flowers', 'Window box', R, { fx: 'flowers', shape: 'flower', colors: ['#2a7a2a', '#ff5fb0', '#ffd800', '#ffffff'] }),
+  frame('ice', 'Freezer burn', E, { fx: 'ice', colors: ICE }),
+  frame('chase', 'Open all night', E, { fx: 'chase', colors: ['#24242c', '#ff8a00', '#ffd34d', '#ffffff'] }),
+  frame('circuit', 'Overclocked', E, { fx: 'circuit', colors: ['#06140a', '#148a2a', '#4af05a', '#e8ffe0'] }),
+  frame('gold', 'Museum piece', E, { price: 600, fx: 'ornate', colors: ['#5a3408', '#b87814', '#ffc82a', '#fff6b0'] }),
+  frame('glitch', 'Tracking error', E, { fx: 'glitch', colors: ['#ff5fb0', '#43b4ff', '#ffffff'] }),
+  frame('rainbow', 'Full spectrum', L, { fx: 'flow', colors: RAINBOW }),
+  frame('fire', 'Handle with care', L, { fx: 'fire', colors: FIRE }),
+  frame('lightning', 'High voltage', L, { fx: 'bolt', colors: ['#17131f', '#ffe95a', '#ffffff', '#43b4ff'] }),
+  frame('void', 'Do not enter', L, { fx: 'fire', colors: VOID }),
+  frame('silver', 'Silver edge', R, { rank: 'Silver', fx: 'shine', colors: ['#5a6070', '#a0a8b8', '#ffffff'] }),
+  frame('goldrank', 'Gold edge', E, { rank: 'Gold', fx: 'shine', colors: ['#8a5a10', '#ffc82a', '#fff6b0'] }),
+  frame('diamond', 'Diamond edge', L, { rank: 'Diamond', fx: 'shine', colors: ['#1c4ac0', '#43b4ff', '#ffffff'] }),
+  frame('duelist', 'Crown jewels', L, { rank: 'Duelist', fx: 'ornate', colors: ['#5a0828', '#d02a78', '#ff5fb0', '#ffc82a'] }),
+
   // ---- Titles ----
   title('nobody', 'Nobody special', 30),
   title('warmup', 'Just warming up', 50),
@@ -258,8 +286,10 @@ export const ITEMS: Item[] = [
   title('duelist', 'Duelist', 0, 'Duelist'),
 ];
 
-/** What someone is wearing: an item id per slot. */
-export type Look = Partial<Record<Slot, string>>;
+/** What someone is wearing: an item id per slot. `face` = the fighter on their card and profile picture. */
+export type Look = Partial<Record<Slot | 'face', string>>;
+/** The fighter on someone's card. */
+export const faceOf = (look: Look | undefined, otherwise: string = CLASS_IDS[0]): string => look?.face ?? otherwise;
 
 const BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
 export const itemOf = (id: string | undefined): Item | undefined => (id ? BY_ID.get(id) : undefined);
@@ -276,40 +306,73 @@ export function cleanLook(look: unknown): Look {
     const item = itemOf(String((look as Look | null | undefined)?.[id] ?? ''));
     if (item?.slot === id) out[id] = item.id;
   }
+  const face = (look as Look | null | undefined)?.face;
+  if (CLASS_IDS.some((c) => c === face)) out.face = face;
   return out;
 }
 
-// ------------------------------------------------------------- today's shop ----
+// ------------------------------------------------------------------- the shop ----
 
-const DAY = 86_400_000;
-export const today = (now = Date.now()): number => Math.floor(now / DAY); // (days since 1970, UTC: the same for everyone)
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+/** Days since 1970, UTC (the daily gift). */
+export const today = (now = Date.now()): number => Math.floor(now / DAY);
+
+/** Hours US Central time is behind UTC: 5 in summer (second Sunday of March to first Sunday of November), otherwise 6. */
+function centralBehind(now: number): number {
+  const year = new Date(now).getUTCFullYear();
+  const sunday = (month: number, nth: number) => 1 + ((7 - new Date(Date.UTC(year, month, 1)).getUTCDay()) % 7) + (nth - 1) * 7;
+  return now >= Date.UTC(year, 2, sunday(2, 2), 8) && now < Date.UTC(year, 10, sunday(10, 1), 7) ? 5 : 6;
+}
+/** The shop changes at 6 in the morning and 6 in the evening, US Central time: the same moment for everyone. */
+const sinceSix = (now: number): number => now - (centralBehind(now) + 6) * HOUR;
+/** The number of the current shop. */
+export const shopNow = (now = Date.now()): number => Math.floor(sinceSix(now) / (12 * HOUR));
 /** Milliseconds until the shop changes. */
-export const untilTomorrow = (now = Date.now()): number => DAY - (now % DAY);
+export const untilRestock = (now = Date.now()): number => 12 * HOUR - (sinceSix(now) % (12 * HOUR));
 
-/** The same shuffle everywhere, for the same seed. */
+/** The next number of a row that looks random, but is the same everywhere. */
+const next = (r: number): number => (r * 16807) % 2147483647;
+const start = (seed: number): number => next(next((seed * 48271 + 11) % 2147483647));
+
 function shuffled(list: Item[], seed: number): Item[] {
   const out = [...list];
-  let r = (seed * 48271 + 11) % 2147483647;
+  let r = start(seed);
   for (let i = out.length - 1; i > 0; i--) {
-    r = (r * 16807) % 2147483647;
+    r = next(r);
     const j = r % (i + 1);
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
 }
 
-/** `n` items of a pool for this day. Goes through the whole pool before anything comes back. */
-function rotation(pool: Item[], day: number, n: number, salt: number): Item[] {
-  const out = new Set<Item>();
-  for (let k = day * n; k < (day + 1) * n; k++) out.add(shuffled(pool, Math.floor(k / pool.length) * 31 + salt)[k % pool.length]);
-  return [...out];
+/** Two items of a pool for this shop. Goes through (nearly) the whole pool before anything comes back. */
+function pair(pool: Item[], shop: number, salt: number): Item[] {
+  const rounds = Math.floor(pool.length / 2);
+  const all = shuffled(pool, Math.floor(shop / rounds) * 31 + salt);
+  return all.slice((shop % rounds) * 2, (shop % rounds) * 2 + 2);
 }
 
 const FOR_SALE = ITEMS.filter((i) => !i.rank);
-const FANCY = FOR_SALE.filter((i) => i.rarity === 'legendary');
-/** What's for sale on a day: two big things, then one or two of every kind. */
-export function shopOn(day: number): { featured: Item[]; daily: Item[] } {
-  const featured = rotation(FANCY, day, 2, 1);
-  const daily = SLOTS.flatMap((s, i) => rotation(FOR_SALE.filter((x) => x.slot === s.id && x.rarity !== 'legendary'), day, s.id === 'title' || s.id === 'trail' || s.id === 'ko' ? 2 : 1, 10 + i));
-  return { featured, daily };
+const DEALS = [30, 40, 50]; // percent off
+export interface Deal {
+  item: Item;
+  off: number; // percent
+  price: number;
+}
+/** What's for sale in shop number `shop`: two deals (anything at all, cheaper), and two of every kind. */
+export function shopOn(shop: number): { deals: Deal[]; shelves: { slot: Slot; items: Item[] }[] } {
+  const shelves = SLOTS.map((s, i) => ({ slot: s.id, items: pair(FOR_SALE.filter((x) => x.slot === s.id), shop, 10 + i) }));
+  const rest = shuffled(FOR_SALE.filter((x) => !shelves.some((s) => s.items.includes(x))), shop + 7);
+  const deals = rest.slice(0, 2).map((item, i) => {
+    const off = DEALS[start(shop * 2 + i) % DEALS.length];
+    return { item, off, price: Math.max(10, Math.round((item.price * (100 - off)) / 500) * 5) };
+  });
+  return { deals, shelves };
+}
+
+/** What an item costs in this shop. null = it isn't there. */
+export function priceIn(shop: number, item: Item): number | null {
+  const { deals, shelves } = shopOn(shop);
+  return deals.find((d) => d.item === item)?.price ?? (shelves.some((s) => s.items.includes(item)) ? item.price : null);
 }

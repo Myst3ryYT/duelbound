@@ -13,7 +13,7 @@ import { greyHealth } from '../sim/classes/shifter/names.ts';
 import { classInfo } from '../ui/classInfo.ts';
 import { itemOf, type Look } from '../config/cosmetics.ts';
 import { ART_PIXEL } from '../config/assets.ts';
-import { cardFx } from './vfx.ts';
+import { cardFx, frameFx } from './vfx.ts';
 import { dressed, sheetOf } from './cosmetics.ts';
 import { findSprite, getSprite, outlineOf, washed } from './sprites.ts';
 import { barcode, text, textWidth, title } from './pixels.ts';
@@ -190,6 +190,7 @@ function portrait(ctx: Ctx, f: Fighter, x: number, y: number, w: number, h: numb
   ctx.fillRect(x, y, w, h);
   const card = f.kind === 'player' && !hurt ? itemOf(st.looks[f.id]?.card) : undefined;
   cardFx(card)?.(ctx, x, y, w, h, u, st.clock, card!);
+  const frame = f.kind === 'player' ? itemOf(st.looks[f.id]?.frame) : undefined;
   ctx.fillStyle = 'rgba(11,11,14,0.18)';
   if (!card) for (let i = 0; i < h; i += 4) ctx.fillRect(x + w - Math.max(0, i - h * 0.3), y + i, w, 4); // without a card: a darker corner, cut on the diagonal
   const s = f.kind === 'dummy' ? findSprite('dummy') : (dressed(f.classId, st.looks[f.id], st.clock, sheetOf(f))?.front[0] ?? findSprite(sheetOf(f)));
@@ -205,6 +206,7 @@ function portrait(ctx: Ctx, f: Fighter, x: number, y: number, w: number, h: numb
     ctx.drawImage(outlineOf(s.image, INK), left - u, y + u + bob - u, pw + u * 2, ph + u * 2);
     ctx.drawImage(f.hp <= 0 ? washed(s.image, 'rgba(11,11,14,0.7)') : s.image, left, y + u + bob, pw, ph);
   }
+  frameFx(frame)?.(ctx, x, y, w, h, 4, st.clock, frame!);
   ctx.restore();
 }
 

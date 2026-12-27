@@ -11,7 +11,7 @@ import { dpChange, LEAVE_COST, LEAVE_LOCK, DODGE, NEW_SKILL, newSeasonDp, newSea
 import { isRude, NAME_RULE, RESERVED } from '../src/config/names.ts';
 import { ACHIEVEMENTS, isDone, tally, trophies, type Tally } from '../src/config/achievements.ts';
 import { COINS, type News } from '../src/config/coins.ts';
-import { cleanLook, itemOf, owns, shopOn, SLOTS, today, type Item, type Look } from '../src/config/cosmetics.ts';
+import { cleanLook, itemOf, owns, priceIn, shopNow, SLOTS, today, type Item, type Look } from '../src/config/cosmetics.ts';
 import type { AdminMatch, AdminView, FriendList, FriendState, FromServer, Letter, MatchReport, Role, ToServer } from '../src/net/serverProtocol.ts';
 import type { Env } from './worker.ts';
 
@@ -308,7 +308,7 @@ export class Hub extends DurableObject<Env> {
 
   /** The achievement numbers only the server knows. */
   private tallyOf(p: Player): Tally {
-    return { ranked: p.wins, placed: p.best >= 0 ? 1 : 0, streak: p.streak, worn: Object.keys(this.lookOf(p)).length, friends: this.friendIds(p.id).length };
+    return { ranked: p.wins, placed: p.best >= 0 ? 1 : 0, streak: p.streak, worn: SLOTS.filter((s) => this.lookOf(p)[s.id]).length, friends: this.friendIds(p.id).length };
   }
 
   /**
@@ -351,10 +351,10 @@ export class Hub extends DurableObject<Env> {
     return look;
   }
 
-  /** { buy: item } or { wear: item } or { off: slot } */
+  /** { buy: item } or { wear: item } or { off: slot } or { face: fighter for their card } */
   private async shop(request: Request): Promise<Response> {
     const p = await this.byToken(bearer(request));
-    const b = parse(await readText(request, 300)) as { buy?: string; wear?: string; off?: string } | null;
+    const b = parse(await readText(request, 300)) as { buy?: string; wear?: string; off?: string; face?: string } | null;
     const p2 = this.byId(p.id)!; // (fresh: something may have changed while we waited for the text)
     const owned = (parse(p2.owned) as string[] | null) ?? [];
     const look = this.lookOf(p2);
@@ -362,15 +362,16 @@ export class Hub extends DurableObject<Env> {
     if (b?.buy) {
       if (!item) return fail(404, 'No such item');
       if (this.has(p2, item)) return fail(409, 'You already have that');
-      const { featured, daily } = shopOn(today());
-      if (![...featured, ...daily].includes(item)) return fail(403, "That isn't in the shop today");
-      if (p2.coins < item.price) return fail(402, `You need ${item.price - p2.coins} more coins`);
+      const price = priceIn(shopNow(), item);
+      if (price === null) return fail(403, "That isn't in the shop right now");
+      if (p2.coins < price) return fail(402, `You need ${price - p2.coins} more coins`);
       owned.push(item.id);
-      this.sql.exec('UPDATE players SET coins = coins - ?, owned = ? WHERE id = ?', item.price, JSON.stringify(owned), p.id);
+      this.sql.exec('UPDATE players SET coins = coins - ?, owned = ? WHERE id = ?', price, JSON.stringify(owned), p.id);
     }
     if (item && (b?.buy || this.has(p2, item))) look[item.slot] = item.id;
     const off = SLOTS.find((s) => s.id === b?.off);
     if (off) delete look[off.id];
+    if (b?.face) look.face = cleanLook({ face: b.face }).face ?? look.face;
     this.sql.exec('UPDATE players SET look = ? WHERE id = ?', JSON.stringify(look), p.id);
     this.pay(p.id);
     return Response.json({ me: this.profile(p.id) });
@@ -397,7 +398,7 @@ export class Hub extends DurableObject<Env> {
     const names = (sql: string) => this.sql.exec<{ name: string }>(sql, p.id).toArray().map((r) => r.name);
     const order = { online: 0, busy: 1, offline: 2 };
     return {
-      friends: this.friendIds(p.id).map((id) => this.byId(id)!).filter(Boolean).map((f) => ({ name: f.name, dp: f.dp, state: here.get(f.id) ?? 'offline' as FriendState }))
+      friends: this.friendIds(p.id).map((id) => this.byId(id)!).filter(Boolean).map((f) => ({ name: f.name, dp: f.dp, look: this.lookOf(f), state: here.get(f.id) ?? 'offline' as FriendState }))
         .sort((x, y) => order[x.state] - order[y.state] || x.name.localeCompare(y.name)),
       asks: names('SELECT name FROM friends JOIN players ON players.id = a WHERE b = ? AND ok = 0'),
       sent: names('SELECT name FROM friends JOIN players ON players.id = b WHERE a = ? AND ok = 0'),

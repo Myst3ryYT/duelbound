@@ -7,7 +7,7 @@ import { execSync, spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { CLASS_IDS } from '../../src/config/classIds.ts';
 import { COINS } from '../../src/config/coins.ts';
-import { ITEMS, shopOn, today } from '../../src/config/cosmetics.ts';
+import { ITEMS, shopNow, shopOn } from '../../src/config/cosmetics.ts';
 import type { FromServer, MatchReport, ToServer } from '../../src/net/serverProtocol.ts';
 
 const PORT = 8799;
@@ -212,15 +212,21 @@ const feat = await put({ wins, stats: { wins: 3, flush: 1, nonsense: 5, untouche
 check('achievements', feat.done.includes('first') && feat.done.includes('dealer') && !feat.done.includes('untouched') && !feat.done.includes('ten') && feat.news.length === 2, feat);
 check('...pay once', (await put({ wins, stats: { wins: 4, flush: 2 } })).coins === feat.coins);
 const had = feat.coins;
-const { featured, daily } = shopOn(today());
-const cheap = daily.filter((i) => i.slot === 'title').sort((x, y) => x.price - y.price)[0];
+const { deals, shelves } = shopOn(shopNow());
+const onSale = [...deals.map((d) => d.item), ...shelves.flatMap((s) => s.items)];
+check('two of every kind and two deals, nothing twice', deals.length === 2 && shelves.every((s) => s.items.length === 2 && s.items.every((i) => i.slot === s.slot)) && new Set(onSale).size === onSale.length);
+const at = (utc: string) => shopNow(Date.parse(utc));
+check('new shop at 6 and 18, US Central, winter and summer', at('2026-12-27T11:59:59Z') + 1 === at('2026-12-27T12:00:00Z') && at('2026-12-27T23:59:59Z') + 1 === at('2026-12-28T00:00:00Z') && at('2027-07-01T10:59:59Z') + 1 === at('2027-07-01T11:00:00Z'));
+const cheap = shelves.find((s) => s.slot === 'title')!.items.sort((x, y) => x.price - y.price)[0];
+const dear = [...onSale].sort((x, y) => y.price - x.price).find((i) => !deals.some((d) => d.item === i))!;
 const bought = await call('POST', '/api/shop', { buy: cheap.id }, A.token);
 check('buying', bought.status === 200 && bought.me.coins === had - cheap.price && bought.me.look.title === cheap.id, bought);
 check("can't buy it twice", (await call('POST', '/api/shop', { buy: cheap.id }, A.token)).status === 409);
-check("can't buy what you can't pay", (await call('POST', '/api/shop', { buy: featured[0].id }, A.token)).status === 402);
-const gone = ITEMS.find((i) => !i.rank && ![...featured, ...daily].includes(i))!;
+check("can't buy what you can't pay", (await call('POST', '/api/shop', { buy: dear.id }, A.token)).status === 402);
+const gone = ITEMS.find((i) => !i.rank && !onSale.includes(i))!;
 check("can't buy what isn't on sale today", (await call('POST', '/api/shop', { buy: gone.id }, A.token)).status === 403);
-check("can't wear what you don't own", !(await call('POST', '/api/shop', { wear: featured[0].id }, A.token)).me.look[featured[0].slot]);
+check("can't wear what you don't own", !(await call('POST', '/api/shop', { wear: dear.id }, A.token)).me.look[dear.slot]);
+check('the fighter on your card', (await call('POST', '/api/shop', { face: 'boxer' }, A.token)).me.look.face === 'boxer' && (await call('POST', '/api/shop', { face: 'nonsense' }, A.token)).me.look.face === 'boxer');
 check("can't buy or wear a rank you never had", (await call('POST', '/api/shop', { buy: 'paint.duelist' }, A.token)).status === 403 && !(await call('POST', '/api/shop', { wear: 'paint.duelist' }, A.token)).me.look.paint);
 check('taking it off', !(await call('POST', '/api/shop', { off: 'title' }, A.token)).me.look.title);
 

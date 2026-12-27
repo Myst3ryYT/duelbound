@@ -82,7 +82,7 @@ export async function refreshProfile(): Promise<void> {
 // ---- Friends, shop, admin (server/hub.ts) ----
 export const friends = async (): Promise<FriendList> => (await call('GET', '/api/friends')) as unknown as FriendList;
 export const changeFriend = async (what: { add: string } | { remove: string }): Promise<FriendList> => (await call('POST', '/api/friends', what)) as unknown as FriendList;
-export async function shop(what: { buy: string } | { wear: string } | { off: string }): Promise<void> {
+export async function shop(what: { buy: string } | { wear: string } | { off: string } | { face: string }): Promise<void> {
   accept(await call('POST', '/api/shop', what));
 }
 export const sendReport = async (kind: ReportKind, text: string, about = ''): Promise<void> => void (await call('POST', '/api/report', { kind, text, about }));

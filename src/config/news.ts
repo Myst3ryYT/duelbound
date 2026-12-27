@@ -2,6 +2,15 @@
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
     date: '27 December 2026',
+    title: 'Your own card',
+    items: [
+      'You have a card now: a fighter you choose, your background, your title and one of 23 new frames. It is your profile picture too, so friends see it.',
+      'The locker is split in two: your character on the left, your card on the right.',
+      'The shop always has two of every kind of item, sorted by kind, and two random deals on top. Everything changes at 6 in the morning and 6 in the evening (US Central time).',
+    ],
+  },
+  {
+    date: '27 December 2026',
     title: 'Boxer and Shifter, reworked',
     items: [
       'Boxer: left click shoots a glove on a spring. Catch someone in your ring and they can only walk, while you get your fists: one punch per click, so click fast. Miss them and the ring falls apart.',

@@ -7,7 +7,8 @@ import { tierOf } from '../config/ranks.ts';
 import type { FriendList } from '../net/serverProtocol.ts';
 import { changeFriend, friends, profile } from '../net/account.ts';
 import { playSound } from '../audio/sfx.ts';
-import { drawHead } from './uiFeel.ts';
+import { avatarOn } from '../render/card.ts';
+import type { Look } from '../config/cosmetics.ts';
 
 const STATE = { online: 'Online', busy: 'In a match', offline: 'Offline' };
 
@@ -22,15 +23,17 @@ export class FriendsPanel {
   private root = document.createElement('div');
   private list: FriendList | null = null;
   private invited = new Set<string>();
-  private face = ''; // whose face still has to be drawn
+  private face = ''; // the fighter on our picture if we haven't got an account (and so no card)
+  private pictures: { canvas: HTMLCanvasElement; look: Look | undefined }[] = []; // our friends' profile pictures
+  private drawnAt = 0;
 
   constructor(parent: HTMLElement, private actions: PanelActions) {
     this.root.className = 'friends-panel';
     this.root.innerHTML = `
-      <button class="me-button" data-id="me" title="You and your friends"><canvas width="21" height="21"></canvas><i data-id="count"></i></button>
+      <button class="me-button" data-id="me" title="You and your friends"><canvas width="27" height="27"></canvas><i data-id="count"></i></button>
       <div class="drawer" data-id="drawer" inert>
-        <header><canvas width="21" height="21"></canvas><div><b data-id="who"></b><span data-id="about"></span></div><button data-id="close" title="Close">X</button></header>
-        <div class="row"><button data-id="account"></button><button data-id="locker">Locker</button></div>
+        <header><canvas width="27" height="27"></canvas><div><b data-id="who"></b><span data-id="about"></span></div><button data-id="close" title="Close">X</button></header>
+        <div class="row"><button data-id="account"></button><button data-id="locker">Edit card</button></div>
         <h2>Friends</h2>
         <form data-id="add"><input data-id="name" maxlength="14" placeholder="Add someone by name" title="${NAME_HELP}" autocomplete="off" spellcheck="false"><button>Add</button></form>
         <div class="status" data-id="status"></div>
@@ -68,7 +71,17 @@ export class FriendsPanel {
   set visible(on: boolean) {
     this.root.hidden = !on;
     if (!on) this.open(false);
-    else if (this.face && [...this.root.querySelectorAll('canvas')].every((c) => drawHead(c, this.face, profile()?.look))) this.face = '';
+    else this.drawPictures();
+  }
+
+  /** Profile pictures move a little: 12 times a second is plenty. */
+  private drawPictures(): void {
+    const now = performance.now() / 1000;
+    if (now - this.drawnAt < 1 / 12) return;
+    this.drawnAt = now;
+    const look = profile()?.look;
+    for (const c of this.root.querySelectorAll<HTMLCanvasElement>('.me-button canvas, .drawer header canvas')) avatarOn(c, look, now, look?.face ?? this.face);
+    if (this.isOpen) for (const p of this.pictures) avatarOn(p.canvas, p.look, now);
   }
 
   open(on: boolean): void {
@@ -80,7 +93,7 @@ export class FriendsPanel {
     if (profile()) void friends().then((l) => this.setList(l)).catch((e: Error) => this.say(e.message, true));
   }
 
-  /** Who's logged in. `classId` = whose face is on the icon. */
+  /** Who's logged in. `classId` = the fighter on the picture as long as they haven't chosen one. */
   refresh(classId: string): void {
     const me = profile();
     this.face = classId;
@@ -127,13 +140,14 @@ export class FriendsPanel {
     count.textContent = l?.asks.length ? '!' : online ? String(online) : '';
     count.className = l?.asks.length ? 'new' : '';
     const rows: HTMLElement[] = [];
+    this.pictures = [];
     for (const name of l?.asks ?? []) rows.push(this.person('ask', name, 'Wants to be friends', [['Yes', () => void this.change({ add: name })], ['No', () => void this.change({ remove: name })]]));
     for (const f of l?.friends ?? []) {
       const sent = this.invited.has(f.name);
       const buttons: [string, (() => void) | null][] = [];
       if (f.state !== 'offline') buttons.push([sent ? 'Invited' : 'Invite', !sent && f.state === 'online' ? () => this.invite(f.name) : null]);
       buttons.push(['X', () => this.remove(f.name)]);
-      rows.push(this.person(f.state, f.name, `${STATE[f.state]}, ${tierOf(f.dp).name}`, buttons));
+      rows.push(this.person(f.state, f.name, `${STATE[f.state]}, ${tierOf(f.dp).name}`, buttons, f.look));
     }
     for (const name of l?.sent ?? []) rows.push(this.person('sent', name, "Hasn't answered yet", [['X', () => void this.change({ remove: name })]]));
     if (!rows.length) rows.push(Object.assign(document.createElement('p'), { textContent: profile() ? 'Nobody here yet. Add someone by the name of their account.' : 'With an account you can add friends and invite them with one click.' }));
@@ -157,9 +171,14 @@ export class FriendsPanel {
     setTimeout(() => (this.sure = ''), 4000);
   }
 
-  private person(state: string, name: string, about: string, buttons: [string, (() => void) | null][]): HTMLElement {
+  private person(state: string, name: string, about: string, buttons: [string, (() => void) | null][], look?: Look): HTMLElement {
     const row = document.createElement('div');
     row.className = `person ${state}`;
+    if (look) {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 27, height: 27 });
+      this.pictures.push({ canvas, look });
+      row.append(canvas);
+    }
     const who = document.createElement('div');
     who.append(Object.assign(document.createElement('b'), { textContent: name }), Object.assign(document.createElement('span'), { textContent: about }));
     row.append(who);

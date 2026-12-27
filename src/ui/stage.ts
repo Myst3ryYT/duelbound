@@ -6,9 +6,9 @@ import { ART_PIXEL } from '../config/assets.ts';
 import { itemOf, type Item, type Look, type Slot } from '../config/cosmetics.ts';
 import { dressed, trailColor } from '../render/cosmetics.ts';
 import { Particles } from '../render/particles.ts';
-import { pixelDisc, text, textWidth } from '../render/pixels.ts';
+import { pixelDisc } from '../render/pixels.ts';
 import { findSprite, outlineOf, washed } from '../render/sprites.ts';
-import { auraFx, cardFx, drawPet, entranceFx, koFx, trailFx, winFx } from '../render/vfx.ts';
+import { auraFx, cardFx, drawPet, entranceFx, frameFx, koFx, trailFx, winFx } from '../render/vfx.ts';
 
 const P = ART_PIXEL;
 const INK = '#0b0b0e';
@@ -88,7 +88,8 @@ export class Stage {
     else if (slot === 'ko') this.knockOut(at, dt, x, y);
     else this.stand(x, y, dt, at);
     this.fx.draw(g, dt, false);
-    if (slot === 'title') this.name(x, y);
+    const frame = slot === 'frame' ? itemOf(look.frame) : undefined;
+    frameFx(frame)?.(g, 0, 0, w, h, P, t, frame!);
   }
 
   private stand(x: number, y: number, dt: number, at: number): void {
@@ -153,15 +154,6 @@ export class Stage {
     g.drawImage(outlineOf(image, INK), left - P, top - P, w + P * 2, h + P * 2);
     g.drawImage(image, left, top, w, h);
     g.restore();
-  }
-
-  private name(x: number, y: number): void {
-    const words = itemOf(this.look.title)?.name;
-    if (!words) return;
-    const w = textWidth(this.g, words, 24) + 18;
-    this.g.fillStyle = INK;
-    this.g.fillRect(Math.round((x - w / 2) / P) * P, y - 84, Math.round(w / P) * P, 36);
-    text(this.g, words, x, y - 74, 24, '#ff5fb0', 'center');
   }
 }
 

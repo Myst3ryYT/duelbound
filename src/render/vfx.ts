@@ -869,6 +869,81 @@ const CARDS: Record<string, Card> = {
 };
 export const cardFx = (i: Item | undefined): Card | undefined => CARDS[i?.fx ?? ''];
 
+// ------------------------------------------------------------ card frames ----
+
+/** One pixel of a frame: s = how far along the edge (clockwise, of `len`), d = how far in from it. null = nothing there. */
+type Cell = (s: number, d: number, len: number, t: number, c: string[]) => string | null;
+/** Pixels go round the edge, `thick` deep (and `reach` more, for things that stick out into the picture). */
+function rim(g: Ctx, x: number, y: number, w: number, h: number, u: number, t: number, c: string[], reach: number, cell: Cell): void {
+  const [cols, rows] = [Math.floor(w / u), Math.floor(h / u)];
+  const deep = thick(w, u) + reach;
+  const len = 2 * (cols + rows);
+  for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+    const d = Math.min(r, k, rows - 1 - r, cols - 1 - k);
+    if (d >= deep) {
+      k = cols - 1 - deep; // (skip the middle)
+      continue;
+    }
+    const s = d === r ? k : d === cols - 1 - k ? cols + r : d === rows - 1 - r ? cols + rows + (cols - k) : 2 * cols + rows + (rows - r);
+    const col = cell(s, d, len, t, c);
+    if (col) box(g, x + k * u, y + r * u, u, u, col);
+  }
+}
+const thick = (w: number, u: number): number => (w / u < 30 ? 2 : w / u < 50 ? 3 : 4);
+/** `reach` = how much further in than a plain frame it can go. */
+const CELLS: Record<string, { reach?: number; cell: Cell }> = {
+  solid: { cell: (_s, d, _l, _t, c) => c[Math.min(d, 2)] },
+  stripes: { cell: (s, d, _l, t, c) => c[Math.floor((s + d + t * 5) / 4) % 2] },
+  film: { cell: (s, d, _l, t, c) => (d === 1 && Math.floor(s + t * 4) % 5 < 2 ? c[1] : c[0]) },
+  chain: { cell: (s, d, _l, _t, c) => (s % 7 < 4 ? (d === 0 || d === 2 || s % 7 === 0 || s % 7 === 3 ? c[1] : c[0]) : d === 1 ? c[2] : c[0]) },
+  teeth: { reach: 3, cell: (s, d, _l, _t, c) => (d < 1 ? c[0] : d < 5 - Math.abs((s % 7) - 3) * 1.4 ? c[1] : d < 2 ? c[0] : null) },
+  stitch: { cell: (s, d, _l, _t, c) => (d === 1 && s % 6 < 3 ? c[1] : c[0]) },
+  ice: { reach: 5, cell: (s, d, _l, t, c) => (d < 2 + noise(Math.floor(s / 2)) * 6 * (s % 2 ? 1 : 0.6) ? (noise(s * 3 + d + Math.floor(t * 3)) > 0.93 ? '#ffffff' : c[Math.min(3, 1 + Math.floor(d / 2))]) : null) },
+  chase: { cell: (s, d, _l, t, c) => (d !== 1 ? c[0] : s % 4 > 1 ? c[0] : c[1 + ((Math.floor(s / 4) + Math.floor(t * 6)) % 3)]) },
+  circuit: { reach: 2, cell: (s, d, len, t, c) => {
+    if (d === 1) return Math.abs(((t * 22) % len) - s) < 3 ? c[3] : c[2];
+    const wire = noise(Math.floor(s / 6)) > 0.45 && s % 6 === 2;
+    return d < 1 || d === 2 ? (wire && d === 2 ? c[1] : c[0]) : wire && d < 6 ? (d === 5 ? c[2] : c[1]) : null;
+  } },
+  glitch: { reach: 4, cell: (s, d, _l, t, c) => {
+    const n = noise(Math.floor(s / 5) + Math.floor(t * 9) * 17);
+    return d < 1 ? '#0b0b0e' : n > 0.7 && d < 2 + n * 5 ? c[Math.floor(n * 37) % 3] : d < 2 ? c[Math.floor(s / 9) % 2] : null;
+  } },
+  flow: { cell: (s, d, _l, t, c) => (d === 0 ? '#0b0b0e' : c[Math.floor(s / 7 + t * 5) % c.length]) },
+  fire: { reach: 5, cell: (s, d, _l, t, c) => {
+    const tall = 3 + 2.4 * Math.sin(s * 0.55 + t * 6) + 1.6 * Math.sin(s * 1.7 - t * 9) + noise(s + Math.floor(t * 12)) * 1.6;
+    return d < Math.max(1, tall) ? c[Math.min(4, Math.floor((d / Math.max(1, tall)) * 4))] : null;
+  } },
+  bolt: { reach: 3, cell: (s, d, _l, t, c) => {
+    const at = Math.round(2 + Math.sin(s * 0.9 + Math.floor(t * 11) * 2.3) * 1.3 + Math.sin(s * 0.37 + Math.floor(t * 11)) * 1.2);
+    return d === at ? (noise(s + Math.floor(t * 11)) > 0.6 ? c[2] : c[1]) : d === at + 1 && noise(s * 3 + Math.floor(t * 11)) > 0.8 ? c[3] : d < 2 ? c[0] : null;
+  } },
+  shine: { cell: (s, d, len, t, c) => (Math.abs(((t * 34 + d * 2) % (len * 1.4)) - s) < 5 ? c[2] : d === 1 ? c[1] : c[0]) },
+  ornate: { cell: (s, d, _l, t, c) => (d === 0 ? c[0] : noise(s * 5 + Math.floor(t * 2)) > 0.985 ? '#ffffff' : d === 1 ? c[2] : d === 2 ? (s % 6 < 3 ? c[3] : c[1]) : c[1]) },
+};
+const FRAMES: Record<string, Card> = Object.fromEntries(Object.entries(CELLS).map(([name, f]) => [name, (g, x, y, w, h, u, t, i) => rim(g, x, y, w, h, u, t, i.colors!, w / u < 30 ? Math.min(2, f.reach ?? 0) : (f.reach ?? 0), f.cell)]));
+const corners = (x: number, y: number, w: number, h: number) => [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]] as const;
+const plainOrnate = FRAMES.ornate;
+FRAMES.ornate = (g, x, y, w, h, u, t, i) => {
+  plainOrnate(g, x, y, w, h, u, t, i);
+  if (w / u < 30) return;
+  // Curls in the corners.
+  for (const [cx, cy, sx, sy] of corners(x, y, w, h))
+    for (let n = 0; n < 9; n++) for (let m = 0; m < 9 - n; m++) if (n + m > 5 || (n + m) % 3 === 0) box(g, cx + sx * (4 + n) * u - (sx < 0 ? u : 0), cy + sy * (4 + m) * u - (sy < 0 ? u : 0), u, u, i.colors![(n + m) % 3 ? 2 : 3]);
+};
+FRAMES.flowers = (g, x, y, w, h, u, t, i) => {
+  const c = i.colors!;
+  rim(g, x, y, w, h, u, t, c, 1, (s, d) => (d === Math.round(1 + Math.sin(s * 0.5)) ? c[0] : d === Math.round(1 + Math.sin(s * 0.5)) + 1 && s % 5 === 0 ? '#5ab84a' : null));
+  if (w / u < 30) return;
+  for (const [n, [cx, cy, sx, sy]] of corners(x, y, w, h).entries())
+    for (const [a, b] of [[4, 4], [13, 3], [3, 13]]) {
+      const s = shape(i.shape!, c[1 + ((n + a) % 3)]);
+      g.drawImage(s, cx + sx * a * u - (s.width * u) / 2, cy + sy * b * u - (s.height * u) / 2 + Math.round(Math.sin(t * 2 + a + n)) * u, s.width * u, s.height * u);
+    }
+};
+/** Draws a frame on the edge of w x h at (x, y). */
+export const frameFx = (i: Item | undefined): Card | undefined => FRAMES[i?.fx ?? ''];
+
 // -------------------------------------------------------------------- pets ----
 
 /** A pet at this spot. Walkers hop along, flyers bob up and down. */

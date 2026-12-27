@@ -1,5 +1,6 @@
 /** What the game and the server (server/hub.ts) say to each other over the WebSocket. */
 import type { PlayerCard } from './protocol.ts';
+import type { Look } from '../config/cosmetics.ts';
 
 /** How a ranked match went, as one player saw it. */
 export interface MatchReport {
@@ -46,7 +47,7 @@ export interface PastMatch {
 export type FriendState = 'online' | 'busy' | 'offline';
 /** Answer of /api/friends. */
 export interface FriendList {
-  friends: { name: string; dp: number; state: FriendState }[];
+  friends: { name: string; dp: number; look: Look; state: FriendState }[];
   asks: string[]; // people who want to be your friend
   sent: string[]; // people you asked, who haven't answered
 }
