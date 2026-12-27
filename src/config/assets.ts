@@ -132,7 +132,7 @@ export const SPRITES = {
   icon_refractor_ray: { file: 'icon_refractor_ray.png', size: 64 },
   icon_refractor_mirror: { file: 'icon_refractor_mirror.png', size: 64 },
   icon_refractor_dash: { file: 'icon_refractor_dash.png', size: 64 },
-  icon_refractor_shatter: { file: 'icon_refractor_shatter.png', size: 64 },
+  icon_refractor_vanish: { file: 'icon_refractor_vanish.png', size: 80 },
   icon_builder_nailgun: { file: 'icon_builder_nailgun.png', size: 64 },
   icon_builder_hammer: { file: 'icon_builder_hammer.png', size: 64 },
   icon_builder_wall: { file: 'icon_builder_wall.png', size: 64 },
@@ -214,7 +214,7 @@ export const SOUNDS = {
   mirror_split: { file: 'mirror_split.wav' }, // a pellet doubled off a mirror
   mirror_break: { file: 'mirror_break.wav' }, // a mirror broke
   dash: { file: 'dash.wav' }, // Refractor / Builder SPACE
-  shatter: { file: 'shatter.wav' }, // Refractor V
+  mirrors_fade: { file: 'mirrors_fade.wav' }, // Refractor V
   nail_fire: { file: 'nail_fire.wav' }, // Builder LC
   hammer_charge: { file: 'hammer_charge.wav' }, // Builder RC held: winding up
   hammer_ready: { file: 'hammer_ready.wav' }, // Builder RC: wound up, let go to swing

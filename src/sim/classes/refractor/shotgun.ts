@@ -11,6 +11,7 @@ import type { AbilityDef } from '../../abilities.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { spawnProjectile } from '../../projectiles.ts';
 import { emitSound } from '../../events.ts';
+import { PELLET } from './vanish.ts';
 import { DMath } from '../../dmath.ts';
 
 export const shotgun: AbilityDef = {
@@ -32,6 +33,7 @@ export const shotgun: AbilityDef = {
       spawnProjectile(world, tuning, {
         ownerId: f.id,
         kind: 'refractor_pellet',
+        behavior: PELLET,
         physics: s.physics,
         x: f.x + DMath.cos(f.aimAngle) * (f.radius + s.size + 2),
         y: f.y + DMath.sin(f.aimAngle) * (f.radius + s.size + 2),

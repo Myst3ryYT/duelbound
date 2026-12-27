@@ -27,12 +27,12 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
   refractor: {
     tagline: 'Every angle is a good angle.',
     color: '#a34dff',
-    combo: 'Bank your shotgun off your own mirrors: every bounce doubles it.',
+    combo: 'Place a mirror, make it vanish, and bank your shotgun off it. Every bounce doubles it.',
     moves: {
       primary: 'Four pellets. Each one splits in two off your mirrors.',
       secondary: 'Hold for a beam that bounces off mirrors. Runs on a pool.',
       ability1: 'Click and drag to place a mirror. You can have two.',
-      ability2: 'Shatter every mirror, hurting anyone standing near them.',
+      ability2: 'Your mirrors slowly fade until only you know where they are.',
       mobility: 'A quick dash the way you are walking.',
     },
   },
@@ -87,12 +87,12 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
   fencer: {
     tagline: 'One touch is plenty.',
     color: '#2fbf5b',
-    combo: 'Stick the dagger in them, hold the lunge, run them through. Be back before they turn around.',
+    combo: 'Stick the dagger in them, charge, and feint. They dash. Now lunge for real, and watch them fly.',
     moves: {
       primary: 'A quick slash. Out of reach? The edge of it flies on, for less damage.',
-      secondary: 'Hold to charge, let go to shoot forward, untouchable. Hit: you spring right back. Miss: you are slow and dizzy.',
+      secondary: 'Hold to charge, let go to shoot forward, untouchable. Miss and you are dizzy. Left click while charging: a feint, to bait out their dash.',
       ability1: 'Hop to the side. Nothing can hit you. Dodge something with it and your next lunge is fully charged.',
-      ability2: 'Throw a dagger. While it is stuck in them, your lunge goes straight at them from any distance.',
+      ability2: 'Throw a dagger. While it is stuck in them, your lunge finds them from any distance, hurts more and sends them flying.',
       mobility: 'A quick dash the way you are walking.',
     },
   },

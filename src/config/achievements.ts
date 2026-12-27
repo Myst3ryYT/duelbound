@@ -44,7 +44,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   a('volley', 'Couch tennis', 'Kick back something that was already kicked back.', 'kick', 'volley', 1, 150),
   // ---- One for every fighter: the thing their whole kit is about ----
   a('sheriff', 'Hogtied', 'Sheriff: hit someone with Bramble or the Horse while your lasso has them.', 'sheriff_lasso', 'hogtied', 1, 50),
-  a('refractor', 'Double glazing', 'Refractor: Shatter two mirrors on someone at once.', 'refractor_shatter', 'glazing', 1, 50),
+  a('refractor', 'Did you see that?', 'Refractor: hit someone off a mirror they can not see.', 'refractor_vanish', 'glazing', 1, 50),
   a('builder', 'Special delivery', 'Builder: hit someone with flung furniture.', 'builder_construction', 'delivery', 1, 50),
   a('conductor', 'Right on time', 'Conductor: run the train over someone who is tied to the tracks.', 'conductor_train', 'ontime', 1, 50),
   a('slugger', 'Out of the park', 'Slugger: hit someone with a ball that was batted 4 times in a row.', 'slugger_bat', 'homerun', 1, 50),

@@ -6,8 +6,11 @@
  *  - He misses, or runs into a wall or cover: he's left standing there, slow and dizzy, unable to do anything.
  * If his dagger is stuck in them (dagger.ts) he goes straight at them, however far away they are. They can still
  * dodge: his direction is fixed the moment he leaves.
+ * Feint: while charging, tap left click. It looks and sounds exactly like letting go, but he only hops forward and
+ * is still charged. Whoever dashed away from it has no dash left for the real one. Once per charge, and he can be hit.
  * Being kicked, stunned or dashing while charging interrupts it.
  * Fighter variables: lungeT = seconds charged (0 = not), lungeGo = seconds left of the way there, lungeDX / lungeDY = direction,
+ * lungeFake = seconds left of a feint's hop, lungeFaked = 1 after a feint,
  * lungeX / lungeY = where he started, lungeHit = damage it will do, lungeBack = seconds left of the way back,
  * lungeBX / lungeBY = where that began, dizzyT = seconds left of being dizzy.
  * Numbers: tuning.fencer.lunge
@@ -38,13 +41,22 @@ export const lunge: AbilityDef = {
   icon: 'icon_fencer_lunge',
   cooldown: (t) => t.fencer.lunge.cooldown,
 
-  update({ world, tuning, fighter: f, slot, pressed, held, dt }) {
+  update({ world, tuning, fighter: f, input, slot, pressed, held, dt }) {
     const l = tuning.fencer.lunge;
     const v = f.vars;
     if (v.lungeGo > 0) return fly(world, tuning, f, dt);
     if (v.lungeBack > 0) return springBack(tuning, f, dt);
     if (f.stunT > 0 || f.pullById || v.dashT > 0) v.lungeT = 0; // interrupted
+    if (!(v.lungeT > 0)) v.lungeFake = 0;
+    if (v.lungeFake > 0) return hop(world, tuning, f, dt);
     if (f.hitstunT > 0) return; // (a hit only holds it up for a moment)
+
+    if (v.lungeT >= l.minCharge && !v.lungeFaked && input.buttons.primary && !f.prevButtons.primary) {
+      aimLunge(world, tuning, f);
+      v.lungeFake = l.feintRange / l.speed;
+      v.lungeFaked = 1;
+      return;
+    }
 
     if (v.lungeT > 0) {
       const before = v.lungeT;
@@ -55,6 +67,7 @@ export const lunge: AbilityDef = {
       } else go(world, tuning, f);
     } else if (pressed && isReady(f, slot)) {
       v.lungeT = dt;
+      v.lungeFaked = 0;
       if (v.riposteT > 0) v.lungeT = l.chargeTime; // a well timed sidestep: fully charged at once
       v.riposteT = 0;
       emitSound(world, 'lunge_charge', f.x, f.y);
@@ -73,20 +86,47 @@ export function lungePlan(world: World, tuning: Tuning, f: Fighter, aim: number)
   return { angle: DMath.atan2(target.y - f.y, target.x - f.x), reach: Math.max(reach, dist(f.x, f.y, target.x, target.y) + 30), damage, target };
 }
 
-function go(world: World, tuning: Tuning, f: Fighter): void {
-  const l = tuning.fencer.lunge;
+/** The start of a lunge, real or not: which way, and everything the other player sees and hears of it. */
+function aimLunge(world: World, tuning: Tuning, f: Fighter) {
   const v = f.vars;
   const plan = lungePlan(world, tuning, f, f.aimAngle);
   v.lungeDX = DMath.cos(plan.angle);
   v.lungeDY = DMath.sin(plan.angle);
-  v.lungeHit = plan.damage;
-  v.lungeGo = plan.reach / l.speed;
   v.lungeX = f.x;
   v.lungeY = f.y;
-  v.lungeT = v.stepT = 0;
+  v.stepT = 0;
   f.kbVx = f.kbVy = 0;
   emitSound(world, 'lunge_go', f.x, f.y);
+  return plan;
+}
+
+function go(world: World, tuning: Tuning, f: Fighter): void {
+  const plan = aimLunge(world, tuning, f);
+  f.vars.lungeHit = plan.damage;
+  f.vars.lungeGo = plan.reach / tuning.fencer.lunge.speed;
+  f.vars.lungeT = 0;
   untouchable(f);
+}
+
+/** The feint: a short hop that stops at anything solid. */
+function hop(world: World, tuning: Tuning, f: Fighter, dt: number): void {
+  const v = f.vars;
+  const time = Math.min(dt, v.lungeFake);
+  const steps = Math.max(1, Math.ceil((tuning.fencer.lunge.speed * time) / STEP));
+  const size = tuning.world.arenaSize - f.radius;
+  v.lungeFake -= time;
+  f.rootedT = Math.max(f.rootedT, 0.02);
+  for (let i = 0; i < steps; i++) {
+    const x = clamp(f.x + (v.lungeDX * tuning.fencer.lunge.speed * time) / steps, f.radius, size);
+    const y = clamp(f.y + (v.lungeDY * tuning.fencer.lunge.speed * time) / steps, f.radius, size);
+    const solid =
+      world.placeables.some((p) => !passes(p, f.id) && distanceTo(p, x, y) < f.radius + p.radius) ||
+      world.objects.some((o) => getObjectKind(o.kind)?.solid && dist(o.x, o.y, x, y) < f.radius + o.radius) ||
+      world.fighters.some((o) => o.id !== f.id && dist(o.x, o.y, x, y) < f.radius + o.radius);
+    if (solid) return;
+    f.x = x;
+    f.y = y;
+  }
 }
 
 /** Nothing can hit him, and he can't steer. */
@@ -132,10 +172,15 @@ function fly(world: World, tuning: Tuning, f: Fighter, dt: number): void {
 function strike(world: World, tuning: Tuning, f: Fighter, t: Fighter): void {
   const l = tuning.fencer.lunge;
   const v = f.vars;
-  applyDamage(world, t, v.lungeHit + (t.vars.daggerT > 0 ? l.daggerBonus : 0), f.id);
+  const dagger = t.vars.daggerT > 0; // driven right through: more damage, and they go flying
+  applyDamage(world, t, v.lungeHit + (dagger ? l.daggerBonus : 0), f.id);
   applyHitstun(t, tuning.hitstun.lunge, tuning.world.tickRate);
-  applyKnockback(t, DMath.atan2(v.lungeDY, v.lungeDX), l.knockback);
-  if (t.vars.daggerT > 0) emitFeat(world, 'giveback', f.id);
+  applyKnockback(t, DMath.atan2(v.lungeDY, v.lungeDX), dagger ? l.daggerKnockback : l.knockback);
+  if (dagger) {
+    emitFeat(world, 'giveback', f.id);
+    emitFx(world, 'ring', t.x, t.y, '#ffffff', 130, 0.3);
+    emitSound(world, 'kama_fling', t.x, t.y);
+  }
   t.vars.daggerT = 0; // he takes it back out
   v.lungeGo = 0;
   v.lungeBack = l.hang + l.returnTime;

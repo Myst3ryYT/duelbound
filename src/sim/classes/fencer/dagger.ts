@@ -1,7 +1,7 @@
 /**
  * FENCER - V - Dagger (instant, projectile)
  * A fast throw. If it hits it stays stuck in them for a few seconds: until then his lunge goes straight at them from any
- * distance, and does extra damage (lunge.ts).
+ * distance, does extra damage and sends them flying (lunge.ts).
  * Variable on whoever it's stuck in: daggerT = seconds left.
  * Numbers: tuning.fencer.dagger
  */

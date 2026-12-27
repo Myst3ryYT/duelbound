@@ -116,7 +116,7 @@ export function passes(p: Placeable, fighterId: number): boolean {
 
 // --------------------------------------------------------- create/update ----
 
-/** Finished building? (Half-built structures already block, but can't be used for anything yet: no shattering, smashing...) */
+/** Finished building? (Half-built structures already block, but can't be used for anything yet: no smashing...) */
 export function isBuilt(p: Placeable, tuning: Tuning): boolean {
   return p.age >= tuning.build.time;
 }

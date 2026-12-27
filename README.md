@@ -125,10 +125,10 @@ risky for going in. The two little bars under your feet show your dash and kick;
 
 | Key | Does |
 | --- | --- |
-| Left click | Mind Shotgun: 4 pellets. Pellets that bounce off your own mirror double (up to 3 mirrors: 4 → 8 → 16 → 32). |
+| Left click | Mind Shotgun: 4 pellets. Pellets that bounce off your own mirror double (up to twice: 4 → 8 → 16). |
 | Right click | Mind Ray: hold for a strong beam (bounces off mirrors). Uses the purple bar by the crosshair, which refills slowly. |
 | C | Mirror: press C, then hold left click where the mirror starts, drag, and release where it ends. Then you're straight back to shooting. C again or right click cancels. (2 stored uses, shown as diamonds above the crosshair). Mirrors break after 8 seconds. |
-| V | Shatter: breaks every mirror; enemies near a mirror take damage for each one |
+| V | Vanish: your own mirrors slowly fade until nobody else can see them, for a few seconds. They still work. An enemy Refractor's mirrors aren't affected. |
 | Space | Dash in the direction you're walking |
 
 **Builder**
@@ -170,9 +170,9 @@ The idea: banish them to a crystal, then light the lines. Every line crosses at 
 | Key | Does |
 | --- | --- |
 | Left click | Cut: a quick slash. If the blade doesn't reach them, its edge flies on for less damage. |
-| Right click | Lunge: hold to charge, let go to shoot forward. Nothing can hit him on the way. Hit: he springs back to where he was. Miss: slow and dizzy. |
+| Right click | Lunge: hold to charge, let go to shoot forward. Nothing can hit him on the way. Hit: he springs back to where he was. Miss: slow and dizzy. Left click while charging: a feint. It looks like the real thing, but he only hops forward and is still charged. |
 | C | Sidestep: a hop to the side, untouchable. If it dodged something, the next lunge is fully charged. |
-| V | Dagger: while it's stuck in them, the lunge goes straight at them from any distance and hurts more. |
+| V | Dagger: while it's stuck in them, the lunge goes straight at them from any distance, hurts more and sends them flying. |
 | Space | Dash in the direction you're walking |
 
 The idea: stick the dagger in them, run them through, and be back before they turn around.

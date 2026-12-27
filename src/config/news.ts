@@ -2,8 +2,13 @@
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
     date: '27 December 2026',
-    title: 'The Shinobi',
-    items: ['A ninth fighter: shuriken, smoke, a sickle on a chain, and a sword that sends your shots back.'],
+    title: 'The Shinobi, and a better Fencer',
+    items: [
+      'A ninth fighter: shuriken, smoke, a sickle on a chain, and a sword that sends your shots back.',
+      'Fencer: faster, bigger cuts. Left click while charging a lunge to feint. Lunging at someone with your dagger in them sends them flying.',
+      'Refractor: Shatter is now Vanish. Your own mirrors fade until nobody else can see them. Pellets double twice at most.',
+      'The Dealer\'s cards on the floor are see-through.',
+    ],
   },
   {
     date: '26 December 2026',

@@ -34,6 +34,7 @@ import { drawLane, drawRiposte, drawThrust } from './fencing.ts';
 import { stuckAces } from './cards.ts';
 import { FLOOR_CARD } from '../sim/classes/dealer/aces.ts';
 import { HOLE_CARD } from '../sim/classes/dealer/holeCard.ts';
+import { mirrorSight } from '../sim/classes/refractor/vanish.ts';
 import { drawBlade, drawSickle, drawSmokeSpot, LIME } from './shinobi.ts';
 import { drawBlink, drawBlinkTarget, drawLeyLines } from './magic.ts';
 import { Backdrop } from './backdrop.ts';
@@ -209,7 +210,7 @@ export class Renderer {
       else if (z.kind === FLOOR_CARD || z.kind === HOLE_CARD) this.drawCard(z, tuning);
       else this.drawPuddle(z);
     }
-    for (const p of world.placeables) this.drawPlaceable(p, tuning);
+    for (const p of world.placeables) this.drawPlaceable(p, tuning, mirrorSight(tuning, world.fighters.find((f) => f.id === p.ownerId), p));
     for (const o of world.objects) {
       const op = pos(o.id, o.x, o.y);
       this.drawObject(o, op.x, op.y, tuning);
@@ -225,7 +226,7 @@ export class Renderer {
     juice.drawParryBurst(ctx);
     for (const f of world.fighters) if (f.vars.leyT > 0) drawLeyLines(ctx, world, tuning, f, at.get(f.id)!, this.isEnemy(f.id) ? ENEMY : '', this.clock);
     for (const f of world.fighters) if (f.vars.hamT > 0 || f.vars.strikeT > 0) this.drawHammerArea(world, f, at.get(f.id)!, f.id === local.playerId && local.aim ? local.aim : null, tuning);
-    for (const f of world.fighters) if (f.vars.lungeT > 0) drawLane(ctx, world, tuning, f, at.get(f.id)!, f.id === local.playerId ? local.aim : null, this.isEnemy(f.id) ? ENEMY : INK, this.clock);
+    for (const f of world.fighters) if (f.vars.lungeT > 0 && !(f.vars.lungeFake > 0)) drawLane(ctx, world, tuning, f, at.get(f.id)!, f.id === local.playerId ? local.aim : null, this.isEnemy(f.id) ? ENEMY : INK, this.clock);
     // Whoever stands lower on the screen is in front.
     for (const f of [...world.fighters].sort((a, b) => a.y - b.y)) {
       const fp = at.get(f.id)!;
@@ -461,8 +462,8 @@ export class Renderer {
       // Recoil: guns jump back, the shovel jabs forward.
       const rc = this.juice.recoil.get(f.id) ?? 0;
       // The rapier: drawn back while a lunge charges, stretched out during it.
-      const { lungeT = 0, lungeGo = 0, lungeBack = 0 } = f.vars;
-      const stretch = lungeGo > 0 || lungeBack > 0 ? 18 : lungeT > 0 ? -24 * Math.min(1, lungeT / tuning.fencer.lunge.chargeTime) : 0;
+      const { lungeT = 0, lungeGo = 0, lungeBack = 0, lungeFake = 0 } = f.vars;
+      const stretch = lungeGo > 0 || lungeBack > 0 || lungeFake > 0 ? 18 : lungeT > 0 ? -24 * Math.min(1, lungeT / tuning.fencer.lunge.chargeTime) : 0;
       const reach = 6 + stretch + (f.classId === 'conductor' ? rc * 18 - 6 : -rc * 12);
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -747,12 +748,13 @@ export class Renderer {
   }
 
   /** A card on the floor: an ace that missed (it lies there any old way), or the face-down one you don't want to step on. */
+  /** See-through, so it's plain that they lie on the floor and you can walk over them. */
   private drawCard(z: Zone, tuning: Tuning): void {
     const enemy = this.isEnemy(z.ownerId);
     const hole = z.kind === HOLE_CARD;
     const settling = hole && z.maxLife - z.life < tuning.dealer.hole.settle;
     const blink = (z.life < 1.2 || settling) && Math.floor(z.life * 12) % 2;
-    this.drawSprite(getSprite(hole ? 'dealer_hole' : 'dealer_ace'), z.x, z.y, hole ? 0 : z.id * 2.4, blink ? 0.35 : 1, enemy);
+    this.drawSprite(getSprite(hole ? 'dealer_hole' : 'dealer_ace'), z.x, z.y, hole ? 0 : z.id * 2.4, blink ? 0.25 : 0.55, enemy);
     if (hole && !settling) pixelRing(this.ctx, z.x, z.y, z.radius + 8, enemy ? ENEMY : INK, 1, 2);
   }
 
@@ -814,10 +816,37 @@ export class Renderer {
     ctx.restore();
   }
 
-  private drawPlaceable(p: Placeable, tuning: Tuning): void {
+  /** A mirror fading away: it goes piece by piece from the ends, with a glint at each edge. Its owner keeps a faint dotted line. */
+  private drawVanishing(p: Placeable, sight: number, enemy: boolean): void {
+    const { ctx } = this;
+    const sprite = findSprite(p.kind);
+    const at = (k: number): [number, number] => [p.x + ((p.x2 - p.x1) * k) / 2, p.y + ((p.y2 - p.y1) * k) / 2]; // -1 = one end, 1 = the other
+    if (!enemy) {
+      const n = Math.round(Math.hypot(p.x2 - p.x1, p.y2 - p.y1) / (P * 4));
+      ctx.fillStyle = INK;
+      ctx.globalAlpha = 0.45;
+      for (let i = 0; i <= n; i++) {
+        const [x, y] = at((i / n) * 2 - 1);
+        ctx.fillRect(snap(x) - P / 2, snap(y) - P / 2, P * 2, P * 2);
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (sight <= 0) return;
+    const [x1, y1] = at(-sight);
+    const [x2, y2] = at(sight);
+    if (sprite) this.drawSegment(sprite, x1, y1, x2, y2, 0.25 + sight * 0.75, enemy ? ENEMY : INK, p.radius * 2.8);
+    ctx.fillStyle = '#ffffff';
+    for (const [x, y] of [[x1, y1], [x2, y2]]) {
+      ctx.fillRect(snap(x) - P, snap(y) - P * 3, P, P * 5);
+      ctx.fillRect(snap(x) - P * 3, snap(y) - P, P * 5, P);
+    }
+  }
+
+  private drawPlaceable(p: Placeable, tuning: Tuning, sight: number): void {
     const { ctx } = this;
     const sprite = findSprite(p.kind);
     const enemy = this.isEnemy(p.ownerId);
+    if (sight < 1) return this.drawVanishing(p, sight, enemy);
     const built = Math.min(1, p.age / Math.max(0.001, tuning.build.time));
     if (p.shape === 'segment' && built < 1) {
       // Going up: the outline first, filled in from one end to the other.

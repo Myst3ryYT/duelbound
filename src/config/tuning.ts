@@ -42,7 +42,7 @@ export const TUNING = {
   },
 
   // Building: walls, mirrors and furniture take a moment to put together. They block shots right
-  // away, but can't be shattered, smashed or flung until they're finished.
+  // away, but can't be smashed or flung until they're finished.
   build: {
     time: 0.3, // seconds it takes to build something
   },
@@ -56,7 +56,6 @@ export const TUNING = {
     trample: 6, // Sheriff V: horse trample hit
     tongue: 4, // Frog LC: tongue lash
     glob: 6, // Frog V: spat glob
-    shatter: 5, // Refractor V: shatter hit
     tie: 4, // Conductor RC: caught by the chain
     train: 14, // Conductor V: hit by a train
     bat: 4, // Slugger LC: hit by the bat, swung or thrown
@@ -440,13 +439,13 @@ export const TUNING = {
     shotgun: {
       pellets: 4, // LC: pellets per shot
       spread: 6, // LC: total spread of the pellets, in degrees
-      damage: 14, // LC: damage per pellet (a full 32-pellet volley is a lot, so this stays low)
+      damage: 14, // LC: damage per pellet (a full 16-pellet volley is a lot, so this stays low)
       physics: 0.4, // LC: how hard pellets shove physics objects (1 = normal)
       speed: 1200, // LC: pellet speed
       size: 7, // LC: pellet radius
       fireInterval: 0.45, // LC: seconds between shots
       splitAngle: 5, // LC: degrees between the two halves when a pellet doubles off your mirror
-      maxDoublings: 3, // LC: how many of your mirrors a pellet can double off (3: 4 pellets -> 8 -> 16 -> 32)
+      maxDoublings: 2, // LC: how many of your mirrors a pellet can double off (2: 4 pellets -> 8 -> 16)
     },
     ray: {
       pool: 100, // RC: size of the resource pool (bar next to the crosshair)
@@ -473,10 +472,11 @@ export const TUNING = {
       distance: 240, // SPACE: how far the dash goes
       duration: 0.15, // SPACE: seconds the dash takes
     },
-    shatter: {
-      radius: 250, // V: distance from a mirror that gets hurt
-      damage: 40, // V: damage per mirror (near 2 mirrors = hit twice)
-      cooldown: 13, // V: seconds before it can be used again
+    vanish: {
+      fadeOut: 1, // V: seconds his mirrors take to fade away
+      time: 4, // V: seconds they can't be seen
+      fadeIn: 0.4, // V: seconds they take to come back
+      cooldown: 11, // V: seconds before it can be used again
     },
   },
 
@@ -738,36 +738,38 @@ export const TUNING = {
   // ------------------------------------------------------------- FENCER -----
   fencer: {
     cut: {
-      damage: 38, // LC: damage when the blade itself reaches them
-      range: 66, // LC: reach of the blade, from the edge of your body
-      arcDegrees: 110, // LC: how wide the slash is (degrees)
+      damage: 34, // LC: damage when the blade itself reaches them
+      range: 86, // LC: reach of the blade, from the edge of your body
+      arcDegrees: 130, // LC: how wide the slash is (degrees)
       knockback: 180, // LC: how hard the blade shoves them
-      interval: 0.38, // LC: seconds between cuts (hold to keep cutting)
-      swingTime: 0.14, // LC: length of the slash animation (looks only)
-      edgeDamage: 22, // LC: damage of the crescent that flies on when the blade doesn't reach them
-      edgeSpeed: 1350, // LC: its starting speed
-      edgeRange: 620, // LC: it slows down over this distance, then it's gone
-      edgeSize: 17, // LC: its radius
+      interval: 0.26, // LC: seconds between cuts (hold to keep cutting)
+      swingTime: 0.12, // LC: length of the slash animation (looks only)
+      edgeDamage: 18, // LC: damage of the crescent that flies on when the blade doesn't reach them
+      edgeSpeed: 1650, // LC: its starting speed
+      edgeRange: 680, // LC: it slows down over this distance, then it's gone
+      edgeSize: 23, // LC: its radius
       physics: 0.5, // LC: how hard it shoves tumbleweeds and furniture (1 = normal)
     },
     lunge: {
-      minCharge: 0.16, // RC: seconds he always draws back for, even on a quick tap
-      chargeTime: 0.75, // RC: seconds of holding for a full lunge
+      minCharge: 0.12, // RC: seconds he always draws back for, even on a quick tap
+      chargeTime: 0.6, // RC: seconds of holding for a full lunge
       slow: 0.6, // RC: walking speed while charging (1 = normal)
       minRange: 190, // RC: how far a quick one goes
       maxRange: 430, // RC: ...and a full one
       minDamage: 40, // RC: damage of a quick one
       maxDamage: 90, // RC: ...and a full one
-      daggerBonus: 25, // RC: extra damage if his dagger is stuck in them
-      speed: 2300, // RC: how fast he goes
+      daggerBonus: 45, // RC: extra damage if his dagger is stuck in them
+      daggerKnockback: 1800, // RC: ...and how hard they're thrown then
+      feintRange: 115, // RC: how far a feint hops (left click while charging)
+      speed: 2600, // RC: how fast he goes
       tip: 20, // RC: how far the blade sticks out in front of him
       knockback: 350, // RC: how hard they're shoved
       hang: 0.07, // RC: after a hit: seconds he stays there before springing back
       returnTime: 0.14, // RC: seconds the way back takes
-      missTime: 0.85, // RC: after a miss: seconds he's dizzy and can only stagger around
+      missTime: 0.75, // RC: after a miss: seconds he's dizzy and can only stagger around
       missSlow: 0.4, // RC: walking speed while he's dizzy
       structureDamage: 60, // RC: damage to a structure or furniture he runs into
-      cooldown: 1.7, // RC: seconds before the next one
+      cooldown: 1.4, // RC: seconds before the next one
     },
     step: {
       distance: 130, // C: how far the sidestep goes
@@ -775,7 +777,7 @@ export const TUNING = {
       invincible: 0.2, // C: seconds nothing can hit him, from the start
       closeCall: 22, // C: something has to pass this close to where he stood to count as a perfect sidestep
       riposteTime: 2, // C: seconds to use the free full charge after a perfect one
-      cooldown: 4, // C: seconds before using it again
+      cooldown: 3.5, // C: seconds before using it again
     },
     dagger: {
       damage: 15, // V: damage
@@ -783,7 +785,7 @@ export const TUNING = {
       range: 850, // V: how far it flies
       size: 12, // V: radius
       stuck: 3.5, // V: seconds it stays stuck in them
-      cooldown: 6, // V: seconds before throwing another
+      cooldown: 5, // V: seconds before throwing another
     },
     dash: {
       distance: 200, // SPACE: how far the dash goes

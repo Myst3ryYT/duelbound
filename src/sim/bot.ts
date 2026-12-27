@@ -18,7 +18,7 @@
  * Playing smart ("tactics", re-rolled every time it changes strafing direction):
  * backs off while its gun reloads, rushes in when you're stunned, lassoed or reloading,
  * plays safe when it's losing, and does combos (bramble + lasso, build + hammer fling,
- * tie down + train, bank shots and shatter traps with mirrors...).
+ * tie down + train, bank shots off mirrors nobody can see...).
  *
  * On top of that sits a small trained neural network per class that decides where to stand, when
  * to rush and which abilities to save (botNet.ts).
@@ -654,8 +654,8 @@ export class BotBrain {
       input.buttons.mobility = true;
     }
 
-    // Shatter when the enemy stands near a mirror.
-    if (isReady(me, 'ability2') && mirrors.some((m) => isBuilt(m, tuning) && distanceTo(m, enemy.x, enemy.y) < r.shatter.radius * 0.8)) {
+    // Hide the mirrors once there's one worth banking off.
+    if (isReady(me, 'ability2') && !me.prevButtons.ability2 && mirrors.some((m) => isBuilt(m, tuning) && (m.breakT < 0 || m.breakT > 4)) && c.tryAbility()) {
       input.buttons.ability2 = true;
       return;
     }
@@ -663,15 +663,6 @@ export class BotBrain {
     if (!isReady(me, 'ability1') || !c.tryAbility()) return;
     const half = r.mirror.maxLength * 0.4;
     const thick = r.mirror.thickness / 2;
-
-    // Combo (smart): drop a mirror right in front of them, then shatter it.
-    if (this.smart && isReady(me, 'ability2') && d > 200 && d < 700) {
-      const w = wallAcross(enemy, me, 90, half);
-      if (canPlaceSegment(world, tuning, w.ax, w.ay, w.bx, w.by, thick)) {
-        this.script = [...dragPlace('ability1', w.ax, w.ay, w.bx, w.by), ...wait(Math.ceil((tuning.build.time + 0.1) / c.dt)), (i) => { i.buttons.ability2 = true; }];
-        return;
-      }
-    }
 
     if (mirrors.length >= 2) return;
     // Smart: a bank mirror off to the side, angled so shots off it fly at the enemy.
@@ -958,12 +949,16 @@ export class BotBrain {
   private chargeLunge(tuning: Tuning, lead: number, d: number, full: boolean): ScriptStep[] {
     const l = tuning.fencer.lunge;
     const far = clamp((d + 50 - l.minRange) / (l.maxRange - l.minRange), 0.25, 1);
-    const until = (full ? 1 : far) * l.chargeTime + 0.02 + this.rng() * 0.1;
+    let until = (full ? 1 : far) * l.chargeTime + 0.02 + this.rng() * 0.1;
     let t = 0;
+    // Sometimes a feint first, and then a moment to see what they do.
+    const feintAt = this.smart && d > 170 && this.rng() < 0.4 ? until : 0;
+    if (feintAt) until += 0.25;
     return [
       (i, me, enemy) => {
         this.aimAhead(i, me, enemy, l.speed, lead);
         i.buttons.secondary = true;
+        if (feintAt && t < feintAt && t + 1 / 60 >= feintAt) i.buttons.primary = true;
         t += 1 / 60;
         return t >= until && enemy.invulnT <= 0;
       },
@@ -1015,14 +1010,14 @@ export class BotBrain {
     }
     if (threat && isReady(me, 'mobility')) input.buttons.mobility = true;
 
-    // Close enough for the sickle.
-    if (ready('secondary') && c.los && d < n.kusarigama.reach * (this.smart ? 0.9 : 1.05) && enemy.invulnT <= 0 && c.tryAbility()) {
+    // Close enough for the sickle. (That's what the smoke was for, so it doesn't think about it for long.)
+    if (ready('secondary') && c.los && d < n.kusarigama.reach && enemy.invulnT <= 0 && this.rng() < (this.smart ? 12 : 5) * c.dt) {
       input.buttons.secondary = true;
       return;
     }
     // Smoke: in when the sickle can follow, out when it's going badly.
     const losing = me.hp < me.maxHp * 0.3 && d < 220;
-    if (ready('ability1') && d > 200 && d < n.smoke.range + 60 && !losing && (!this.smart || me.cooldowns.secondary < 0.5) && c.tryAbility()) input.buttons.ability1 = true;
+    if (ready('ability1') && d > 200 && d < n.smoke.range + 60 && !losing && me.cooldowns.secondary < 0.5 && c.tryAbility()) input.buttons.ability1 = true;
   }
 
   private playFrog(c: Ctx): void {

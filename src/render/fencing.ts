@@ -31,7 +31,7 @@ export function drawLane(ctx: Ctx, world: World, tuning: Tuning, f: Fighter, at:
 export function drawThrust(ctx: Ctx, f: Fighter, at: Pos, color: string): void {
   const v = f.vars;
   const back = v.lungeBack > 0;
-  if (!back && !(v.lungeGo > 0)) return;
+  if (!back && !(v.lungeGo > 0) && !(v.lungeFake > 0)) return; // (a feint looks the same)
   const from = { x: v.lungeX, y: v.lungeY };
   const to = back ? { x: v.lungeBX, y: v.lungeBY } : at;
   const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;

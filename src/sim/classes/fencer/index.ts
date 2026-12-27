@@ -1,7 +1,7 @@
 /**
  * FENCER: in, one perfect hit, and back out before they turn around. White jacket, green sash.
  * Everything leads to the Lunge: the dagger lets it find them from anywhere, a well timed sidestep
- * charges it for free, and the Cut keeps them busy from a distance in between.
+ * charges it for free, a feint baits out their dash first, and the Cut keeps them busy from a distance in between.
  * Each ability lives in its own file in this folder.
  */
 import { PINK } from '../../../config/palette.ts';

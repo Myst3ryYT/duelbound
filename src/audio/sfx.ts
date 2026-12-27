@@ -55,7 +55,7 @@ const RECIPES: Record<SoundId, Layer[]> = {
   mirror_bounce: [tone('triangle', 1800, 2500, 0.05, 0.13)],
   mirror_split: [tone('triangle', 2100, 1500, 0.08, 0.2), tone('triangle', 2700, 2100, 0.1, 0.14, 0.03)],
   mirror_break: [noise(8000, 3000, 0.2, 0.4), tone('triangle', 2600, 900, 0.12, 0.2), tone('triangle', 3300, 1700, 0.1, 0.14, 0.06)],
-  shatter: [noise(9000, 1500, 0.45, 0.6), rumble(500, 50, 0.4, 0.8), ...tune('triangle', [3100, 2400, 2800, 1900, 2200], 0.05, 0.16)],
+  mirrors_fade: [...tune('triangle', [2400, 2000, 1600, 1250, 950, 700], 0.09, 0.13), noise(6000, 1200, 0.7, 0.14)],
   dash: [noise(800, 3600, 0.13, 0.32), tone('sine', 300, 760, 0.1, 0.14)],
   // builder
   nail_fire: [noise(4600, 1800, 0.035, 0.32), tone('square', 900, 320, 0.03, 0.12)],

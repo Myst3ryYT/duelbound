@@ -142,7 +142,7 @@ STEEL = {'K': '#101820', 'W': '#ffffff', 'w': '#c4ccd8', 's': '#8a94a4', 'D': '#
 drawn('held_fencer', ['..KKK.....................', '.KyYyK....................', 'KKyKyKKKKKKKKKKKKKKKKKKKK.', 'DGgKYWWWWWWWWWWWWWWWWWWWWK', 'KKyKyKKKKKKKKKKKKKKKKKKKK.', '.KyyyK....................', '..KKK.....................'], STEEL)
 drawn('fencer_dagger', ['.....KKK........', 'KKKKKKyKKKKKKK..', 'KDGgGgYWWWWWWWKK', 'KKKKKKywwwwwwK..', '.....KKKKKKKK...'], STEEL)
 def edge():
-    b = Big(9, 17); b.oval(-1.2, 8.5, 9.4, 8, '#2fbf5b').oval(-2.6, 8.5, 9.4, 8, '#ffffff').oval(-5.2, 8.5, 9.4, 8.6, None)
+    b = Big(12, 23); b.oval(-1.6, 11.5, 12.6, 10.8, '#2fbf5b').oval(-3.4, 11.5, 12.6, 10.8, '#ffffff').oval(-7, 11.5, 12.6, 11.6, None)
     b.px().outline('#101820').save('fencer_edge')
 edge()
 BW = {'K': '#0b0b0e', 'W': '#ffffff', 'w': '#cfcdc6', 'v': '#918f8b'}
@@ -416,11 +416,10 @@ def icons():
         b.oval(3.6, 12, 2.6, 2.6, w)
     def ray(b): b.oval(6, 12, 4.6, 4.6, w).oval(6, 12, 2, 2, None).rect(10, 10.4, 13, 3.2, w).rect(13, 6.4, 7, 1.4, w).rect(13, 16.2, 7, 1.4, w)
     def mirror(b): b.poly([(14, 2), (18, 2), (12, 22), (8, 22)], w).path([(2, 6), (9.4, 10.6)], 1.8, w).path([(8.4, 13), (3, 18)], 1.8, w).poly([(1, 15), (1, 20.4), (6.6, 20)], w).path([(20, 8), (18, 15)], 1.4, w)
-    def shatter(b):
-        for i in range(8):
-            a = i * math.pi / 4 + .39; r = 11 if i % 2 else 8.6; c, s = math.cos(a), math.sin(a)
-            b.poly([(12 + c * 3.4 - s * 1.9, 12 + s * 3.4 + c * 1.9), (12 + c * r, 12 + s * r), (12 + c * 3.4 + s * 1.9, 12 + s * 3.4 - c * 1.9)], w)
-        b.oval(12, 12, 1.8, 1.8, w)
+    def fading(b): # a mirror whose top half has already come apart
+        b.poly([(9.6, 12), (15, 12), (12, 22.4), (6.6, 22.4)], w)
+        for x, y, r in ((11, 8.4, 2.4), (15.4, 7.4, 2), (13, 4, 1.8), (17.6, 3.2, 1.6), (9.4, 3.4, 1.1), (20.6, 7, 1.1)): b.rect(x - r / 2, y - r / 2, r, r, w)
+        b.path([(1.6, 13), (4.6, 13)], 1.6, w).path([(3.1, 11.4), (3.1, 14.6)], 1.6, w).path([(18.2, 17), (22.2, 17)], 1.6, w).path([(20.2, 15), (20.2, 19)], 1.6, w)
     # ---- Builder ----
     def nail(b): b.rect(2, 6.6, 3, 10.8, w).poly([(5, 10), (18, 10), (23, 12), (18, 14), (5, 14)], w).rect(9, 5, 7, 1.6, w).rect(11, 17.4, 7, 1.6, w)
     def hammer(b): b.path([(3.4, 20.6), (13.4, 10.6)], 3, w).poly([(8, 6), (13, 1), (22.6, 10.6), (17.6, 15.6)], w).path([(12, 4), (19.4, 11.6)], .9, None)
@@ -499,7 +498,7 @@ def icons():
     def skull(b): b.oval(12, 9.6, 9.4, 8.4, w).rect(7, 15, 10, 6.6, w).oval(8.2, 10.4, 2.4, 2.6, None).oval(15.8, 10.4, 2.4, 2.6, None).poly([(12, 13), (13.6, 16), (10.4, 16)], None).rect(9.6, 18, 1.2, 4, None).rect(13.2, 18, 1.2, 4, None)
     for n, f in (('coin', coin), ('gift', gift), ('sword', sword), ('crown', crown), ('people', people), ('shirt', shirt), ('shield', shield), ('heart', heart), ('clock', clock), ('up', up), ('burst', burst), ('cup', cup), ('star', star), ('medal', medal), ('skull', skull)): ico(n, f)
     for n, f in (('sheriff_gun', gun), ('sheriff_lasso', lasso), ('sheriff_bramble', weed), ('sheriff_horse', steed), ('sheriff_roll', roll), ('refractor_shotgun', pump), ('refractor_ray', ray), ('refractor_mirror', mirror), ('refractor_dash', dash),
-                 ('refractor_shatter', shatter), ('builder_nailgun', nail), ('builder_hammer', hammer), ('builder_wall', wall), ('builder_construction', chair), ('builder_dash', dash), ('conductor_coal', coal), ('conductor_tie', chain), ('conductor_track', rail),
+                 ('refractor_vanish', fading), ('builder_nailgun', nail), ('builder_hammer', hammer), ('builder_wall', wall), ('builder_construction', chair), ('builder_dash', dash), ('conductor_coal', coal), ('conductor_tie', chain), ('conductor_track', rail),
                  ('conductor_train', train), ('conductor_dash', dash), ('kick', kick), ('slugger_bat', bat), ('slugger_pop', setdown), ('slugger_glove', mitt), ('slugger_curveball', curve), ('slugger_dash', dash),
                  ('mage_staff', staff), ('mage_ley', ley), ('mage_crystal', cryst), ('mage_banish', banish), ('mage_blink', blink),
                  ('fencer_cut', slash), ('fencer_lunge', thrust), ('fencer_step', hop), ('fencer_dagger', knife), ('fencer_dash', dash), ('dealer_ace', one), ('dealer_deal', four), ('dealer_reshuffle', back), ('dealer_hole', facedown), ('dealer_dash', dash),

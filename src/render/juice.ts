@@ -59,7 +59,7 @@ const WOOD = ['#c8904e', '#8a5a2c', '#4a2c12'] as const;
 const TWIG = ['#e8c880', '#a8803e', '#5a3c18'] as const;
 
 /** Sounds that shake the screen: how hard. */
-const SHAKES: Record<string, number> = { hammer_hit: 5, wall_break: 7, shatter: 9, furniture_hit: 8, tie_hit: 5, train_hit: 14, structure_destroyed: 4, shotgun_fire: 2.5, gun_fire: 1.6, horse_call: 3, bramble_hit: 4, track_lay: 1.5, bat_hit: 3, bat_crack: 3.5, ball_hit: 6, glove_catch: 3, glove_throw: 5, kama_hook: 4, kama_fling: 6, blade_deflect: 1.5 };
+const SHAKES: Record<string, number> = { hammer_hit: 5, wall_break: 7, furniture_hit: 8, tie_hit: 5, train_hit: 14, structure_destroyed: 4, shotgun_fire: 2.5, gun_fire: 1.6, horse_call: 3, bramble_hit: 4, track_lay: 1.5, bat_hit: 3, bat_crack: 3.5, ball_hit: 6, glove_catch: 3, glove_throw: 5, kama_hook: 4, kama_fling: 6, blade_deflect: 1.5 };
 
 export class Juice {
   /** Seconds the whole game should freeze for (offline only; the App counts it down). */
@@ -273,7 +273,7 @@ export class Juice {
       case 'furniture_hit': this.debris(x, y, 22, WOOD, 460); break;
       case 'furniture_build': case 'wall_place': this.puffs(x, y, 9, DUST, 130, 0.5); this.debris(x, y, 6, WOOD, 180); break;
       case 'mirror_break': this.debris(x, y, 18, GLASS, 360); break;
-      case 'shatter': this.hurt = Math.max(this.hurt, 0.01); break;
+      case 'mirrors_fade': this.spray(x, y, 14, ['#ffffff', '#bfe8ff', '#a34dff'], 260, 0.5); break;
       case 'bramble_hit': this.debris(x, y, 20, TWIG, 340); break;
       case 'horse_call': case 'horse_leave': this.puffs(x, y, 16, DUST, 190, 0.7); break;
       case 'roll': case 'dash': this.puffs(x, y + 24, 7, DUST, 90, 0.45); break;
