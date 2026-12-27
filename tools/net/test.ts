@@ -6,6 +6,8 @@
 import { spawn } from 'node:child_process';
 import { TUNING } from '../../src/config/tuning.ts';
 import { Rollback, checksum, type InputPacket } from '../../src/net/rollback.ts';
+import { pickInput } from '../../src/sim/match.ts';
+import { CLASS_IDS } from '../../src/config/classIds.ts';
 import { createMatchWorld } from '../../src/sim/world.ts';
 import { BotBrain } from '../../src/sim/bot.ts';
 import { getClass } from '../../src/sim/classes/registry.ts';
@@ -14,6 +16,7 @@ import '../../src/sim/classes/registry.ts';
 const CASES = [
   { name: 'same house', ping: 10, jitter: 2, loss: 0 },
   { name: 'same country', ping: 45, jitter: 6, loss: 1 },
+  { name: 'ranked', ping: 70, jitter: 10, loss: 2, ranked: true }, // (another fighter every round)
   { name: 'far away', ping: 120, jitter: 15, loss: 3 },
   { name: 'terrible', ping: 220, jitter: 60, loss: 15 },
   { name: 'drops 4 secs', ping: 60, jitter: 8, loss: 1, gone: [20000, 24000] },
@@ -27,14 +30,15 @@ if (!only) for (const i of [...CASES.keys(), 'team']) spawn(process.execPath, ['
 
 if (only === 'team') teams();
 for (const c of only && only !== 'team' ? [CASES[Number(only)]] : []) {
+  const T0 = 'ranked' in c ? { ...TUNING, match: { ...TUNING.match, newFighters: 1 } } : TUNING;
   const gone = 'gone' in c ? c.gone! : [0, 0];
   let rolls = 0, depth = 0, ticks = 0, waits = 0, cost = 0, worst = 0, bytes = 0, bad = 0, dmgShown = 0, dmgReal = 0, gap = 0;
   for (const pair of PAIRS) {
     if (!getClass(pair[0]) || !getClass(pair[1])) continue;
     const sides = [0, 1].map((side) => {
-      const world = createMatchWorld(TUNING, 'online', pair, ['A', 'B']);
+      const world = createMatchWorld(T0, 'online', pair, ['A', 'B']);
       const ids = world.fighters.map((f) => f.id);
-      const rb = new Rollback(world, TUNING, ids[side], ids[1 - side], c.ping < 40 ? 1 : c.ping < 100 ? 2 : 3);
+      const rb = new Rollback(world, T0, ids[side], ids[1 - side], c.ping < 40 ? 1 : c.ping < 100 ? 2 : 3);
       const bot = new BotBrain(ids[side], 7 + side, 'hard');
       let shown = 0, kos = 0;
       rb.onEvents = (evs, w) => { for (const e of evs) if (e.type === 'damage') { shown++; if (w.fighters.some((f) => f.id === e.targetId && f.hp <= 0)) kos++; } };
@@ -50,7 +54,7 @@ for (const c of only && only !== 'team' ? [CASES[Number(only)]] : []) {
         me.rb.correct();
         if (me.rb.lastRollback) { rolls++; depth += me.rb.lastRollback; } else me.rb.lastRollback = before;
         if (me.rb.waiting) waits++;
-        else me.rb.advance(me.bot.think(me.rb.world, TUNING));
+        else me.rb.advance(me.rb.world.match!.phase === 'pick' ? pickInput(CLASS_IDS[Math.floor(rnd() * 10)], rnd() < 0.02) : me.bot.think(me.rb.world, T0));
         const dt = performance.now() - t0; cost += dt; worst = Math.max(worst, dt);
         ticks++;
         const p = me.rb.packet(); bytes += JSON.stringify(p).length;
@@ -61,9 +65,9 @@ for (const c of only && only !== 'team' ? [CASES[Number(only)]] : []) {
     }
     const [a, b] = sides;
     // Replay the certain inputs without any network: the true match.
-    const x = a.rb as any, truth = createMatchWorld(TUNING, 'online', pair, ['A', 'B']);
+    const x = a.rb as any, truth = createMatchWorld(T0, 'online', pair, ['A', 'B']);
     const ids = truth.fighters.map((f) => f.id);
-    const T = new Rollback(truth, TUNING, ids[0], ids[1], 0) as any;
+    const T = new Rollback(truth, T0, ids[0], ids[1], 0) as any;
     let real = 0; T.onEvents = (evs: any[]) => (real += evs.filter((e) => e.type === 'damage').length);
     const n = Math.min(a.rb.confirmed, b.rb.confirmed);
     T.lanes.forEach((l: any, i: number) => (l.inputs = x.lanes[i].inputs.slice(0, n)));

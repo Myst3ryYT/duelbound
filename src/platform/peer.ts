@@ -5,6 +5,7 @@
  * PeerJS's free public server only introduces the two browsers; after that
  * they talk directly. Free STUN servers help them find each other. Some strict
  * networks don't allow that; then everything goes through our own server (relay.ts).
+ * That's also how it goes for everyone who hides their internet address (the usual setting): no PeerJS at all then.
  *
  * Two channels per connection:
  *  - reliable + ordered (PeerJS's own): lobby, chat, anything that must arrive
@@ -15,7 +16,8 @@
  * so a desktop build or a dedicated server can swap this file out.
  */
 import Peer, { type DataConnection } from 'peerjs';
-import { joinRelay, RelayHost } from './relay.ts';
+import { hidesAddress } from './comfort.ts';
+import { joinRelay, openRelay, type RelayHost } from './relay.ts';
 
 const ID_PREFIX = 'duelbound-room-';
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L mix-ups
@@ -125,12 +127,13 @@ export class HostRoom {
   readonly code: string;
   /** `key` = what a returning guest was given earlier (or ''). */
   onGuest: (link: NetLink, key: string) => void = () => {};
-  private peer: Peer;
+  private peer: Peer | null; // null = only through the server
   private relay: RelayHost | null = null;
 
-  private constructor(peer: Peer, code: string) {
+  private constructor(peer: Peer | null, code: string) {
     this.peer = peer;
     this.code = code;
+    if (!peer) return;
     peer.on('connection', (conn) => {
       const key = String((conn.metadata as { key?: unknown } | undefined)?.key ?? '');
       conn.on('open', () => this.onGuest(new PeerLink(conn), key));
@@ -146,11 +149,10 @@ export class HostRoom {
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = fixedCode ?? makeCode();
       try {
-        const peer = await openPeer(ID_PREFIX + code);
-        const room = new HostRoom(peer, code);
+        const room = new HostRoom(!fixedCode && hidesAddress() ? null : await openPeer(ID_PREFIX + code), code);
         // (ranked rooms have a fixed code, and their own way through the server)
-        if (!fixedCode) room.relay = new RelayHost(code, (link, key) => room.onGuest(link, key));
-        return room;
+        if (!fixedCode) room.relay = await openRelay(code, (link, key) => room.onGuest(link, key), !room.peer);
+        if (fixedCode || room.peer || room.relay) return room;
       } catch (err) {
         if ((err as { type?: string }).type !== 'unavailable-id') throw friendlyError(err);
       }
@@ -160,15 +162,15 @@ export class HostRoom {
 
   close(): void {
     this.relay?.close();
-    this.peer.destroy();
+    this.peer?.destroy();
   }
 }
 
 /** A guest's connection: keeps its own PeerJS identity so it can rejoin after a drop. */
 export class GuestPeer {
   private peer: Peer | null = null;
-  /** Friendly rooms: a direct connection didn't work, so go through the server from now on. */
-  viaServer = false;
+  /** Friendly rooms: go through the server (we hide our address, or a direct connection didn't work). */
+  viaServer = hidesAddress();
 
   /** Connect to a room code. Rejects with a readable message on failure. */
   async join(code: string, timeoutMs = 12000, key = ''): Promise<NetLink> {

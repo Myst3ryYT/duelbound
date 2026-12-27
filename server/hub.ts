@@ -7,12 +7,12 @@
  * WebSocket itself (its "attachment").
  */
 import { DurableObject } from 'cloudflare:workers';
-import { dpChange, LEAVE_COST, LEAVE_LOCK, DODGE, NEW_SKILL, newSeasonDp, newSeasonSkill, PLACEMENTS, rankOf, SAME_OPPONENT_LIMIT, seasonOf, skillChange, tierOf, TIERS } from '../src/config/ranks.ts';
+import { dpChange, LEAVE_COST, LEAVE_LOCK, DODGE, NEW_SKILL, newSeasonDp, newSeasonSkill, PLACEMENTS, rankOf, FIRST_SEASON, skillChange, tierOf, TIERS } from '../src/config/ranks.ts';
 import { isRude, NAME_RULE, RESERVED } from '../src/config/names.ts';
 import { ACHIEVEMENTS, isDone, tally, trophies, type Tally } from '../src/config/achievements.ts';
 import { COINS, type News } from '../src/config/coins.ts';
 import { cleanLook, itemOf, owns, shopOn, SLOTS, today, type Item, type Look } from '../src/config/cosmetics.ts';
-import type { AdminView, FriendList, FriendState, FromServer, Letter, MatchReport, Role, ToServer } from '../src/net/serverProtocol.ts';
+import type { AdminMatch, AdminView, FriendList, FriendState, FromServer, Letter, MatchReport, Role, ToServer } from '../src/net/serverProtocol.ts';
 import type { Env } from './worker.ts';
 
 const MINUTE = 60_000;
@@ -23,6 +23,7 @@ const CLAIM_WAIT = 25_000; // someone says they won and the other says nothing: 
 const OWNER = 'gardnn'; // this account (in small letters) is always admin, and the only one who can make others admin
 const MAX_FRIENDS = 100;
 const INBOX_DAYS = 90; // reports are thrown away after this
+const MATCH_DAYS = 30; // finished matches are kept this long (the admin panel can undo them)
 const MATCH_LIMIT = 20 * MINUTE; // nobody reported anything after this: forget the match
 
 interface Player {
@@ -51,6 +52,7 @@ interface Player {
   swins: number;
   streak: number; // wins in a row
   locked: number; // no ranked until then (left too many matches)
+  created: number;
 }
 interface Match {
   id: string;
@@ -61,7 +63,21 @@ interface Match {
   deadline: number;
   ra: string | null; // side 0's report
   rb: string | null;
+  fought: number; // when the fight began
+  done: number; // ...and when it was settled
+  outcome: string | null; // '0' / '1' = who won, '-1' = didn't count, 'undone' = an admin took it back
+  points: number; // 1 = it gave points
+  detail: string; // JSON: what it did to both players (Did), to be able to undo it
   dropped: number; // 1 = side 0 lost its line to us during the fight, 2 = side 1, 3 = both
+}
+/** What one match did to one player. */
+interface Did {
+  dp: number; // how many points
+  skill: number;
+  won: boolean;
+  streak: number; // before it
+  best: number; // before it
+  peak: number; // `best` after it
 }
 /** Written on each WebSocket. */
 interface Seat {
@@ -79,6 +95,7 @@ export class Hub extends DurableObject<Env> {
   private sql: SqlStorage;
   private seats = new Map<number, WebSocket>(); // player -> socket (only a shortcut: rebuilt after sleeping)
   private calls = new Map<string, { at: number; n: number }>(); // requests per address
+  private relays = new Map<number, { id: string; to: number }>(); // whose messages go to whom (a shortcut too: they come thirty times a second)
   private rate = new WeakMap<WebSocket, { at: number; n: number }>();
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -100,6 +117,8 @@ export class Hub extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS past (id INTEGER PRIMARY KEY, player INTEGER NOT NULL, foe TEXT NOT NULL, won INTEGER NOT NULL, change INTEGER NOT NULL, at INTEGER NOT NULL); -- everyone's last matches
       CREATE INDEX IF NOT EXISTS past_player ON past (player, id);
       CREATE TABLE IF NOT EXISTS inbox (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, who INTEGER NOT NULL, about INTEGER NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 1); -- reports, bugs, crashes (who and about = players, 0 = nobody)
+      CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS log (id INTEGER PRIMARY KEY, who TEXT NOT NULL, what TEXT NOT NULL, at INTEGER NOT NULL); -- what admins did
       CREATE TABLE IF NOT EXISTS leaves (player INTEGER NOT NULL, at INTEGER NOT NULL, weight REAL NOT NULL);`);
     // Columns that came later: add them to databases from before.
     const number = 'INTEGER NOT NULL DEFAULT 0';
@@ -108,14 +127,24 @@ export class Hub extends DurableObject<Env> {
         admin: number, banned: number, coins: number, owned: "TEXT NOT NULL DEFAULT '[]'", look: "TEXT NOT NULL DEFAULT '{}'", paid: "TEXT NOT NULL DEFAULT '[]'",
         skill: number, best: 'INTEGER NOT NULL DEFAULT -1', tiers: number, season: number, games: number, swins: number, streak: number, locked: number, gift: number, news: "TEXT NOT NULL DEFAULT '[]'",
       },
-      matches: { dropped: number },
+      matches: { dropped: number, fought: number, done: number, detail: "TEXT NOT NULL DEFAULT '{}'" },
+      past: { match: "TEXT NOT NULL DEFAULT ''" },
     };
     for (const [table, columns] of Object.entries(later)) {
       const have = new Set(this.sql.exec<{ name: string }>(`PRAGMA table_info(${table})`).toArray().map((c) => c.name));
       for (const [name, type] of Object.entries(columns)) if (!have.has(name)) this.sql.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
     }
+    // Seasons used to go by the calendar. Now an admin starts them, and we're in the one before the first (nobody loses anything).
+    if (!this.sql.exec("SELECT 1 FROM settings WHERE name = 'season'").toArray().length) {
+      this.sql.exec("INSERT INTO settings VALUES ('season', ?)", FIRST_SEASON);
+      this.sql.exec('UPDATE players SET season = ?', FIRST_SEASON);
+    }
     for (const p of this.sql.exec('SELECT * FROM players WHERE skill = 0').toArray() as unknown as Player[]) this.newSeason(p); // accounts from before seasons
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); // answered without waking up
+  }
+
+  private season(): number {
+    return this.sql.exec<{ value: number }>("SELECT value FROM settings WHERE name = 'season'").one().value;
   }
 
   // ----------------------------------------------------- accounts (HTTP) ----
@@ -158,7 +187,7 @@ export class Hub extends DurableObject<Env> {
     const salt = random(16);
     const hash = await sha256(salt + key);
     if (this.byName(name)) return fail(409, 'That name is taken'); // (someone was faster just now)
-    this.sql.exec('INSERT INTO players (name, lower, salt, hash, created, skill, season, gift) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', name, name.toLowerCase(), salt, hash, Date.now(), NEW_SKILL, seasonOf(), today());
+    this.sql.exec('INSERT INTO players (name, lower, salt, hash, created, skill, season, gift) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', name, name.toLowerCase(), salt, hash, Date.now(), NEW_SKILL, this.season(), today());
     this.note('signup ' + request.headers.get('x-ip'));
     const p = this.byName(name)!;
     this.earn(p.id, COINS.start, { kind: 'gift', title: `Welcome, ${name}`, text: 'Something to spend in the shop.' });
@@ -246,7 +275,7 @@ export class Hub extends DurableObject<Env> {
   }
 
   private leaderboard(): Response {
-    const top = this.sql.exec('SELECT name, dp, streak FROM players WHERE season = ? AND games > 0 AND banned = 0 ORDER BY dp DESC, swins DESC LIMIT 50', seasonOf()).toArray();
+    const top = this.sql.exec('SELECT name, dp, streak FROM players WHERE season = ? AND games > 0 AND banned = 0 ORDER BY dp DESC, swins DESC LIMIT 50', this.season()).toArray();
     return Response.json({ top }, { headers: { 'Cache-Control': 'public, max-age=20' } });
   }
 
@@ -467,48 +496,143 @@ export class Hub extends DurableObject<Env> {
     const here = this.present();
     const rows = this.sql.exec("SELECT * FROM players WHERE lower LIKE ? ESCAPE '\\' ORDER BY admin DESC, id DESC LIMIT 60", `%${find}%`).toArray() as unknown as Player[];
     return Response.json({
-      players: rows.map((r) => ({ name: r.name, dp: r.dp, coins: r.coins, wins: r.wins, losses: r.losses, role: roleOf(r), banned: !!r.banned, online: here.has(r.id) })),
+      players: rows.map((r) => ({ name: r.name, dp: r.dp, skill: r.skill, games: r.games, streak: r.streak, coins: r.coins, wins: r.wins, losses: r.losses, created: r.created, locked: Math.max(0, r.locked - Date.now()), role: roleOf(r), banned: !!r.banned, online: here.has(r.id) })),
       total: this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM players').one().n,
       online: here.size,
       matches: this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM matches WHERE made > ? AND started = 1', Date.now() - DAY).one().n,
       inbox: this.inbox(),
+      season: this.season(),
+      history: this.history(find),
+      flags: this.flags(),
+      log: this.sql.exec<{ who: string; what: string; at: number }>('SELECT who, what, at FROM log ORDER BY id DESC LIMIT 60').toArray(),
     } satisfies AdminView);
   }
 
-  /** { do: 'admin' | 'unadmin' | 'coins' | 'pardon' | 'ban' | 'unban', name, n }, { do: 'notice', text } or { do: 'handled', n: letter } */
+  /** The last ranked matches of anyone whose name fits. */
+  private history(find: string): AdminMatch[] {
+    const rows = this.sql.exec(`SELECT m.*, x.name AS an, y.name AS bn FROM matches m JOIN players x ON x.id = m.a JOIN players y ON y.id = m.b
+      WHERE m.settled = 1 AND m.started = 1 AND (x.lower LIKE ? ESCAPE '\\' OR y.lower LIKE ? ESCAPE '\\') ORDER BY m.made DESC LIMIT 40`, `%${find}%`, `%${find}%`).toArray() as unknown as (Match & { an: string; bn: string; made: number })[];
+    return rows.map((m) => {
+      const d = (parse(m.detail) ?? {}) as { a?: Did; b?: Did };
+      return { id: m.id, names: [m.an, m.bn], winner: m.outcome === '0' ? 0 : m.outcome === '1' ? 1 : -1, change: [d.a?.dp ?? 0, d.b?.dp ?? 0], at: m.made, seconds: m.done && m.fought ? Math.round((m.done - m.fought) / 1000) : 0, undone: m.outcome === 'undone', canUndo: m.points === 1 && !!d.a };
+    });
+  }
+
+  /** Things worth a look. Only information: nothing happens to anyone by itself. */
+  private flags(): string[] {
+    const out: string[] = [];
+    const week = Date.now() - 7 * DAY;
+    const name = (id: number) => this.byId(id)?.name ?? '?';
+    const pairs = this.sql.exec<{ x: number; y: number; n: number; wins: number }>(`SELECT MIN(a, b) AS x, MAX(a, b) AS y, COUNT(*) AS n, SUM((outcome = '0') = (a < b)) AS wins FROM matches
+      WHERE points = 1 AND made > ? GROUP BY x, y HAVING n >= 5 ORDER BY n DESC LIMIT 20`, week).toArray();
+    for (const p of pairs) {
+      const most = Math.max(p.wins, p.n - p.wins);
+      const by = most === p.wins ? p.x : p.y;
+      if (most / p.n >= 0.85) out.push(`${name(p.x)} and ${name(p.y)} played ${p.n} times this week, and ${name(by)} won ${most} of them.`);
+      else if (p.n >= 15) out.push(`${name(p.x)} and ${name(p.y)} played ${p.n} times this week.`);
+    }
+    const quick = this.sql.exec<{ who: number; n: number }>(`SELECT CASE WHEN outcome = '0' THEN b ELSE a END AS who, COUNT(*) AS n FROM matches
+      WHERE points = 1 AND made > ? AND fought > 0 AND done - fought < 45000 GROUP BY who HAVING n >= 3 ORDER BY n DESC LIMIT 10`, week).toArray();
+    for (const q of quick) out.push(`${name(q.who)} lost ${q.n} matches this week in under 45 seconds.`);
+    const odd = this.sql.exec<{ who: number; n: number }>(`SELECT who, COUNT(*) AS n FROM (SELECT a AS who FROM matches WHERE blame = 1 AND made > ? UNION ALL SELECT b FROM matches WHERE blame = 1 AND made > ?) GROUP BY who HAVING n >= 3 ORDER BY n DESC LIMIT 10`, week, week).toArray();
+    for (const o of odd) out.push(`${name(o.who)} had ${o.n} matches this week where the two games didn't agree on the result.`);
+    return out;
+  }
+
+  /** Take a match back: points, skill, record and streak as if it never happened. (Coins and whatever they unlocked stay.) */
+  private undo(id: string): string {
+    const m = this.match(id);
+    const d = (parse(m?.detail ?? '') ?? {}) as { a?: Did; b?: Did };
+    if (!m || m.points !== 1 || !d.a || !d.b) throw new Refusal(404, "That match can't be undone");
+    const names: string[] = [];
+    for (const [who, x] of [[m.a, d.a], [m.b, d.b]] as const) {
+      const p = this.byId(who);
+      if (!p) continue;
+      names.push(p.name);
+      const later = this.sql.exec('SELECT 1 FROM past WHERE player = ? AND id > (SELECT id FROM past WHERE player = ? AND match = ?) LIMIT 1', who, who, id).toArray().length > 0;
+      this.sql.exec('UPDATE players SET dp = ?, skill = skill - ?, best = ?, games = MAX(0, games - 1), swins = MAX(0, swins - ?), wins = wins - ?, losses = losses - ?, streak = ? WHERE id = ?',
+        Math.max(0, p.dp - x.dp), x.skill, p.best === x.peak ? x.best : p.best, x.won ? 1 : 0, x.won ? 1 : 0, x.won ? 0 : 1, later ? p.streak : x.streak, who);
+      this.tell(who, { t: 'profile' });
+    }
+    this.sql.exec('DELETE FROM past WHERE match = ?', id);
+    this.sql.exec("UPDATE matches SET points = 0, outcome = 'undone' WHERE id = ?", id);
+    return names.join(' and ');
+  }
+
+  private wrote(who: Player, what: string): void {
+    this.sql.exec('INSERT INTO log (who, what, at) VALUES (?, ?, ?)', who.name, what, Date.now());
+    this.sql.exec('DELETE FROM log WHERE id <= (SELECT MAX(id) FROM log) - 500');
+  }
+
+  /**
+   * About someone: { do: 'admin' | 'unadmin' | 'coins' | 'points' | 'fresh' | 'pardon' | 'ban' | 'unban', name, n }.
+   * Otherwise: { do: 'notice', text }, { do: 'handled', n: letter }, { do: 'undo', text: match } or { do: 'season', n: the new one }.
+   */
   private async adminAction(request: Request): Promise<Response> {
     const me = await this.adminOnly(request);
     const b = (parse(await readText(request, 500)) ?? {}) as { do?: string; name?: string; n?: number; text?: string };
     if (b.do === 'notice') {
       const text = String(b.text ?? '').trim().slice(0, 160);
-      if (text) for (const id of this.present().keys()) this.tell(id, { t: 'notice', text });
+      if (!text) return fail(400, 'Write something first');
+      for (const id of this.present().keys()) this.tell(id, { t: 'notice', text });
+      this.wrote(me, `told everyone: ${text}`);
       return Response.json({});
     }
     if (b.do === 'handled') {
       this.sql.exec('DELETE FROM inbox WHERE id = ?', Math.trunc(Number(b.n) || 0));
       return Response.json({});
     }
+    const owner = roleOf(me) === 'owner';
+    if (b.do === 'undo') {
+      this.wrote(me, `took back a match between ${this.undo(String(b.text))}`);
+      return Response.json({});
+    }
+    if (b.do === 'season') {
+      if (!owner) return fail(403, 'Only the owner can do that');
+      if (b.n !== this.season() + 1) return fail(409, 'That season has already begun'); // (a second click)
+      this.sql.exec("UPDATE settings SET value = ? WHERE name = 'season'", b.n);
+      this.sql.exec("UPDATE matches SET detail = '{}' WHERE settled = 1"); // (matches from before can't be undone any more: their points are gone)
+      this.wrote(me, `started season ${b.n}`);
+      for (const id of this.present().keys()) this.tell(id, { t: 'profile' });
+      return Response.json({});
+    }
     const p = this.byName(String(b.name ?? ''));
     if (!p) return fail(404, 'Nobody has that name');
-    const owner = roleOf(me) === 'owner';
+    const n = Math.trunc(Number(b.n) || 0);
     if ((b.do === 'admin' || b.do === 'unadmin') && !owner) return fail(403, 'Only the owner can do that');
     if ((b.do === 'ban' || b.do === 'unadmin') && (roleOf(p) === 'owner' || (roleOf(p) && !owner))) return fail(403, "You can't do that to them");
     switch (b.do) {
       case 'admin': case 'unadmin':
         this.sql.exec('UPDATE players SET admin = ? WHERE id = ?', b.do === 'admin' ? 1 : 0, p.id);
+        this.wrote(me, b.do === 'admin' ? `made ${p.name} admin` : `took admin away from ${p.name}`);
         break;
       case 'coins':
-        this.earn(p.id, Math.max(-p.coins, -100_000, Math.min(100_000, Math.trunc(Number(b.n) || 0))), { kind: 'gift', title: 'A present', text: `From ${me.name}.` });
+        this.earn(p.id, Math.max(-p.coins, -100_000, Math.min(100_000, n)), { kind: 'gift', title: 'A present', text: `From ${me.name}.` });
+        this.wrote(me, `gave ${p.name} ${n} coins`);
+        break;
+      case 'points': { // set their Duel Points
+        this.newSeason(p); // (or the change would be lost when they come back)
+        const dp = Math.max(0, Math.min(99_999, n));
+        this.sql.exec('UPDATE players SET dp = ?, best = CASE WHEN best >= 0 THEN MAX(best, ?) ELSE best END WHERE id = ?', dp, dp, p.id);
+        this.wrote(me, `set ${p.name} from ${p.dp} to ${dp} DP`);
+        break;
+      }
+      case 'fresh': // start ranked over, like a new account (what they unlocked stays)
+        this.sql.exec('UPDATE players SET dp = 0, skill = ?, season = ?, games = 0, swins = 0, streak = 0 WHERE id = ?', NEW_SKILL, this.season(), p.id);
+        this.wrote(me, `reset ${p.name}'s ranked (they had ${p.dp} DP)`);
         break;
       case 'pardon': // may play ranked again right away
         this.sql.exec('UPDATE players SET locked = 0 WHERE id = ?', p.id);
         this.sql.exec('DELETE FROM leaves WHERE player = ?', p.id);
+        this.wrote(me, `pardoned ${p.name}`);
         break;
       case 'unban':
         this.sql.exec('UPDATE players SET banned = 0 WHERE id = ?', p.id);
+        this.wrote(me, `unbanned ${p.name}`);
         break;
       case 'ban': {
         this.sql.exec('UPDATE players SET banned = 1, admin = 0 WHERE id = ?', p.id);
+        this.wrote(me, `banned ${p.name}`);
         this.sql.exec('DELETE FROM tokens WHERE player = ?', p.id);
         this.tell(p.id, { t: 'denied', why: 'This account has been banned' });
         for (const ws of this.ctx.getWebSockets()) if (getSeat(ws)?.player === p.id) ws.close(1000, 'Banned');
@@ -536,7 +660,7 @@ export class Hub extends DurableObject<Env> {
 
   /** The first time we see someone in a new season: coins for the last one, and part of the way back down. */
   private newSeason(p: Player): Player {
-    const now = seasonOf();
+    const now = this.season();
     if (!p.skill) {
       // An account from before there were seasons: keeps its points
       p.best = p.wins + p.losses >= PLACEMENTS ? p.dp : -1;
@@ -607,7 +731,7 @@ export class Hub extends DurableObject<Env> {
         this.tellQueue();
         break;
       case 'started':
-        this.sql.exec('UPDATE matches SET started = 1 WHERE id = ? AND settled = 0 AND (a = ? OR b = ?)', String(m.id), seat.player, seat.player);
+        this.sql.exec('UPDATE matches SET started = 1, fought = ? WHERE id = ? AND settled = 0 AND started = 0 AND (a = ? OR b = ?)', Date.now(), String(m.id), seat.player, seat.player);
         break;
       case 'report':
         this.report(seat.player, String(m.id), m.r);
@@ -624,8 +748,13 @@ export class Hub extends DurableObject<Env> {
       case 'uninvite':
         return this.uninvite(ws, seat);
       case 'relay': {
-        const match = this.openMatch(seat.player);
-        if (match && match.id === m.id && typeof m.d === 'string') this.tell(match.a === seat.player ? match.b : match.a, { t: 'relay', id: match.id, d: m.d });
+        let line = this.relays.get(seat.player);
+        if (line?.id !== m.id) {
+          const match = this.openMatch(seat.player);
+          if (!match || match.id !== m.id) return;
+          this.relays.set(seat.player, (line = { id: match.id, to: match.a === seat.player ? match.b : match.a }));
+        }
+        if (line && typeof m.d === 'string') this.tell(line.to, { t: 'relay', id: line.id, d: m.d });
         return; // (no alarm needed)
       }
     }
@@ -702,9 +831,8 @@ export class Hub extends DurableObject<Env> {
         const waited = ((Date.now() - Math.min(a.seat.since, b.seat.since)) / 1000) * (all.length <= 3 ? 3 : 1);
         const ping = guessPing(a.seat, b.seat);
         const gap = Math.abs(a.p.skill - b.p.skill);
-        const again = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM matches WHERE made > ? AND ((a = ? AND b = ?) OR (a = ? AND b = ?))', Date.now() - 10 * MINUTE, a.p.id, b.p.id, b.p.id, a.p.id).one().n;
-        if (waited < 20 && (ping > 60 + waited * 8 || gap > 100 + waited * 20 || (again > 0 && waited < 10))) continue;
-        pairs.push({ a, b, ping, cost: ping + gap / 3 + again * 60 });
+        if (waited < 20 && (ping > 60 + waited * 8 || gap > 100 + waited * 20)) continue;
+        pairs.push({ a, b, ping, cost: ping + gap / 3 });
       }
     });
     const taken = new Set<WebSocket>();
@@ -792,31 +920,27 @@ export class Hub extends DurableObject<Env> {
   private settle(m: Match, winner: -1 | 0 | 1, why: string, left = false): void {
     const a = this.byId(m.a);
     const b = this.byId(m.b);
-    this.sql.exec('UPDATE matches SET settled = 1, outcome = ? WHERE id = ?', String(winner), m.id);
+    this.sql.exec('UPDATE matches SET settled = 1, outcome = ?, done = ? WHERE id = ?', String(winner), Date.now(), m.id);
+    this.relays.delete(m.a);
+    this.relays.delete(m.b);
     if (!a || !b) return;
-    let counts = false;
-    const results = new Map<number, { change: number; coins: number; notes: string[] }>();
+    const results = new Map<number, ReturnType<Hub['score']>>();
     if (winner >= 0) {
       const [w, l] = winner === 0 ? [a, b] : [b, a];
-      const played = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM matches WHERE points = 1 AND made > ? AND ((a = ? AND b = ?) OR (a = ? AND b = ?))', Date.now() - DAY, a.id, b.id, b.id, a.id).one().n;
-      if (played >= SAME_OPPONENT_LIMIT) why = `Only your first ${SAME_OPPONENT_LIMIT} matches a day against the same player count`;
-      else {
-        counts = true;
-        const [ws, ls] = [w.skill, l.skill]; // (both as they were before the match)
-        results.set(w.id, this.score(w, true, ls, l.name, false));
-        results.set(l.id, this.score(l, false, ws, w.name, left));
-      }
+      results.set(w.id, this.score(w, true, l.skill, l.name, false, m.id)); // (skills as they were before the match)
+      results.set(l.id, this.score(l, false, w.skill, w.name, left, m.id));
       if (left) this.punish(l.id, 1);
+      this.sql.exec('UPDATE matches SET points = 1, detail = ? WHERE id = ?', JSON.stringify({ a: results.get(a.id)!.did, b: results.get(b.id)!.did }), m.id);
     }
-    if (counts) this.sql.exec('UPDATE matches SET points = 1 WHERE id = ?', m.id);
     for (const [p, side] of [[a, 0], [b, 1]] as const) {
       const outcome = winner < 0 ? 'void' : winner === side ? 'win' : 'loss';
-      this.tell(p.id, { t: 'result', id: m.id, outcome, change: 0, coins: 0, notes: [], ...results.get(p.id), dp: this.byId(p.id)!.dp, why });
+      const { change = 0, coins = 0, notes = [] } = results.get(p.id) ?? {};
+      this.tell(p.id, { t: 'result', id: m.id, outcome, change, coins, notes, dp: this.byId(p.id)!.dp, why });
     }
   }
 
   /** One player's side of a match that counts: points, skill, coins, and a line in their history. */
-  private score(p: Player, won: boolean, theirSkill: number, foe: string, left: boolean): { change: number; coins: number; notes: string[] } {
+  private score(p: Player, won: boolean, theirSkill: number, foe: string, left: boolean, match: string): { change: number; coins: number; notes: string[]; did: Did } {
     const { change: points, notes } = dpChange(won, p.dp, p.skill, theirSkill, p.games, p.streak);
     const change = left ? -Math.min(p.dp, LEAVE_COST - points) : points;
     if (left) notes.push(`Leaving costs ${LEAVE_COST} more`);
@@ -827,12 +951,13 @@ export class Hub extends DurableObject<Env> {
     const up = Math.max(0, tiers - p.tiers) * COINS.rankUp;
     if (won) this.earn(p.id, COINS.rankedWin, { kind: 'coins', title: 'Ranked win', text: `You beat ${foe}.` });
     if (up) this.earn(p.id, up, { kind: 'coins', title: 'Rank up', text: `${tierOf(best).name}, for the first time.` });
+    const skill = skillChange(won, p.skill, theirSkill, p.wins + p.losses);
     this.sql.exec('UPDATE players SET dp = ?, skill = ?, best = ?, tiers = ?, games = ?, swins = swins + ?, wins = wins + ?, losses = losses + ?, streak = ? WHERE id = ?',
-      dp, p.skill + skillChange(won, p.skill, theirSkill, p.wins + p.losses), best, Math.max(tiers, p.tiers), games, won ? 1 : 0, won ? 1 : 0, won ? 0 : 1, won ? p.streak + 1 : 0, p.id);
+      dp, p.skill + skill, best, Math.max(tiers, p.tiers), games, won ? 1 : 0, won ? 1 : 0, won ? 0 : 1, won ? p.streak + 1 : 0, p.id);
     this.pay(p.id); // (the ranked achievements)
-    this.sql.exec('INSERT INTO past (player, foe, won, change, at) VALUES (?, ?, ?, ?, ?)', p.id, foe, won ? 1 : 0, change, Date.now());
+    this.sql.exec('INSERT INTO past (player, foe, won, change, at, match) VALUES (?, ?, ?, ?, ?, ?)', p.id, foe, won ? 1 : 0, change, Date.now(), match);
     this.sql.exec('DELETE FROM past WHERE player = ? AND id NOT IN (SELECT id FROM past WHERE player = ? ORDER BY id DESC LIMIT 20)', p.id, p.id);
-    return { change, coins: (won ? COINS.rankedWin : 0) + up, notes };
+    return { change, coins: (won ? COINS.rankedWin : 0) + up, notes, did: { dp: change, skill, won, streak: p.streak, best: p.best, peak: best } };
   }
 
   // --------------------------------------------------------------- timer ----
@@ -845,7 +970,7 @@ export class Hub extends DurableObject<Env> {
       if (claim && claim.winner >= 0 && m.started) this.settle(m, claim.winner as 0 | 1, 'They left', claim.left);
       else this.settle(m, -1, 'The match was never finished');
     }
-    this.sql.exec('DELETE FROM matches WHERE settled = 1 AND made < ?', Date.now() - 8 * DAY);
+    this.sql.exec('DELETE FROM matches WHERE settled = 1 AND made < ?', Date.now() - MATCH_DAYS * DAY);
     this.sql.exec('DELETE FROM leaves WHERE at < ?', Date.now() - DAY);
     this.pair();
     await this.setTimer();

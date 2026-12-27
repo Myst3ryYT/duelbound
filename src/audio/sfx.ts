@@ -33,6 +33,7 @@ const RECIPES: Record<SoundId, Layer[]> = {
   countdown: [tone('square', 392, 392, 0.12, 0.22), rumble(300, 80, 0.12, 0.6)],
   fight_start: [...tune('square', [523, 659, 784], 0.045, 0.2), tone('square', 1046, 1040, 0.32, 0.24, 0.14), rumble(500, 50, 0.4, 0.8, 0.14)],
   round_win: tune('square', [523, 659, 784, 1046], 0.09, 0.2),
+  pick_lock: tune('square', [523, 784], 0.05, 0.22),
   round_tie: tune('triangle', [440, 392, 440, 392], 0.13, 0.3),
   match_win: [...tune('square', [523, 523, 523, 659, 784, 659, 784, 1046], 0.11, 0.18), ...tune('triangle', [262, 262, 262, 330, 392, 330, 392, 523], 0.11, 0.3)],
   // parry: a crack, a bell that rings on, and a little fanfare
@@ -172,7 +173,7 @@ const RECIPES: Record<SoundId, Layer[]> = {
 };
 
 /** Always exactly on pitch (melodies and menu sounds). */
-const STEADY = new Set<SoundId>(['reset', 'ui_click', 'coins', 'ui_hover', 'countdown', 'fight_start', 'round_win', 'round_tie', 'match_win']);
+const STEADY = new Set<SoundId>(['reset', 'ui_click', 'coins', 'ui_hover', 'countdown', 'fight_start', 'round_win', 'pick_lock', 'round_tie', 'match_win']);
 
 export interface PlayOptions {
   x?: number; // where in the arena (0..1080): panned left / right

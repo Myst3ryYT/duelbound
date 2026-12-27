@@ -198,6 +198,8 @@ export const TUNING = {
     roundsToWin: 2, // rounds needed to win the match (2 = best of 3)
     resultTime: 2.5, // seconds the round result is shown before the next countdown
     tieTime: 2.5, // seconds the tie screen is shown before the round is replayed
+    newFighters: 0, // 1 = after every round everyone picks another fighter, never the same one twice (ranked switches this on)
+    pickTime: 15, // seconds to do that
   },
 
   net: {

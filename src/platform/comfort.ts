@@ -19,3 +19,7 @@ export async function setFullscreen(on: boolean): Promise<void> {
   if (on && !isFullscreen()) await document.documentElement.requestFullscreen?.().catch(() => {});
   if (!on && isFullscreen()) await document.exitFullscreen().catch(() => {});
 }
+
+/** Settings: never connect directly, so other players' computers don't learn our internet address. On unless someone switches it off. */
+export const hidesAddress = (): boolean => loadSetting('hideAddress', true);
+export const setHidesAddress = (on: boolean): void => saveSetting('hideAddress', on);

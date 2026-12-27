@@ -9,6 +9,7 @@ import type { InputSource } from '../input/InputSource.ts';
 import type { Fighter, MatchState, PlayerInput, World } from '../sim/types.ts';
 import { createMatchWorld } from '../sim/world.ts';
 import { isDown } from '../sim/teams.ts';
+import { pickInput } from '../sim/match.ts';
 import type { Renderer } from '../render/Renderer.ts';
 import { Rollback, type InputPacket, type LinkPlayers } from '../net/rollback.ts';
 import type { PlayerCard } from '../net/protocol.ts';
@@ -38,6 +39,8 @@ export class OnlineSession extends Session {
   endReason: string | null = null;
   /** The connection is gone since then (seconds), or null. */
   lostAt: number | null = null;
+  /** Between rounds in ranked: the fighter we're looking at, and whether we've decided (ui/roundPick.ts sets this). */
+  pick = { classId: '', sure: false };
   private forcedWinner: 0 | 1 | null = null;
   private them?: PlayerCard;
   private links: number;
@@ -109,7 +112,9 @@ export class OnlineSession extends Session {
     this.prev = new Map(this.drawn);
     if (!rb.waiting) {
       const me = this.player;
-      rb.advance(this.input.sample(this.renderer.view.screenToWorld, me.x, me.y), this.botInputs());
+      const choosing = this.world.match!.phase === 'pick';
+      if (!choosing) this.pick = { classId: '', sure: false };
+      rb.advance(choosing ? pickInput(this.pick.classId, this.pick.sure) : this.input.sample(this.renderer.view.screenToWorld, me.x, me.y), this.botInputs());
       this.world = rb.world;
       for (const [id, o] of this.offsets) {
         o.x *= this.tuning.net.smoothing;

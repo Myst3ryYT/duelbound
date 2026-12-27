@@ -329,6 +329,7 @@ export const SOUNDS = {
   countdown: { file: 'countdown.wav' }, // 3, 2, 1
   fight_start: { file: 'fight_start.wav' }, // the round begins
   round_win: { file: 'round_win.wav' },
+  pick_lock: { file: 'pick_lock.wav' }, // ranked, between rounds: someone has chosen
   round_tie: { file: 'round_tie.wav' },
   match_win: { file: 'match_win.wav' },
   ui_hover: { file: 'ui_hover.wav' }, // mouse over a menu button

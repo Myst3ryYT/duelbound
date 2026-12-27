@@ -40,7 +40,8 @@ async function connect(peer: GuestPeer, code: string): Promise<{ link: NetLink; 
     }
     return { link, said };
   };
-  NET_STATS.relayed = false;
+  NET_STATS.relayed = peer.viaServer;
+  if (peer.viaServer) return go();
   try {
     return await go();
   } catch {

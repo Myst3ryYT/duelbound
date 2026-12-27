@@ -64,7 +64,8 @@ export class RelayHost {
   private secret = crypto.randomUUID();
   private tries = 0;
 
-  constructor(private code: string, private onGuest: (link: NetLink, key: string) => void) {
+  /** `ready` hears once whether the code is ours (false = someone else has it, or there's no server). */
+  constructor(private code: string, private onGuest: (link: NetLink, key: string) => void, private ready: (ok: boolean) => void = () => {}) {
     this.open();
   }
 
@@ -74,6 +75,7 @@ export class RelayHost {
     this.ws = ws;
     ws.onmessage = (e) => e.data !== 'pong' && this.receive(JSON.parse(String(e.data)));
     ws.onclose = () => {
+      this.ready(false);
       const links = [...this.links.values()];
       this.links.clear();
       for (const l of links) l.lost();
@@ -82,7 +84,10 @@ export class RelayHost {
   }
 
   private receive(m: { ok?: number; from: number; hi?: string; d?: string; bye?: number }): void {
-    if (m.ok) this.tries = 0;
+    if (m.ok) {
+      this.tries = 0;
+      this.ready(true);
+    }
     else if (m.hi !== undefined) {
       const send = (x: object) => this.ws?.readyState === WebSocket.OPEN && this.ws.send(JSON.stringify({ to: m.from, ...x }));
       const link = new RelayLink((d) => send({ d }), () => {
@@ -102,6 +107,18 @@ export class RelayHost {
     this.closed = true;
     this.ws?.close();
   }
+}
+
+/** Open a room on the server. `wait` = only once we're sure it's ours (null = it isn't; try another code). */
+export function openRelay(code: string, onGuest: (link: NetLink, key: string) => void, wait: boolean): Promise<RelayHost | null> {
+  return new Promise((done) => {
+    const host: RelayHost = new RelayHost(code, onGuest, (ok) => {
+      if (!ok && wait) host.close();
+      if (wait) done(ok ? host : null);
+      wait = false; // (only the first answer counts)
+    });
+    if (!wait) done(host);
+  });
 }
 
 /** Into a friend's room, through the server. */

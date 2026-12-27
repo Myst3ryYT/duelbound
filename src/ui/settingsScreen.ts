@@ -3,7 +3,7 @@ import { getMusicVolume, setMusicVolume } from '../audio/music.ts';
 import { getVolume, isMuted, playSound, setMuted, setVolume } from '../audio/sfx.ts';
 import { KEYBINDS, type BindName, type Keybinds } from '../config/keybinds.ts';
 import { keyLabel } from '../input/keyLabels.ts';
-import { COMFORT, isFullscreen, setComfort, setFullscreen } from '../platform/comfort.ts';
+import { COMFORT, hidesAddress, isFullscreen, setHidesAddress, setComfort, setFullscreen } from '../platform/comfort.ts';
 import { loadSetting, saveSetting } from '../platform/storage.ts';
 import { BACK, Screen } from './screen.ts';
 
@@ -34,8 +34,8 @@ export class SettingsScreen extends Screen {
             <label><span>Music</span><input data-id="music" type="range" min="0" max="1" step="0.05"></label>
             <label><span>Mute all</span><input data-id="mute" type="checkbox"></label>
             <h2>Online</h2>
-            <label title="Ranked matches then go through our server instead of straight to the other player. Safer, a little slower."><span>Hide my address</span><input data-id="hide" type="checkbox"></label>
-            <p class="label">Ranked then goes through our server, so nobody can see your internet address. A little slower.</p>
+            <label title="Matches go through our server instead of straight to the other player."><span>Hide my address</span><input data-id="hide" type="checkbox"></label>
+            <p class="label">Matches go through our server, so nobody can see your internet address. Off can be a little faster, but only do that with people you trust.</p>
             <p class="links"><a href="./licences.txt" target="_blank">Licences</a></p>
           </section>
           <section>
@@ -73,7 +73,7 @@ export class SettingsScreen extends Screen {
     input('meter').addEventListener('change', () => setComfort({ meter: input('meter').checked }));
     input('full').addEventListener('change', () => void setFullscreen(input('full').checked));
     document.addEventListener('fullscreenchange', () => (input('full').checked = isFullscreen()));
-    input('hide').addEventListener('change', () => saveSetting('hideAddress', input('hide').checked));
+    input('hide').addEventListener('change', () => setHidesAddress(input('hide').checked));
     // The next key or mouse button after clicking one of the keys. (Before anything else hears of it.)
     const take = (e: Event, code: string) => {
       if (!this.waiting || !this.isOpen) return;
@@ -98,7 +98,7 @@ export class SettingsScreen extends Screen {
     this.el<HTMLInputElement>('crosshair').value = String(COMFORT.crosshair);
     this.el<HTMLInputElement>('meter').checked = COMFORT.meter;
     this.el<HTMLInputElement>('full').checked = isFullscreen();
-    this.el<HTMLInputElement>('hide').checked = loadSetting('hideAddress', false);
+    this.el<HTMLInputElement>('hide').checked = hidesAddress();
     this.refresh();
     super.show();
   }

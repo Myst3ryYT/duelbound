@@ -42,8 +42,6 @@ export const LEAVE_COST = 10; // DP on top of the loss, for leaving in the middl
 export const LEAVE_LOCK = [2, 5, 15, 30, 60];
 /** Leaving while picking a fighter costs no DP, but three of those count as leaving once. */
 export const DODGE = 1 / 3;
-/** Matches for points against the same person in 24 hours. After that they're just for fun (stops friends feeding points). */
-export const SAME_OPPONENT_LIMIT = 3;
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -84,14 +82,11 @@ export function dpChange(won: boolean, dp: number, skill: number, theirs: number
 
 // ----------------------------------------------------------------- seasons ----
 
-const FIRST = { year: 2026, month: 11 }; // December 2026 (months count from 0)
-const MONTHS = 3;
-/** Season 1, 2, 3... A new one starts every three months. */
-export function seasonOf(now = Date.now()): number {
-  const d = new Date(now);
-  return 1 + Math.max(0, Math.floor(((d.getUTCFullYear() - FIRST.year) * 12 + d.getUTCMonth() - FIRST.month) / MONTHS));
-}
-export const seasonEnd = (season: number): number => Date.UTC(FIRST.year, FIRST.month + season * MONTHS, 1);
+/**
+ * Which season it is stands on the server (server/hub.ts), and an admin starts the next one from the admin panel.
+ * Season 0 is the one before the real ones.
+ */
+export const FIRST_SEASON = 0;
 /** A new season: everyone moves part of the way back down, and does their placements again. */
 export const newSeasonDp = (dp: number): number => Math.round(dp * 0.6);
 export const newSeasonSkill = (skill: number): number => Math.round(NEW_SKILL + (skill - NEW_SKILL) * 0.8);

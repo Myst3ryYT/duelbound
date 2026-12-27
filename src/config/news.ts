@@ -2,6 +2,15 @@
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
     date: '27 December 2026',
+    title: 'Ranked: three fighters',
+    items: [
+      'Ranked: after every round you both pick a new fighter, and you can\'t play the same one twice. Bring three.',
+      'It\'s Season 0 now, and it runs until we say so. Play the same friend as often as you like, every match counts.',
+      'Other players can\'t see your internet address any more: all matches go through our server. You can switch that off in the settings.',
+    ],
+  },
+  {
+    date: '27 December 2026',
     title: 'The Boxer',
     items: [
       'A new fighter, all fists: jabs, a step in and out that nothing can touch, a haymaker, and a boxing ring that shuts you both in. The Mage has left.',

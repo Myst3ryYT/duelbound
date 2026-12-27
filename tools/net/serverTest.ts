@@ -193,7 +193,7 @@ m.host.send({ t: 'started', id: m.id });
 await wait(50);
 m.host.send({ t: 'report', id: m.id, r: report(1) });
 const fourth = await m.guest.next('result');
-check('the 4th match in a day gives nothing', fourth.outcome === 'win' && fourth.change === 0, fourth);
+check('playing the same friend again and again still counts', fourth.outcome === 'win' && fourth.change > 0, fourth);
 
 console.log('Coins and the shop');
 const mine = async (x: Fake) => (await call('GET', '/api/me', undefined, x.token)).me;
@@ -274,13 +274,34 @@ check('taking admin away', (await call('GET', '/api/admin', undefined, A.token))
 await call('POST', '/api/admin', { do: 'ban', name: B.name }, boss.token);
 check('banned', (await call('GET', '/api/me', undefined, B.token)).status === 401 && (await call('POST', '/api/login', { name: B.name, key: key('a') })).status === 403);
 await call('POST', '/api/admin', { do: 'unban', name: B.name }, boss.token);
-check('unbanned', (await call('POST', '/api/login', { name: B.name, key: key('a') })).status === 200);
+const back = await call('POST', '/api/login', { name: B.name, key: key('a') });
+check('unbanned', back.status === 200);
+B.token = back.token;
 
 console.log('Ranked');
 const past = (await call('GET', '/api/ranked', undefined, A.token)).past;
-check('match history', past.length === 3 && past[0].foe === B.name, past);
+check('match history', past.length === 4 && past[0].foe === B.name, past);
 const who = await mine(A);
-check('placements and streaks are counted', who.games === 3 && who.best === -1 && who.season >= 1, who);
+check('placements and streaks are counted', who.games === 4 && who.best === -1 && who.season === 0, who);
+
+const act = (x: object, token = boss.token) => call('POST', '/api/admin', x, token);
+const view = async () => call('GET', '/api/admin?find=' + tag, undefined, boss.token);
+const [a0, b0] = [await mine(A), await mine(B)];
+const hist = (await view()).history;
+check('admins see the matches', hist.length === 5 && hist.filter((x: any) => x.canUndo).length === 4, hist);
+const last = hist.find((x: any) => x.canUndo);
+check('undo', (await act({ do: 'undo', text: last.id })).status === 200);
+const [a1, b1] = [await mine(A), await mine(B)];
+const side = last.names[0] === A.name ? 0 : 1;
+check('...gives both back what they had', a1.games === a0.games - 1 && b1.games === b0.games - 1 && a1.dp === a0.dp - last.change[side] && a1.wins + b1.wins === a0.wins + b0.wins - 1, [a0, a1, last]);
+check('...once', (await act({ do: 'undo', text: last.id })).status === 404 && (await view()).history.some((x: any) => x.undone));
+await act({ do: 'points', name: A.name, n: 777 });
+check('setting points', (await mine(A)).dp === 777);
+check('only the owner starts a season', (await act({ do: 'season', n: 1 }, A.token)).status === 403);
+check('a new season', (await act({ do: 'season', n: 1 })).status === 200 && (await act({ do: 'season', n: 1 })).status === 409 && (await mine(A)).season === 1 && (await mine(A)).dp === 466 && (await mine(A)).games === 0);
+await act({ do: 'fresh', name: A.name });
+check('starting over', (await mine(A)).dp === 0);
+check('everything is in the log', (await view()).log.length >= 8 && (await view()).log[0].what.includes(A.name), (await view()).log);
 
 console.log('Passwords and goodbyes');
 check('a new password needs the old one', (await call('POST', '/api/password', { name: A.name, key: key('b'), next: key('c') }, A.token)).status === 401);
@@ -295,7 +316,7 @@ check('deleting', (await call('POST', '/api/delete', { name: C.name, key: key('a
 check('the owner stays', (await call('POST', '/api/delete', { name: 'GARDNN', key: key('a') }, boss.token)).status === 403);
 
 const board = await call('GET', '/api/leaderboard');
-check('leaderboard', board.top.some((p: { name: string }) => p.name === A.name), board);
+check('a new season starts with an empty leaderboard', board.top.length === 0, board);
 const old = A.ws;
 await A.connect();
 check('opening it twice closes the first', (await new Promise((r) => (old.readyState > 1 ? r(true) : ((old.onclose = () => r(true)), setTimeout(() => r(false), 2000))))) === true);

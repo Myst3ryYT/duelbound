@@ -52,11 +52,40 @@ export interface FriendList {
 }
 /** Answer of /api/admin. */
 export interface AdminView {
-  players: { name: string; dp: number; coins: number; wins: number; losses: number; role: Role; banned: boolean; online: boolean }[];
+  players: AdminPlayer[];
   total: number;
   online: number;
   matches: number; // ranked matches in the last 24 hours
   inbox: Letter[]; // newest first
+  season: number;
+  history: AdminMatch[]; // ranked matches of whoever fits the search, newest first
+  flags: string[]; // suspicious things, in words
+  log: { who: string; what: string; at: number }[]; // what admins did, newest first
+}
+export interface AdminPlayer {
+  name: string;
+  dp: number;
+  skill: number; // the hidden rating
+  games: number; // this season
+  streak: number;
+  coins: number;
+  wins: number;
+  losses: number;
+  created: number;
+  locked: number; // ms until they may play ranked again
+  role: Role;
+  banned: boolean;
+  online: boolean;
+}
+export interface AdminMatch {
+  id: string;
+  names: [string, string];
+  winner: -1 | 0 | 1;
+  change: [number, number]; // DP
+  at: number;
+  seconds: number; // how long the fight took (0 = unknown)
+  undone: boolean;
+  canUndo: boolean;
 }
 /** Something a player (or a crash) told us. */
 export interface Letter {

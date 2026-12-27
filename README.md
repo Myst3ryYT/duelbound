@@ -40,8 +40,8 @@ The rules are listed in `src/config/rules.ts`. They are ordinary numbers from `t
 
 Good to know:
 
-- Both players need internet access, even on the same network (a free public service introduces the two browsers; after that they talk directly).
-- Some strict networks (some schools, offices, mobile hotspots) block direct connections. The match then goes through the server instead (`server/room.ts` for friendly rooms), which is a little slower.
+- Matches go through our server (`server/room.ts` for friendly rooms), so players never see each other's internet address. It only passes the messages on. That costs a little delay, and some of the free hosting: Cloudflare counts every 20 messages as one request, 100,000 requests a day are free, and a 1v1 sends about 60 messages a second. So all matches together get about 9 hours a day (2v2 uses it up faster). Past that, the server stops until midnight UTC.
+- With *Settings > Hide my address* switched off on both sides, the two computers talk directly instead (a free public service introduces them). If a strict network blocks that, it goes through the server after all.
 - **Rollback netcode:** both computers run the whole game and only send each other their key presses. Your own moves answer within 17 to 50 ms (depending on the ping), on both sides. While the other player's newest presses are still on their way, the game guesses them ("still doing the same"); if that was wrong, it goes back and replays the last few moments with the real ones, and slides everything over so you hardly see it. Code: `src/net/rollback.ts` and `src/game/OnlineSession.ts`.
 - Both computers must work out exactly the same thing, so `src/sim/` may not use `Math.random`, the clock, or `Math.sin` and friends (use `DMath` from `src/sim/dmath.ts`). The two games compare checksums twice a second.
 - `npm run net:test` plays bot matches over pretend bad connections and checks that both sides end up the same. Run it after changing the rules or the netcode.
@@ -57,15 +57,16 @@ Good to know:
 - **Ranked:** click **Find a duel**. It looks for someone close by with about as much skill, and gets less picky the longer you wait. You can fight bots or do anything else meanwhile.
 - **Duel Points (DP) and skill:** DP are what everyone sees; a hidden skill number decides who you meet. A win gives about 22 DP and a loss costs about 16, more or less depending on who you played, and your DP move faster until they fit your skill. Win streaks pay a little extra. A loss can't push you out of your rank unless you're already at its very bottom. All ranks and formulas: `src/config/ranks.ts`.
 - **Placements:** the first 5 matches of a season count double when you win and cost nothing when you lose.
-- **Seasons** last three months. Then everyone gets coins for their rank and moves part of the way back down. Every rank also has cosmetics that can't be bought (items with a `rank` in `cosmetics.ts`); those stay yours.
+- **Three fighters:** every round of a ranked match both players pick a new fighter, and nobody can play the same one twice. (`newFighters` in the `match` numbers, `src/ui/roundPick.ts`.)
+- **Seasons:** it's Season 0 until the owner starts Season 1 in the admin panel. Then everyone gets coins for their rank and moves part of the way back down. Every rank also has cosmetics that can't be bought (items with a `rank` in `cosmetics.ts`); those stay yours.
 - **Leaving** in the middle of a fight is a loss, 10 more DP, and a lock on ranked that gets longer every time (2 minutes up to an hour). If your connection drops you have 12 seconds to come back (it tries by itself).
-- **Fair play:** both computers run the whole match and compare it twice a second. The server only gives points if both report the same result, or if the loser goes silent. If they disagree, nobody gets any, and someone it keeps happening to starts taking the losses. Only 3 matches a day against the same person count.
+- **Fair play:** both computers run the whole match and compare it twice a second. The server only gives points if both report the same result, or if the loser goes silent. If they disagree, nobody gets any, and someone it keeps happening to starts taking the losses. Playing the same person again and again is fine; the admin panel only points it out.
 - **Your account:** the player icon, then *Account*: change the password or delete everything.
 
 ## Safety and the law
 
 - Passwords are stored salted and hashed. The server decides everything that counts (points, coins, purchases) and limits how often anyone can try things. Messages from the other player are checked before the game uses them (`src/net/trust.ts`).
-- Direct connections show players each other's internet address. *Settings > Hide my address* sends ranked matches through the server instead.
+- Direct connections would show players each other's internet address, so they're off unless someone switches off *Settings > Hide my address*.
 - `public/_headers` tells browsers to run only our own scripts. **Adding ads or another outside service means adding its address there.**
 - `public/privacy.html`, `public/terms.html` and `public/licences.txt` are linked from the settings and the sign-up form. Keep the privacy page true: if the game starts storing or sharing something new, write it there.
 
@@ -77,7 +78,7 @@ To run it on your own computer: `npm run build` once, then `npm run server` next
 - **Coins:** `src/config/coins.ts` has every way to earn them: a daily gift (a random amount), ranked wins, reaching a new division, gauntlet trophies, all the stars on a trophy, and achievements. Friendly matches, bot matches and single gauntlet fights pay nothing. The server pays them and sends the reason along, so every notice says what it was for. There's no real money anywhere.
 - **Achievements:** the list is `src/config/achievements.ts`. Each watches one number and is done when it reaches its goal. The numbers are counted in `src/game/feats.ts` (ranked, bots and gauntlet only); an ability reports its special moment with `emitFeat()`.
 - **Shop and locker:** about 170 cosmetics in nine kinds: paint, trails, auras, pets, entrances, knock-outs, victories, cards and titles. The shop shows different ones every day (at midnight UTC); the locker is where you wear them. They only change looks. Items and prices: `src/config/cosmetics.ts`; the effects behind them: `src/render/vfx.ts` (add an effect there, then name it in an item's `fx`). The server keeps the coins and checks every purchase.
-- **Admins:** the account named **GARDNN** (`OWNER` in `server/hub.ts`) is the owner. It sees *Admin panel* and *Test lab* on the main menu. The owner can make other people admins; admins can give coins, ban, and send everyone online a message. They also see the reports, bugs and crashes that come in (kept for 90 days).
+- **Admins:** the account named **GARDNN** (`OWNER` in `server/hub.ts`) is the owner. It sees *Admin panel* and *Test lab* on the main menu. The panel has four tabs. *Players*: coins, ranked points, ranked breaks, a fresh start in ranked, bans. *Ranked*: the matches of the last 30 days (each can be taken back), things worth a look, and starting the next season (owner only). *Reports*: reports, bugs and crashes (kept for 90 days). *Tools*: a message to everyone online, and a log of everything admins did. Only the owner can make other people admins.
 - **Test lab:** the match rules plus *Every number* (the dev panel), against the dummy, a bot or a friend. Nothing you change there touches ranked or the gauntlet.
 
 **Ads, later:** the one natural break is after a match, when someone leaves the results screen. That spot is `src/platform/breaks.ts`; nothing else would need to change.

@@ -64,6 +64,8 @@ import { NET_STATS } from '../net/netDebug.ts';
 import { Chat } from '../ui/chat.ts';
 import { LessonBox } from '../ui/lessonBox.ts';
 import { Meter } from '../ui/meter.ts';
+import { RoundPick } from '../ui/roundPick.ts';
+import { OnlineSession } from './OnlineSession.ts';
 import { NewsScreen } from '../ui/newsScreen.ts';
 import { ReportBox } from '../ui/reportBox.ts';
 import { TutorialSession } from './TutorialSession.ts';
@@ -107,6 +109,7 @@ export class App {
   private reportBox: ReportBox;
   private lessonBox: LessonBox;
   private meter: Meter;
+  private roundPick: RoundPick;
 
   /** The rules for friendly matches and the test lab (config/rules.ts). */
   private rules: Rules = cleanRules(loadSetting('rules', {}));
@@ -205,6 +208,7 @@ export class App {
     this.newsScreen = new NewsScreen(uiRoot, () => this.toMenu());
     this.lessonBox = new LessonBox(uiRoot, { skip: () => this.tutorial?.skip(), stop: () => this.toMenu() });
     this.meter = new Meter(uiRoot);
+    this.roundPick = new RoundPick(uiRoot);
     this.charSelect = new CharacterSelect(uiRoot, keybinds);
     this.messageScreen = new MessageScreen(uiRoot);
     this.pauseMenu = new PauseMenu(uiRoot, keybinds, {
@@ -858,6 +862,7 @@ export class App {
     this.showNews(now);
     this.netOverlay.update(!!s?.online && s.ready);
     this.lessonBox.update(this.tutorial);
+    this.roundPick.update(s instanceof OnlineSession ? s : null);
     this.meter.update(!!s?.ready, !!s?.online);
     this.friendsPanel.visible = this.mainMenu.isOpen || this.friendly.isOpen;
     this.matchmaker.busy(!!this.online && this.online.phase !== 'waiting');
@@ -876,7 +881,7 @@ export class App {
     setSong(paused ? 'menu' : 'fight');
     const tickTime = 1 / this.tuning.world.tickRate;
     const rs = s.renderState(paused ? 1 : Math.min(1, this.accumulator / tickTime));
-    this.renderer.render(rs.world, s.numbers, rs.prev, rs.alpha, paused ? 0 : dt, s.localView(), s.hud(), this.pauseMenu.isOpen || this.matchOverMenu.isOpen ? null : this.input.crosshair());
+    this.renderer.render(rs.world, s.numbers, rs.prev, rs.alpha, paused ? 0 : dt, s.localView(), s.hud(), this.pauseMenu.isOpen || this.matchOverMenu.isOpen || rs.world.match?.phase === 'pick' ? null : this.input.crosshair());
 
     // Match finished: show the end screen (once the K.O. has sunk in).
     if (s.matchOver && this.renderer.juice.koAge > 2 && !this.matchOverMenu.isOpen) {

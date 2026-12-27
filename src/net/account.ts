@@ -86,7 +86,7 @@ export async function shop(what: { buy: string } | { wear: string } | { off: str
   accept(await call('POST', '/api/shop', what));
 }
 export const sendReport = async (kind: ReportKind, text: string, about = ''): Promise<void> => void (await call('POST', '/api/report', { kind, text, about }));
-export const adminView = async (find: string): Promise<AdminView> => (await call('GET', `/api/admin?find=${encodeURIComponent(find)}`)) as unknown as AdminView;
+export const adminView = async (find = ''): Promise<AdminView> => (await call('GET', `/api/admin?find=${encodeURIComponent(find)}`)) as unknown as AdminView;
 export const adminDo = async (what: { do: string; name?: string; n?: number; text?: string }): Promise<void> => void (await call('POST', '/api/admin', what));
 
 /** Delete the account and everything the server knows about it. Asks for the password again. */

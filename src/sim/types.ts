@@ -188,13 +188,15 @@ export type GameMode = 'training' | 'bot' | 'online';
 
 /** Round flow of a real match (not used in training). */
 export interface MatchState {
-  phase: 'countdown' | 'fight' | 'roundOver' | 'tie' | 'matchOver';
+  phase: 'countdown' | 'fight' | 'roundOver' | 'tie' | 'pick' | 'matchOver'; // pick = choosing the next fighter (tuning.match.newFighters)
   phaseT: number; // seconds left of the countdown / result screen
   roundTime: number; // seconds left on the round clock
   round: number; // 1, 2, 3...
   wins: [number, number]; // rounds won by side 0 (left) and side 1 (right)
   roundWinner: -1 | 0 | 1; // side that won the last round (-1 = none yet / tie)
   matchWinner: -1 | 0 | 1; // side that won the match (-1 = not over)
+  used: string[][]; // for each fighter: the classes they have played in this match
+  picks: string[]; // for each fighter: what they chose for the next round ('' = still choosing)
 }
 
 export interface World {

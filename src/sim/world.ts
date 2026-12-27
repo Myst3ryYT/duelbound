@@ -114,7 +114,7 @@ export function stepWorld(world: World, inputs: Map<number, PlayerInput>, tuning
 
   // Match round flow: during the countdown and result screens everything is frozen
   // (players can still turn to aim).
-  if (!updateMatch(world, tuning, dt)) {
+  if (!updateMatch(world, tuning, dt, inputs)) {
     for (const f of world.fighters) {
       const input = inputs.get(f.id);
       if (!input) continue;
@@ -203,6 +203,8 @@ export function createMatchWorld(tuning: Tuning, mode: 'bot' | 'online', classes
       maxHp: tuning.player.maxHp,
     });
   });
+  world.match!.used = classes.map((c) => [c]);
+  world.match!.picks = classes.map(() => '');
   for (const f of world.fighters) {
     resetFighter(world, f, tuning);
     f.aimX = f.x;

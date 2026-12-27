@@ -7,7 +7,7 @@
  */
 import { COINS } from '../config/coins.ts';
 import { ITEMS, SLOTS } from '../config/cosmetics.ts';
-import { LEAVE_COST, LEAVE_LOCK, PLACEMENTS, rankOf, RANKS, SAME_OPPONENT_LIMIT, seasonEnd, seasonOf, tierOf, TIERS } from '../config/ranks.ts';
+import { LEAVE_COST, LEAVE_LOCK, PLACEMENTS, rankOf, RANKS, tierOf, TIERS } from '../config/ranks.ts';
 import { NAME_HELP } from '../config/names.ts';
 import { changePassword, deleteAccount, leaderboard, login, logout, pastMatches, profile, signup } from '../net/account.ts';
 import type { Result } from '../net/matchmaker.ts';
@@ -124,9 +124,9 @@ const RULES = [
   ['Safety net', 'A loss can take you down to the bottom of your rank, but not through it. Only losing again from right there does. In Bronze, losses cost half.'],
   ['Your opponents', "You're matched by a hidden skill rating and by ping, not by DP. Your DP move faster until they fit your skill."],
   ['Leaving', `Walking out is a loss, ${LEAVE_COST} more DP, and ${LEAVE_LOCK[0]} minutes without ranked. It gets longer every time that day. If your connection drops you have 12 seconds to come back.`],
-  ['The same opponent', `Only ${SAME_OPPONENT_LIMIT} matches a day against the same person count.`],
+  ['Three fighters', 'First to two rounds. After every round you both pick a new fighter, and nobody can play the same one twice in a match.'],
   ['Coins', `${COINS.rankedWin} for every win, and ${COINS.rankUp} the first time you reach each division.`],
-  ['Seasons', 'Three months each. Then you get coins for your rank, everyone moves part of the way back down, and placements start again. Rank rewards stay yours.'],
+  ['Seasons', 'When a season ends you get coins for your rank, everyone moves part of the way back down, and placements start again. Rank rewards stay yours.'],
 ];
 
 export class RankedScreen extends Screen {
@@ -177,8 +177,7 @@ export class RankedScreen extends Screen {
     const next = TIERS[TIERS.indexOf(tier) + 1];
     const placing = me.games < PLACEMENTS;
     this.root.style.setProperty('--rank', tier.rank.color);
-    const days = Math.ceil((seasonEnd(seasonOf()) - Date.now()) / 86_400_000);
-    this.el('season').textContent = `Season ${seasonOf()}. ${days} days left`;
+    this.el('season').textContent = `Season ${me.season}`;
     this.el('rank').textContent = tier.name;
     this.el('dp').textContent = `${me.dp} DP`;
     this.el('next').textContent = next ? `${next.from - me.dp} to ${next.name}` : 'The top. Stay there.';
@@ -196,7 +195,7 @@ export class RankedScreen extends Screen {
       return d;
     }));
     this.el('say').textContent = me.locked ? `You left too many matches. Back in ${Math.ceil(me.locked / 60)} min.` : placing ? `Placement ${me.games + 1} of ${PLACEMENTS}: wins count double, losses cost nothing.` : me.streak >= 2 ? `${me.streak} wins in a row. The next one pays extra.` : 'Matched by skill and ping.';
-    this.el('stake').textContent = 'Best of three';
+    this.el('stake').textContent = 'New fighter every round';
     this.el<HTMLButtonElement>('find').disabled = me.locked > 0;
     this.showTrack(me.best);
     this.showTab();

@@ -4,7 +4,7 @@
  * Afterwards both sides tell the server how it went; it only hands out Duel Points if they agree.
  */
 import { TUNING } from '../config/tuning.ts';
-import { loadSetting } from '../platform/storage.ts';
+import { hidesAddress } from '../platform/comfort.ts';
 import { NET_STATS } from '../net/netDebug.ts';
 import { GuestPeer, HostRoom, type NetLink } from '../platform/peer.ts';
 import { RelayLink } from '../platform/relay.ts';
@@ -30,7 +30,7 @@ export class RankedGame extends OnlineGame {
   private claimedAt = 0;
   private check: number;
   /** Settings: never connect directly, so the opponent's computer doesn't learn our internet address. */
-  private hidden = loadSetting('hideAddress', false);
+  private hidden = hidesAddress();
 
   constructor(deps: OnlineDeps, server: Matchmaker, m: Extract<FromServer, { t: 'match' }>) {
     super(m.side, m.code, deps);
@@ -129,7 +129,7 @@ export class RankedGame extends OnlineGame {
 
   protected start(setup: OnlineSetup): void {
     this.server.started();
-    super.start({ ...setup, tuning: TUNING });
+    super.start({ ...setup, tuning: { ...TUNING, match: { ...TUNING.match, newFighters: 1 } } }); // (another fighter every round)
   }
 
   /** Four times a second: time limits, and telling the server how it went. */
