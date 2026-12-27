@@ -26,7 +26,7 @@
  * Five difficulties: easy, normal, hard, expert, insane. Their numbers are in
  * tuning.bot.<difficulty>; the bot only notices a shot reactionTime seconds after it appears.
  */
-import { BAMBOO, busy as busyShifting, COBRA, GORILLA, PANDA } from './classes/shifter/names.ts';
+import { BAMBOO, HOLE, busy as busyShifting, COBRA, GORILLA, PANDA } from './classes/shifter/names.ts';
 import type { Tuning } from '../config/tuning.ts';
 import { ACTIONS, emptyInput, type ActionName, type Fighter, type Placeable, type PlayerInput, type World, type Zone } from './types.ts';
 import { clamp, dist, segmentCircle, segmentIntersect } from './math.ts';
@@ -878,13 +878,20 @@ export class BotBrain {
 
   /** Always on top of them: step in, punch, and wind up the big one while they can't get away. */
   private playBoxer(c: Ctx): void {
-    const { world, me, enemy, d, input, tuning } = c;
+    const { me, enemy, d, input, tuning } = c;
     const b = tuning.boxer;
     const v = me.vars;
     const ready = (slot: ActionName) => isReady(me, slot) && !me.prevButtons[slot];
     const gap = d - me.radius - enemy.radius;
-    const caged = world.zones.some((z) => z.kind === 'boxer_ring' && z.ownerId === me.id);
-    if (gap < b.jab.range * 0.9 && this.trigger(c)) input.buttons.primary = true;
+    const caged = v.fists > 0;
+    if (caged) {
+      // One punch per click, about as fast as a person clicks.
+      this.clickAcc = Math.min(1.5, this.clickAcc + (3 + c.skill.clickRate * 0.5) * c.dt * (0.5 + this.rng()));
+      if (gap < b.punch.range * 0.9 && this.clickAcc >= 1 && !me.prevButtons.primary) {
+        input.buttons.primary = true;
+        this.clickAcc -= 1;
+      }
+    } else if (d < b.spring.range * 0.8 && this.canShoot(c)) input.buttons.primary = true;
 
     // About to be hit: back out if he can, otherwise dash.
     if (c.threat && v.outT > 0 && !me.prevButtons.secondary && d < 200) return void (input.buttons.secondary = true);
@@ -905,12 +912,13 @@ export class BotBrain {
       return;
     }
     // Getting there.
-    if (ready('secondary') && !(v.outT > 0) && c.los && d > 130 && d < b.stepIn.distance + 40 && enemy.invulnT <= 0 && this.off < 60 && (caged || c.tryAbility())) return void (input.buttons.secondary = true);
+    if (ready('secondary') && !(v.outT > 0) && c.los && d > 130 && (caged || ready('ability2') || this.rng() < c.dt) && d < b.stepIn.distance + 40 && enemy.invulnT <= 0 && this.off < 60 && (caged || c.tryAbility())) return void (input.buttons.secondary = true);
     if (gap > 150 && isReady(me, 'mobility') && this.rng() < (this.smart ? 2 : 0.8) * c.dt) {
       [input.moveX, input.moveY] = [(enemy.x - me.x) / d, (enemy.y - me.y) / d];
       input.buttons.mobility = true;
     }
-    if (ready('ability2') && !caged && d < 300 && c.tryAbility()) input.buttons.ability2 = true;
+    const n = b.ring;
+    if (ready('ability2') && !caged && enemy.invulnT <= 0 && d < n.half * (this.smart ? 0.75 : 1.2) + n.reach && c.tryAbility()) input.buttons.ability2 = true;
   }
 
   private playFencer(c: Ctx): void {
@@ -1025,10 +1033,13 @@ export class BotBrain {
     const animal = v.animal ?? PANDA;
     const back = (of: number, slot: ActionName) => (v[`ready${of}${slot}`] ?? 0) <= world.time; // is that animal's ability ready?
     const weak = me.hp < me.maxHp * 0.4;
-    if (v.leapT > 0 || v.coilT > 0) return;
+    if (v.leapT > 0 || v.coilT > 0 || v.digT > 0) return;
+    const poisoned = enemy.vars.venomT > 0.5 && enemy.vars.venomBy === me.id;
+    const hole = world.zones.find((z) => z.kind === HOLE && z.ownerId === me.id);
+    const atHole = !!hole && dist(hole.x, hole.y, me.x, me.y) < hole.radius + s.cobra.coil.holeReach * 0.8;
     if (v.rollingT > 0) {
-      // Fast enough and nearly there: out of the roll as the Cobra. Otherwise bend it into them, or towards some bamboo if it needs the health.
-      if (this.smart && !weak && ready('ability2') && d < 340 && v.rollV > s.panda.roll.speed && back(COBRA, 'secondary')) return void (input.buttons.ability2 = true);
+      // Fast enough: out of the roll as the Gorilla, with a big leap. Otherwise bend it into them, or towards some bamboo if it needs the health.
+      if (this.smart && !weak && !poisoned && ready('ability2') && d > 200 && v.rollV > s.panda.roll.speed * 1.4 && back(GORILLA, 'ability1')) return void (input.buttons.ability2 = true);
       const food = me.hp < me.maxHp * 0.6 ? world.placeables.find((p) => p.kind === BAMBOO && p.ownerId === me.id) : undefined;
       const to = food ?? enemy;
       [input.moveX, input.moveY] = [Math.sign(Math.round((to.x - me.x) / 60)), Math.sign(Math.round((to.y - me.y) / 60))];
@@ -1039,9 +1050,9 @@ export class BotBrain {
     if (ready('ability2') && !busyShifting(me)) {
       // On to the next one when this one has done its part.
       const done =
-        animal === PANDA ? !weak && d < 460 && !ready('secondary') && back(COBRA, 'secondary')
-        : animal === COBRA ? (caught && back(GORILLA, 'secondary')) || (!ready('secondary') && (weak || d < 280 || d > 520))
-        : !ready('secondary') && (back(PANDA, 'secondary') || d > 300);
+        animal === PANDA ? !weak && !poisoned && !ready('secondary') && back(GORILLA, 'ability1')
+        : animal === GORILLA ? (atHole && back(COBRA, 'secondary')) || (!ready('secondary') && !ready('ability1'))
+        : (poisoned && back(PANDA, 'secondary')) || (!ready('secondary') && (weak || d < 280 || d > 520));
       if (done && (this.smart || caught || c.tryAbility())) return void (input.buttons.ability2 = true);
     }
 
@@ -1053,14 +1064,14 @@ export class BotBrain {
         this.script = [(i, _me, foe) => { i.buttons.secondary = true; i.aimX = foe.x; i.aimY = foe.y; return (t += c.dt) >= until; }, (i, _me, foe) => { i.aimX = foe.x; i.aimY = foe.y; }];
         return;
       }
-      if (ready('ability1') && d > 340 && c.tryAbility()) {
+      if (ready('ability1') && d > 220 && c.tryAbility()) {
         input.aimX = c.seen.x + enemy.vx * s.gorilla.leap.time * 0.5;
         input.aimY = c.seen.y + enemy.vy * s.gorilla.leap.time * 0.5;
         input.buttons.ability1 = true;
       }
     } else if (animal === PANDA) {
       if (d < s.panda.dart.range * 0.9 && this.canShoot(c)) input.buttons.primary = true;
-      if (ready('secondary') && (me.hp < me.maxHp * 0.75 || d < 200) && c.tryAbility()) input.buttons.secondary = true;
+      if (ready('secondary') && (poisoned || ((me.hp < me.maxHp * 0.75 || d < 200) && c.tryAbility()))) input.buttons.secondary = true;
       if (ready('ability1') && d > 200 && c.tryAbility()) {
         const a = Math.atan2(enemy.y - me.y, enemy.x - me.x) + (this.rng() - 0.5);
         this.script = placeAt('ability1', { x: me.x + Math.cos(a) * 130, y: me.y + Math.sin(a) * 130 });
@@ -1068,7 +1079,11 @@ export class BotBrain {
       }
     } else {
       if (gap < s.cobra.bite.range && this.trigger(c)) input.buttons.primary = true;
-      if (ready('secondary') && c.los && d < s.cobra.coil.distance && enemy.invulnT <= 0 && !caught && this.off < 60 && c.tryAbility()) input.buttons.secondary = true;
+      if (ready('secondary') && atHole && d < s.cobra.coil.digRange && enemy.invulnT <= 0) {
+        const t = d / s.cobra.coil.digSpeed;
+        [input.aimX, input.aimY] = [c.seen.x + enemy.vx * t * 0.7, c.seen.y + enemy.vy * t * 0.7];
+        input.buttons.secondary = true;
+      } else if (ready('secondary') && c.los && d < s.cobra.coil.distance && enemy.invulnT <= 0 && !caught && this.off < 60 && c.tryAbility()) input.buttons.secondary = true;
       if (ready('ability1') && (threat || me.pullById > 0) && (me.pullById > 0 || c.tryAbility() || this.smart)) return void (input.buttons.ability1 = true);
     }
     if (threat && isReady(me, 'mobility')) input.buttons.mobility = true;
@@ -1477,8 +1492,8 @@ function reflectPoint(p: Placeable, x: number, y: number): { x: number; y: numbe
 }
 
 function preferredRange({ classId, vars }: Fighter, t: Tuning): number {
-  if (classId === 'shifter') return [t.bot.rangePanda, t.bot.rangeCobra, t.bot.rangeGorilla][vars.animal ?? 0];
-  if (classId === 'boxer') return t.bot.rangeBoxer;
+  if (classId === 'shifter') return [t.bot.rangePanda, t.bot.rangeGorilla, t.bot.rangeCobra][vars.animal ?? 0];
+  if (classId === 'boxer') return vars.fists ? 60 : t.bot.rangeBoxer;
   if (classId === 'fencer') return t.bot.rangeFencer;
   if (classId === 'dealer') return t.bot.rangeDealer;
   if (classId === 'shinobi') return t.bot.rangeShinobi;
@@ -1492,7 +1507,7 @@ function preferredRange({ classId, vars }: Fighter, t: Tuning): number {
 
 /** How fast this fighter's main weapon flies right now (for leading shots). Infinity = instant. */
 function weaponSpeed(f: Fighter, t: Tuning): number {
-  if (f.classId === 'boxer') return Infinity;
+  if (f.classId === 'boxer') return f.vars.fists ? Infinity : t.boxer.spring.speed * 0.7; // (it slows down)
   if (f.classId === 'fencer') return t.fencer.cut.edgeSpeed * 0.8; // (it slows down)
   if (f.classId === 'dealer') return t.dealer.ace.speed;
   if (f.classId === 'shinobi') return t.shinobi.shuriken.speed;

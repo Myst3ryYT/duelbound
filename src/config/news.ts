@@ -2,6 +2,14 @@
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
     date: '27 December 2026',
+    title: 'Boxer and Shifter, reworked',
+    items: [
+      'Boxer: left click shoots a glove on a spring. Catch someone in your ring and they can only walk, while you get your fists: one punch per click, so click fast. Miss them and the ring falls apart.',
+      'Shifter: the order is Panda, Gorilla, Cobra now. A fast roll makes the Gorilla leap further, his leap leaves a hole the Cobra can dive into, and the Panda bursts the Cobra\'s venom.',
+    ],
+  },
+  {
+    date: '27 December 2026',
     title: 'Ranked: three fighters',
     items: [
       'Ranked: after every round you both pick a new fighter, and you can\'t play the same one twice. Bring three.',

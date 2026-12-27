@@ -1,7 +1,7 @@
 /**
  * SHIFTER - V - Swap (instant, misc)
- * On to the next animal, always in the same order: Panda, Cobra, Gorilla, Panda...
- * He can swap in the middle of a roll: the Cobra comes out of it with the speed the Panda had.
+ * On to the next animal, always in the same order: Panda, Gorilla, Cobra, Panda...
+ * He can swap in the middle of a roll: the Gorilla comes out of it with the speed the Panda had, and leaps further with it.
  * Pressed a moment too soon (mid-swing, mid-dash), it happens as soon as it can.
  * Fighter variables: swapAsk = seconds that a press still counts, rushT / rushK = seconds left of a roll's speed, and how much (index.ts).
  * Numbers: tuning.shifter.swap

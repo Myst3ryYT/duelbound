@@ -78,8 +78,8 @@ function move(world: World, tuning: Tuning, f: Fighter, dt: number): void {
     emitSound(world, 'body_shot', t.x, t.y);
   }
   v.dartT = v.dartHits = 0; // stop right here
-  v.jabT = tuning.boxer.jab.swingTime;
+  v.jabT = tuning.boxer.punch.swingTime;
   v.jabA = f.aimAngle;
-  v.jabBig = 1;
+  v.jabKind = 0;
   footwork(tuning, f);
 }

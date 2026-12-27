@@ -22,7 +22,7 @@ import { traceRay } from '../sim/classes/refractor/ray.ts';
 import { ART_PIXEL, type SpriteId } from '../config/assets.ts';
 import { itemOf, type Look } from '../config/cosmetics.ts';
 import { dressed, sheetOf, trailColor } from './cosmetics.ts';
-import { drawBitten, drawShifter, drawShifterFloor, drawWave, leapHeight } from './shifter.ts';
+import { drawBitten, drawDigging, drawHole, drawShifter, drawShifterFloor, drawWave, leapHeight } from './shifter.ts';
 import { findSprite, getSprite, outlineOf, washed, type Facings, type Sprite } from './sprites.ts';
 import { SCREEN_H, View } from './view.ts';
 import { drawBigText, drawHud, type HudInfo } from './hud.ts';
@@ -35,9 +35,9 @@ import { drawLane, drawRiposte, drawThrust } from './fencing.ts';
 import { stuckAces } from './cards.ts';
 import { FLOOR_CARD } from '../sim/classes/dealer/aces.ts';
 import { HOLE_CARD } from '../sim/classes/dealer/holeCard.ts';
-import { BAMBOO, SKIN, WAVE, animalOf, greyHealth, PANDA } from '../sim/classes/shifter/names.ts';
+import { BAMBOO, HOLE, SKIN, WAVE, animalOf, greyHealth, PANDA } from '../sim/classes/shifter/names.ts';
 import { drawBlade, drawSickle, drawSmokeSpot, LIME } from './shinobi.ts';
-import { drawBoxer, drawRing, drawRingFront } from './boxer.ts';
+import { drawBoxer, drawLocked, drawRing, drawRingFront, drawSpring } from './boxer.ts';
 import { RING } from '../sim/classes/boxer/ring.ts';
 import { isPhased } from '../sim/placeables.ts';
 import { Backdrop } from './backdrop.ts';
@@ -83,6 +83,7 @@ const STREAK: Record<string, string> = {
   dealer_ace: '#ffffff',
   shinobi_shuriken: LIME,
   shifter_dart: '#58b848',
+  boxer_spring: '#16c7c0',
   frog_belch: '#a8d05a',
   frog_glob: '#7ad05a',
 };
@@ -213,6 +214,7 @@ export class Renderer {
       if (z.kind === 'conductor_track') drawTrack(ctx, z, tuning, this.isEnemy(z.ownerId), this.clock);
       else if (z.kind === FLOOR_CARD || z.kind === HOLE_CARD) this.drawCard(z, tuning);
       else if (z.kind === WAVE) drawWave(ctx, z, tuning, this.isEnemy(z.ownerId) ? ENEMY : INK);
+      else if (z.kind === HOLE) drawHole(ctx, z, this.isEnemy(z.ownerId) ? ENEMY : '#9be84a', this.clock);
       else if (z.kind === RING) drawRing(ctx, z, tuning, this.isEnemy(z.ownerId) ? ENEMY : BLUE);
       else this.drawPuddle(z);
     }
@@ -247,8 +249,10 @@ export class Renderer {
     for (const p of world.projectiles) {
       // Trail shots are too fast to blend between ticks (they may have bounced in between).
       const pp = p.trail > 0 ? { x: p.x, y: p.y } : pos(p.id, p.x, p.y);
+      if (p.kind === 'boxer_spring') drawSpring(ctx, p, pp, at.get(p.ownerId), this.isEnemy(p.ownerId) ? ENEMY : '#d0cec6');
       this.drawProjectile(p, pp.x, pp.y);
     }
+    for (const f of world.fighters) drawLocked(ctx, f, at.get(f.id)!, this.clock);
     for (const z of world.zones) {
       if (z.kind !== 'conductor_track') continue;
       drawTrain(ctx, z, tuning, this.isEnemy(z.ownerId));
@@ -298,7 +302,7 @@ export class Renderer {
 
   /** Trots (or floats) after its owner. */
   private drawPet(f: Fighter, at: Pos, dt: number): void {
-    if (f.vars.vanishT > 0) return; // (it hides in the smoke too)
+    if (f.vars.vanishT > 0 || f.vars.digT > 0) return; // (it hides in the smoke too)
     const name = f.kind === 'player' ? itemOf(this.looks[f.id]?.pet)?.shape : undefined;
     if (!name || this.clock < (this.hidden.get(f.id) ?? 0)) return;
     const side = f.side ? 1 : -1;
@@ -339,6 +343,7 @@ export class Renderer {
   private drawFighter(world: World, f: Fighter, x: number, y: number, angle: number, tuning: Tuning): void {
     if (this.clock < (this.hidden.get(f.id) ?? 0)) return; // still making an entrance
     if (f.vars.vanishT > 0) return; // gone up in smoke
+    if (f.vars.digT > 0) return drawDigging(this.ctx, f, { x, y }, tuning, this.clock, this.isEnemy(f.id) ? ENEMY : INK); // (the Cobra, under the floor)
     const { ctx } = this;
     const enemy = this.isEnemy(f.id);
     const feet = y + 36;

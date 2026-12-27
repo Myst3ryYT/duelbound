@@ -435,6 +435,7 @@ def icons():
     # ---- Boxer ----
     def mitten(b, x, y, k=1): b.oval(x, y, 6.4 * k, 5.6 * k, w).rect(x - 9 * k, y - 3.4 * k, 4 * k, 6.8 * k, w).oval(x - 1 * k, y + 4 * k, 3.6 * k, 2.6 * k, w).path([(x - 3.6 * k, y + 2.2 * k), (x + 1.4 * k, y + 2.6 * k)], 1, None)
     def jabs(b): mitten(b, 15.6, 12, 1.15); [b.rect(0, y, n, 1.8, w) for y, n in ((3, 9), (20, 9))]
+    def spring(b): b.path([(1, 12), (3, 5), (5.6, 19), (8.2, 5), (10.8, 19), (13, 12)], 1.8, w); mitten(b, 17.6, 12, .95)
     def stepin(b): b.poly([(14, 4), (23, 12), (14, 20)], w).rect(7, 9.4, 8, 5.2, w).rect(3.4, 9.4, 2, 5.2, w).rect(0, 9.4, 1.8, 5.2, w)
     def stepout(b): b.poly([(10, 4), (1, 12), (10, 20)], w).rect(9, 9.4, 8, 5.2, w).rect(18.6, 9.4, 2, 5.2, w).rect(22.2, 9.4, 1.8, 5.2, w)
     def haym(b): b.poly([(16 + math.sin(math.pi * i / 7) * (4.6 if i % 2 else 8.4), 9 - math.cos(math.pi * i / 7) * (4.6 if i % 2 else 8.4)) for i in range(14)], w).oval(10, 14.4, 7.6, 6.8, None); mitten(b, 9.6, 14.6, .95); b.poly([(0, 19.6), (4.4, 15.2), (7.6, 18.6), (3.4, 23)], w)
@@ -499,7 +500,7 @@ def icons():
     for n, f in (('sheriff_gun', gun), ('sheriff_lasso', lasso), ('sheriff_bramble', weed), ('sheriff_horse', steed), ('sheriff_roll', roll), ('refractor_shotgun', pump), ('refractor_ray', ray), ('refractor_mirror', mirror), ('refractor_dash', dash),
                  ('refractor_phase', fading), ('builder_nailgun', nail), ('builder_hammer', hammer), ('builder_wall', wall), ('builder_construction', chair), ('builder_dash', dash), ('conductor_coal', coal), ('conductor_tie', chain), ('conductor_track', rail),
                  ('conductor_train', train), ('conductor_dash', dash), ('kick', kick), ('slugger_bat', bat), ('slugger_pop', setdown), ('slugger_glove', mitt), ('slugger_curveball', curve), ('slugger_dash', dash),
-                 ('boxer_jab', jabs), ('boxer_step', stepin), ('boxer_out', stepout), ('boxer_haymaker', haym), ('boxer_ring', ropes), ('boxer_dash', dash),
+                 ('boxer_jab', jabs), ('boxer_spring', spring), ('boxer_step', stepin), ('boxer_out', stepout), ('boxer_haymaker', haym), ('boxer_ring', ropes), ('boxer_dash', dash),
                  ('fencer_cut', slash), ('fencer_lunge', thrust), ('fencer_step', hop), ('fencer_dagger', knife), ('fencer_dash', dash), ('dealer_ace', one), ('dealer_deal', four), ('dealer_reshuffle', back), ('dealer_hole', facedown), ('dealer_dash', dash),
                  ('shinobi_shuriken', stars3), ('shinobi_kusarigama', sickle), ('shinobi_smoke', puff), ('shinobi_blade', deflect), ('shinobi_dash', dash),
                  ('shifter_swap', shift), ('shifter_gorilla', ape), ('shifter_panda', bear), ('shifter_cobra', snake), ('shifter_swing', fist), ('shifter_clap', thunder), ('shifter_leap', jump), ('shifter_blowdart', pipe),

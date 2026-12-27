@@ -6,7 +6,7 @@
  *    The movement keys bend his path, and it's all about momentum: rolling straight on or through wide, smooth
  *    turns makes him faster and faster, and so does bowling someone over. Pulling him round sharply (a key more than
  *    tuning.shifter.panda.roll.smooth degrees away from where he's going) turns him quicker, but costs speed.
- *    The faster he is, the harder he hits. All he can do meanwhile is swap (swap.ts); otherwise he's dizzy for a moment after.
+ *    The faster he is, the harder he hits. Someone with the Cobra's venom in them bursts: extra damage, extra speed. All he can do meanwhile is swap (swap.ts); otherwise he's dizzy for a moment after.
  *  - C Bamboo: see bamboo.ts
  * Fighter variables: rollingT = seconds left, rollX / rollY = direction, rollV = speed, ramCd = until he can bump someone again.
  * Numbers: tuning.shifter.panda
@@ -164,11 +164,16 @@ function ram(world: World, tuning: Tuning, f: Fighter, dt: number): void {
   if (f.vars.ramCd > 0) return;
   for (const t of targets(world, f, (x, y, s) => dist(f.x, f.y, x, y) <= f.radius + s + 6)) {
     const power = f.vars.rollV / r.speed; // 1 = the speed he starts with
-    hurt(world, t, r.damage * power, f, PANDA);
+    const pop = t.vars.venomT > 0 && t.vars.venomBy === f.id;
+    hurt(world, t, r.damage * power + (pop ? r.popDamage : 0), f, PANDA);
     applyHitstun(t, tuning.hitstun.trample, tuning.world.tickRate);
     applyKnockback(t, DMath.atan2(t.y - f.y, t.x - f.x), r.knockback * power);
-    f.vars.rollV = Math.min(r.maxSpeed, f.vars.rollV + r.hitGain);
+    f.vars.rollV = Math.min(r.maxSpeed, f.vars.rollV + r.hitGain + (pop ? r.popGain : 0));
     f.vars.ramCd = r.ramDelay;
     emitSound(world, 'panda_ram', t.x, t.y);
+    if (!pop) continue;
+    t.vars.venomT = 0;
+    emitFx(world, 'ring', t.x, t.y, '#9be84a', 130, 0.35);
+    emitSound(world, 'venom_pop', t.x, t.y);
   }
 }

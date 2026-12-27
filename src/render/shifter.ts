@@ -71,6 +71,49 @@ export function drawWave(ctx: Ctx, z: Zone, tuning: Tuning, color: string): void
   ctx.globalAlpha = 1;
 }
 
+/** The hole the Gorilla's leap left: broken floor around a dark middle. */
+export function drawHole(ctx: Ctx, z: Zone, color: string, clock: number): void {
+  const blink = z.life < 1.2 && Math.floor(z.life * 8) % 2 === 1;
+  const r = z.radius * 0.72;
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2 + z.id;
+    const n = Math.sin(i * 47 + z.id);
+    for (let d = r; d < r + 22 + n * 16; d += P) {
+      ctx.fillStyle = 'rgba(11,11,14,0.75)';
+      ctx.fillRect(snap(z.x + Math.cos(a + Math.sin(d * 0.2) * 0.08) * d), snap(z.y + Math.sin(a + Math.sin(d * 0.2) * 0.08) * d * 0.8), P, P);
+    }
+    ctx.fillStyle = i % 2 ? '#9fa1a0' : '#6e7070';
+    ctx.fillRect(snap(z.x + Math.cos(a) * (r + 4)) - P * 2, snap(z.y + Math.sin(a) * (r + 4) * 0.8) - P, P * (3 + (i % 3)), P * 3);
+  }
+  for (let y = -r; y <= r; y += P) {
+    const w = Math.sqrt(Math.max(0, r * r - y * y));
+    ctx.fillStyle = y < -r * 0.55 ? '#2a2a32' : INK;
+    ctx.fillRect(snap(z.x - w), snap(z.y + y * 0.8), snap(w * 2), P);
+  }
+  if (!blink) pixelRing(ctx, z.x, z.y, z.radius + 6 + Math.sin(clock * 5) * 3, color, 1, 3);
+}
+
+/** The Cobra under the floor: a crack runs along above him, and a ring shows where he comes up. */
+export function drawDigging(ctx: Ctx, f: Fighter, at: Pos, tuning: Tuning, clock: number, color: string): void {
+  const v = f.vars;
+  const len = Math.hypot(at.x - v.digX0, at.y - v.digY0) || 1;
+  const [ux, uy] = [(at.x - v.digX0) / len, (at.y - v.digY0) / len];
+  for (let d = 0; d < len; d += P) {
+    const jag = Math.sin(d * 0.13) * 8 + Math.sin(d * 0.31) * 4;
+    ctx.fillStyle = INK;
+    ctx.fillRect(snap(v.digX0 + ux * d - uy * jag) - P, snap(v.digY0 + uy * d + ux * jag) - P, P * 3, P * 3);
+  }
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4 + Math.floor(clock * 20);
+    ctx.fillStyle = ['#9fa1a0', '#6e7070', '#cfd1cf'][i % 3];
+    ctx.fillRect(snap(at.x + Math.cos(a) * (10 + i * 2)), snap(at.y - Math.abs(Math.sin(a * 3)) * 20 + 6), P * 2, P * 2);
+  }
+  const k = 1 - v.digT / Math.max(0.01, v.digTime);
+  const r = tuning.shifter.cobra.coil.digRadius;
+  pixelRing(ctx, v.digX, v.digY, r, color, 2, Math.floor(clock * 14) % 2 ? 0 : 2);
+  pixelRing(ctx, v.digX, v.digY, r * k, color, 1);
+}
+
 /** Fists and fangs, over the fighter. */
 export function drawShifter(ctx: Ctx, f: Fighter, at: Pos, aim: number, tuning: Tuning, clock: number, color: string): void {
   const v = f.vars;

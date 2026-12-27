@@ -11,7 +11,7 @@
  *              left click confirms (`confirm`), right click or the same key cancels.
  */
 import type { Tuning } from '../config/tuning.ts';
-import { ACTIONS, type ActionName, type Fighter, type PhysObject, type Placeable, type PlayerInput, type Projectile, type World, type Zone } from './types.ts';
+import { ACTIONS, perButton, type ActionName, type Fighter, type PhysObject, type Placeable, type PlayerInput, type Projectile, type World, type Zone } from './types.ts';
 
 export type AbilityType = 'projectile' | 'placeable' | 'object' | 'misc';
 
@@ -234,6 +234,7 @@ export function refundCooldown(f: Fighter, slot: ActionName): void {
 
 /** Run all five abilities of one fighter for one tick. */
 export function runAbilities(world: World, tuning: Tuning, f: Fighter, input: PlayerInput, cls: ClassDef, dt: number): void {
+  if (f.vars.silenced) input = { ...input, buttons: perButton(false) }; // caught in a Boxer's ring: he can only walk
   cls.tick?.(world, tuning, f, dt);
   for (const a of ACTIONS) {
     if (isOff(tuning, cls.id, a)) {
@@ -245,7 +246,7 @@ export function runAbilities(world: World, tuning: Tuning, f: Fighter, input: Pl
     f.cooldowns[a] = Math.max(0, f.cooldowns[a] - dt * rate);
     updateCharges(world, tuning, f, a, cls.abilities[a]);
   }
-  const stunned = f.stunT > 0 || f.hitstunT > 0;
+  const stunned = f.stunT > 0 || f.hitstunT > 0 || f.vars.silenced > 0;
   if (stunned) f.placing = null;
 
   // While stunned every button counts as "not held", without firing a "released".

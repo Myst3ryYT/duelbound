@@ -1,6 +1,6 @@
 /**
  * What the Shifter's three animals share: which one he is, changing into another, and hitting things.
- * Fighter variables: animal = 0 panda, 1 cobra, 2 gorilla (names.ts); shiftAt = when he last changed.
+ * Fighter variables: animal = 0 panda, 1 gorilla, 2 cobra (names.ts); shiftAt = when he last changed.
  * Every animal keeps its own cooldowns, and they go on while he's another one: ready<animal><slot> = the time
  * that ability is back, total<animal><slot> = how long its cooldown was.
  * There is one health bar, but part of what an animal loses is only grey: it comes back while he is one of the
@@ -10,7 +10,7 @@ import type { Tuning } from '../../../config/tuning.ts';
 import type { Fighter, World } from '../../types.ts';
 import { applyDamage } from '../../damage.ts';
 import { emitFeat, emitFx, emitSound } from '../../events.ts';
-import { animalOf, ANIMALS, FORM_SLOTS, GORILLA, greyHealth, PANDA } from './names.ts';
+import { animalOf, ANIMALS, FORM_SLOTS, greyHealth } from './names.ts';
 
 /** Turn into another animal. */
 export function become(world: World, tuning: Tuning, f: Fighter, to: number): void {
@@ -26,7 +26,7 @@ export function become(world: World, tuning: Tuning, f: Fighter, to: number): vo
   v.animal = to;
   v.shiftAt = world.time;
   emitFx(world, 'ring', f.x, f.y, '#ff7a5a', 70, 0.3);
-  emitSound(world, ['shift_panda', 'shift_cobra', 'shift_gorilla'][to], f.x, f.y);
+  emitSound(world, ['shift_panda', 'shift_gorilla', 'shift_cobra'][to], f.x, f.y);
 }
 
 /** Every tick: what this animal just lost turns partly grey, and the grey of the other two comes back. */
@@ -49,11 +49,6 @@ export function mend(tuning: Tuning, f: Fighter, dt: number): void {
     extra -= off;
   }
   v.lastHp = f.hp;
-}
-
-/** The Gorilla hit someone hard: the Panda, who's next, can roll straight away. */
-export function handOver(world: World, f: Fighter): void {
-  if (animalOf(f) === GORILLA) f.vars[`ready${PANDA}secondary`] = world.time;
 }
 
 /** Hurt someone. As all three animals within a few seconds, that's an achievement. */

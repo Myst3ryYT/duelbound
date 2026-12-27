@@ -53,6 +53,7 @@ export const SPRITES = {
   dummy: { file: 'dummy.png', size: 64 }, // training dummy
 
   // ---- Boxer ----
+  boxer_spring: { file: 'boxer_glove.png', size: 0 }, // LC: the glove on its spring
   boxer_glove: { file: 'boxer_glove.png', size: 0 }, // LC, C: his fist on the way
 
   // ---- Sheriff ----
@@ -126,6 +127,7 @@ export const SPRITES = {
   dummy_shot: { file: 'dummy_shot.png', size: 0 }, // what the dummy shoots
 
   // ---- Ability icons (HUD, screen pixels) ----
+  icon_boxer_spring: { file: 'icon_boxer_spring.png', size: 80 },
   icon_boxer_jab: { file: 'icon_boxer_jab.png', size: 80 },
   icon_boxer_step: { file: 'icon_boxer_step.png', size: 80 },
   icon_boxer_out: { file: 'icon_boxer_out.png', size: 80 },
@@ -285,9 +287,11 @@ export const SOUNDS = {
   smoke_in: { file: 'smoke_in.wav' }, // Shinobi C: smoke goes up where he'll be
   blade_draw: { file: 'blade_draw.wav' }, // Shinobi V
   blade_deflect: { file: 'blade_deflect.wav' }, // Shinobi V: something was knocked back
-  jab: { file: 'jab.wav' }, // Boxer LC, hit nothing
-  jab_hit: { file: 'jab_hit.wav' }, // Boxer LC
-  cross_hit: { file: 'cross_hit.wav' }, // Boxer LC, the third in a row
+  spring_shot: { file: 'spring_shot.wav' }, // Boxer LC
+  spring_hit: { file: 'spring_hit.wav' }, // Boxer LC, hit someone
+  jab: { file: 'jab.wav' }, // Boxer LC in the ring, hit nothing
+  jab_hit: { file: 'jab_hit.wav' }, // Boxer LC in the ring
+  cross_hit: { file: 'cross_hit.wav' }, // Boxer LC in the ring, the last of a combination
   step_in: { file: 'step_in.wav' }, // Boxer RC
   step_out: { file: 'step_out.wav' }, // Boxer RC again
   body_shot: { file: 'body_shot.wav' }, // Boxer RC, hit someone
@@ -296,11 +300,15 @@ export const SOUNDS = {
   haymaker_hit: { file: 'haymaker_hit.wav' }, // Boxer C
   haymaker_miss: { file: 'haymaker_miss.wav' }, // Boxer C, hit nothing
   ring_up: { file: 'ring_up.wav' }, // Boxer V
+  ring_break: { file: 'ring_break.wav' }, // Boxer V: caught nobody
   ring_bell: { file: 'ring_bell.wav' }, // Boxer V: the ropes are up
   rope_hit: { file: 'rope_hit.wav' }, // knocked into the ropes
   rope_sling: { file: 'rope_sling.wav' }, // the Boxer off the ropes
   rope_soft: { file: 'rope_soft.wav' }, // walked into the ropes
   wall_slam: { file: 'wall_slam.wav' }, // thrown into a wall
+  cobra_dig: { file: 'cobra_dig.wav' }, // Shifter: the Cobra dives into the hole
+  cobra_burst: { file: 'cobra_burst.wav' }, // ...and comes up again
+  venom_pop: { file: 'venom_pop.wav' }, // Shifter: the Panda rolled into someone with venom in them
   shift_gorilla: { file: 'shift_gorilla.wav' }, // Shifter: now a gorilla
   shift_panda: { file: 'shift_panda.wav' }, // Shifter: now a panda
   shift_cobra: { file: 'shift_cobra.wav' }, // Shifter: now a cobra

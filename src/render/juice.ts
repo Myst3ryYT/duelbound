@@ -307,6 +307,9 @@ export class Juice {
       case 'step_in': case 'step_out': this.puffs(x, y + 24, 9, DUST, 160, 0.45); break;
       case 'haymaker_full': this.spray(x, y - 20, 8, ['#ffffff', PINK], 260, 0.25); break;
       case 'haymaker_hit': this.spray(x, y, 34, ['#ffffff', '#16c7c0', '#ffd34d'], 950, 0.4); this.puffs(x, y + 14, 10, DUST, 260, 0.6); this.waves.push({ x, y, color: '#ffffff', radius: 110, duration: 0.28, age: 0, thick: 3 }); break;
+      case 'spring_shot': fired(['#ffffff', '#16c7c0'], 4, 0.4, 0.8, 50); break;
+      case 'spring_hit': this.spray(x, y, 9, TEALS, 440, 0.25); break;
+      case 'ring_break': this.puffs(x, y, 14, DUST, 300, 0.6); break;
       case 'ring_bell': this.waves.push({ x, y, color: '#ffffff', radius: 160, duration: 0.35, age: 0, thick: 2 }); break;
       case 'rope_hit': this.spray(x, y, 18, TEALS, 620, 0.3); break;
       case 'rope_sling': this.spray(x, y, 8, TEALS, 420, 0.25); break;
@@ -326,6 +329,9 @@ export class Juice {
       case 'bamboo_break': this.debris(x, y, 24, BAMBOO, 460); break;
       case 'cobra_bite': this.spray(x, y, 6, ['#9be84a', '#ffffff'], 300, 0.25); break;
       case 'cobra_coil': this.spray(x, y, 14, ['#6fd05a', '#ffffff'], 380, 0.3); break;
+      case 'cobra_dig': this.puffs(x, y + 14, 10, DUST, 200, 0.5); this.debris(x, y + 10, 8, ['#9fa1a0', '#6e7070', '#cfd1cf'], 300); break;
+      case 'cobra_burst': this.puffs(x, y + 14, 18, DUST, 300, 0.7, 1.4); this.debris(x, y + 10, 18, ['#9fa1a0', '#6e7070', '#cfd1cf'], 460); this.blot(x, y + 16, 9, 'rgba(11,11,14,0.45)'); break;
+      case 'venom_pop': this.spray(x, y, 30, ['#9be84a', '#ffffff', '#6fd05a'], 760, 0.45); break;
       case 'cobra_shed': this.puffs(x, y + 10, 8, STEAM, 160, 0.4); break;
       case 'track_lay': this.puffs(x, y, 10, DUST, 160, 0.5); break;
       case 'train_hit': this.debris(x, y, 24, EMBER, 620); this.puffs(x, y, 14, STEAM, 260, 0.8); break;

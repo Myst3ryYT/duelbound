@@ -129,9 +129,9 @@ function drawFighterCard(ctx: Ctx, world: World, f: Fighter, info: HudInfo, st: 
 
 /** A word for what's wrong with them right now. */
 function drawState(ctx: Ctx, f: Fighter, x: number, y: number): void {
-  const state = f.hp <= 0 ? 'KNOCKED OUT' : f.stunT > 0 ? 'STUNNED' : f.pullById ? 'ROPED' : f.vars.reloading > 0 ? 'RELOADING' : f.vars.mountT > 0 ? 'RIDING' : f.invulnT > 0 ? 'UNTOUCHABLE' : '';
+  const state = f.hp <= 0 ? 'KNOCKED OUT' : f.stunT > 0 ? 'STUNNED' : f.pullById ? 'ROPED' : f.vars.silenced > 0 ? 'NO MOVES' : f.vars.reloading > 0 ? 'RELOADING' : f.vars.mountT > 0 ? 'RIDING' : f.invulnT > 0 ? 'UNTOUCHABLE' : '';
   if (!state) return;
-  ctx.fillStyle = f.stunT > 0 || f.pullById ? HOT : PAPER;
+  ctx.fillStyle = f.stunT > 0 || f.pullById || f.vars.silenced > 0 ? HOT : PAPER;
   ctx.fillRect(x, y, textWidth(ctx, state, 16) + 14, 28);
   text(ctx, state, x + 8, y + 7, 16, INK);
 }

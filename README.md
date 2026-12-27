@@ -160,13 +160,13 @@ The idea: lay a track, chain them to it, call the train.
 
 | Key | Does |
 | --- | --- |
-| Left click | Jab: hold to keep punching. Every third one that lands is a cross: more damage and a shove. Every punch that lands brings his dash and Step In back sooner. |
+| Left click | Spring Glove: hold to shoot. It slows down and doesn't get far. With someone caught in his ring it's **Fists** instead: one punch per click, in combinations; the last of each hits harder. Every hit brings his dash and Step In back sooner. |
 | Right click | Step In: shoots to the crosshair and hits whoever is there, untouchable on the way. Right click again within a moment: Step Out, back the other way. |
 | C | Haymaker: hold to wind up, let go to swing. The longer, the harder, and the further they fly. He can dash while holding it. |
-| V | The Ring: a boxing ring around the enemy that grows until he's in it too. Nobody walks out for 5 seconds. Whoever is knocked into the ropes bounces back, hurt and dazed. If he dashes into them himself they throw him across, with his dash ready again. |
+| V | The Ring: a boxing ring goes up around him. Enemies inside when the bell rings can only walk for 4 seconds: no abilities, no dash, no kick. If nobody is inside it falls apart (and is back sooner). Whoever is knocked into the ropes bounces back, hurt and dazed. If he dashes into them himself they throw him across, with his dash ready again. |
 | Space | Dash in the direction you're walking |
 
-The idea: shut them in, knock them into the ropes, and be there when they come back.
+The idea: step in, ring up, punch as fast as you can, and finish with a haymaker into the ropes.
 
 **Fencer**
 
@@ -204,20 +204,20 @@ The idea: five aces in someone are a flush, and a flush blows up.
 
 The idea: smoke in, hook them, throw them into a wall, and fill them with shuriken.
 
-**Shifter** (three animals, always in the same order: Panda, Cobra, Gorilla. Each keeps its own cooldowns)
+**Shifter** (three animals, always in the same order: Panda, Gorilla, Cobra. Each keeps its own cooldowns)
 
-| Key | Panda | Cobra | Gorilla |
+| Key | Panda | Gorilla | Cobra |
 | --- | --- | --- | --- |
-| Left click | Blowdart: hold to keep blowing | Bite: short, but the venom keeps hurting | Swing: big fists, hold to keep going |
-| Right click | Roll: heals, bowls people over, bounces off walls. Smooth turns and hits speed it up, sharp turns slow it down | Coil: springs at the crosshair and holds whoever it hits | Thunder Clap: hold, then let go. A shockwave that shoves people and wrecks what they built |
-| C | Bamboo: cover to hide behind | Shed Skin: slips out of everything on him and runs. The skin stops shots | Leap: jumps nearly anywhere |
+| Left click | Blowdart: hold to keep blowing | Swing: big fists, hold to keep going | Bite: short, but the venom keeps hurting |
+| Right click | Roll: heals, bowls people over, bounces off walls. Smooth turns and hits speed it up, sharp turns slow it down | Thunder Clap: hold, then let go. A shockwave that shoves people and wrecks what they built | Coil: springs at the crosshair and holds whoever it hits. At the Gorilla's hole: dives in and comes up at the crosshair |
+| C | Bamboo: cover to hide behind | Leap: jumps to the crosshair and leaves a hole there | Shed Skin: slips out of everything on him and runs. The skin stops shots |
 
 | Key | Does |
 | --- | --- |
 | V | Swap: on to the next animal |
 | Space | Dash in the direction you're walking |
 
-The idea: every animal sets up the next. Swap in the middle of a roll and the Cobra keeps the speed. The coil holds them for the clap. A clap that hits gets the Panda's roll ready. Bamboo is food when he rolls through it, and a spray of spears when he claps at it.
+The idea: every animal sets up the next. Swap in the middle of a roll and the Gorilla keeps the speed, and leaps up to twice as far. The hole his leap leaves takes the Cobra under the floor to someone far away. The Cobra's venom bursts when the Panda rolls into them: more damage, and a lot more speed. Bamboo is food when he rolls through it, and a spray of spears when he claps at it.
 Part of the health an animal loses turns grey instead of gone: it comes back while he's one of the others.
 
 **Frog** (parked: hidden from the menus, set `hidden` to false in `frog/index.ts` to bring him back; the green bar by the crosshair is his slime pool; it refills after a short rest)

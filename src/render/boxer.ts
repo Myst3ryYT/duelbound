@@ -1,7 +1,8 @@
 /** Drawing the Boxer's extras: his punches, the haymaker winding up, and the ring. (Rules: sim/classes/boxer/.) */
 import { ART_PIXEL } from '../config/assets.ts';
 import type { Tuning } from '../config/tuning.ts';
-import type { Fighter, Zone } from '../sim/types.ts';
+import type { Fighter, Projectile, Zone } from '../sim/types.ts';
+import { PUNCHES } from '../sim/classes/boxer/jab.ts';
 import { ropes } from '../sim/classes/boxer/ring.ts';
 import { getSprite } from './sprites.ts';
 import { pixelRing, snap } from './pixels.ts';
@@ -60,17 +61,71 @@ export function drawBoxer(ctx: Ctx, f: Fighter, at: Pos, aim: number, tuning: Tu
     return;
   }
   if (v.jabT > 0) {
-    // Straight out and back, left and right in turns.
-    const k = 1 - v.jabT / Math.max(0.01, b.jab.swingTime);
-    const out = Math.sin(Math.min(1, 0.25 + k * 0.9) * Math.PI);
-    const side = v.jabBig ? 0 : (v.jabSide ? 1 : -1) * 0.16;
-    const reach = 26 + out * (b.jab.range + (v.jabBig ? 6 : -8));
-    if (out > 0.5) {
-      ctx.fillStyle = v.jabBig ? '#ffffff' : color;
-      for (const w of [-9, 0, 9]) for (let d = reach * 0.45; d < reach - 26; d += P * 2) ctx.fillRect(snap(at.x + Math.cos(v.jabA + side) * d - Math.sin(v.jabA) * w), snap(at.y + 6 + Math.sin(v.jabA + side) * d + Math.cos(v.jabA) * w), P, P);
+    const k = 1 - v.jabT / Math.max(0.01, b.punch.swingTime);
+    const out = Math.sin(Math.min(1, 0.25 + k * 0.9) * Math.PI); // out and back
+    const { hand, way } = PUNCHES[v.jabKind ?? 0];
+    const full = f.radius + b.punch.range;
+    if (way === 'straight') {
+      const a = v.jabA + hand * 0.16;
+      const reach = 26 + out * (full - 40);
+      if (out > 0.5) {
+        ctx.fillStyle = color;
+        for (const w of [-9, 0, 9]) for (let d = reach * 0.45; d < reach - 26; d += P * 2) ctx.fillRect(snap(at.x + Math.cos(a) * d - Math.sin(a) * w), snap(at.y + 6 + Math.sin(a) * d + Math.cos(a) * w), P, P);
+      }
+      glove(ctx, at, a, reach);
+      return;
     }
-    glove(ctx, at, v.jabA + side, reach);
+    // A hook comes round from its own side. An uppercut comes from below and goes up past them.
+    const swing = Math.min(1, k * 1.7);
+    const turn = hand * 1.25 * (1 - swing) - hand * 0.25 * swing;
+    const reach = full - 22;
+    const lift = way === 'upper' ? 34 - swing * 62 : 0;
+    const from = { x: at.x, y: at.y + lift };
+    for (let i = 0; i < 44; i++) {
+      const c = v.jabA + turn + hand * i * 0.028 * swing;
+      const up = way === 'upper' ? i * 1.3 * swing : 0;
+      ctx.fillStyle = i < 10 ? '#ffffff' : color;
+      const thick = Math.round((1 - i / 44) * 7 * (1 - k * 0.6));
+      for (let r = 0; r < thick; r++) ctx.fillRect(snap(from.x + Math.cos(c) * (reach - r * P)), snap(from.y + up + 6 + Math.sin(c) * (reach - r * P)), P, P);
+    }
+    glove(ctx, from, v.jabA + turn, reach, 1.25);
   }
+}
+
+/** The spring between him and the glove he shot: a zigzag that gets longer. */
+export function drawSpring(ctx: Ctx, p: Projectile, at: Pos, from: Pos | undefined, color: string): void {
+  if (!from) return;
+  const dx = at.x - from.x;
+  const dy = at.y - from.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 40 || len > 700) return; // (someone sent it back)
+  const [ux, uy] = [dx / len, dy / len];
+  const turns = 9;
+  for (const [c, w] of [[INK, 3], [color, 1]] as const) {
+    ctx.fillStyle = c;
+    for (let d = 24; d < len - p.radius; d += P) {
+      const t = ((d / len) * turns) % 1;
+      const side = (t < 0.5 ? t * 4 - 1 : 3 - t * 4) * 11;
+      ctx.fillRect(snap(from.x + ux * d - uy * side) - (w * P) / 2, snap(from.y + uy * d + ux * side) - (w * P) / 2, w * P, w * P);
+    }
+  }
+}
+
+/** Someone caught in a ring: a padlock over their head. They can't use anything. */
+export function drawLocked(ctx: Ctx, f: Fighter, at: Pos, clock: number): void {
+  if (!f.vars.silenced) return;
+  const x = snap(at.x);
+  const y = snap(at.y - 74 + Math.sin(clock * 5) * 3);
+  const box = (c: string, l: number, t: number, w: number, h: number) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(x + l * P, y + t * P, w * P, h * P);
+  };
+  box(INK, -4, -5, 8, 5);
+  box('#d0cec6', -3, -4, 6, 4);
+  box(INK, -1, -2, 2, 2);
+  box(INK, -5, -1, 10, 8);
+  box('#ffd34d', -4, 0, 8, 6);
+  box(INK, -1, 2, 2, 2);
 }
 
 /** How far the ropes are stretched outwards at this spot: they wobble where someone just hit them. */
@@ -117,6 +172,7 @@ function post(ctx: Ctx, x: number, y: number, color: string): void {
 
 /** The canvas and the ropes at the back and the sides. Drawn under the fighters. */
 export function drawRing(ctx: Ctx, z: Zone, tuning: Tuning, color: string): void {
+  if (z.vars?.broke) return drawBroken(ctx, z, tuning, color);
   const { l, t, r, b, done } = ropes(z, tuning);
   if (r - l < P * 4) return;
   ctx.fillStyle = 'rgba(244,241,232,0.42)';
@@ -136,12 +192,34 @@ export function drawRing(ctx: Ctx, z: Zone, tuning: Tuning, color: string): void
 
 /** The ropes in front, over the fighters. */
 export function drawRingFront(ctx: Ctx, z: Zone, tuning: Tuning, color: string): void {
+  if (z.vars?.broke) return;
   const { l, r, b, done } = ropes(z, tuning);
   if (r - l < P * 4) return;
   ctx.globalAlpha = fading(z) ? 0.35 : done ? 1 : 0.7;
   side(ctx, z, l, b, r, b, 0, 1);
   post(ctx, l, b, color);
   post(ctx, r, b, color);
+  ctx.globalAlpha = 1;
+}
+
+/** Nobody was in it: the posts tip over and the ropes fall down. */
+function drawBroken(ctx: Ctx, z: Zone, tuning: Tuning, color: string): void {
+  const { l, t, r, b } = ropes(z, tuning);
+  const k = 1 - z.life / 0.5;
+  ctx.globalAlpha = 1 - k;
+  for (const [x, y, s] of [[l, t, -1], [r, t, 1], [l, b, -1], [r, b, 1]]) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(s * k * 1.5);
+    post(ctx, 0, 0, color);
+    ctx.restore();
+  }
+  for (const [x1, y1, x2, y2] of [[l, t, r, t], [l, b, r, b], [l, t, l, b], [r, t, r, b]])
+    for (let i = 0; i <= 1; i += 0.012) {
+      const n = Math.sin(i * 40 + x1 + y1);
+      ctx.fillStyle = n > 0 ? '#ffffff' : color;
+      ctx.fillRect(snap(x1 + (x2 - x1) * i + n * 30 * k), snap(y1 + (y2 - y1) * i - 20 * (1 - k) + Math.sin(i * 23) * 24 * k), P * 2, P);
+    }
   ctx.globalAlpha = 1;
 }
 

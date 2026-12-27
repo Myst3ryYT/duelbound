@@ -3,8 +3,8 @@
  *  - LC Swing (hold): left, right, left. Hits everything in front of him.
  *  - RC Thunder Clap: hold to raise his arms, let go once they're up. A shockwave rolls out in front of him: it
  *    shoves people, wrecks what they built, and turns the Panda's bamboo into spears (bamboo.ts).
- *    Shoving them away is also what the Panda needs next: hit someone with this or the Leap and he can roll right away.
- *  - C Leap: jumps to the crosshair, nearly anywhere. Nothing can hit him up there, but everyone sees where he'll land.
+ *  - C Leap: jumps to the crosshair, further when he's fresh out of a fast roll. Nothing can hit him up there, but
+ *    everyone sees where he'll land. He leaves a hole in the floor there, for the Cobra to dive into (cobra.ts).
  * Fighter variables: punchT = seconds until the fist lands, swipeT = swing animation, side = which fist;
  * clapT = seconds his arms have been going up; leapT = seconds left in the air, leapX0.. / leapX.. = from and to.
  * Numbers: tuning.shifter.gorilla
@@ -16,13 +16,13 @@ import { isReady, startCooldown } from '../../abilities.ts';
 import { applyHitstun, applyKnockback } from '../../status.ts';
 import { emitFx, emitSound } from '../../events.ts';
 import { clamp, dist, inArc } from '../../math.ts';
-import { spawnZone } from '../../zones.ts';
+import { capZones, spawnZone } from '../../zones.ts';
 import { DMath } from '../../dmath.ts';
 import { closestPoint } from '../../placeables.ts';
-import { handOver, hurt } from './animals.ts';
+import { hurt } from './animals.ts';
 import { smash, targets } from '../shared/melee.ts';
 import { splinter } from './bamboo.ts';
-import { BAMBOO, busy, GORILLA, WAVE } from './names.ts';
+import { BAMBOO, busy, GORILLA, HOLE, WAVE } from './names.ts';
 
 export const swing: AbilityDef = {
   id: 'shifter_swing',
@@ -115,7 +115,6 @@ export const wave: ZoneKindDef = {
       if (v['hit' + t.id] || dist(z.x, z.y, t.x, t.y) + t.radius < before) continue;
       v['hit' + t.id] = 1;
       hurt(world, t, c.damage, f, GORILLA);
-      handOver(world, f);
       applyHitstun(t, tuning.hitstun.clap, tuning.world.tickRate);
       applyKnockback(t, DMath.atan2(t.y - z.y, t.x - z.x), c.knockback);
       emitSound(world, 'gorilla_hit', t.x, t.y);
@@ -129,9 +128,14 @@ export const wave: ZoneKindDef = {
   },
 };
 
+/** The hole a leap leaves. It does nothing by itself: the Cobra looks for it. */
+export const hole: ZoneKindDef = { kind: HOLE, onFighter() {} };
+
 /** Where a leap to (x, y) would come down. */
 export function landing(tuning: Tuning, f: Fighter, x: number, y: number): { x: number; y: number } {
-  const k = Math.min(1, tuning.shifter.gorilla.leap.range / (dist(f.x, f.y, x, y) || 1));
+  const l = tuning.shifter.gorilla.leap;
+  const far = f.vars.rushT > 0 ? clamp(f.vars.rushK, 1, l.rushRange) : 1;
+  const k = Math.min(1, (l.range * far) / (dist(f.x, f.y, x, y) || 1));
   const edge = tuning.world.arenaSize - f.radius;
   return { x: clamp(f.x + (x - f.x) * k, f.radius, edge), y: clamp(f.y + (y - f.y) * k, f.radius, edge) };
 }
@@ -172,10 +176,11 @@ export const leap: AbilityDef = {
     smash(world, f, f.x, f.y, near, l.structureDamage, l.fling);
     for (const t of targets(world, f, near)) {
       hurt(world, t, l.damage, f, GORILLA);
-      handOver(world, f);
       applyHitstun(t, tuning.hitstun.clap, tuning.world.tickRate);
       applyKnockback(t, DMath.atan2(t.y - f.y, t.x - f.x), l.knockback);
     }
+    spawnZone(world, { ownerId: f.id, kind: HOLE, x: f.x, y: f.y, radius: l.holeSize, life: l.holeTime });
+    capZones(world, f.id, HOLE, 1);
     emitFx(world, 'ring', f.x, f.y, '#0b0b0e', l.radius, 0.3);
     emitSound(world, 'leap_land', f.x, f.y);
   },

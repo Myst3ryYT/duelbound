@@ -71,8 +71,9 @@ export const TUNING = {
     kusarigama: 4, // Shinobi RC: caught by the sickle
     gorilla: 4, // Shifter LC as the Gorilla
     clap: 8, // Shifter: the Gorilla's shockwave, or landing on someone
-    jab: 3, // Boxer LC
-    cross: 6, // Boxer LC: every third punch
+    spring: 3, // Boxer LC: the glove on a spring
+    jab: 3, // Boxer LC in the ring
+    cross: 5, // Boxer LC in the ring: the last punch of a combination
     stepIn: 5, // Boxer RC: the body shot
     haymaker: 9, // Boxer C
     ball: 6, // Slugger: hit by the baseball, or by what the glove throws back
@@ -330,7 +331,7 @@ export const TUNING = {
     panicDamage: 70, // all difficulties: losing this much HP within about a second can rattle it (see nerves)
     strafeMin: 0.8, // all difficulties: shortest time (s) before it changes strafing direction
     strafeMax: 2.2, // all difficulties: longest time (s) before it changes strafing direction
-    rangeBoxer: 85, // all difficulties: distance it likes to keep as a Boxer
+    rangeBoxer: 200, // all difficulties: distance it likes to keep as a Boxer
     rangeSheriff: 380, // all difficulties: distance it likes to keep as a Sheriff
     rangeRefractor: 320, // all difficulties: distance it likes to keep as a Refractor
     rangeBuilder: 430, // all difficulties: distance it likes to keep as a Builder
@@ -354,23 +355,32 @@ export const TUNING = {
 
   // --------------------------------------------------------------- BOXER ----
   boxer: {
-    jab: {
-      damage: 21, // LC: damage of a jab
-      interval: 0.22, // LC: seconds between punches (hold to keep punching)
-      range: 62, // LC: reach, from the edge of his body
-      arcDegrees: 90, // LC: how wide a punch is (degrees)
-      knockback: 60, // LC: how hard a jab shoves them
-      crossDamage: 40, // LC: damage of every third punch in a row that lands
-      crossKnockback: 520, // LC: how hard that one shoves them
-      crossInterval: 0.42, // LC: seconds before the next punch after it
-      memory: 1.1, // LC: seconds without landing a punch before he starts counting again
-      swingTime: 0.13, // LC: length of the punch (looks only)
-      fling: 500, // LC: speed of a tumbleweed or baseball he punches
+    spring: {
+      damage: 26, // LC: damage of the glove on a spring
+      interval: 0.42, // LC: seconds between them (hold to keep going)
+      speed: 1750, // LC: how fast it leaves (it slows down all the way)
+      range: 440, // LC: how far it gets
+      size: 13, // LC: radius
+    },
+    punch: {
+      damage: 8, // LC in the ring: damage of a punch
+      lastDamage: 15, // LC in the ring: damage of the last punch of a combination
+      interval: 0.12, // LC in the ring: shortest time between punches (one per click)
+      lastInterval: 0.2, // LC in the ring: seconds before the next combination
+      buffer: 0.16, // LC in the ring: a click this many seconds too early still counts
+      range: 66, // LC in the ring: reach, from the edge of his body
+      arcDegrees: 100, // LC in the ring: how wide a punch is (degrees)
+      knockback: 30, // LC in the ring: how hard a punch shoves them
+      lastKnockback: 130, // LC in the ring: how hard the last one of a combination does
+      step: 170, // LC in the ring: how hard every punch pulls him along
+      memory: 0.7, // LC in the ring: seconds without a punch before he starts over with a new combination
+      swingTime: 0.13, // LC in the ring: length of the punch (looks only)
+      fling: 500, // LC in the ring: speed of a tumbleweed or baseball he punches
     },
     footwork: {
       walk: 1.12, // he walks this much faster than everyone else
-      dash: 0.35, // seconds off his dash for every punch that lands
-      stepIn: 0.45, // seconds off Step In for every punch that lands
+      dash: 0.2, // seconds off his dash for every hit
+      stepIn: 0.25, // seconds off Step In for every hit
     },
     stepIn: {
       distance: 330, // RC: the furthest he goes
@@ -399,10 +409,11 @@ export const TUNING = {
       cooldown: 5, // C: seconds before the next one
     },
     ring: {
-      minHalf: 215, // V: half the size of the smallest ring
-      margin: 75, // V: room it leaves around the two of them
-      growTime: 0.4, // V: seconds until the ropes are up
-      time: 5, // V: seconds it stands after that
+      half: 200, // V: half its size
+      reach: 80, // V: how far from him its middle can be (towards the crosshair)
+      growTime: 0.45, // V: seconds until the ropes are up (whoever is inside then is caught)
+      time: 4, // V: seconds it stands after that
+      catchStun: 0.25, // V: seconds that being caught stuns them
       damage: 28, // V: damage of being knocked into the ropes
       daze: 0.4, // V: seconds that dazes them
       hitGap: 0.5, // V: seconds before the ropes can hurt the same person again
@@ -413,6 +424,7 @@ export const TUNING = {
       soft: 420, // V: the push for anyone who just walks into them
       escape: 130, // V: this far past the ropes someone counts as out (they jumped)
       cooldown: 15, // V: seconds before the next one
+      missCooldown: 6, // V: ...if it caught nobody
     },
     dash: {
       distance: 250, // SPACE: how far the dash goes
@@ -930,7 +942,7 @@ export const TUNING = {
     swap: {
       cooldown: 1.6, // V: seconds after changing before he can change again
       buffer: 0.35, // V: a press this many seconds too early still counts
-      rushTime: 1, // V in the middle of a roll: seconds until the Cobra is back to walking speed
+      rushTime: 1.2, // V in the middle of a roll: seconds until the Gorilla is back to walking speed
       rushMax: 2.4, // V in the middle of a roll: the most speed it can keep (times walking speed)
     },
     grey: {
@@ -963,7 +975,10 @@ export const TUNING = {
         cooldown: 5, // RC: seconds before the next one
       },
       leap: {
-        range: 1000, // C: how far he can jump (the arena is 1080 wide)
+        range: 520, // C: how far he can jump (the arena is 1080 wide)
+        rushRange: 2, // C: ...times up to this much, fresh out of a fast roll
+        holeTime: 7, // C: seconds the hole he smashes into the floor stays open
+        holeSize: 60, // C: how big it is (radius)
         time: 0.8, // C: seconds in the air
         height: 190, // C: how high it looks
         radius: 115, // C: everything this close to where he lands is hit
@@ -971,7 +986,7 @@ export const TUNING = {
         knockback: 1000, // C: how hard it shoves people
         structureDamage: 500, // C: damage to enemy structures and furniture
         fling: 900, // C: speed of tumbleweeds and baseballs it hits
-        cooldown: 11, // C: seconds before the next one
+        cooldown: 8, // C: seconds before the next one
       },
     },
     panda: {
@@ -992,6 +1007,8 @@ export const TUNING = {
         gain: 210, // RC: speed he gains per second, straight on or in smooth turns
         brake: 900, // RC: speed he loses per second in sharp turns
         hitGain: 110, // RC: speed he gains by bowling someone over
+        popDamage: 34, // RC: extra damage if they have the Cobra's venom in them (it's used up)
+        popGain: 320, // RC: ...and extra speed for him
         smooth: 60, // RC: a key up to this many degrees away from where he's going is a smooth turn
         turn: 165, // RC: how fast the movement keys bend his path (degrees per second)
         heal: 36, // RC: health he gets back over a whole roll
@@ -1041,6 +1058,11 @@ export const TUNING = {
         damage: 22, // RC: damage of the squeeze
         hold: 1.1, // RC: seconds they can't do anything
         missTime: 0.4, // RC: seconds he can only walk after hitting nobody
+        holeReach: 70, // RC: this close to the Gorilla's hole he dives into it instead
+        digRange: 640, // RC from the hole: how far away he can come up
+        digSpeed: 1150, // RC from the hole: how fast he digs
+        digMin: 0.32, // RC from the hole: seconds it takes at least
+        digRadius: 85, // RC from the hole: he wraps around the closest enemy in this circle
         cooldown: 8, // RC: seconds before the next one
       },
       shed: {

@@ -50,7 +50,7 @@ export function separateFighters(fighters: Fighter[]): void {
     for (let j = i + 1; j < fighters.length; j++) {
       const a = fighters[i];
       const b = fighters[j];
-      if (a.vars.vanishT > 0 || b.vars.vanishT > 0) continue; // the Shinobi isn't there right now
+      if (a.vars.vanishT > 0 || b.vars.vanishT > 0 || a.vars.digT > 0 || b.vars.digT > 0) continue; // the Shinobi (or the Cobra) isn't there right now
       if (a.vars.leapT > 0 || b.vars.leapT > 0) continue; // the Gorilla is up in the air
       if (isDown(a) || isDown(b)) continue; // (step right over them)
       const dx = b.x - a.x;

@@ -1,14 +1,16 @@
 /**
  * BOXER - V - The Ring (instant, zone)
- * A boxing ring springs up around the enemy nearest his crosshair and grows until he's in it too. Once the ropes are
- * up, nobody inside can walk out until it's over. Shots fly through as if it wasn't there.
- *  - Someone knocked into the ropes bounces right back, dazed for a moment, and an enemy of the Boxer takes damage.
+ * A boxing ring springs up around him, a little towards the crosshair. When the ropes are up the bell rings, and
+ * every enemy inside is caught: they can walk, and nothing else. No abilities, no dash, no kick. Nobody inside? Then it falls apart.
+ *  - The Boxer fights with his fists while someone is caught (jab.ts).
+ *  - Someone knocked into the ropes bounces right back, dazed for a moment, and takes damage.
  *  - The Boxer himself can dash or step into them: they shoot him back across the ring, and his legs are ready again.
  *  - Anyone just walking into them gets a soft push.
- * Getting over the ropes is still possible: anything that jumps or jumps places (the Gorilla's leap, smoke).
+ * Shots fly through as if it wasn't there, and so do his teammates and enemies who weren't caught.
  * The ring is a zone: x, y = its middle, vars.half = half its size when it's done, vars.age = seconds since it started,
- * vars.in<fighter id> = 1 for everyone inside, vars.hits = how often the ropes hurt someone, hitX / hitY / hitAge = the last touch (looks only).
- * Fighter variables: ropeAt = when the ropes last hurt them.
+ * vars.in<fighter id> = 1 for the Boxer and everyone caught, vars.broke = 1 when it caught nobody, hitX / hitY / hitAge = the last touch (looks only).
+ * Fighter variables: silenced = 1 for whoever is caught (abilities.ts and kick.ts look at it), fists = 1 for the Boxer
+ * meanwhile (both are set again every tick), ropeAt = when the ropes last hurt them, ringHits = punches landed in this ring.
  * Numbers: tuning.boxer.ring
  */
 import type { AbilityDef, ZoneKindDef } from '../../abilities.ts';
@@ -17,7 +19,8 @@ import type { Fighter, World, Zone } from '../../types.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { applyDamage } from '../../damage.ts';
 import { capZones, spawnZone } from '../../zones.ts';
-import { emitFeat, emitSound } from '../../events.ts';
+import { emitSound } from '../../events.ts';
+import { DMath } from '../../dmath.ts';
 import { clamp, dist } from '../../math.ts';
 import { canHit, isDown } from '../../teams.ts';
 
@@ -43,15 +46,11 @@ export const ring: AbilityDef = {
   update({ world, tuning, fighter: f, slot, pressed, stunned }) {
     if (!pressed || stunned || f.pullById || !isReady(f, slot)) return;
     const n = tuning.boxer.ring;
-    const enemies = world.fighters.filter((t) => canHit(world, f.id, t) && t.hp > 0);
-    if (!enemies.length) return;
-    const e = enemies.reduce((a, b) => (dist(b.x, b.y, f.aimX, f.aimY) < dist(a.x, a.y, f.aimX, f.aimY) ? b : a));
-    // Big enough for both of them, and around the enemy as long as that keeps the Boxer inside.
-    const dx = f.x - e.x;
-    const dy = f.y - e.y;
-    const half = Math.max(n.minHalf, Math.max(Math.abs(dx), Math.abs(dy)) / 2 + n.margin);
-    const shift = (d: number) => Math.sign(d) * Math.max(0, Math.abs(d) - (half - n.margin));
-    const z = spawnZone(world, { ownerId: f.id, kind: RING, x: e.x + shift(dx), y: e.y + shift(dy), radius: 0, life: n.growTime + n.time, vars: { half, age: 0 } });
+    const away = Math.min(n.reach, dist(f.x, f.y, f.aimX, f.aimY));
+    const inside = (v: number) => clamp(v, n.half, tuning.world.arenaSize - n.half);
+    const x = inside(f.x + DMath.cos(f.aimAngle) * away);
+    const y = inside(f.y + DMath.sin(f.aimAngle) * away);
+    const z = spawnZone(world, { ownerId: f.id, kind: RING, x, y, radius: 0, life: n.growTime + n.time, vars: { half: n.half, age: 0 } });
     capZones(world, f.id, RING, 1);
     startCooldown(world, f, slot, n.cooldown);
     emitSound(world, 'ring_up', z.x, z.y);
@@ -82,8 +81,6 @@ function bounce(world: World, tuning: Tuning, z: Zone, f: Fighter, nx: number, n
       v.ropeAt = world.time;
       applyDamage(world, f, n.damage, z.ownerId);
       f.stunT = Math.max(f.stunT, n.daze);
-      z.vars!.hits = (z.vars!.hits ?? 0) + 1;
-      if (z.vars!.hits === 3) emitFeat(world, 'ropes', z.ownerId);
     }
     emitSound(world, 'rope_hit', f.x, f.y);
   } else if (f.id === z.ownerId && (v.dashT > 0 || v.dartT > 0)) {
@@ -99,25 +96,53 @@ function bounce(world: World, tuning: Tuning, z: Zone, f: Fighter, nx: number, n
   }
 }
 
+/** The ropes are up: who's in it? */
+function bell(world: World, tuning: Tuning, z: Zone, owner: Fighter | undefined): void {
+  const { l, t, r, b } = ropes(z, tuning);
+  const inside = (f: Fighter) => !isDown(f) && !(f.vars.airT > 0) && !(f.vars.vanishT > 0) && !(f.vars.digT > 0) && f.x > l && f.x < r && f.y > t && f.y < b;
+  const caught = world.fighters.filter((f) => canHit(world, z.ownerId, f) && inside(f));
+  if (!owner || isDown(owner) || !caught.length) return fallApart(world, tuning, z, owner);
+  for (const f of caught) {
+    z.vars!['in' + f.id] = 1;
+    f.stunT = Math.max(f.stunT, tuning.boxer.ring.catchStun); // (stops whatever they were in the middle of)
+  }
+  z.vars!['in' + owner.id] = 1;
+  owner.vars.ringHits = owner.vars.comboI = 0;
+  owner.cooldowns.primary = 0;
+  emitSound(world, 'ring_bell', z.x, z.y);
+}
+
+/** Caught nobody. */
+function fallApart(world: World, tuning: Tuning, z: Zone, owner: Fighter | undefined): void {
+  z.vars!.broke = 1;
+  z.life = 0.5;
+  if (owner) owner.cooldowns.ability2 = Math.min(owner.cooldowns.ability2, tuning.boxer.ring.missCooldown);
+  emitSound(world, 'ring_break', z.x, z.y);
+}
+
 export const ringZone: ZoneKindDef = {
   kind: RING,
   onFighter() {}, // (nothing on the floor: it's all in the ropes)
   update(world, tuning, z, dt) {
     const v = z.vars!;
+    if (v.broke) return;
     const wasDone = ropes(z, tuning).done;
     v.age += dt;
     const { l, t, r, b, done } = ropes(z, tuning);
     if (!done) return;
-    if (!wasDone) emitSound(world, 'ring_bell', z.x, z.y);
+    const owner = world.fighters.find((f) => f.id === z.ownerId);
+    if (!wasDone) bell(world, tuning, z, owner);
+    if (v.broke) return;
+    let caught = 0;
     for (const f of world.fighters) {
       const key = 'in' + f.id;
       const over = Math.max(l - f.x, f.x - r, t - f.y, f.y - b); // how far outside their middle is
-      if (isDown(f) || f.vars.airT > 0 || f.vars.vanishT > 0 || over > tuning.boxer.ring.escape) {
-        v[key] = 0;
-        continue;
+      if (isDown(f) || f.vars.airT > 0 || f.vars.vanishT > 0 || over > tuning.boxer.ring.escape) v[key] = 0;
+      if (!v[key]) continue; // (everyone else just walks through)
+      if (f.id !== z.ownerId) {
+        f.vars.silenced = 1;
+        caught++;
       }
-      if (over <= 0) v[key] = 1;
-      if (!v[key]) continue; // (outside: they can come in, but nobody has to)
       const e = f.radius;
       const [x, y] = [f.x, f.y];
       f.x = clamp(x, l + e, r - e);
@@ -128,5 +153,7 @@ export const ringZone: ZoneKindDef = {
       if (y < t + e || (t === 0 && y <= e)) bounce(world, tuning, z, f, 0, 1);
       else if (y > b - e || (b === tuning.world.arenaSize && y >= b - e)) bounce(world, tuning, z, f, 0, -1);
     }
+    if (!caught) z.life = Math.min(z.life, 0.3); // nobody left to fight
+    else if (owner && !isDown(owner)) owner.vars.fists = 1;
   },
 };
