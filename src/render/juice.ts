@@ -63,6 +63,19 @@ const TWIG = ['#e8c880', '#a8803e', '#5a3c18'] as const;
 /** Sounds that shake the screen: how hard. */
 const SHAKES: Record<string, number> = { hammer_hit: 5, wall_break: 7, furniture_hit: 8, tie_hit: 5, train_hit: 14, structure_destroyed: 4, shotgun_fire: 2.5, gun_fire: 1.6, horse_call: 3, bramble_hit: 4, track_lay: 1.5, bat_hit: 3, bat_crack: 3.5, ball_hit: 6, glove_catch: 3, glove_throw: 5, kama_hook: 4, kama_fling: 6, blade_deflect: 1.5, gorilla_hit: 3.5, clap: 11, leap: 3, leap_land: 12, panda_ram: 6, panda_bounce: 2, bamboo_break: 4, cobra_coil: 4, cross_hit: 4, body_shot: 4, haymaker_hit: 13, rope_hit: 7, ring_bell: 5, wall_slam: 11, horse_throw: 5 };
 
+/** What the end screen shows. */
+export interface MatchStats {
+  dealt: number;
+  taken: number;
+  hits: number;
+  bestCombo: number;
+  bestHit: number;
+  parries: number;
+  time: number; // seconds of fighting
+  rounds: { winner: number; classes: string[] }[]; // who won each round, and who everyone was
+}
+const noStats = (): MatchStats => ({ dealt: 0, taken: 0, hits: 0, bestCombo: 0, bestHit: 0, parries: 0, time: 0, rounds: [] });
+
 export class Juice {
   /** Seconds the whole game should freeze for (offline only; the App counts it down). */
   hitstop = 0;
@@ -86,7 +99,7 @@ export class Juice {
   combo = { hits: 0, damage: 0, age: 99, pop: 0 };
 
   /** Totals for the end screen (since the match started). */
-  stats = { dealt: 0, taken: 0, hits: 0, bestCombo: 0, bestHit: 0 };
+  stats = noStats();
 
   /** What everyone is wearing, by fighter id (set by the Renderer). */
   looks: Record<number, Look> = {};
@@ -120,12 +133,19 @@ export class Juice {
     this.koAge = this.parryAge = 99;
     this.icons = [];
     this.combo = { hits: 0, damage: 0, age: 99, pop: 0 };
-    this.stats = { dealt: 0, taken: 0, hits: 0, bestCombo: 0, bestHit: 0 };
+    this.stats = noStats();
     this.clearFloor();
   }
 
   clearFloor(): void {
     this.dg.clearRect(0, 0, FLOOR, FLOOR);
+  }
+
+  /** Every frame, for the end screen: how long the fighting took, and how the rounds went. */
+  count(world: World, dt: number): void {
+    const m = world.match;
+    if (m?.phase === 'fight') this.stats.time += dt;
+    else if (m && m.roundWinner >= 0 && (m.phase === 'roundOver' || m.phase === 'matchOver')) this.stats.rounds[m.round - 1] = { winner: m.roundWinner, classes: world.fighters.map((f) => f.classId) };
   }
 
   // ------------------------------------------------------------- events ----
@@ -201,6 +221,7 @@ export class Juice {
   /** PARRY! Freeze, flash, a burst of lines, a shower of sparks the way it went. */
   private parried(e: Extract<GameEvent, { type: 'parry' }>, v: Tuning['visuals']): void {
     const mine = e.fighterId === this.localId;
+    if (mine) this.stats.parries++;
     const color = mine ? PINK : '#ff2a1a';
     this.parryAge = 0;
     this.parry = { x: e.x, y: e.y, angle: e.angle, power: e.power, mine };

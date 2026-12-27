@@ -195,6 +195,7 @@ export const TUNING = {
 
   match: {
     countdown: 3, // seconds of "3, 2, 1" before each round (nobody can move)
+    intro: 0, // seconds the two players' cards are shown before the first countdown (ranked switches this on)
     roundTime: 90, // seconds on the round clock (when it runs out, more HP wins)
     roundsToWin: 2, // rounds needed to win the match (2 = best of 3)
     resultTime: 2.5, // seconds the round result is shown before the next countdown

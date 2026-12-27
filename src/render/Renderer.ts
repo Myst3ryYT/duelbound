@@ -26,6 +26,7 @@ import { drawBitten, drawDigging, drawHole, drawShifter, drawShifterFloor, drawW
 import { findSprite, getSprite, outlineOf, washed, type Facings, type Sprite } from './sprites.ts';
 import { SCREEN_H, View } from './view.ts';
 import { drawBigText, drawHud, type HudInfo } from './hud.ts';
+import { drawIntro, type Intro } from './intro.ts';
 import { drawRails, drawTrack, drawTrain, trainNose } from './railway.ts';
 import { pixelBar, pixelDisc, pixelRing, snap, text } from './pixels.ts';
 import { flingable } from '../sim/classes/builder/hammer.ts';
@@ -92,6 +93,8 @@ export class Renderer {
   readonly juice = new Juice();
   /** What everyone is wearing, by fighter id (config/cosmetics.ts). */
   looks: Record<number, Look> = {};
+  /** Ranked: the two cards shown before the first countdown. */
+  intro: Intro | null = null;
   private ctx: CanvasRenderingContext2D;
   private backdrop = new Backdrop();
   private born = new Map<number, number>(); // when each structure / object was first drawn, for its build animation
@@ -196,7 +199,10 @@ export class Renderer {
       at.set(f.id, { x: view.snap(p.x), y: view.snap(p.y) });
     }
 
-    this.watchPhase(world);
+    // The cards are on screen as long as there's more left than the countdown.
+    const showing = world.match?.phase === 'countdown' ? world.match.phaseT - tuning.match.countdown : 0;
+    this.watchPhase(world, showing > 0);
+    juice.count(world, dt);
 
     // ---- World space (arena) ----
     const shift = juice.update(dt, tuning.visuals);
@@ -274,7 +280,8 @@ export class Renderer {
     // ---- Screen space (HUD) ----
     this.updateHpTrails(world, tuning, dt);
     drawHud(ctx, world, hud, { trailHp: (id) => this.fx.get(id)?.trailHp ?? 0, juice, clock: this.clock, localId: this.localId, looks: this.looks });
-    drawBigText(ctx, world, hud, juice);
+    if (showing <= 0) drawBigText(ctx, world, hud, juice);
+    else if (this.intro && drawIntro(ctx, this.intro, tuning.match.intro - showing, this.clock, tuning.match.intro, { x: view.offsetX / view.scale, y: view.offsetY / view.scale })) juice.shake(16);
 
     if (crosshair) {
       const me = world.fighters.find((f) => f.id === local.playerId);
@@ -287,8 +294,8 @@ export class Renderer {
   // ----------------------------------------------------------- cosmetics ----
 
   /** A round begins: entrances. The match is won: remember when. */
-  private watchPhase(world: World): void {
-    const phase = world.match?.phase ?? '';
+  private watchPhase(world: World, intro: boolean): void {
+    const phase = intro ? 'intro' : (world.match?.phase ?? '');
     if (phase === this.lastPhase) return;
     this.lastPhase = phase;
     if (phase === 'countdown')

@@ -18,7 +18,7 @@ import type { Keybinds } from '../config/keybinds.ts';
 import type { KeyboardMouseInput } from '../input/KeyboardMouseInput.ts';
 import type { Renderer } from '../render/Renderer.ts';
 import { setSong } from '../audio/music.ts';
-import { CLASS_ORDER } from '../sim/classes/registry.ts';
+import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
 import { BOT_DIFFICULTIES, type BotDifficulty } from '../sim/bot.ts';
 import { PauseMenu } from '../ui/pauseMenu.ts';
 import { setupUiFeel } from '../ui/uiFeel.ts';
@@ -26,6 +26,7 @@ import { GauntletScreen, TROPHY_FILE } from '../ui/gauntletScreen.ts';
 import { DevPanel } from '../ui/devPanel.ts';
 import { NetOverlay } from '../ui/netOverlay.ts';
 import { MatchOverMenu } from '../ui/matchOverMenu.ts';
+import type { CardInfo } from '../render/card.ts';
 import { MainMenu, MessageScreen } from '../ui/menus.ts';
 import { CharacterSelect, type CharSelection } from '../ui/characterSelect.ts';
 import { FriendsPanel } from '../ui/friendsPanel.ts';
@@ -412,9 +413,27 @@ export class App {
     const theirs = this.duel?.rival.look ?? {};
     const looks = this.team?.looks;
     this.renderer.looks = Object.fromEntries((s?.world.fighters ?? []).map((f, i) => [f.id, looks ? looks[i] : f.id === s!.player.id ? mine : theirs]));
+    this.renderer.intro = s && this.online instanceof RankedGame ? { me: this.cardOf(true), them: this.cardOf(false), stakes: this.online.stakes } : null;
     if (!s) this.labRules(false);
     this.input.releaseAll();
     this.accumulator = 0;
+  }
+
+  /** Our card, or our opponent's. Without a favourite of their own it shows the fighter they're playing. */
+  private cardOf(mine: boolean): CardInfo {
+    const s = this.session!;
+    const me = profile();
+    if (mine) return { name: me?.name ?? 'You', dp: me?.dp ?? null, look: me?.look, face: s.player.classId };
+    const foe = s.world.fighters.find((f) => f.side !== s.player.side)!;
+    const rival = this.duel?.rival;
+    return { name: rival?.name ?? getClass(foe.classId)?.name ?? '', dp: rival?.dp ?? null, look: rival?.look, face: foe.classId };
+  }
+  /** The winning side's cards. */
+  private winners(won: boolean): CardInfo[] {
+    const { fighters } = this.session!.world;
+    const side = won ? this.session!.player.side : 1 - this.session!.player.side;
+    if (fighters.length <= 2) return [this.cardOf(won)];
+    return fighters.flatMap((f, i) => (f.side === side ? [{ name: f.name, dp: null, look: this.team?.looks[i], face: f.classId }] : []));
   }
 
   private setPaused(p: boolean): void {
@@ -867,6 +886,7 @@ export class App {
     this.friendsPanel.visible = this.mainMenu.isOpen || this.friendly.isOpen;
     this.matchmaker.busy(!!this.online && this.online.phase !== 'waiting');
     const { since, searching } = this.matchmaker;
+    this.matchOverMenu.draw(now / 1000);
     this.queuePill.update(since === null ? null : now / 1000 - since, searching, !!s && !this.matchOverMenu.isOpen);
     if (!s || !s.ready) {
       // Menus: also let the dev panel key work here.
@@ -884,11 +904,11 @@ export class App {
     this.renderer.render(rs.world, s.numbers, rs.prev, rs.alpha, paused ? 0 : dt, s.localView(), s.hud(), this.pauseMenu.isOpen || this.matchOverMenu.isOpen || rs.world.match?.phase === 'pick' ? null : this.input.crosshair());
 
     // Match finished: show the end screen (once the K.O. has sunk in).
-    if (s.matchOver && this.renderer.juice.koAge > 2 && !this.matchOverMenu.isOpen) {
+    if (s.matchOver && this.renderer.juice.koAge > 3 && !this.matchOverMenu.isOpen) {
       const m = rs.world.match!;
-      const winner = m.matchWinner === s.player.side ? s.player : rs.world.fighters.find((f) => f.side === m.matchWinner);
       const reason = (s as { endReason?: string | null }).endReason;
       const won = m.matchWinner === s.player.side;
+      const show = { won, cards: this.winners(won), stats: this.renderer.juice.stats, seat: rs.world.fighters.indexOf(s.player), side: s.player.side };
       const fight = this.gauntletFight;
       if (fight) {
         const flawless = m.wins[1 - s.player.side] === 0;
@@ -897,13 +917,12 @@ export class App {
         const name = BOT_DIFFICULTIES.find((d) => d.id === fight.difficulty)!.name;
         const prize = trophy ? { image: TROPHY_FILE(fight.difficulty), text: `${name} trophy${trophy === 'flawless' ? ' ★ flawless' : ''}` } : null;
         const status = `${won && flawless ? '★ No rounds lost. ' : ''}${name}: ${left ? `${left} to go` : 'everyone beaten'}`;
-        this.matchOverMenu.show(won, winner?.classId ?? '', this.renderer.juice.stats, status, won ? 'Next fight' : 'Try again', prize, 'Back to the gauntlet');
+        this.matchOverMenu.show({ ...show, status, again: won ? 'Next fight' : 'Try again', prize, leave: 'Back to the gauntlet' });
         return;
       }
       const ranked = this.online instanceof RankedGame ? this.online : null;
-      this.matchOverMenu.show(won, winner?.classId ?? '', this.renderer.juice.stats, reason ? `${reason}.` : '', ranked ? 'Next duel' : 'Rematch');
+      this.matchOverMenu.show({ ...show, status: reason ? `${reason}.` : '', again: ranked ? 'Next duel' : 'Rematch' });
       if (this.duel) this.matchOverMenu.setThem(!!profile() && this.duel.rival.dp !== null, !!ranked);
-      if (this.team && !won) this.matchOverMenu.setTitle('They got you');
       if (ranked?.result) this.showResult(ranked.result);
       else if (ranked) this.matchOverMenu.setDp('Counting points...');
     }

@@ -20,7 +20,7 @@ import { isDown, knockOut } from './teams.ts';
 export function newMatchState(tuning: Tuning): MatchState {
   return {
     phase: 'countdown',
-    phaseT: tuning.match.countdown,
+    phaseT: tuning.match.intro + tuning.match.countdown, // (before the first round: the players' cards, render/intro.ts)
     roundTime: tuning.match.roundTime,
     round: 1,
     wins: [0, 0],
@@ -124,7 +124,7 @@ export function updateMatch(world: World, tuning: Tuning, dt: number, inputs: Ma
     case 'countdown': {
       const before = Math.ceil(m.phaseT);
       m.phaseT -= dt;
-      if (Math.ceil(m.phaseT) < before && m.phaseT > 0) emitSound(world, 'countdown', 0, 0);
+      if (Math.ceil(m.phaseT) < before && m.phaseT > 0 && before <= tuning.match.countdown) emitSound(world, 'countdown', 0, 0);
       if (m.phaseT <= 0) {
         m.phase = 'fight';
         emitSound(world, 'fight_start', 0, 0);

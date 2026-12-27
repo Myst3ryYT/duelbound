@@ -12,7 +12,7 @@ import { isRude, NAME_RULE, RESERVED } from '../src/config/names.ts';
 import { ACHIEVEMENTS, isDone, tally, trophies, type Tally } from '../src/config/achievements.ts';
 import { COINS, type News } from '../src/config/coins.ts';
 import { cleanLook, itemOf, owns, priceIn, shopNow, SLOTS, today, type Item, type Look } from '../src/config/cosmetics.ts';
-import type { AdminMatch, AdminView, FriendList, FriendState, FromServer, Letter, MatchReport, Role, ToServer } from '../src/net/serverProtocol.ts';
+import type { AdminMatch, AdminView, FriendList, FriendState, FromServer, Letter, MatchReport, Role, Stakes, ToServer } from '../src/net/serverProtocol.ts';
 import type { Env } from './worker.ts';
 
 const MINUTE = 60_000;
@@ -846,10 +846,16 @@ export class Hub extends DurableObject<Env> {
       this.sql.exec('INSERT INTO matches (id, a, b, made, deadline) VALUES (?, ?, ?, ?, ?)', id, host.p.id, guest.p.id, Date.now(), Date.now() + MATCH_LIMIT);
       for (const [me, them, side] of [[host, guest, 0], [guest, host, 1]] as const) {
         setSeat(me.ws, { ...me.seat, since: 0 });
-        send(me.ws, { t: 'match', id, side, code, them: { name: them.p.name, dp: them.p.dp, look: this.lookOf(them.p) }, ping: Math.round(ping) });
+        send(me.ws, { t: 'match', id, side, code, them: { name: them.p.name, dp: them.p.dp, look: this.lookOf(them.p) }, ping: Math.round(ping), stakes: this.stakes(me.p, them.p) });
       }
     }
     if (taken.size) this.tellQueue();
+  }
+
+  private stakes(me: Player, them: Player): Stakes {
+    const record = (p: Player) => ({ wins: p.wins, losses: p.losses, streak: p.streak, best: p.best });
+    const change = (won: boolean) => dpChange(won, me.dp, me.skill, them.skill, me.games, me.streak).change;
+    return { mine: record(me), theirs: record(them), win: change(true), loss: change(false) };
   }
 
   // ------------------------------------------------------------- results ----

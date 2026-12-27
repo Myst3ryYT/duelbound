@@ -1882,23 +1882,6 @@ body {
   font: normal calc(24 * var(--u)) / 1 var(--wide);
 }
 /* ---------- After a match ---------- */
-.results {
-  width: calc(220 * var(--u));
-  padding-top: calc(8 * var(--u));
-}
-.winner {
-  display: flex;
-  align-items: center;
-  gap: calc(8 * var(--u));
-}
-.winner canvas {
-  width: calc(42 * var(--u));
-  height: calc(54 * var(--u));
-  image-rendering: pixelated;
-}
-.winner h2 {
-  font-size: calc(8 * var(--u));
-}
 .prize {
   display: flex;
   align-items: center;
@@ -1912,16 +1895,6 @@ body {
   width: calc(36 * var(--u));
   image-rendering: pixelated;
 }
-.stats div {
-  display: flex;
-  justify-content: space-between;
-  border-bottom: var(--u) solid var(--shade);
-  animation: appear 0.2s backwards;
-}
-.stats b {
-  font-weight: normal;
-}
-
 /* ---------- Dev panel ---------- */
 .dev-panel {
   position: fixed;
@@ -2937,4 +2910,206 @@ summary {
 }
 .friends-panel .me-button {
   padding: 0;
+}
+
+/* ---------- After a match ---------- */
+.results {
+  --side: #ff2a1a;
+  z-index: 9;
+  overflow: hidden;
+  background: #17171c;
+  color: var(--paper);
+  animation: appear 0.15s;
+}
+.results.won {
+  --side: var(--blue);
+}
+.rays {
+  position: absolute;
+  inset: -60%;
+  background: repeating-conic-gradient(var(--side) 0 9deg, transparent 9deg 18deg);
+  opacity: 0.22;
+  animation: turn 90s linear infinite;
+}
+.results.won .rays {
+  opacity: 0.4;
+}
+@keyframes turn {
+  to { transform: rotate(360deg); }
+}
+.winner-card {
+  position: absolute;
+  left: calc(34 * var(--u));
+  top: calc(50% - 134 * var(--u));
+  height: calc(268 * var(--u));
+  image-rendering: pixelated;
+  z-index: 2;
+  /* In from below, big in the middle, then over to the left. */
+  animation: card-in 1.6s backwards;
+}
+.pair .winner-card {
+  left: calc(16 * var(--u));
+  top: calc(50% - 88 * var(--u));
+  height: calc(172 * var(--u));
+}
+@keyframes card-in {
+  0% { transform: translate(calc(190 * var(--u)), calc(380 * var(--u))) scale(0.6); animation-timing-function: cubic-bezier(0.1, 0.9, 0.3, 1); }
+  30% { transform: translate(calc(190 * var(--u)), 0) scale(1); animation-timing-function: cubic-bezier(0.2, 1.8, 0.5, 1); }
+  48% { transform: translate(calc(190 * var(--u)), 0) scale(1.22); }
+  74% { transform: translate(calc(190 * var(--u)), 0) scale(1.22); animation-timing-function: cubic-bezier(0.7, 0, 0.2, 1); }
+  100% { transform: none; }
+}
+.sheet {
+  position: absolute;
+  left: calc(250 * var(--u));
+  right: calc(24 * var(--u));
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--u));
+}
+.pair .sheet {
+  left: calc(290 * var(--u));
+}
+.sheet > * {
+  animation: sheet-in 0.25s 1.55s backwards;
+}
+.sheet > :nth-child(3) { animation-delay: 1.65s; }
+.sheet > :nth-child(4) { animation-delay: 1.75s; }
+.sheet > :nth-child(5) { animation-delay: 1.85s; }
+.sheet > :nth-child(n + 6) { animation-delay: 1.95s; }
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateX(calc(40 * var(--u))); }
+}
+.sheet h1 {
+  margin: 0;
+  font: normal calc(48 * var(--u)) / 1 var(--wide);
+  text-transform: uppercase;
+  color: var(--side);
+  text-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--ink);
+}
+.pair .sheet h1 {
+  font-size: calc(40 * var(--u));
+}
+.sheet .tag {
+  margin: 0;
+  font: normal calc(8 * var(--u)) / 1 var(--wide);
+  text-transform: uppercase;
+}
+.rounds {
+  display: flex;
+  gap: calc(5 * var(--u));
+}
+.rounds div {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+  background: var(--ink);
+  border-bottom: calc(2 * var(--u)) solid var(--hot);
+}
+.rounds .ours {
+  border-color: var(--blue);
+}
+.rounds canvas {
+  width: calc(21 * var(--u));
+  image-rendering: pixelated;
+}
+.rounds b {
+  font-weight: normal;
+  text-transform: uppercase;
+}
+.share {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  text-transform: uppercase;
+}
+.share b {
+  font: normal calc(16 * var(--u)) / 1 var(--wide);
+  color: var(--blue);
+}
+.share span + span b {
+  color: var(--hot);
+}
+.share div {
+  flex: 1 0 100%;
+  height: calc(8 * var(--u));
+  margin-top: calc(3 * var(--u));
+  background: var(--hot);
+}
+.share i {
+  display: block;
+  height: 100%;
+  width: var(--share);
+  background: var(--blue);
+  border-right: calc(2 * var(--u)) solid var(--paper);
+  box-sizing: border-box;
+  animation: share-in 0.8s 1.8s backwards;
+}
+@keyframes share-in {
+  from { width: 50%; }
+}
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: calc(4 * var(--u));
+}
+.numbers div {
+  padding: calc(4 * var(--u)) calc(5 * var(--u)) calc(2 * var(--u));
+  background: rgba(11, 11, 14, 0.85);
+}
+.numbers b {
+  display: block;
+  font: normal calc(16 * var(--u)) / 1.1 var(--wide);
+}
+.numbers span {
+  color: #a9aba9;
+}
+.sheet .status:empty {
+  display: none;
+}
+.sheet button {
+  border: 0;
+  padding: calc(6 * var(--u)) calc(8 * var(--u)) calc(4 * var(--u));
+  font: inherit;
+  text-transform: uppercase;
+  color: var(--paper);
+  background: var(--ink);
+  cursor: pointer;
+}
+.sheet button:hover {
+  color: var(--ink);
+  background: var(--paper);
+}
+.sheet .go {
+  display: flex;
+  gap: calc(6 * var(--u));
+}
+.sheet .go .primary {
+  flex: 1;
+  padding: calc(9 * var(--u)) calc(10 * var(--u)) calc(7 * var(--u));
+  font: normal calc(16 * var(--u)) / 1 var(--wide);
+  text-align: left;
+  color: var(--ink);
+  background: var(--pink);
+}
+.sheet .go .primary:hover {
+  background: var(--paper);
+}
+.sheet .row {
+  display: flex;
+  gap: calc(4 * var(--u));
+}
+.results [hidden] {
+  display: none;
+}
+.sheet .rank-change canvas {
+  width: calc(44 * var(--u));
+}
+.sheet .prize {
+  padding: calc(4 * var(--u)) calc(6 * var(--u));
+}
+.sheet .row button {
+  padding: calc(4 * var(--u)) calc(6 * var(--u)) calc(3 * var(--u));
 }

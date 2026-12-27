@@ -8,7 +8,7 @@ import { hidesAddress } from '../platform/comfort.ts';
 import { NET_STATS } from '../net/netDebug.ts';
 import { GuestPeer, HostRoom, type NetLink } from '../platform/peer.ts';
 import { RelayLink } from '../platform/relay.ts';
-import type { FromServer } from '../net/serverProtocol.ts';
+import type { FromServer, Stakes } from '../net/serverProtocol.ts';
 import type { Matchmaker, Result } from '../net/matchmaker.ts';
 import { OnlineGame, type OnlineDeps } from './OnlineGame.ts';
 import type { OnlineSession, OnlineSetup } from './OnlineSession.ts';
@@ -22,6 +22,8 @@ export class RankedGame extends OnlineGame {
   /** What the server decided (null = not yet). */
   result: Result | null = null;
   onResult: (r: Result) => void = () => {};
+  /** Both records, and how many points this is about. */
+  readonly stakes: Stakes;
   private server: Matchmaker;
   private relay: RelayLink | null = null;
   private began = now();
@@ -36,6 +38,7 @@ export class RankedGame extends OnlineGame {
     super(m.side, m.code, deps);
     this.server = server;
     this.them = m.them;
+    this.stakes = m.stakes;
     server.onResult = (r) => this.decided(r);
     server.onClaim = () => (this.claimedAt = now());
     server.onRelay = (d) => this.fromRelay(d);
@@ -129,7 +132,7 @@ export class RankedGame extends OnlineGame {
 
   protected start(setup: OnlineSetup): void {
     this.server.started();
-    super.start({ ...setup, tuning: { ...TUNING, match: { ...TUNING.match, newFighters: 1 } } }); // (another fighter every round)
+    super.start({ ...setup, tuning: { ...TUNING, match: { ...TUNING.match, newFighters: 1, intro: 6 } } }); // (the cards first, and another fighter every round)
   }
 
   /** Four times a second: time limits, and telling the server how it went. */

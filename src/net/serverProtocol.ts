@@ -22,11 +22,26 @@ export type ToServer =
   | { t: 'invite'; to: string; code: string; team?: boolean } // ask a friend into your room
   | { t: 'uninvite' }; // the room is gone or full: take back my invites
 
+/** Someone's ranked record, for the cards before a match. */
+export interface Record {
+  wins: number;
+  losses: number;
+  streak: number; // wins in a row right now
+  best: number; // most DP this season (-1 = still doing placements)
+}
+/** What a match is about: who has done what, and how many points you'd win or lose. */
+export interface Stakes {
+  mine: Record;
+  theirs: Record;
+  win: number;
+  loss: number; // (0 or less)
+}
+
 export type FromServer =
   | { t: 'me'; card: PlayerCard }
   | { t: 'denied'; why: string } // not logged in, or playing in another window
   | { t: 'queue'; searching: number } // how many people are looking for a match
-  | { t: 'match'; id: string; side: 0 | 1; code: string; them: PlayerCard; ping: number } // ping = a guess from the distance
+  | { t: 'match'; id: string; side: 0 | 1; code: string; them: PlayerCard; ping: number; stakes: Stakes } // ping = a guess from the distance
   | { t: 'claim'; id: string } // the other player says it's over: what do you say?
   | { t: 'result'; id: string; outcome: 'win' | 'loss' | 'void'; change: number; coins: number; dp: number; why: string; notes: string[] } // notes = why it was that many points
   | { t: 'locked'; seconds: number } // no ranked for this long (left too many matches)

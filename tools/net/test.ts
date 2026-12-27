@@ -30,7 +30,7 @@ if (!only) for (const i of [...CASES.keys(), 'team']) spawn(process.execPath, ['
 
 if (only === 'team') teams();
 for (const c of only && only !== 'team' ? [CASES[Number(only)]] : []) {
-  const T0 = 'ranked' in c ? { ...TUNING, match: { ...TUNING.match, newFighters: 1 } } : TUNING;
+  const T0 = 'ranked' in c ? { ...TUNING, match: { ...TUNING.match, newFighters: 1, intro: 1 } } : TUNING;
   const gone = 'gone' in c ? c.gone! : [0, 0];
   let rolls = 0, depth = 0, ticks = 0, waits = 0, cost = 0, worst = 0, bytes = 0, bad = 0, dmgShown = 0, dmgReal = 0, gap = 0;
   for (const pair of PAIRS) {
