@@ -2,6 +2,14 @@
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
     date: '27 December 2026',
+    title: 'Momentum',
+    items: [
+      'Shifter: the Panda rolls a lot faster. Swap in the middle of it and the Gorilla keeps the speed, and his next hit is up to 70% harder.',
+      'Fights glow a little, and the biggest hits ripple through the arena. You can switch that off in Settings.',
+    ],
+  },
+  {
+    date: '27 December 2026',
     title: 'Before and after the fight',
     items: [
       'Ranked matches open with both cards: your records, and how many points you win or lose.',

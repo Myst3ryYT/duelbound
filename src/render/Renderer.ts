@@ -31,6 +31,7 @@ import { drawRails, drawTrack, drawTrain, trainNose } from './railway.ts';
 import { pixelBar, pixelDisc, pixelRing, snap, text } from './pixels.ts';
 import { flingable } from '../sim/classes/builder/hammer.ts';
 import { Juice } from './juice.ts';
+import { Post } from './post.ts';
 import { drawCurves, drawGlove, drawHeldBall } from './baseball.ts';
 import { drawLane, drawRiposte, drawThrust } from './fencing.ts';
 import { stuckAces } from './cards.ts';
@@ -96,6 +97,7 @@ export class Renderer {
   /** Ranked: the two cards shown before the first countdown. */
   intro: Intro | null = null;
   private ctx: CanvasRenderingContext2D;
+  private post: Post; // shader effects
   private backdrop = new Backdrop();
   private born = new Map<number, number>(); // when each structure / object was first drawn, for its build animation
   private trails = new Map<number, Trail>();
@@ -118,6 +120,7 @@ export class Renderer {
     readonly view: View,
   ) {
     this.ctx = canvas.getContext('2d')!;
+    this.post = new Post(canvas);
   }
 
   /** React to simulation events with visual effects. */
@@ -137,6 +140,7 @@ export class Renderer {
     const dt = Math.min(0.1, now - this.lastMenuFrame);
     this.lastMenuFrame = now;
     this.view.fit();
+    this.post.hide(); // (it's for the fights)
     this.backdrop.draw(this.ctx, dt);
   }
 
@@ -289,6 +293,7 @@ export class Renderer {
       else this.drawCrosshair(crosshair);
       this.drawCrosshairBar(world, tuning, local, crosshair, alpha);
     }
+    this.post.draw(view, juice, tuning.visuals);
   }
 
   // ----------------------------------------------------------- cosmetics ----
@@ -415,7 +420,7 @@ export class Renderer {
       this.drawSprite(ball, x + jx, y + 8 - Math.abs(Math.sin(this.clock * 13)) * 6, turn, alpha, enemy, white, undefined, INK);
     } else if (dirs) {
       // Dash: solid-colour after-images behind.
-      const rush = v.rollT > 0 ? [v.rollDX, v.rollDY] : v.dashT > 0 ? [v.dashDX, v.dashDY] : v.stepT > 0 ? [v.stepDX, v.stepDY] : v.dartT > 0 ? [v.dartDX, v.dartDY] : v.lungeGo > 0 ? [v.lungeDX, v.lungeDY] : v.coilT > 0 && v.coilT <= tuning.shifter.cobra.coil.distance / tuning.shifter.cobra.coil.speed ? [v.coilX, v.coilY] : null;
+      const rush = v.rollT > 0 ? [v.rollDX, v.rollDY] : v.dashT > 0 ? [v.dashDX, v.dashDY] : v.stepT > 0 ? [v.stepDX, v.stepDY] : v.dartT > 0 ? [v.dartDX, v.dartDY] : v.lungeGo > 0 ? [v.lungeDX, v.lungeDY] : v.coilT > 0 && v.coilT <= tuning.shifter.cobra.coil.distance / tuning.shifter.cobra.coil.speed ? [v.coilX, v.coilY] : v.rushT > 0 && moving ? [f.vx / Math.hypot(f.vx, f.vy), f.vy / Math.hypot(f.vx, f.vy)] : null;
       if (rush) {
         const [vx, vy] = rush;
         for (let i = 3; i >= 1; i--) this.drawCharacter(dirs, f, x - (vx || 0) * i * 24, y - (vy || 0) * i * 24, angle, spin, 0.4 / i, false, trailColor(this.looks[f.id], i, this.clock) ?? (enemy ? ENEMY : INK));

@@ -198,7 +198,8 @@ check('playing the same friend again and again still counts', fourth.outcome ===
 console.log('Coins and the shop');
 const mine = async (x: Fake) => (await call('GET', '/api/me', undefined, x.token)).me;
 const before = await mine(A);
-check('coins come with a reason', (await mine(B)).coins >= COINS.start && before.coins > COINS.start && before.news.every((n: any) => n.title && n.text && n.coins > 0), before);
+const both = [before, await mine(B)]; // (who hosts is up to chance, so either of them can be the one who won)
+check('coins come with a reason', both.every((p) => p.coins >= COINS.start && p.news.every((n: any) => n.title && n.text && n.coins > 0)) && both.some((p) => p.coins > COINS.start), both);
 check('...told only once', (await mine(A)).news.length === 0);
 const put = async (save: object) => (await call('PUT', '/api/save', save, A.token)).me;
 const some = Object.fromEntries(CLASS_IDS.slice(1).map((c) => [`${c}.easy`, 'flawless']));

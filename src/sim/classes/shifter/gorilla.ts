@@ -5,7 +5,8 @@
  *    shoves people, wrecks what they built, and turns the Panda's bamboo into spears (bamboo.ts).
  *  - C Leap: jumps to the crosshair, further when he's fresh out of a fast roll. Nothing can hit him up there, but
  *    everyone sees where he'll land. He leaves a hole in the floor there, for the Cobra to dive into (cobra.ts).
- * Fighter variables: punchT = seconds until the fist lands, swipeT = swing animation, side = which fist;
+ * Fresh out of a fast roll everything he does hits harder, for one attack: whatever lands uses the speed up (momentum below).
+ * Fighter variables: clapK / leapK = how much harder that clap or leap hits; punchT = seconds until the fist lands, swipeT = swing animation, side = which fist;
  * clapT = seconds his arms have been going up; leapT = seconds left in the air, leapX0.. / leapX.. = from and to.
  * Numbers: tuning.shifter.gorilla
  */
@@ -23,6 +24,19 @@ import { hurt } from './animals.ts';
 import { smash, targets } from '../shared/melee.ts';
 import { splinter } from './bamboo.ts';
 import { BAMBOO, busy, GORILLA, HOLE, WAVE } from './names.ts';
+
+/** How much harder he hits with the speed he still has from the Panda's roll (1 = standing still). */
+export function momentum(tuning: Tuning, f: Fighter): number {
+  const { rushMax, rushTime, rushDamage } = tuning.shifter.swap;
+  const v = f.vars;
+  if (!(v.rushT > 0)) return 1;
+  return 1 + rushDamage * clamp((v.rushK - 1) / Math.max(0.01, rushMax - 1), 0, 1) * Math.min(1, v.rushT / Math.max(0.01, rushTime));
+}
+
+/** A hit with speed behind it gets a ring of its own. */
+function heavy(world: World, power: number, x: number, y: number): void {
+  if (power > 1.2) emitFx(world, 'ring', x, y, '#ff7a5a', 60 + power * 40, 0.3);
+}
 
 export const swing: AbilityDef = {
   id: 'shifter_swing',
@@ -42,10 +56,13 @@ export const swing: AbilityDef = {
       v.punchT = 0;
       const reaches = (x: number, y: number, size: number) => inArc(f, f.aimAngle, s.range, s.arcDegrees, x, y, size);
       let hit = smash(world, f, f.x, f.y, reaches, s.structureDamage, s.fling);
+      const power = momentum(tuning, f);
       for (const t of targets(world, f, reaches)) {
-        hurt(world, t, s.damage, f, GORILLA);
+        hurt(world, t, s.damage * power, f, GORILLA);
+        heavy(world, power, t.x, t.y);
+        v.rushT = 0;
         applyHitstun(t, tuning.hitstun.gorilla, tuning.world.tickRate);
-        applyKnockback(t, DMath.atan2(t.y - f.y, t.x - f.x), s.knockback);
+        applyKnockback(t, DMath.atan2(t.y - f.y, t.x - f.x), s.knockback * power);
         hit = true;
       }
       v.swipeT = s.swingTime;
@@ -74,6 +91,7 @@ export const clap: AbilityDef = {
     if (!(v.clapT > 0)) {
       if (!pressed || !isReady(f, slot) || busy(f) || f.pullById) return;
       v.clapT = dt;
+      v.clapK = momentum(tuning, f); // (what he had when he started, or it would be gone by the time his arms are up)
       return emitSound(world, 'clap_charge', f.x, f.y);
     }
     if (f.stunT > 0 || f.pullById || v.dashT > 0) return void (v.clapT = 0); // interrupted
@@ -87,8 +105,8 @@ export const clap: AbilityDef = {
     v.clapT = 0;
     if (!full) return; // let go too early: he just puts his arms down
     startCooldown(world, f, slot, c.cooldown);
-    v.swipeT = 0;
-    spawnZone(world, { ownerId: f.id, kind: WAVE, x: f.x, y: f.y, radius: 0, life: c.range / c.speed + 0.05, vars: { angle: f.aimAngle, r: 0 } });
+    v.swipeT = v.rushT = 0;
+    spawnZone(world, { ownerId: f.id, kind: WAVE, x: f.x, y: f.y, radius: 0, life: c.range / c.speed + 0.05, vars: { angle: f.aimAngle, r: 0, power: v.clapK } });
     emitSound(world, 'clap', f.x, f.y);
   },
 };
@@ -114,9 +132,10 @@ export const wave: ZoneKindDef = {
     for (const t of targets(world, f, inside)) {
       if (v['hit' + t.id] || dist(z.x, z.y, t.x, t.y) + t.radius < before) continue;
       v['hit' + t.id] = 1;
-      hurt(world, t, c.damage, f, GORILLA);
+      hurt(world, t, c.damage * v.power, f, GORILLA);
+      heavy(world, v.power, t.x, t.y);
       applyHitstun(t, tuning.hitstun.clap, tuning.world.tickRate);
-      applyKnockback(t, DMath.atan2(t.y - z.y, t.x - z.x), c.knockback);
+      applyKnockback(t, DMath.atan2(t.y - z.y, t.x - z.x), c.knockback * v.power);
       emitSound(world, 'gorilla_hit', t.x, t.y);
     }
     smash(world, f, z.x, z.y, passing, c.structureDamage, c.fling);
@@ -154,7 +173,7 @@ export const leap: AbilityDef = {
     if (!(v.leapT > 0)) {
       if (!pressed || !isReady(f, slot) || busy(f) || f.pullById) return;
       const to = landing(tuning, f, f.aimX, f.aimY);
-      Object.assign(v, { leapX0: f.x, leapY0: f.y, leapX: to.x, leapY: to.y, leapT: l.time });
+      Object.assign(v, { leapX0: f.x, leapY0: f.y, leapX: to.x, leapY: to.y, leapT: l.time, leapK: momentum(tuning, f), rushT: 0 });
       startCooldown(world, f, slot, l.cooldown);
       emitSound(world, 'leap', f.x, f.y);
     }
@@ -175,10 +194,11 @@ export const leap: AbilityDef = {
     const near = (x: number, y: number, size: number) => dist(f.x, f.y, x, y) <= l.radius + size;
     smash(world, f, f.x, f.y, near, l.structureDamage, l.fling);
     for (const t of targets(world, f, near)) {
-      hurt(world, t, l.damage, f, GORILLA);
+      hurt(world, t, l.damage * v.leapK, f, GORILLA);
       applyHitstun(t, tuning.hitstun.clap, tuning.world.tickRate);
-      applyKnockback(t, DMath.atan2(t.y - f.y, t.x - f.x), l.knockback);
+      applyKnockback(t, DMath.atan2(t.y - f.y, t.x - f.x), l.knockback * v.leapK);
     }
+    heavy(world, v.leapK, f.x, f.y);
     spawnZone(world, { ownerId: f.id, kind: HOLE, x: f.x, y: f.y, radius: l.holeSize, life: l.holeTime });
     capZones(world, f.id, HOLE, 1);
     emitFx(world, 'ring', f.x, f.y, '#0b0b0e', l.radius, 0.3);

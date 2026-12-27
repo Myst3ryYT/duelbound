@@ -39,6 +39,14 @@ body {
   cursor: none; /* the game draws its own crosshair */
 }
 
+/* The same picture with the shader effects, exactly on top (render/post.ts). The mouse goes through to the game. */
+.post {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
 /* ---------- Boxes and buttons ---------- */
 .overlay,
 .screen {

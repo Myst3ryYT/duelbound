@@ -314,6 +314,8 @@ Volumes are in the settings (also from the pause menu).
 Screen shake, hit-stop, slow motion, flashes, particles: the numbers are the `visuals:` group in `tuning.ts`, the code is
 `src/render/juice.ts`. None of it changes the rules. Online, the game never freezes or slows down.
 
+**Shader effects** (`src/render/post.ts`): bright colours glow a little, the heaviest hits send a ripple through the arena and pull the colours apart for a moment. How strong: `bloom`, `ripple` and `split` in the `visuals` numbers (0 = off). Players can switch them off with *Settings > Glow and ripples*, and the shaking slider turns down the ripples.
+
 ### Abilities and classes
 
 The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` `conductor:`, `slugger:`, `boxer:`, `fencer:`, `dealer:`, `shinobi:` and `shifter:` groups; the kick and parry are `kick:`).
@@ -359,7 +361,7 @@ the guest draws, and how long to wait for a dropped player.
 | `src/config/` | Tuning numbers, keybinds, asset list. The things you tweak. |
 | `src/sim/` | The game rules. No drawing, sound or browser code (checked by `npm run typecheck`), so it can run without a window: for training bots, testing the netcode, or on a server. |
 | `src/input/` | Turns keyboard and mouse into a `PlayerInput` each tick. A controller would be another input source. |
-| `src/render/` | Draws the world (`Renderer.ts`), HUD (`hud.ts`), effects (`juice.ts`), trains (`railway.ts`) and the menu background (`backdrop.ts`). |
+| `src/render/` | Draws the world (`Renderer.ts`), HUD (`hud.ts`), effects (`juice.ts`), shader effects (`post.ts`), trains (`railway.ts`) and the menu background (`backdrop.ts`). |
 | `src/audio/` | Sound effects and music. |
 | `src/ui/` | HTML menus and the dev panel. |
 | `src/game/` | Glue: runs a session (input → simulation → visuals/sound). |

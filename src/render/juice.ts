@@ -61,6 +61,8 @@ const WOOD = ['#c8904e', '#8a5a2c', '#4a2c12'] as const;
 const TWIG = ['#e8c880', '#a8803e', '#5a3c18'] as const;
 
 /** Sounds that shake the screen: how hard. */
+/** Sounds of the few moves that are heavy enough to send a ripple through the arena (post.ts), and how strong. */
+const RIPPLES: Record<string, number> = { leap_land: 1, clap: 0.7, haymaker_hit: 0.8, train_hit: 1, ring_bell: 0.6 };
 const SHAKES: Record<string, number> = { hammer_hit: 5, wall_break: 7, furniture_hit: 8, tie_hit: 5, train_hit: 14, structure_destroyed: 4, shotgun_fire: 2.5, gun_fire: 1.6, horse_call: 3, bramble_hit: 4, track_lay: 1.5, bat_hit: 3, bat_crack: 3.5, ball_hit: 6, glove_catch: 3, glove_throw: 5, kama_hook: 4, kama_fling: 6, blade_deflect: 1.5, gorilla_hit: 3.5, clap: 11, leap: 3, leap_land: 12, panda_ram: 6, panda_bounce: 2, bamboo_break: 4, cobra_coil: 4, cross_hit: 4, body_shot: 4, haymaker_hit: 13, rope_hit: 7, ring_bell: 5, wall_slam: 11, horse_throw: 5 };
 
 /** What the end screen shows. */
@@ -111,6 +113,9 @@ export class Juice {
   readonly fx = new Particles();
   private numbers: FloatingNumber[] = [];
   private waves: Wave[] = [];
+  /** For the shaders (post.ts): ripples through the arena, and how far the colours are pulled apart (0 to 1). */
+  ripples: { x: number; y: number; radius: number; power: number; time: number; age: number }[] = [];
+  split = 0;
   private shakeAmp = 0;
   private kickX = 0; // directional camera kick
   private kickY = 0;
@@ -127,6 +132,8 @@ export class Juice {
     this.fx.clear();
     this.numbers = [];
     this.waves = [];
+    this.ripples = [];
+    this.split = 0;
     this.recoil.clear();
     this.flash.clear();
     this.shakeAmp = this.hurt = this.hitMarker = this.hitstop = this.kickX = this.kickY = 0;
@@ -160,6 +167,10 @@ export class Juice {
       this.spray(e.x, e.y, e.fx === 'burst' ? 6 : 4, [e.color, '#ffffff', e.color], e.radius * 4 + 60, 0.35);
     } else if (e.type === 'bounce') this.spray(e.x, e.y, 5, SPARK, 260, 0.25);
     else if (e.type === 'sound') this.soundFx(e.sound, e.x, e.y, world);
+  }
+
+  private ripple(x: number, y: number, power: number, radius: number, time: number): void {
+    this.ripples.push({ x, y, radius, power, time, age: 0 });
   }
 
   private hit(e: Extract<GameEvent, { type: 'damage' }>, world: World, localId: number, v: Tuning['visuals']): void {
@@ -196,6 +207,7 @@ export class Juice {
     if (big) {
       this.shake(v.shakeBase + e.amount * v.shakePerDamage, dx, dy);
       this.waves.push({ x: e.x, y: e.y, color: '#0b0b0e', radius: 40 + e.amount * 0.5, duration: 0.22, age: 0, thick: 2 });
+      if (e.amount >= 70) this.split = Math.max(this.split, Math.min(0.7, e.amount / 160));
       this.hitstop = Math.max(this.hitstop, Math.min(v.hitstopMax, e.amount * v.hitstopPerDamage));
       this.blot(e.x, e.y, 7, 'rgba(40,20,34,0.5)');
     }
@@ -224,6 +236,8 @@ export class Juice {
     if (mine) this.stats.parries++;
     const color = mine ? PINK : '#ff2a1a';
     this.parryAge = 0;
+    this.ripple(e.x, e.y, 0.8, 300, 0.4);
+    this.split = Math.max(this.split, 0.6);
     this.parry = { x: e.x, y: e.y, angle: e.angle, power: e.power, mine };
     this.hitstop = Math.max(this.hitstop, v.parryStop);
     this.shake(9 + e.power * 3, Math.cos(e.angle), Math.sin(e.angle));
@@ -239,6 +253,8 @@ export class Juice {
     this.koAge = 0;
     this.koId = f.id;
     this.koAt = { x: f.x, y: f.y };
+    this.ripple(f.x, f.y, 1.4, 620, 0.8);
+    this.split = 1;
     this.shake(18, Math.cos(a), Math.sin(a));
     for (const [r, t] of [[130, 0.35], [260, 0.55], [420, 0.8]]) this.waves.push({ x: f.x, y: f.y, color: t < 0.5 ? '#0b0b0e' : '#ff2a1a', radius: r, duration: t, age: 0, thick: 2 });
     this.spray(f.x, f.y, 46, SPARK, 620, 0.9);
@@ -260,6 +276,7 @@ export class Juice {
   /** Effects that go with a sound the simulation made (a gun firing, a wall breaking...). */
   private soundFx(name: string, x: number, y: number, world: World): void {
     if (SHAKES[name]) this.shake(SHAKES[name]);
+    if (RIPPLES[name]) this.ripple(x, y, RIPPLES[name], 260, 0.4);
     const who = world.fighters.find((f) => Math.hypot(f.x - x, f.y - y) < 4);
     const muzzle = (dist: number) => ({ x: x + Math.cos(who!.aimAngle) * dist, y: y + 8 + Math.sin(who!.aimAngle) * dist });
     const fired = (colors: readonly string[], n: number, spread: number, kick: number, reach = 52) => {
@@ -455,6 +472,9 @@ export class Juice {
     this.parryAge += dt;
     for (const i of this.icons) i.age += dt;
     this.icons = this.icons.filter((i) => i.age < 0.9);
+    this.split = Math.max(0, this.split - dt * 4);
+    for (const r of this.ripples) r.age += dt;
+    this.ripples = this.ripples.filter((r) => r.age < r.time);
     this.combo.age += dt;
     this.combo.pop = Math.max(0, this.combo.pop - dt * 7);
     this.shakeAmp = Math.max(0, this.shakeAmp - (this.shakeAmp * 7 + 6) * dt);

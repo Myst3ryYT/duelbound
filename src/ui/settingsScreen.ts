@@ -42,6 +42,7 @@ export class SettingsScreen extends Screen {
             <h2>Screen</h2>
             <label><span>Full screen</span><input data-id="full" type="checkbox"></label>
             <label><span>FPS and ping</span><input data-id="meter" type="checkbox"></label>
+            <label title="A soft glow, and ripples on big hits. Switch it off if the game runs slowly."><span>Glow and ripples</span><input data-id="effects" type="checkbox"></label>
             <label><span>Crosshair</span><input data-id="crosshair" type="range" min="2" max="6" step="1"></label>
             <h2>Comfort</h2>
             <label><span>Shaking</span><input data-id="shake" type="range" min="0" max="1" step="0.1"></label>
@@ -70,6 +71,7 @@ export class SettingsScreen extends Screen {
     input('shake').addEventListener('input', () => setComfort({ shake: Number(input('shake').value) }));
     input('calm').addEventListener('change', () => setComfort({ calm: input('calm').checked }));
     input('crosshair').addEventListener('input', () => setComfort({ crosshair: Number(input('crosshair').value) }));
+    input('effects').addEventListener('change', () => setComfort({ effects: input('effects').checked }));
     input('meter').addEventListener('change', () => setComfort({ meter: input('meter').checked }));
     input('full').addEventListener('change', () => void setFullscreen(input('full').checked));
     document.addEventListener('fullscreenchange', () => (input('full').checked = isFullscreen()));
@@ -96,6 +98,7 @@ export class SettingsScreen extends Screen {
     this.el<HTMLInputElement>('shake').value = String(COMFORT.shake);
     this.el<HTMLInputElement>('calm').checked = COMFORT.calm;
     this.el<HTMLInputElement>('crosshair').value = String(COMFORT.crosshair);
+    this.el<HTMLInputElement>('effects').checked = COMFORT.effects;
     this.el<HTMLInputElement>('meter').checked = COMFORT.meter;
     this.el<HTMLInputElement>('full').checked = isFullscreen();
     this.el<HTMLInputElement>('hide').checked = hidesAddress();

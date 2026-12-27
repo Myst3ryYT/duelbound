@@ -5,6 +5,7 @@ export const COMFORT = {
   shake: loadSetting('shake', 1), // screen shake, 0 to 1
   calm: loadSetting('calm', window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false), // nothing in the menus moves by itself
   crosshair: loadSetting('crosshair', 3), // screen pixels per crosshair pixel (whole numbers, so it stays sharp)
+  effects: loadSetting('effects', true), // shader effects: glow and ripples (render/post.ts)
   meter: loadSetting('meter', false), // show FPS, and the ping when online
 };
 

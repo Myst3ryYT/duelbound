@@ -944,7 +944,8 @@ export const TUNING = {
       cooldown: 1.6, // V: seconds after changing before he can change again
       buffer: 0.35, // V: a press this many seconds too early still counts
       rushTime: 1.2, // V in the middle of a roll: seconds until the Gorilla is back to walking speed
-      rushMax: 2.4, // V in the middle of a roll: the most speed it can keep (times walking speed)
+      rushMax: 3.6, // V in the middle of a roll: the most speed it can keep (times walking speed)
+      rushDamage: 0.7, // V in the middle of a roll: how much harder the Gorilla's next hit is at that speed (0.7 = 70% more; less as it slows down)
     },
     grey: {
       share: 0.35, // part of the health an animal loses that comes back while he's another one (0..1)
@@ -1002,16 +1003,17 @@ export const TUNING = {
       },
       roll: {
         duration: 2.4, // RC: seconds of rolling
-        speed: 480, // RC: how fast he starts rolling
-        maxSpeed: 950, // RC: the fastest he can get
-        minSpeed: 260, // RC: the slowest, after sharp turns
-        gain: 210, // RC: speed he gains per second, straight on or in smooth turns
-        brake: 900, // RC: speed he loses per second in sharp turns
-        hitGain: 110, // RC: speed he gains by bowling someone over
+        speed: 620, // RC: how fast he starts rolling
+        maxSpeed: 1500, // RC: the fastest he can get
+        minSpeed: 320, // RC: the slowest, after sharp turns
+        gain: 520, // RC: speed he gains per second, straight on or in smooth turns
+        brake: 1300, // RC: speed he loses per second in sharp turns
+        hitGain: 180, // RC: speed he gains by bowling someone over
         popDamage: 34, // RC: extra damage if they have the Cobra's venom in them (it's used up)
         popGain: 320, // RC: ...and extra speed for him
         smooth: 60, // RC: a key up to this many degrees away from where he's going is a smooth turn
-        turn: 165, // RC: how fast the movement keys bend his path (degrees per second)
+        turn: 220, // RC: how fast the movement keys bend his path (degrees per second)
+        maxPower: 2, // RC: speed stops adding damage and shoving at this many times what he starts with
         heal: 36, // RC: health he gets back over a whole roll
         damage: 30, // RC: damage to whoever he rolls into (at the speed he starts with; faster hurts more)
         knockback: 900, // RC: how hard they're shoved (same)
@@ -1103,6 +1105,9 @@ export const TUNING = {
     parrySlowTime: 0.3, // then: seconds of slow motion (not online)
     parrySlowSpeed: 0.35, // how fast the game runs during it (1 = normal)
     comboWindow: 1.6, // seconds between hits before your combo counter starts again
+    bloom: 0.45, // shader effects: how much bright colours glow (0 = off)
+    ripple: 9, // shader effects: how far a ripple bends the picture (pixels, at its strongest)
+    split: 4, // shader effects: how far the biggest hits pull the colours apart at the edges (pixels)
     particles: 1, // amount of spark particles (1 = normal, 0 = none, 2 = double)
   },
 };

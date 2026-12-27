@@ -124,16 +124,16 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
   shifter: {
     tagline: 'Three animals. One bad mood.',
     color: '#ff7a5a',
-    combo: 'Roll up some speed as the Panda, swap and leap at them as the Gorilla, swap and dive into the hole as the Cobra. Then roll into them as the Panda: the venom bursts.',
+    combo: 'Roll up some speed as the Panda, swap and hit them with all of it as the Gorilla. Leap, swap and dive into the hole as the Cobra. Then roll into them as the Panda: the venom bursts.',
     moves: {
       primary: 'Hold to blow darts through a bamboo pipe.',
-      secondary: 'Curl up and roll, healing. Smooth turns and hitting people make you faster, sharp turns slow you down. Roll into someone with venom in them and it bursts. Swap while rolling and the Gorilla keeps the speed.',
+      secondary: 'Curl up and roll, healing. Smooth turns and hitting people make you faster, sharp turns slow you down. Roll into someone with venom in them and it bursts. Swap while rolling and the Gorilla keeps the speed, and hits harder with it.',
       ability1: 'Plant bamboo as cover. Roll through it to eat it and heal, or clap at it as the Gorilla and it flies off as spears. Hold to aim.',
       ability2: 'On to the next animal: Panda, Gorilla, Cobra, and round again. Part of the health one of them loses comes back while you are the others.',
       mobility: 'A quick dash the way you are walking.',
     },
     forms: [
-      { primary: 'Hold to blow darts through a bamboo pipe.', secondary: 'Curl up and roll, healing. Smooth turns and hitting people make you faster, sharp turns slow you down. Roll into someone with venom in them and it bursts. Swap while rolling and the Gorilla keeps the speed.', ability1: 'Plant bamboo as cover. Roll through it to eat it and heal, or clap at it as the Gorilla and it flies off as spears. Hold to aim.' },
+      { primary: 'Hold to blow darts through a bamboo pipe.', secondary: 'Curl up and roll, healing. Smooth turns and hitting people make you faster, sharp turns slow you down. Roll into someone with venom in them and it bursts. Swap while rolling and the Gorilla keeps the speed, and hits harder with it.', ability1: 'Plant bamboo as cover. Roll through it to eat it and heal, or clap at it as the Gorilla and it flies off as spears. Hold to aim.' },
       { primary: 'Hold to swing his arms, left and right. Hits everything in front of him.', secondary: 'Hold to raise his arms, let go to clap. The shockwave shoves people and wrecks everything they built. It turns your bamboo into spears.', ability1: 'Jump to your crosshair, further out of a fast roll. Nothing can hit you in the air, but they see where you land. It leaves a hole for the Cobra.' },
       { primary: 'Hold to bite. The venom keeps hurting for a while.', secondary: 'Spring at your crosshair and wrap around whoever you hit. They stay stuck when you swap. At the Gorilla\'s hole you dive in instead, and come up under your crosshair, far away.', ability1: 'Slip out of anything that is on you and slither off fast. Your old skin stays behind and stops shots.' },
     ],

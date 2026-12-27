@@ -163,7 +163,7 @@ function ram(world: World, tuning: Tuning, f: Fighter, dt: number): void {
   f.vars.ramCd = Math.max(0, f.vars.ramCd - dt);
   if (f.vars.ramCd > 0) return;
   for (const t of targets(world, f, (x, y, s) => dist(f.x, f.y, x, y) <= f.radius + s + 6)) {
-    const power = f.vars.rollV / r.speed; // 1 = the speed he starts with
+    const power = Math.min(r.maxPower, f.vars.rollV / r.speed); // 1 = the speed he starts with
     const pop = t.vars.venomT > 0 && t.vars.venomBy === f.id;
     hurt(world, t, r.damage * power + (pop ? r.popDamage : 0), f, PANDA);
     applyHitstun(t, tuning.hitstun.trample, tuning.world.tickRate);
