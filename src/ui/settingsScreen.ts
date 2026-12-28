@@ -3,7 +3,7 @@ import { getMusicVolume, setMusicVolume } from '../audio/music.ts';
 import { getVolume, isMuted, playSound, setMuted, setVolume } from '../audio/sfx.ts';
 import { KEYBINDS, type BindName, type Keybinds } from '../config/keybinds.ts';
 import { keyLabel } from '../input/keyLabels.ts';
-import { COMFORT, hidesAddress, isFullscreen, setHidesAddress, setComfort, setFullscreen } from '../platform/comfort.ts';
+import { COMFORT, hidesAddress, isFullscreen, onFullscreen, setHidesAddress, setComfort, setFullscreen } from '../platform/comfort.ts';
 import { loadSetting, saveSetting } from '../platform/storage.ts';
 import { BACK, Screen } from './screen.ts';
 
@@ -74,7 +74,7 @@ export class SettingsScreen extends Screen {
     input('effects').addEventListener('change', () => setComfort({ effects: input('effects').checked }));
     input('meter').addEventListener('change', () => setComfort({ meter: input('meter').checked }));
     input('full').addEventListener('change', () => void setFullscreen(input('full').checked));
-    document.addEventListener('fullscreenchange', () => (input('full').checked = isFullscreen()));
+    onFullscreen(() => (input('full').checked = isFullscreen()));
     input('hide').addEventListener('change', () => setHidesAddress(input('hide').checked));
     // The next key or mouse button after clicking one of the keys. (Before anything else hears of it.)
     const take = (e: Event, code: string) => {

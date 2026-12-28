@@ -26,7 +26,7 @@ export function runKick(world: World, tuning: Tuning, f: Fighter, input: PlayerI
   const k = tuning.kick;
   const v = f.vars;
   v.parryT = Math.max(0, (v.parryT ?? 0) - dt);
-  if (f.stunT > 0 || f.pullById || v.silenced) {
+  if (f.stunT > 0 || f.pullById || v.silenced || v.mountT > 0) { // (no kicking from the saddle)
     v.kickT = v.parryT = 0;
     return;
   }

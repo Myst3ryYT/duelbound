@@ -37,7 +37,7 @@ What Duelbound needs before a public launch. Ticked = done and tested.
 - [ ] Try it on a few other computers, in Chrome, Firefox and Safari
 
 ## After launch
-- Ads and a "no ads" option (the spot for them is `src/platform/breaks.ts`)
+- Ads and a "no ads" option: the plan is in [ADS.md](ADS.md)
 - Replays or clips to share, a daily challenge, fighter mastery
 - Controller support
 - Mage changes

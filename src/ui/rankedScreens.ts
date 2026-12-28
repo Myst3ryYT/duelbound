@@ -294,11 +294,14 @@ export class RankChange {
     const from = r.dp - r.change;
     const began = performance.now();
     let shown = tierOf(from);
+    let counted = from;
     const draw = () => {
       const s = (performance.now() - began) / 1000;
       const k = Math.max(0, Math.min(1, (s - 0.5) / 1.3));
       const dp = Math.round(from + r.change * (1 - (1 - k) ** 3));
       const tier = tierOf(dp);
+      if (dp !== counted) playSound('count_tick', { pitch: r.change > 0 ? 1 + k * 0.6 : 0.9 - k * 0.4 });
+      counted = dp;
       if (tier !== shown) {
         playSound(r.change > 0 ? 'match_win' : 'ui_click');
         shown = tier;

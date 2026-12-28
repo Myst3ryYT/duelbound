@@ -1,6 +1,6 @@
 /**
  * The view: the game is laid out on a fixed 1920 x 1080 "screen", which is
- * scaled to fit the browser window (black bars fill any leftover space).
+ * scaled to fit the browser window (black bars on two sides if the window has another shape).
  * The arena sits in the middle of that screen.
  */
 import { ART_PIXEL } from '../config/assets.ts';
@@ -10,6 +10,7 @@ export const SCREEN_H = 1080;
 
 export class View {
   scale = 1; // window pixels per screen unit
+  dpr = 1; // canvas pixels per window pixel
   offsetX = 0; // where the 1920x1080 area starts in the window (CSS pixels)
   offsetY = 0;
   arenaSize = 960;
@@ -18,28 +19,34 @@ export class View {
 
   /** Resize the canvas backing store to the window (call every frame; cheap if unchanged). */
   fit(): void {
-    const dpr = window.devicePixelRatio || 1;
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    // One art pixel (3 world units) has to be a whole number of canvas pixels, or some would come out bigger than others.
+    // The biggest whole number that fits the window is best: perfectly sharp. But in many windows (a laptop, a browser that
+    // isn't full screen) that leaves a lot of room unused. Then we draw one size up, and the browser shrinks the finished
+    // picture to fit: all pixels stay the same size, their edges just get a tiny bit softer.
+    const real = window.devicePixelRatio || 1;
+    const fit = Math.min(w / SCREEN_W, h / SCREEN_H);
+    const wanted = fit * real * ART_PIXEL; // screen pixels per art pixel
+    const sharp = Math.floor(wanted + 0.001);
+    const soft = sharp < wanted * 0.93;
+    const dpr = soft ? (Math.ceil(wanted) / wanted) * real : real;
+    this.dpr = dpr;
+    this.scale = soft ? fit : sharp / (ART_PIXEL * real);
     if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(h * dpr)) {
       this.canvas.width = Math.round(w * dpr);
       this.canvas.height = Math.round(h * dpr);
       this.canvas.style.width = w + 'px';
       this.canvas.style.height = h + 'px';
     }
-    // Zoom in whole steps, so one art pixel (3 world units) is always a whole number of screen pixels.
-    // The leftover window space becomes black bars.
-    const fit = Math.min(w / SCREEN_W, h / SCREEN_H);
-    const step = 1 / (ART_PIXEL * dpr);
-    this.scale = Math.max(step, Math.floor(fit / step) * step);
-    // Start on a whole screen pixel too, or neighbouring pictures round to different sides.
+    // Start on a whole canvas pixel too, or neighbouring pictures round to different sides.
     this.offsetX = Math.round(((w - SCREEN_W * this.scale) / 2) * dpr) / dpr;
     this.offsetY = Math.round(((h - SCREEN_H * this.scale) / 2) * dpr) / dpr;
   }
 
-  /** The nearest spot (in world units) that is a whole screen pixel: much finer than an art pixel, so things move smoothly. */
+  /** The nearest spot (in world units) that is a whole canvas pixel: much finer than an art pixel, so things move smoothly. */
   snap(v: number): number {
-    const k = this.scale * (window.devicePixelRatio || 1);
+    const k = this.scale * this.dpr;
     return Math.round(v * k) / k;
   }
 

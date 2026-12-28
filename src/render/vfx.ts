@@ -11,6 +11,7 @@
 import type { Item } from '../config/cosmetics.ts';
 import { ART_PIXEL } from '../config/assets.ts';
 import { COMFORT } from '../platform/comfort.ts';
+import { beams, edgeGlow, flare, foil, light, liquid, sheen } from './glow.ts';
 import { pick, rand, type Ctx, type Particles } from './particles.ts';
 import { pixelDisc, pixelRing, snap, text, title } from './pixels.ts';
 import { shape, petFlies, petPic } from './shapes.ts';
@@ -77,6 +78,7 @@ const TRAILS: Record<string, Trail> = {
   fire: (p, x, y, _dx, _dy, _n, i) => {
     for (let k = 0; k < 3; k++) p.add({ x: x + rand(-14, 14), y: y + rand(0, FEET), vz: rand(60, 190), vx: rand(-20, 20), life: rand(0.3, 0.75), size: rand(2, 5), colors: i.colors! });
     p.add({ x: x + rand(-10, 10), y: y + FEET, life: 1.1, size: 3, colors: [i.colors![3], i.colors![4]], under: true });
+    if (_n % 2 === 0) p.add({ x, y: y + 8, life: 0.5, size: 1, light: 62, colors: [i.colors![2]], under: true });
   },
   glitch: (p, x, y, _dx, _dy, n, i) => {
     for (let k = 0; k < 2; k++) {
@@ -127,6 +129,7 @@ const TRAILS: Record<string, Trail> = {
       bolt(g, x0, y0 + rand(-8, 8), x, y + rand(-8, 8), i.colors!, 20, age < 0.12 ? 3 : 2);
     });
     p.spray(x, y + 10, 4, i.colors!, 340, 0.3);
+    p.add({ x, y, life: 0.4, size: 1, light: 100, colors: [i.colors![2]], under: true });
     p.add({ x, y: y + FEET, life: 1.4, size: 2, colors: ['#2c2c34'], under: true });
   },
   rainbow: (p, x, y, dx, dy, _n, i) => {
@@ -137,6 +140,7 @@ const TRAILS: Record<string, Trail> = {
     if (Math.random() < 0.4) p.add({ x: x + rand(-26, 26), y: y + rand(-26, 26), life: 0.6, shape: 'spark', colors: ['#ffffff'] });
   },
   void: (p, x, y, _dx, _dy, n, i) => {
+    if (n % 3 === 0) p.add({ x, y: y + FEET - 8, life: 1, size: 1, light: 70, colors: [i.colors![1]], under: true });
     if (n % 3 === 0)
       p.act(1, (g, _age, k) => {
         const r = 30 * Math.sin(Math.PI * Math.min(1, k * 1.05)) ** 0.6;
@@ -151,7 +155,25 @@ const TRAILS: Record<string, Trail> = {
       const off = rand(-1, 1) ** 3 * 22;
       p.add({ x: x - dy * off, y: y + dx * off + 4, vx: -dx * 60, vy: -dy * 60, life: rand(0.25, 0.9) * (1 - Math.abs(off) / 40), size: 5 - Math.abs(off) / 7, colors: i.colors! });
     }
+    if (_n % 2 === 0) p.add({ x, y, life: 0.45, size: 1, light: 70, colors: [i.colors![2]], under: true });
     if (Math.random() < 0.5) p.spray(x, y, 1, i.colors!.slice(0, 3), 420, 0.4, Math.atan2(-dy, -dx), 1.4);
+  },
+  // One smooth ribbon of light, white in the middle.
+  ribbon: (p, x, y, dx, dy, n, i) => {
+    const [x0, y0] = [x - dx * 11, y - dy * 11];
+    const color = i.colors![Math.floor(n / 4) % i.colors!.length];
+    p.act(0.7, (g, _a, k) => {
+      if (n % 2 === 0) light(g, x, y, 46 * (1 - k * 0.5), color, 0.5 * (1 - k));
+      g.lineCap = 'round';
+      for (const [c, wide] of [[color, 26], ['#ffffff', 11]] as const) {
+        g.strokeStyle = c;
+        g.lineWidth = Math.max(0.1, wide * (1 - k) ** 1.5);
+        g.beginPath();
+        g.moveTo(x0, y0);
+        g.lineTo(x, y);
+        g.stroke();
+      }
+    }, true);
   },
 };
 export const trailFx = (i: Item | undefined): Trail | undefined => TRAILS[i?.fx ?? ''];
@@ -240,6 +262,17 @@ const AURAS: Record<string, Aura> = {
     const a = Math.floor(t * 12) * 2.4;
     bolt(g, x + Math.cos(a) * 24, y + Math.sin(a) * 34, x + Math.cos(a + 0.9) * 32, y + Math.sin(a + 0.9) * 42, i.colors!, 9, 1);
   },
+  // Lit from behind, like a movie poster.
+  star: (g, p, x, y, t, dt, front, i) => {
+    if (!front) {
+      beams(g, x, y - 6, 104 + 8 * Math.sin(t * 1.7), 9, t * 0.35, i.colors!, 0.55);
+      light(g, x, y - 6, 62, i.colors![0], 0.7);
+      return;
+    }
+    const a = t * 0.8;
+    flare(g, x + Math.cos(a) * 30, y - 22 + Math.sin(a) * 10, 22 + 5 * Math.sin(t * 5), i.colors![0], 0.75);
+    if (often(3, dt)) p.add({ x: x + rand(-40, 40), y: y + rand(-30, 30), vz: 25, life: 0.8, shape: 'spark', light: 20, colors: ['#ffffff'] });
+  },
   crown: (g, p, x, y, t, dt, front, i) => {
     if (!front) return;
     const cy = y - 58 + Math.sin(t * 2) * 3;
@@ -249,7 +282,42 @@ const AURAS: Record<string, Aura> = {
     if (often(4, dt)) p.add({ x: x + rand(-16, 16), y: cy, vz: rand(-20, 20), life: 0.5, shape: 'spark', colors: i.colors!.slice(0, 2) });
   },
 };
-export const auraFx = (i: Item | undefined): Aura | undefined => AURAS[i?.fx ?? ''];
+/** The soft light that belongs to an aura, on the floor behind them. */
+const AURA_LIGHT: Record<string, (g: Ctx, x: number, y: number, t: number, c: string[]) => void> = {
+  fireflies: (g, x, y, t, c) => light(g, x, y, 62, c[1], 0.22 + 0.1 * Math.sin(t * 3)),
+  rise: (g, x, y, t, c) => light(g, x, y + FEET, 58, c[2], 0.35 + 0.08 * Math.sin(t * 9), 26),
+  halo: (g, x, y, _t, c) => light(g, x, y - 50, 48, c[0], 0.65, 34),
+  storm: (g, x, y, t, c) => t % 3.1 < 0.14 && light(g, x + 10, y - 30, 100, c[2], 0.8),
+  runes: (g, x, y, t, c) => light(g, x, y + FEET, 84, c[0], 0.5 + 0.12 * Math.sin(t * 2.5), 44),
+  planets: (g, x, y, _t, c) => light(g, x, y, 66, c[3], 0.35),
+  inferno: (g, x, y, t, c) => light(g, x, y + 6, 84, c[2], 0.5 + 0.1 * Math.sin(t * 13) + 0.06 * Math.sin(t * 31)),
+  charge: (g, x, y, t, c) => light(g, x, y, 66, c[2], Math.floor(t * 12) % 5 > 1 ? 0.2 : 0.5),
+  crown: (g, x, y, t, c) => light(g, x, y - 46, 46, c[1], 0.5 + 0.12 * Math.sin(t * 2), 34),
+};
+export const auraFx = (i: Item | undefined): Aura | undefined => {
+  const [draw, glow] = [AURAS[i?.fx ?? ''], AURA_LIGHT[i?.fx ?? '']];
+  if (!draw || !glow) return draw;
+  return (g, p, x, y, t, dt, front, item) => {
+    if (!front) glow(g, x, y, t, item.colors!);
+    draw(g, p, x, y, t, dt, front, item);
+  };
+};
+
+/** Some paint glows. Drawn behind the fighter, `k` = how big they are (1 = in the arena). */
+const PAINT_LIGHT: Record<string, (t: number) => [color: string, alpha: number]> = {
+  'paint.neon': (t) => ['#ff3da8', 0.45 + 0.15 * Math.sin(t * 12)],
+  'paint.police': (t) => [Math.floor(t * 4) % 2 ? '#ff2a3a' : '#2a6aff', 0.55],
+  'paint.gold': (t) => ['#ffc82a', 0.32 + 0.06 * Math.sin(t * 2)],
+  'paint.lava': (t) => ['#ff6a1a', 0.45 + 0.1 * Math.sin(t * 3)],
+  'paint.ocean': (t) => ['#1a90d0', 0.4 + 0.08 * Math.sin(t * 2)],
+  'paint.rainbow': (t) => [['#ff2a4a', '#ff8a00', '#ffd800', '#3cd84a', '#43b4ff', '#a34dff'][Math.floor(t * 3) % 6], 0.42],
+  'paint.galaxy': (t) => ['#7a4dff', 0.42 + 0.1 * Math.sin(t * 1.5)],
+  'paint.duelist': (t) => [Math.sin(t * 2) > 0 ? '#ffc82a' : '#ff5fb0', 0.45],
+};
+export function paintGlow(g: Ctx, paint: string | undefined, x: number, y: number, t: number, k = 1): void {
+  const glow = PAINT_LIGHT[paint ?? '']?.(t);
+  if (glow) light(g, x, y, 62 * k, glow[0], glow[1], 70 * k);
+}
 
 // --------------------------------------------------------------- entrances ----
 
@@ -265,7 +333,34 @@ const later = (p: Particles, seconds: number, go: () => void) => {
 };
 const ring = (p: Particles, x: number, y: number, r: number, life: number, color: string, thick = 2) => p.act(life, (g, _a, k) => pixelRing(g, x, y, r * (1 - (1 - k) ** 3), color, k < 0.5 ? thick : 1), true);
 
+/** A flash of soft light that dies down. */
+const burstOfLight = (p: Particles, x: number, y: number, r: number, life: number, color: string) => p.act(life, (g, _a, k) => light(g, x, y, r * (0.6 + k * 0.4), color, 0.9 * (1 - k) ** 1.5));
+
 const ENTRANCES: Record<string, Entrance> = {
+  // A hologram: a cone of light, and you're printed line by line.
+  hologram: (p, x, y, i) => {
+    p.act(1.4, (g, age, k) => {
+      const on = Math.min(1, k * 6) * Math.min(1, (1 - k) * 4) * (Math.floor(age * 30) % 7 ? 1 : 0.5);
+      const cone = g.createLinearGradient(0, y + FEET, 0, y - 90);
+      cone.addColorStop(0, `${i.colors![0]}cc`);
+      cone.addColorStop(1, `${i.colors![0]}00`);
+      g.globalAlpha = on * 0.8;
+      g.fillStyle = cone;
+      g.beginPath();
+      g.moveTo(x - 16, y + FEET);
+      g.lineTo(x - 62, y - 90);
+      g.lineTo(x + 62, y - 90);
+      g.lineTo(x + 16, y + FEET);
+      g.fill();
+      g.globalAlpha = on;
+      light(g, x, y + FEET, 74, i.colors![0], 0.8, 28);
+      const line = y - 44 + ((age * 1.4) % 1) * 78;
+      light(g, x, line, 62, i.colors![1], 0.9, 7);
+      for (let r = 0; r < 26; r += 2) dot(g, x - 27, y - 40 + r * P, i.colors![r % 4 ? 0 : 1], 18, 1);
+    });
+    later(p, 0.7, () => burstOfLight(p, x, y, 110, 0.4, i.colors![1]));
+    return 0.7;
+  },
   smoke: (p, x, y, i) => {
     p.puffs(x, y + 6, 46, i.colors!, 190, 1.1, 2);
     return 0.12;
@@ -330,6 +425,7 @@ const ENTRANCES: Record<string, Entrance> = {
     p.act(1.3, (g, age, k) => {
       const o = k < 0.25 ? k / 0.25 : k > 0.75 ? (1 - k) / 0.25 : 1;
       if (o <= 0.05) return;
+      light(g, x, y, 100 * o, i.colors![0], 0.7, 120 * o);
       pixelDisc(g, x, y, 38 * o, 54 * o, i.colors![0]);
       pixelDisc(g, x, y, 32 * o, 48 * o, i.colors![1]);
       pixelDisc(g, x, y, 27 * o, 42 * o, INK);
@@ -361,6 +457,7 @@ const ENTRANCES: Record<string, Entrance> = {
   strike: (p, x, y, i) => {
     p.act(0.6, (g, age, k) => {
       if (k < 0.35) return void (Math.floor(age * 24) % 2 && pixelRing(g, x, y + FEET - 4, 40 * (1 - k * 2), i.colors![1], 1, 2));
+      light(g, x, y, 190 * (1.35 - k), i.colors![2], 0.8 * (1.2 - k));
       if (Math.floor(age * 30) % 4 !== 3) bolt(g, x + rand(-40, 40), -20, x, y + FEET - 6, i.colors!, 34, k < 0.7 ? 5 : 3);
     });
     later(p, 0.22, () => {
@@ -374,12 +471,14 @@ const ENTRANCES: Record<string, Entrance> = {
     p.act(0.6, (g, _a, k) => {
       const [mx, my] = [x + (1 - k) * 420, y - (1 - k) * 620];
       pixelDisc(g, x, y + FEET, 40 * k, 14 * k, 'rgba(11,11,14,0.5)');
+      light(g, mx, my, 110, i.colors![2], 0.8);
       pixelDisc(g, mx, my, 26, 26, i.colors![3]);
       pixelDisc(g, mx - 4, my + 4, 19, 19, i.colors![1]);
       pixelDisc(g, mx - 6, my + 6, 10, 10, '#ffffff');
       for (let n = 0; n < 5; n++) p.add({ x: mx + rand(-16, 22), y: my + rand(-22, 16), vx: 160, vy: -230, life: rand(0.3, 0.7), size: rand(2, 6), colors: i.colors! });
     });
     later(p, 0.6, () => {
+      burstOfLight(p, x, y + 10, 230, 0.5, i.colors![2]);
       p.spray(x, y + 10, 90, i.colors!, 900, 0.7);
       p.puffs(x, y + 20, 40, ['#4a4a52', '#66676c', '#86888a'], 300, 1.2, 2);
       for (const [r, t] of [[90, 0.3], [180, 0.5]]) ring(p, x, y + FEET, r, t, i.colors![2]);
@@ -414,6 +513,35 @@ export interface World2 {
 }
 type Ko = (p: Particles, x: number, y: number, i: Item, w: World2) => void;
 const KOS: Record<string, Ko> = {
+  // Everything is pulled in, one bright point, and then it isn't a point any more.
+  nova: (p, x, y, i, w) => {
+    const [boom, end] = [0.55, 2.1];
+    for (let n = p.many(60); n > 0; n--) {
+      const [a, d] = [Math.random() * TAU, rand(120, 260)];
+      p.add({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, to: { x, y, pull: 2600 }, life: rand(0.35, 0.55), size: pick([1, 2]), light: 14, colors: i.colors! });
+    }
+    p.act(end, (g, age) => {
+      if (age < boom) return flare(g, x, y, 20 + 70 * (age / boom) ** 3, i.colors![1], 0.4 + (age / boom) * 0.6);
+      const k = (age - boom) / (end - boom);
+      const fade = (1 - k) ** 1.6;
+      beams(g, x, y, 420 * (1 - (1 - k) ** 3), 11, age * 0.5, i.colors!, 0.7 * fade);
+      light(g, x, y, 330 * (0.5 + k * 0.5), i.colors![2], fade);
+      light(g, x, y, 180 * (1 - k * 0.5), i.colors![0], fade, 180 * (1 - k * 0.5), !COMFORT.calm);
+      flare(g, x, y, 260 * fade, i.colors![1], fade);
+      // The shock ring: thin and smooth.
+      g.globalAlpha = fade;
+      g.strokeStyle = i.colors![0];
+      g.lineWidth = 14 * fade + 1;
+      g.beginPath();
+      g.ellipse(x, y, 380 * (1 - (1 - k) ** 3), 250 * (1 - (1 - k) ** 3), 0, 0, TAU);
+      g.stroke();
+    });
+    later(p, boom, () => {
+      w.shake(18);
+      w.mark(x, y + 20, 22, 'rgba(20,16,28,0.6)');
+      p.spray(x, y, 100, i.colors!, 1200, 1);
+    });
+  },
   burst: (p, x, y, i) => {
     p.spray(x, y, 90, i.colors!, 820, 1.1);
     for (let n = p.many(70); n > 0; n--) p.add({ x, y, z: 10, vx: rand(-420, 420), vy: rand(-300, 300), vz: rand(150, 520), gravity: 460, sway: 8, drag: 1.5, life: rand(1, 2.2), size: pick([1, 2, 2]), colors: [pick(i.colors!)] });
@@ -537,6 +665,7 @@ const KOS: Record<string, Ko> = {
     for (const [at, ox] of [[0, 0], [0.22, -70], [0.4, 80], [0.62, 0]]) {
       p.act(at + 0.26, (g, age) => {
         if (age < at) return;
+        light(g, x + ox, y, 230, i.colors![2], 0.85 * (1 - (age - at) / 0.26));
         if (Math.floor(age * 30) % 4 !== 3) bolt(g, x + ox + rand(-60, 60), -20, x + ox, y + FEET, i.colors!, 40, 5);
       });
       later(p, at, () => {
@@ -554,6 +683,7 @@ const KOS: Record<string, Ko> = {
     p.act(1.7, (g, age, k) => {
       const r = k < 0.8 ? 52 * Math.min(1, k * 3) + Math.sin(age * 22) * 3 : 52 * (1 - (k - 0.8) / 0.2);
       if (r < 3) return;
+      light(g, x, y, r * 4.2, i.colors![1], 0.75, r * 3);
       for (let n = 0; n < 60; n++) {
         const a = n * 0.42 + age * 9;
         const d = r + 8 + (n % 20) * 4.4;
@@ -569,6 +699,7 @@ const KOS: Record<string, Ko> = {
     later(p, 1.65, () => {
       w.shake(16);
       p.spray(x, y, 110, i.colors!, 1100, 0.9);
+      burstOfLight(p, x, y, 340, 0.6, i.colors![0]);
       for (const [r, t] of [[120, 0.3], [260, 0.55]]) ring(p, x, y, r, t, i.colors![0], 3);
     });
   },
@@ -582,6 +713,7 @@ const KOS: Record<string, Ko> = {
       }
       const wide = 48 * Math.sin(Math.min(1, (k - 0.35) / 0.65) * Math.PI) ** 0.4 + Math.sin(age * 60) * 4;
       if (!(wide > 2)) return;
+      light(g, x, y + 24, wide * 5, i.colors![1], 0.7, wide * 3);
       column(g, x, y + 24, wide, i.colors![2], 0.9);
       column(g, x, y + 24, wide * 0.72, i.colors![1], 1);
       column(g, x, y + 24, wide * 0.4, i.colors![0], 1);
@@ -599,6 +731,10 @@ const KOS: Record<string, Ko> = {
       g.fillRect(0, 0, 1080, 1080);
     });
     const smoke = [...i.colors!.slice(0, 4), '#4a4a52', '#66676c'];
+    p.act(1.5, (g, age, k) => {
+      light(g, x, y - Math.min(1, age / 0.7) * 110, 300, i.colors![2], 0.85 * (1 - k));
+      if (k < 0.35) flare(g, x, y, 240 * (1 - k * 2), i.colors![1], 1 - k * 2.8);
+    }, true);
     p.act(1.5, (_g, age, _k, dt) => {
       const top = Math.min(1, age / 0.7) * 170;
       for (let n = p.many(dt * 210); n > 0; n--) {
@@ -643,6 +779,7 @@ function firework(p: Particles, x: number, from: number, to: number, at: number,
   });
   later(p, at + up, () => {
     boom();
+    p.act(0.5, (g, _a, k) => light(g, x, to, 150, d, 0.6 * (1 - k)));
     const [c, d] = [pick(colors), pick(colors)];
     for (let n = 0; n < 56; n++) {
       const a = (n / 28) * TAU;
@@ -663,6 +800,32 @@ export interface Pose {
 }
 type Win = (g: Ctx, p: Particles, x: number, y: number, t: number, dt: number, front: boolean, i: Item) => Pose | void;
 const WINS: Record<string, Win> = {
+  // Stage lights from both sides, sweeping, and flares for a crowd.
+  stage: (g, p, x, y, t, dt, front, i) => {
+    if (!front) {
+      const on = Math.min(1, t * 2);
+      light(g, x, y + FEET, 150 * on, i.colors![0], 0.75, 56 * on);
+      for (const [n, ox] of [-230, -120, 120, 230].entries()) {
+        const aim = x + Math.sin(t * 1.4 + n * 1.3) * 90;
+        const beam = g.createLinearGradient(x + ox, y - 330, aim, y + FEET);
+        beam.addColorStop(0, `${i.colors![n % i.colors!.length]}dd`);
+        beam.addColorStop(1, `${i.colors![n % i.colors!.length]}11`);
+        g.globalAlpha = 0.5 * on;
+        g.fillStyle = beam;
+        g.beginPath();
+        g.moveTo(x + ox - 5, y - 330);
+        g.lineTo(x + ox + 5, y - 330);
+        g.lineTo(aim + 46, y + FEET);
+        g.lineTo(aim - 46, y + FEET);
+        g.fill();
+        g.globalAlpha = 1;
+      }
+    } else if (often(5, dt)) {
+      const [fx, fy, c] = [x + rand(-190, 190), y + rand(-150, 60), pick(i.colors!)];
+      p.act(0.3, (gg, _a, k) => flare(gg, fx, fy, 34 * Math.sin(k * Math.PI), c, 1));
+    }
+    return { up: Math.abs(Math.sin(t * 3)) * 12, face: Math.floor(t * 1.5) % 4 === 1 ? 1 : 0 };
+  },
   jump: (_g, p, x, y, t, dt, front, i) => {
     const k = (t * 2) % 1;
     if (front && k < dt * 2) p.puffs(x, y + FEET, 7, i.colors!, 120, 0.4);
@@ -690,6 +853,7 @@ const WINS: Record<string, Win> = {
     return { up: Math.abs(Math.sin(t * 5)) * 6, face: 0 };
   },
   campfire: (_g, p, x, y, _t, dt, front, i) => {
+    if (!front) light(_g, x + 52, y + FEET - 8, 130, i.colors![2], 0.5 + 0.08 * Math.sin(_t * 11) + 0.05 * Math.sin(_t * 27), 84);
     if (front) {
       if (often(60, dt)) p.add({ x: x + 52 + rand(-10, 10), y: y + FEET, vz: rand(50, 130), sway: 3, life: rand(0.3, 0.7), size: rand(2, 4), colors: i.colors! });
       if (often(3, dt)) p.add({ x: x + 52, y: y + FEET, z: 40, vz: 60, sway: 9, life: 1.8, size: 1, colors: i.colors! });
@@ -699,6 +863,7 @@ const WINS: Record<string, Win> = {
   },
   float: (g, p, x, y, t, dt, front, i) => {
     const up = Math.min(1, t) * 44 + Math.sin(t * 2.2) * 6;
+    if (!front) light(g, x, y - up, 150, i.colors![0], 0.7);
     if (!front) for (let n = 0; n < 12; n++) {
       const a = (n / 12) * TAU + t * 0.5;
       for (let r = 50; r < 130 - (n % 2) * 34; r += P * 2) dot(g, x + Math.cos(a) * r, y - up + Math.sin(a) * r, i.colors![n % 2], r < 90 ? 2 : 1);
@@ -715,6 +880,7 @@ const WINS: Record<string, Win> = {
       }
       g.globalAlpha = 1;
       const by = y - 120;
+      beams(g, x, by, 230, 8, t * 0.9, i.colors!, 0.45);
       dot(g, x - 1, by - 60, INK, 1, 14);
       pixelDisc(g, x, by, 24, 24, INK);
       pixelDisc(g, x, by, 21, 21, '#a8b0c4');
@@ -727,6 +893,7 @@ const WINS: Record<string, Win> = {
     return { up: Math.floor(t * 8) % 2 ? 6 : 0, face: [0, 1, 0, 3][Math.floor(t * 4) % 4] };
   },
   power: (_g, p, x, y, t, dt, front, i) => {
+    if (!front) light(_g, x, y, 150 + 14 * Math.sin(t * 21), i.colors![1], 0.65);
     if (!front) for (let n = 0; n < 4; n++) if (often(55, dt)) p.add({ x: x + rand(-34, 34), y: y + FEET, vz: rand(180, 420), drag: 1, life: rand(0.3, 0.6), size: rand(2, 5), colors: i.colors!, under: true });
     if (front && often(5, dt)) p.act(0.12, (g) => bolt(g, x + rand(-50, 50), y - rand(20, 70), x + rand(-40, 40), y + FEET, i.colors!, 16, 2));
     if (front && often(14, dt)) p.add({ x: x + rand(-90, 90), y: y + FEET + rand(-20, 20), vz: rand(80, 200), life: 0.8, size: pick([2, 3]), colors: ['#6e7070', '#8f9191'] });
@@ -774,6 +941,17 @@ const box = (g: Ctx, x: number, y: number, w: number, h: number, c: string) => {
 };
 const noise = (n: number) => Math.abs(Math.sin(n * 127.1) * 43758.5453) % 1;
 const CARDS: Record<string, Card> = {
+  liquid: (g, x, y, w, h, _u, t, i) => {
+    liquid(g, x, y, w, h, t, i.colors!);
+    sheen(g, x, y, w, h, t, '#ffffff', 0.35, 5);
+  },
+  // Trading card foil over a pattern of little diamonds.
+  foil: (g, x, y, w, h, u, t, i) => {
+    box(g, x, y, w, h, i.colors![0]);
+    for (let r = 0; r * u < h; r++) for (let c = 0; c * u < w; c++) if ((c + r) % 8 === 0 || (c - r + 800) % 8 === 0) box(g, x + c * u, y + r * u, u, u, i.colors![1]);
+    foil(g, x, y, w, h, t, 0.95);
+    sheen(g, x, y, w, h, t, '#ffffff', 0.6, 3);
+  },
   stripes: (g, x, y, w, h, u, t, i) => {
     for (let r = 0; r * u < h; r++) for (let c = -8; c * 8 * u < w + 16 * u; c++) box(g, x + (c * 8 + ((r + Math.floor(t * 5)) % 8)) * u, y + r * u, 8 * u, u, i.colors![Math.abs(c) % 2]);
   },
@@ -867,7 +1045,30 @@ const CARDS: Record<string, Card> = {
     }
   },
 };
-export const cardFx = (i: Item | undefined): Card | undefined => CARDS[i?.fx ?? ''];
+/** What lies over a background: light, sheen. */
+const CARD_LIGHT: Record<string, Card> = {
+  warp: (g, x, y, w, h, _u, t, i) => light(g, x + w / 2, y + h / 2, w * (0.5 + 0.05 * Math.sin(t * 3)), i.colors![2], 0.6, w * 0.5, true),
+  sunset: (g, x, y, w, h, _u, _t, i) => {
+    light(g, x + w / 2, y + h * 0.42, w * 0.75, i.colors![1], 0.55, w * 0.75, true);
+    light(g, x + w / 2, y + h * 0.66, w, i.colors![3], 0.4, h * 0.1, true);
+  },
+  code: (g, x, y, w, h, _u, _t, i) => light(g, x + w / 2, y + h * 0.4, w * 0.8, i.colors![1], 0.28, h * 0.6, true),
+  fire: (g, x, y, w, h, _u, t, i) => light(g, x + w / 2, y + h, w, i.colors![2], 0.6 + 0.1 * Math.sin(t * 9), h * 0.7, true),
+  aurora: (g, x, y, w, h, _u, t, i) => {
+    for (let n = 0; n < 3; n++) light(g, x + w * (0.5 + 0.35 * Math.sin(t * 0.5 + n * 2)), y + h * (0.22 + n * 0.15), w * 0.6, i.colors![1 + n], 0.4, h * 0.2, true);
+  },
+  metal: (g, x, y, w, h, _u, t) => sheen(g, x, y, w, h, t),
+  facets: (g, x, y, w, h, _u, t) => {
+    foil(g, x, y, w, h, t, 0.35);
+    sheen(g, x, y, w, h, t, '#ffffff', 0.5, 4);
+  },
+};
+export const cardFx = (i: Item | undefined): Card | undefined => withLight(CARDS[i?.fx ?? ''], CARD_LIGHT[i?.fx ?? '']);
+const withLight = (draw: Card | undefined, over: Card | undefined): Card | undefined =>
+  draw && over ? (...a) => {
+    draw(...a);
+    over(...a);
+  } : draw;
 
 // ------------------------------------------------------------ card frames ----
 
@@ -942,7 +1143,60 @@ FRAMES.flowers = (g, x, y, w, h, u, t, i) => {
     }
 };
 /** Draws a frame on the edge of w x h at (x, y). */
-export const frameFx = (i: Item | undefined): Card | undefined => FRAMES[i?.fx ?? ''];
+/** Smooth neon: a tube with a white core, that buzzes now and then. */
+FRAMES.neon = (g, x, y, w, h, u, t, i) => {
+  const on = noise(Math.floor(t * 14)) > 0.95 ? 0.35 : 1;
+  const small = w / u < 30;
+  const at = small ? u * 1.2 : u * 3;
+  box(g, x, y, w, u, INK), box(g, x, y + h - u, w, u, INK), box(g, x, y, u, h, INK), box(g, x + w - u, y, u, h, INK);
+  edgeGlow(g, x, y, w, h, small ? u * 5 : u * 11, i.colors![0], 0.75 * on);
+  g.save();
+  g.globalAlpha = 0.3 + 0.7 * on;
+  g.lineJoin = 'round';
+  for (const [c, wide] of [[INK, 2.6], [i.colors![0], 1.9], [i.colors![1], 1.1], ['#ffffff', 0.5]] as const) {
+    g.strokeStyle = c;
+    g.lineWidth = u * wide * (small ? 0.7 : 1);
+    g.strokeRect(x + at, y + at, w - at * 2, h - at * 2);
+  }
+  g.restore();
+};
+/** Foil on the edge only. */
+FRAMES.holo = (g, x, y, w, h, u, t, i) => {
+  const deep = thick(w, u) * u;
+  g.save();
+  g.beginPath();
+  g.rect(x, y, w, h);
+  g.rect(x + deep, y + deep, w - deep * 2, h - deep * 2);
+  g.clip('evenodd');
+  box(g, x, y, w, h, i.colors![0]);
+  foil(g, x, y, w, h, t * 1.6, 1);
+  sheen(g, x, y, w, h, t, '#ffffff', 0.9, 2.6);
+  g.restore();
+  for (const [a, b, c, d] of [[x, y, w, u / 2], [x, y + h - u / 2, w, u / 2], [x, y, u / 2, h], [x + w - u / 2, y, u / 2, h]]) box(g, a, b, c, d, INK);
+};
+/** The light a frame throws into the picture, or a shine that runs over it. */
+const FRAME_LIGHT: Record<string, Card> = {
+  chase: (g, x, y, w, h, u, _t, i) => edgeGlow(g, x, y, w, h, u * 9, i.colors![1], 0.4),
+  circuit: (g, x, y, w, h, u, t, i) => edgeGlow(g, x, y, w, h, u * 9, i.colors![2], 0.28 + 0.08 * Math.sin(t * 4)),
+  flow: (g, x, y, w, h, u, t, i) => edgeGlow(g, x, y, w, h, u * 11, i.colors![Math.floor(t * 2) % i.colors!.length], 0.4),
+  fire: (g, x, y, w, h, u, t, i) => edgeGlow(g, x, y, w, h, u * 13, i.colors![2], 0.45 + 0.08 * Math.sin(t * 11)),
+  bolt: (g, x, y, w, h, u, t, i) => edgeGlow(g, x, y, w, h, u * 12, i.colors![3], noise(Math.floor(t * 11)) > 0.5 ? 0.6 : 0.3),
+  ice: (g, x, y, w, h, u, _t, i) => edgeGlow(g, x, y, w, h, u * 12, i.colors![1], 0.35),
+  shine: (g, x, y, w, h, _u, t, i) => sheen(g, x, y, w, h, t, i.colors![2], 0.5, 3),
+  ornate: (g, x, y, w, h, u, t, i) => {
+    edgeGlow(g, x, y, w, h, u * 8, i.colors![2], 0.3);
+    sheen(g, x, y, w, h, t, i.colors![3], 0.5, 3.4);
+  },
+};
+export const frameFx = (i: Item | undefined): Card | undefined => {
+  const [draw, over] = [FRAMES[i?.fx ?? ''], FRAME_LIGHT[i?.fx ?? '']];
+  if (!draw || !over) return draw;
+  // The light goes under the frame itself, so its pixels stay crisp.
+  return (g, x, y, w, h, u, t, item) => {
+    if (item.fx === 'shine' || item.fx === 'ornate') draw(g, x, y, w, h, u, t, item), over(g, x, y, w, h, u, t, item);
+    else over(g, x, y, w, h, u, t, item), draw(g, x, y, w, h, u, t, item);
+  };
+};
 
 // -------------------------------------------------------------------- pets ----
 

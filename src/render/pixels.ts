@@ -88,6 +88,21 @@ export function barcode(ctx: Ctx, x: number, y: number, w: number, h: number, co
   }
 }
 
+/** A turning wireframe globe, thin lines. `t` in seconds. */
+export function globe(ctx: Ctx, cx: number, cy: number, r: number, t: number, color: string): void {
+  ctx.fillStyle = color;
+  const dot = (x: number, y: number) => ctx.fillRect(Math.round(cx + x), Math.round(cy + y), 1, 1);
+  for (let a = 0; a < 130; a++) {
+    const s = (a / 130) * Math.PI * 2;
+    dot(Math.cos(s) * r, Math.sin(s) * r);
+    for (let m = 0; m < 3; m++) dot(Math.cos(s) * r * Math.cos(t * 0.25 + (m * Math.PI) / 3), Math.sin(s) * r);
+  }
+  for (const lat of [-0.6, 0, 0.6]) {
+    const w = Math.cos(lat) * r;
+    for (let x = -w; x <= w; x += 1) dot(x, Math.sin(lat) * r);
+  }
+}
+
 export function textWidth(ctx: Ctx, str: string, size: number, wide = false): number {
   ctx.font = font(size, wide);
   return ctx.measureText(str).width;

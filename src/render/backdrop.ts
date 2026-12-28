@@ -8,7 +8,7 @@ import { COMFORT } from '../platform/comfort.ts';
 import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
 import { classInfo } from '../ui/classInfo.ts';
 import { getFacings, outlineOf, washed } from './sprites.ts';
-import { barcode, text, textWidth, title } from './pixels.ts';
+import { barcode, globe, text, textWidth, title } from './pixels.ts';
 
 type Ctx = CanvasRenderingContext2D;
 const W = 480;
@@ -16,6 +16,7 @@ const H = 270;
 const INK = '#0b0b0e';
 const PAPER = '#e9e7df';
 const HOT = '#ff2a1a';
+const TICKER_H = 20;
 const HOLD = 14; // seconds per fighter
 const TICKER = 'DUELBOUND /// ONE ON ONE /// BUILD IT. BOUNCE IT. BLOW IT UP. /// BRING A FRIEND, OR THREE /// ';
 
@@ -23,6 +24,8 @@ export class Backdrop {
   private c = document.createElement('canvas');
   private g: Ctx;
   private t = 0;
+  private bottom = H; // the lowest row that can be seen (the poster is cut off a little to fill the window)
+  private strip = 0;
 
   constructor() {
     this.c.width = W;
@@ -32,12 +35,16 @@ export class Backdrop {
 
   draw(ctx: Ctx, dt: number): void {
     this.t += dt;
-    this.poster();
-
     // Scale it up to cover the window (whole pixels, no smoothing)
     const cw = ctx.canvas.width;
     const ch = ctx.canvas.height;
     const k = Math.max(1, Math.ceil(Math.max(cw / W, ch / H)));
+    this.bottom = Math.min(H, Math.floor((H + ch / k) / 2));
+    this.poster();
+    // The menus stay above the black strip (style.css, .home).
+    const strip = Math.round((TICKER_H * k * window.innerHeight) / ch);
+    if (strip !== this.strip) document.documentElement.style.setProperty('--ticker', `${(this.strip = strip)}px`);
+
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.c, Math.round((cw - W * k) / 2), Math.round((ch - H * k) / 2), W * k, H * k);
@@ -72,7 +79,7 @@ export class Backdrop {
     title(g, name, 0, -26, 24, INK);
     g.restore();
 
-    this.globe(292, 44, 26);
+    globe(g, 292, 44, 26, t, INK);
 
     // The fighter, eight times life size
     const set = getFacings(getClass(id)?.sprite ?? '');
@@ -91,36 +98,20 @@ export class Backdrop {
 
     // Print marks
     g.fillStyle = INK;
-    for (const [x, y] of [[14, 14], [250, 14], [14, 236], [458, 14]]) {
+    for (const [x, y] of [[14, 14], [250, 14], [250, 236], [458, 14]]) {
       g.fillRect(x - 4, y, 9, 1);
       g.fillRect(x, y - 4, 1, 9);
     }
-    barcode(g, 372, 20, 60, 10, INK, n + 3, 1);
-    text(g, `NO.${String((n % CLASS_ORDER.length) + 1).padStart(2, '0')}`, 372, 10, 8, INK);
+    barcode(g, 246, 208, 60, 10, INK, n + 3, 1);
+    text(g, `NO.${String((n % CLASS_ORDER.length) + 1).padStart(2, '0')}`, 246, 198, 8, INK);
     g.fillStyle = HOT;
     g.fillRect(262, 0, 7, 20);
 
     // Ticker
     g.fillStyle = INK;
-    g.fillRect(0, 250, W, 20);
+    const top = this.bottom - TICKER_H;
+    g.fillRect(0, top, W, H);
     const tw = textWidth(g, TICKER, 8);
-    for (let x = -Math.floor((t * 12) % tw); x < W; x += tw) text(g, TICKER, x, 257, 8, PINK);
+    for (let x = -Math.floor((t * 12) % tw); x < W; x += tw) text(g, TICKER, x, top + 7, 8, PINK);
   }
-
-  /** A slowly turning wireframe globe. */
-  private globe(cx: number, cy: number, r: number): void {
-    const { g, t } = this;
-    g.fillStyle = INK;
-    const dot = (x: number, y: number) => g.fillRect(Math.round(cx + x), Math.round(cy + y), 1, 1);
-    for (let a = 0; a < 130; a++) {
-      const s = (a / 130) * Math.PI * 2;
-      dot(Math.cos(s) * r, Math.sin(s) * r);
-      for (let m = 0; m < 3; m++) dot(Math.cos(s) * r * Math.cos(t * 0.25 + (m * Math.PI) / 3), Math.sin(s) * r);
-    }
-    for (const lat of [-0.6, 0, 0.6]) {
-      const w = Math.cos(lat) * r;
-      for (let x = -w; x <= w; x += 1) dot(x, Math.sin(lat) * r);
-    }
-  }
-
 }

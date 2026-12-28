@@ -162,7 +162,8 @@ export class CharacterSelect extends Screen {
   setRules(rules: Rules, words: string[], editable: boolean): void {
     this.rules = rules;
     const strip = this.el('rules');
-    strip.innerHTML = '<b>Rules</b><span></span><i></i>';
+    strip.innerHTML = `<b>${words.length ? 'Not the normal rules' : 'Rules'}</b><span></span><i></i>`;
+    strip.classList.toggle('odd', words.length > 0);
     strip.querySelector('span')!.textContent = words.join(', ') || 'Normal';
     strip.querySelector('i')!.textContent = editable ? 'Change' : 'Look';
     this.showDetails();

@@ -464,8 +464,8 @@ export const TUNING = {
       weight: 0.3, // C: how heavy it is when objects bump into each other (1 = like furniture; lower = gets knocked around more)
       friction: 0.6, // C: how quickly it slows down by itself (0 = rolls forever)
       size: 42, // C: radius of the tumbleweed
-      charges: 3, // C: tumbleweeds stored up (like mirrors)
-      chargeTime: 8, // C: seconds for one stored tumbleweed to come back
+      charges: 2, // C: tumbleweeds stored up (like mirrors)
+      chargeTime: 5.5, // C: seconds for one stored tumbleweed to come back
     },
     horse: {
       duration: 3, // V: seconds the ride lasts

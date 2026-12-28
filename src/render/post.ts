@@ -171,7 +171,7 @@ export class Post {
     go();
 
     // The shader counts in real pixels, from the bottom left.
-    const dpr = window.devicePixelRatio || 1;
+    const { dpr } = view;
     const k = view.scale * dpr;
     const x = (wx: number) => view.offsetX * dpr + (view.arenaX + wx) * k;
     const y = (wy: number) => h - view.offsetY * dpr - (view.arenaY + wy) * k;

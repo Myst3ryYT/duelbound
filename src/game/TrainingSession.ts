@@ -79,7 +79,7 @@ export class TrainingSession extends Session {
   protected helpLines(): string[] {
     const onOff = (b: boolean) => (b ? 'ON' : 'OFF');
     return [
-      'TRAINING',
+      // (six lines at most, or they run into the abilities)
       `${this.key('nextClass')}  switch class`,
       `${this.key('resetDummy')}  reset dummy`,
       `${this.key('toggleDummyFire')}  dummy shoots: ${onOff(this.world.options.dummyFires)}`,

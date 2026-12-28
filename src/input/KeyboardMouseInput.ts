@@ -31,6 +31,8 @@ export class KeyboardMouseInput implements InputSource {
       // While typing (a name, a password, chat, a dev panel number) every key belongs to the box.
       // Only the pause key (Esc) still works.
       if (isTypingTarget(e.target) && !this.keybinds.pause.includes(e.code)) return;
+      // Ctrl+R, Cmd+C and friends belong to the browser (unless someone plays with Ctrl or Alt).
+      if (e.metaKey || (e.ctrlKey && !this.isBound('ControlLeft') && !this.isBound('ControlRight')) || (e.altKey && !this.isBound('AltLeft') && !this.isBound('AltRight'))) return;
       if (this.isBound(e.code)) e.preventDefault(); // e.g. stop Space from scrolling the page
       if (e.repeat) return;
       this.press(e.code);

@@ -9,7 +9,7 @@
  *    what's left over. When it's gone (or time is up) the Sheriff hops off.
  *  - He's thrown off early by a stun, by anything that holds him (a lasso, a chain, a card on the floor),
  *    and by one really heavy hit (tuning.sheriff.horse.heavyHit).
- * While riding, the Sheriff can still aim, and the revolver fires bursts (see gun.ts).
+ * While riding, all he can do is aim and fire bursts with the revolver (see gun.ts): no lasso, bramble, roll or kick.
  * Numbers: tuning.sheriff.horse
  *
  * The shared fighter variable it uses (other classes can use it too):

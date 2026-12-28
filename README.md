@@ -121,8 +121,8 @@ risky for going in. The two little bars under your feet show your dash and kick;
 | --- | --- |
 | Left click | Revolver: one shot per click (click as fast as you can), 6 shots then it reloads by itself. The same damage at every distance, more on stunned targets. |
 | Right click | Lasso: catches the enemy and drags them to you (flies through tumbleweeds) |
-| C | Bramble: throws a tumbleweed that stops and stuns the enemy who touches it (not you), and is used up. Shoot it to knock it around. 3 stored uses. |
-| V | Horse: charges off in the direction you were facing for 3 seconds (can't steer), bounces off walls, smashes structures, tramples the enemy. The horse has its own 180 HP that takes hits first, but a stun, a rope or chain, or one really heavy hit knocks him off. While riding, left click fires a burst of 6 bullets. |
+| C | Bramble: throws a tumbleweed that stops and stuns the enemy who touches it (not you), and is used up. Shoot it to knock it around. 2 stored uses. |
+| V | Horse: charges off in the direction you were facing for 3 seconds (can't steer), bounces off walls, smashes structures, tramples the enemy. The horse has its own 180 HP that takes hits first, but a stun, a rope or chain, or one really heavy hit knocks him off. While riding, left click fires a burst of 6 bullets, and nothing else works: no lasso, bramble, roll or kick. |
 | Space | Roll in the direction you're walking, briefly invincible |
 
 **Refractor**

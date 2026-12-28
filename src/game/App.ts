@@ -112,8 +112,8 @@ export class App {
   private meter: Meter;
   private roundPick: RoundPick;
 
-  /** The rules for friendly matches and the test lab (config/rules.ts). */
-  private rules: Rules = cleanRules(loadSetting('rules', {}));
+  /** The rules for friendly matches (always normal when a room opens) and the test lab (which remembers its own). See config/rules.ts. */
+  private rules: Rules = {};
   /** In the test lab: training and bot matches use those rules too. */
   private lab = false;
 
@@ -181,6 +181,10 @@ export class App {
       friends: () => this.friendsPanel.open(true),
       join: (code) => void this.joinMatch(code),
       rules: () => this.editRules(() => this.friendly.show()),
+      normalRules: () => {
+        this.setRules({});
+        this.friendly.setRules([]);
+      },
       back: () => this.toMenu(),
       copy: copyText,
       mode: (teams) => this.setTeams(teams),
@@ -462,7 +466,7 @@ export class App {
 
   private setRules(rules: Rules): void {
     this.rules = rules;
-    saveSetting('rules', rules);
+    if (this.lab) saveSetting('rules', rules);
     if (this.online?.hosting) this.online.setRules(rules);
   }
 
@@ -475,6 +479,7 @@ export class App {
 
   /** Admins: try any rules, against the dummy, a bot, or a friend. */
   private openLab(): void {
+    if (!this.lab) this.rules = cleanRules(loadSetting('rules', {}));
     this.lab = true;
     this.showOnly(() =>
       this.rulesScreen.open('Test lab', this.rules, (r) => this.setRules(r), [
@@ -764,6 +769,7 @@ export class App {
     this.online?.leave();
     this.setOnline(null);
     this.setSession(null);
+    if (!this.lab) this.rules = {}; // (from the test lab: with its rules)
     this.lab = false;
     this.teams = false;
     this.showOnly(() => this.friendly.open(ruleWords(this.rules)));
@@ -804,6 +810,7 @@ export class App {
   private async joinMatch(code: string): Promise<void> {
     const { teams } = this;
     this.teams = false;
+    this.rules = {};
     this.leaveRoom(() => this.friendly.open(ruleWords(this.rules)));
     this.setSession(null);
     this.lab = false;

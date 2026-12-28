@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { existsSync, readdirSync } from 'node:fs';
 import { devSaveTuningPlugin } from './tools/devSavePlugin.ts';
 
 export default defineConfig(({ command }) => {
@@ -6,7 +7,7 @@ export default defineConfig(({ command }) => {
   return {
   // Relative paths so the built game works from any folder or host (Cloudflare Pages, Electron...).
   base: './',
-  define: { __BUILD__: JSON.stringify(version) },
+  define: { __BUILD__: JSON.stringify(version), __SOUND_FILES__: JSON.stringify(existsSync('public/sfx') ? readdirSync('public/sfx') : []) },
   plugins: [
     devSaveTuningPlugin(),
     { name: 'version-file', generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.txt', source: version }); } }, // open games compare themselves with this (src/platform/update.ts)

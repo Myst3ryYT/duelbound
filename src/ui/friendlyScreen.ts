@@ -17,6 +17,7 @@ export interface FriendlyActions {
   friends: () => void;
   join: (code: string) => void;
   rules: () => void;
+  normalRules: () => void;
   back: () => void;
   copy: (text: string) => Promise<boolean>;
   /** 1v1 or 2v2? */
@@ -47,6 +48,7 @@ export class FriendlyScreen extends Screen {
         <span class="note"></span>
         <form data-id="join"><span>Got a code?</span><input data-id="joinCode" maxlength="5" placeholder="ABCDE" autocomplete="off" spellcheck="false"><button>Join</button></form>
       </header>
+      <div class="odd-rules" data-id="odd" hidden><b>Not the normal rules</b><span></span><button data-id="oddLook"></button><button data-id="oddReset">Back to normal</button></div>
       <main>
         <section class="ours"><h2 data-id="oursName"></h2><div data-id="ours"></div></section>
         <b class="versus">VS</b>
@@ -71,18 +73,27 @@ export class FriendlyScreen extends Screen {
     this.onClick('mix', actions.mix);
     this.onClick('start', actions.start);
     this.onClick('rules', actions.rules);
+    this.onClick('oddLook', actions.rules);
+    this.onClick('oddReset', actions.normalRules);
     this.onClick('more', () => this.showOptions(!!this.el('options').hidden));
-    const copy = (what: 'link' | 'code') => {
-      if (this.room) void actions.copy(this.room[what]).then((ok) => this.setStatus(ok ? `Copied the ${what}. Send it to a friend!` : 'The browser blocked copying: write the code down.'));
-    };
-    this.onClick('copyLink', () => copy('link'));
-    this.onClick('copyCode', () => copy('code'));
+    this.onClick('copyLink', () => this.copy('link', this.el('copyLink')));
+    this.onClick('copyCode', () => this.copy('code', this.el('copyCode')));
     const code = this.el<HTMLInputElement>('joinCode');
     code.addEventListener('input', () => (code.value = code.value.toUpperCase()));
     this.el('join').addEventListener('submit', (e) => {
       e.preventDefault();
       playSound('ui_click');
       if (code.value.trim()) actions.join(code.value.trim());
+    });
+  }
+
+  private copy(what: 'link' | 'code', button: HTMLElement): void {
+    if (!this.room) return;
+    void this.actions.copy(this.room[what]).then((ok) => {
+      this.setStatus(ok ? `Copied the ${what}. Send it to a friend!` : 'The browser blocked copying: write the code down.');
+      if (!ok) return;
+      button.textContent = 'Copied!';
+      setTimeout(() => (button.textContent = `Copy ${what}`), 1500);
     });
   }
 
@@ -168,6 +179,13 @@ export class FriendlyScreen extends Screen {
     box.className = `slot ${s ? '' : 'free'} ${s?.away ? 'away' : ''}`;
     if (!s) {
       box.append(Object.assign(document.createElement('i'), { textContent: '+' }), this.button('Invite friend', 'main', () => this.actions.friends()));
+      const copies = document.createElement('div');
+      for (const what of ['link', 'code'] as const) {
+        const b = this.button(`Copy ${what}`, '', () => this.copy(what, b));
+        b.disabled = !this.room;
+        copies.append(b);
+      }
+      box.append(copies);
       if (room && this.host) box.append(this.button('Add bot', '', () => this.actions.addBot(at)));
       if (room && !ours) box.append(this.button('Switch to here', '', () => this.actions.sit(at)));
       return box;
@@ -185,7 +203,7 @@ export class FriendlyScreen extends Screen {
   setRoom(room: { code: string; link: string } | null): void {
     this.room = room;
     this.el('code').textContent = room?.code ?? '.....';
-    for (const id of ['copyLink', 'copyCode']) this.el<HTMLButtonElement>(id).disabled = !room;
+    this.root.querySelectorAll<HTMLButtonElement>('[data-id^="copy"], .slot.free > div button').forEach((b) => (b.disabled = !room));
     this.setStatus(room ? 'Waiting for someone to join...' : 'Opening your room...');
   }
 
@@ -194,7 +212,12 @@ export class FriendlyScreen extends Screen {
     this.el('status').classList.toggle('error', error);
   }
 
+  /** `words` = what's different from the normal game. Anything at all: a warning right across the room. */
   setRules(words: string[], editable = true): void {
+    this.el('odd').hidden = !words.length;
+    this.el('odd').querySelector('span')!.textContent = words.join(', ');
+    this.el('oddLook').textContent = editable ? 'Change' : 'Look';
+    this.el('oddReset').hidden = !editable;
     this.el('rules').innerHTML = `<b>Rules</b><span></span><i>${editable ? 'Change' : 'Look'}</i>`;
     this.el('rules').querySelector('span')!.textContent = words.join(', ') || 'Normal';
   }

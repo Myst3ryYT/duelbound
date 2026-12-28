@@ -1,7 +1,7 @@
 ﻿/**
  * SHERIFF - C - Bramble (instant, object)
  * Summons a tumbleweed next to the Sheriff, thrown in the direction you're aiming.
- * Up to 3 are stored up, like mirrors (one comes back every chargeTime seconds).
+ * Two are stored up, like mirrors (one comes back every chargeTime seconds).
  * Shooting it knocks it around; it bounces off walls and structures.
  * Touching it hurts and stuns the enemy (the Sheriff's own tumbleweed leaves him alone):
  * they stop dead and are stunned, and the tumbleweed is used up.
@@ -25,7 +25,7 @@ export const bramble: AbilityDef = {
   charges: (t) => t.sheriff.bramble.charges,
 
   update({ world, tuning, fighter: f, slot, pressed }) {
-    if (!pressed || !isReady(f, slot)) return;
+    if (!pressed || !isReady(f, slot) || f.vars.mountT > 0) return; // (not from the horse)
     const b = tuning.sheriff.bramble;
     const dirX = DMath.cos(f.aimAngle);
     const dirY = DMath.sin(f.aimAngle);

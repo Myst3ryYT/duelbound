@@ -340,6 +340,14 @@ export const SOUNDS = {
   pick_lock: { file: 'pick_lock.wav' }, // ranked, between rounds: someone has chosen
   round_tie: { file: 'round_tie.wav' },
   match_win: { file: 'match_win.wav' },
+  // the results screen, in this order
+  card_in: { file: 'card_in.wav' }, // the winner's card flies in
+  card_big: { file: 'card_big.wav' }, // ...and grows (you won)
+  card_big_lost: { file: 'card_big_lost.wav' }, // ...and grows (you lost)
+  card_over: { file: 'card_over.wav' }, // ...and moves to its place
+  sheet_line: { file: 'sheet_line.wav' }, // a line of numbers slides in
+  count_tick: { file: 'count_tick.wav' }, // numbers running up
+  count_done: { file: 'count_done.wav' }, // ...and stopping
   ui_hover: { file: 'ui_hover.wav' }, // mouse over a menu button
 };
 

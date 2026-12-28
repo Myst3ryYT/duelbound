@@ -43,7 +43,7 @@ export class ReportBox {
   }
 
   bug(): void {
-    this.open('', 'Report a bug', 'What happened, and what were you doing? Please leave out anything personal.', []);
+    this.open('', 'A bug?', 'What happened, and what were you doing? Please leave out anything personal.', []);
   }
   /** `chat` = the last things they wrote: goes along with the report. */
   player(name: string, chat: string[]): void {

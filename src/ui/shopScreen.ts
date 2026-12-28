@@ -62,7 +62,7 @@ abstract class Wardrobe extends Screen {
       <main>${middle}</main>`,
       'full-screen wardrobe',
     );
-    this.stage = new Stage(this.el('stage'), 60, 54);
+    this.stage = new Stage(this.el('stage'), 60, 54, 4);
     this.stage.floor = '#d6d7d4';
     this.onClick('back', () => this.goBack() || actions.back());
     this.onClick('other', actions.other);
@@ -282,7 +282,7 @@ export class LockerScreen extends Wardrobe {
        </div>`,
       actions,
     );
-    this.body = new Stage(this.el('body'), 60, 54);
+    this.body = new Stage(this.el('body'), 60, 54, 4);
     this.body.floor = '#d6d7d4';
   }
 

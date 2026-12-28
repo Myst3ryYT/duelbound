@@ -4,6 +4,7 @@
  */
 import { tierOf } from '../config/ranks.ts';
 import { profile } from '../net/account.ts';
+import { canFullscreen, isFullscreen, onFullscreen, setFullscreen } from '../platform/comfort.ts';
 import { CLASS_ORDER } from '../sim/classes/registry.ts';
 import { Logo } from './logo.ts';
 import { unseenNews } from './newsScreen.ts';
@@ -30,6 +31,10 @@ const MORE = [
 ] as const;
 /** A gear, drawn in squares. */
 const GEAR = '<svg viewBox="0 0 11 11" shape-rendering="crispEdges"><path fill="currentColor" fill-rule="evenodd" d="M4 0h3v2h1V1h2v2H9v1h2v3H9v1h1v2H8V9H7v2H4V9H3v1H1V8h1V7H0V4h2V3H1V1h2v1h1zM4 4v3h3V4z"/></svg>';
+/** Four corners, pointing out (go full screen) or in (leave it). */
+const corners = (d: string) => `<svg viewBox="0 0 11 11" shape-rendering="crispEdges"><path fill="currentColor" d="${d}"/></svg>`;
+const GROW = corners('M0 0h4v2H2v2H0zM7 0h4v4H9V2H7zM0 7h2v2h2v2H0zM9 7h2v4H7V9h2z');
+const SHRINK = corners('M2 0h2v4H0V2h2zM7 0h2v2h2v2H7zM0 7h4v4H2V9H0zM7 7h4v2H9v2H7z');
 export type MenuActions = Record<(typeof PLAY)[number][0] | (typeof MORE)[number][0] | 'settings' | 'help' | 'purse' | 'news' | 'bug', () => void>;
 
 export class MainMenu extends Screen {
@@ -44,12 +49,21 @@ export class MainMenu extends Screen {
         <nav>${PLAY.map(([id, name]) => `<button data-id="${id}">${name}<em></em></button>`).join('')}</nav>
         <div class="more">${MORE.map(([id, name]) => `<button data-id="${id}">${name}</button>`).join('')}</div>
       </div>
-      <div class="corner"><button class="purse" data-id="purse"></button><button data-id="help" title="How to play">?</button><button data-id="settings" title="Settings">${GEAR}</button></div>
+      <div class="corner"><button class="purse" data-id="purse"></button><button data-id="help" title="How to play">?</button><button data-id="full"></button><button data-id="settings" title="Settings">${GEAR}</button></div>
       <div class="small-print"><button data-id="news">What's new<i></i></button><button data-id="bug">Report a bug</button><a href="./privacy.html" target="_blank">Privacy</a><a href="./terms.html" target="_blank">Terms</a></div>`,
       'home-screen',
     );
     this.el('logo').replaceWith(this.logo.canvas);
     for (const [id, go] of Object.entries(actions)) this.onClick(id, go);
+    const full = this.el('full');
+    const draw = () => {
+      full.innerHTML = isFullscreen() ? SHRINK : GROW;
+      full.title = isFullscreen() ? 'Leave full screen' : 'Full screen';
+    };
+    draw();
+    onFullscreen(draw);
+    full.hidden = !canFullscreen();
+    this.onClick('full', () => void setFullscreen(!isFullscreen()));
   }
 
   show(): void {

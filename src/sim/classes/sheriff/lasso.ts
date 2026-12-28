@@ -20,7 +20,7 @@ export const lasso: AbilityDef = {
   cooldown: (t) => t.sheriff.lasso.cooldown,
 
   update({ world, tuning, fighter: f, slot, pressed }) {
-    if (!pressed || !isReady(f, slot)) return;
+    if (!pressed || !isReady(f, slot) || f.vars.mountT > 0) return; // (not from the horse)
     const l = tuning.sheriff.lasso;
     spawnProjectile(world, tuning, {
       ownerId: f.id,

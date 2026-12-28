@@ -3,11 +3,14 @@
  * and a big button for the next one. (The VICTORY / DEFEAT right after the K.O. is drawn by render/hud.ts.)
  */
 import { playSound } from '../audio/sfx.ts';
+import type { SoundId } from '../config/assets.ts';
+import { COMFORT } from '../platform/comfort.ts';
 import type { Result } from '../net/matchmaker.ts';
 import type { MatchStats } from '../render/juice.ts';
 import { CARD_H, CARD_W, drawCard, type CardInfo } from '../render/card.ts';
 import { classInfo } from './classInfo.ts';
 import { RankChange } from './rankedScreens.ts';
+import { ResultsBackdrop } from './resultsBackdrop.ts';
 import { drawHead } from './uiFeel.ts';
 
 export interface MatchOver {
@@ -24,6 +27,8 @@ export interface MatchOver {
 
 const COUNT_FROM = 1.7; // seconds: the card is in its place, the numbers start running
 const COUNT_TIME = 0.9;
+/** What you hear when (seconds). It follows the card's and the numbers' movements in style.css (card-in, sheet-in). */
+const CUES: [at: number, sound: SoundId | 'grow'][] = [[0, 'card_in'], [0.68, 'grow'], [1.24, 'card_over'], [1.65, 'sheet_line'], [1.78, 'sheet_line'], [1.92, 'sheet_line'], [COUNT_FROM + COUNT_TIME, 'count_done']];
 const CARD_ROOM = 8; // for its shadow
 
 export class MatchOverMenu {
@@ -31,6 +36,11 @@ export class MatchOverMenu {
   private rank = new RankChange();
   private cards: CardInfo[] = [];
   private began = 0;
+  private backdrop = new ResultsBackdrop();
+  private won = false;
+  private words = ['', '']; // for the tickers: who won, and the rounds
+  private heard = 0; // seconds up to which the sounds have been played
+  private lastTick = 0;
   private numbers: { el: HTMLElement; value: number; digits: number; unit: string }[] = [];
   private pending: Result | null = null; // (waits until the card is in its place)
 
@@ -39,6 +49,7 @@ export class MatchOverMenu {
     this.root.hidden = true;
     this.root.innerHTML = `
       <div class="rays"></div>
+      <canvas class="print" data-id="print"></canvas>
       <canvas class="winner-card" data-id="card"></canvas>
       <div class="sheet">
         <h1 data-id="title"></h1>
@@ -121,6 +132,12 @@ export class MatchOverMenu {
       return d;
     }));
 
+    this.won = won;
+    const mine = s.rounds.filter((r) => r?.winner === o.side).length;
+    const theirs = s.rounds.filter(Boolean).length - mine;
+    this.words = [o.cards.map((c) => c.name).join(' + '), `${Math.max(mine, theirs)} - ${Math.min(mine, theirs)}`];
+    this.heard = -1;
+    this.lastTick = 0;
     this.cards = o.cards;
     const c = this.el('card') as HTMLCanvasElement;
     c.width = (CARD_W + CARD_ROOM) * o.cards.length;
@@ -142,6 +159,8 @@ export class MatchOverMenu {
     g.clearRect(0, 0, c.width, c.height);
     this.cards.forEach((card, i) => drawCard(g, card, i * (CARD_W + CARD_ROOM), 0, 1, now));
     const t = now - this.began;
+    this.backdrop.draw(this.el('print') as HTMLCanvasElement, this.won, this.words[0], this.words[1], COMFORT.calm ? 9 : t);
+    this.sounds(t);
     const k = 1 - (1 - Math.max(0, Math.min(1, (t - COUNT_FROM) / COUNT_TIME))) ** 3;
     for (const n of this.numbers) {
       const words = (n.value * k).toFixed(n.digits) + n.unit;
@@ -152,6 +171,17 @@ export class MatchOverMenu {
       this.rank.show(this.pending);
       this.pending = null;
     }
+  }
+
+  private sounds(t: number): void {
+    // (only the latest one, if the window was busy for a moment; calm menus have no flying card to hear)
+    const due = CUES.filter(([at]) => at > this.heard && at <= t && (!COMFORT.calm || at > COUNT_FROM)).pop();
+    if (due) playSound(due[1] === 'grow' ? (this.won ? 'card_big' : 'card_big_lost') : due[1]);
+    this.heard = t;
+    const k = (t - COUNT_FROM) / COUNT_TIME;
+    if (k <= 0 || k >= 1 || t - this.lastTick < 0.05) return;
+    this.lastTick = t;
+    playSound('count_tick', { pitch: 0.7 + k * 0.8 });
   }
 
   /** Ranked: what the match did to your Duel Points. */

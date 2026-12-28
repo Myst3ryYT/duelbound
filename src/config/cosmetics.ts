@@ -120,6 +120,7 @@ export const ITEMS: Item[] = [
   trail('rainbow', 'Double rainbow', L, { fx: 'rainbow', colors: RAINBOW }),
   trail('void', 'Mind the gap', L, { fx: 'void', colors: VOID }),
   trail('comet', 'Re-entry', L, { fx: 'comet', colors: ['#ffffff', '#fff6b0', '#ff8a00', '#ff2a1a', '#4a4a52'] }),
+  trail('light', 'Speed of light', L, { fx: 'ribbon', colors: ['#43b4ff', '#a34dff', '#ff5fb0'] }),
   trail('champion', 'Gold standard', E, { rank: 'Gold', fx: 'comet', colors: ['#ffffff', '#fff6b0', '#ffc82a', '#b87814', '#5a3408'] }),
 
   // ---- Auras ----
@@ -138,6 +139,7 @@ export const ITEMS: Item[] = [
   aura('planets', 'Centre of the universe', L, { fx: 'planets', colors: ['#ff8a00', '#43b4ff', '#ff5fb0', '#ffd800'] }),
   aura('inferno', 'On fire', L, { fx: 'inferno', colors: FIRE }),
   aura('shadow', 'Second shadow', L, { fx: 'inferno', colors: ['#6a3a9a', '#3a1a5a', '#1c0c30', '#0b0b0e', '#0b0b0e'] }),
+  aura('star', 'Main character', L, { fx: 'star', colors: ['#ffd34d', '#ff5fb0', '#43b4ff'] }),
   aura('platinum', 'Static charge', E, { rank: 'Platinum', fx: 'charge', colors: ['#ffffff', '#a8fbf0', '#43b4ff'] }),
   aura('crown', 'Heavy is the head', L, { rank: 'Duelist', fx: 'crown', colors: GOLD }),
 
@@ -165,6 +167,7 @@ export const ITEMS: Item[] = [
   entrance('ufo', 'Returned', L, { fx: 'ufo', colors: ['#a8f02a', '#f0ffb0', '#6a7088'] }),
   entrance('lightning', 'Struck twice', L, { fx: 'strike', colors: ['#ffffff', '#ffe95a', '#43b4ff'] }),
   entrance('meteor', 'Extinction event', L, { fx: 'meteor', colors: FIRE }),
+  entrance('hologram', 'Special guest', L, { fx: 'hologram', colors: ['#43b4ff', '#c8f4ff'] }),
   entrance('silver', 'Under new management', R, { rank: 'Silver', fx: 'strike', colors: ['#ffffff', '#c8ccd8', '#8a8f9c'] }),
 
   // ---- Knock-outs ----
@@ -186,6 +189,7 @@ export const ITEMS: Item[] = [
   ko('blackhole', 'Event horizon', L, { fx: 'blackhole', colors: VOID }),
   ko('orbital', 'Orbital strike', L, { fx: 'orbital', colors: ['#ffffff', '#ff5fb0', '#ff2a1a'] }),
   ko('nuke', 'Overkill', L, { fx: 'nuke', colors: FIRE }),
+  ko('nova', 'Supernova', L, { fx: 'nova', colors: ['#ffffff', '#ffd34d', '#ff5fb0', '#a34dff'] }),
   ko('diamond', 'Cut and polished', L, { rank: 'Diamond', fx: 'crystals', colors: ICE }),
 
   // ---- Victory ----
@@ -199,6 +203,7 @@ export const ITEMS: Item[] = [
   win('power', 'Final form', L, { fx: 'power', colors: ['#ffffff', '#ffe95a', '#ff8a00'] }),
   win('fireworks', 'Midnight', L, { fx: 'fireworks', colors: PARTY }),
   win('abducted', 'Beam me up', L, { fx: 'abducted', colors: ['#a8f02a', '#f0ffb0', '#6a7088'] }),
+  win('stage', 'Headliner', L, { fx: 'stage', colors: ['#ff5fb0', '#43b4ff', '#ffd34d', '#a34dff'] }),
   win('gold', 'Podium', E, { rank: 'Gold', fx: 'podium', shape: 'star', colors: GOLD }),
 
   // ---- Portrait cards ----
@@ -215,6 +220,9 @@ export const ITEMS: Item[] = [
   card('code', 'Mainframe', E, { fx: 'code', colors: ['#06140a', '#4af05a', '#148a2a'] }),
   card('fire', 'Heat haze', L, { fx: 'fire', colors: FIRE }),
   card('aurora', 'Northern lights', L, { fx: 'aurora', colors: ['#061a2a', '#16c7c0', '#5ae08a', '#a34dff'] }),
+  card('lavalamp', 'Lava lamp', E, { fx: 'liquid', colors: ['#2a0a4a', '#a3207a', '#ff5fb0', '#ffb02a'] }),
+  card('oil', 'Oil slick', L, { fx: 'liquid', colors: ['#0b0b1e', '#1c3ac0', '#16c7c0', '#a34dff', '#ff5fb0'] }),
+  card('foil', 'First edition', L, { fx: 'foil', colors: ['#5a6070', '#a0a8b8'] }),
   card('bronze', 'Bronze plate', C, { rank: 'Bronze', fx: 'metal', colors: ['#6a3414', '#b0642c', '#e8a868'] }),
   card('silver', 'Silver plate', R, { rank: 'Silver', fx: 'metal', colors: ['#5a6070', '#a0a8b8', '#ffffff'] }),
   card('gold', 'Gold plate', E, { rank: 'Gold', fx: 'metal', colors: ['#8a5a10', '#ffc82a', '#fff6b0'] }),
@@ -242,6 +250,9 @@ export const ITEMS: Item[] = [
   frame('fire', 'Handle with care', L, { fx: 'fire', colors: FIRE }),
   frame('lightning', 'High voltage', L, { fx: 'bolt', colors: ['#17131f', '#ffe95a', '#ffffff', '#43b4ff'] }),
   frame('void', 'Do not enter', L, { fx: 'fire', colors: VOID }),
+  frame('neon', 'Open late', L, { fx: 'neon', colors: ['#ff3da8', '#ffc0de'] }),
+  frame('neonblue', 'Night drive', L, { fx: 'neon', colors: ['#1c8aff', '#c8f4ff'] }),
+  frame('holo', 'Mint condition', L, { fx: 'holo', colors: ['#8a93a8'] }),
   frame('silver', 'Silver edge', R, { rank: 'Silver', fx: 'shine', colors: ['#5a6070', '#a0a8b8', '#ffffff'] }),
   frame('goldrank', 'Gold edge', E, { rank: 'Gold', fx: 'shine', colors: ['#8a5a10', '#ffc82a', '#fff6b0'] }),
   frame('diamond', 'Diamond edge', L, { rank: 'Diamond', fx: 'shine', colors: ['#1c4ac0', '#43b4ff', '#ffffff'] }),

@@ -5,6 +5,7 @@
  */
 import { ART_PIXEL } from '../config/assets.ts';
 import { COMFORT } from '../platform/comfort.ts';
+import { light } from './glow.ts';
 import { snap } from './pixels.ts';
 import { shape } from './shapes.ts';
 
@@ -31,6 +32,7 @@ export interface Particle {
   colors: readonly string[]; // changes through these over its life
   shape?: string; // a little picture (shapes.ts) instead of a square
   under?: boolean; // drawn beneath the fighters
+  light?: number; // soft light around it, this far (world units)
   to?: { x: number; y: number; pull: number }; // sucked towards a spot
   image?: { sprite: CanvasImageSource; w: number; h: number; spin: number }; // a flying hat
 }
@@ -140,6 +142,7 @@ export class Particles {
         continue;
       }
       const color = p.colors[Math.min(p.colors.length - 1, Math.floor(k * p.colors.length))];
+      if (p.light) light(ctx, x, y, p.light * (1 - k * 0.6), color, 0.42 * (1 - k));
       if (p.shape && k < 0.88) {
         const s = shape(p.shape, color, Math.floor(p.age * 10));
         ctx.drawImage(s, snap(x) - Math.floor(s.width / 2) * P, snap(y) - Math.floor(s.height / 2) * P, s.width * P, s.height * P);

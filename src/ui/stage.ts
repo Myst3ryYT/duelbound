@@ -8,7 +8,7 @@ import { dressed, trailColor } from '../render/cosmetics.ts';
 import { Particles } from '../render/particles.ts';
 import { pixelDisc } from '../render/pixels.ts';
 import { findSprite, outlineOf, washed } from '../render/sprites.ts';
-import { auraFx, cardFx, drawPet, entranceFx, frameFx, koFx, trailFx, winFx } from '../render/vfx.ts';
+import { auraFx, cardFx, drawPet, entranceFx, frameFx, koFx, paintGlow, trailFx, winFx } from '../render/vfx.ts';
 
 const P = ART_PIXEL;
 const INK = '#0b0b0e';
@@ -23,6 +23,7 @@ export class Stage {
   slot: Slot | null = null;
   floor = '#c9c7be';
   private g: CanvasRenderingContext2D;
+  private small: boolean; // one of the little ones
   private fx = new Particles();
   private t = 0;
   private last = 0;
@@ -31,11 +32,12 @@ export class Stage {
   private trailAt = 0;
   private marks: { x: number; y: number; r: number; c: string }[] = [];
 
-  /** Size in art pixels. */
-  constructor(canvas: HTMLCanvasElement, width: number, height: number) {
+  /** Size in art pixels. `fine` = canvas pixels per art pixel (more than one: soft light really looks soft). */
+  constructor(canvas: HTMLCanvasElement, private width: number, private height: number, private fine = 1) {
     this.canvas = canvas;
-    canvas.width = width;
-    canvas.height = height;
+    this.small = width < 60;
+    canvas.width = width * fine;
+    canvas.height = height * fine;
     this.g = canvas.getContext('2d')!;
   }
 
@@ -53,7 +55,7 @@ export class Stage {
     this.last = now;
     this.t += dt;
     const { g, t, slot, look } = this;
-    const [w, h] = [this.canvas.width * P, this.canvas.height * P];
+    const [w, h] = [this.width * P, this.height * P];
     const [x, y] = [w / 2, h * 0.58];
     const loop = (slot && LOOP[slot]) || Infinity;
     const at = loop === Infinity ? t : t % loop;
@@ -67,7 +69,7 @@ export class Stage {
       this.hiddenFor = slot === 'entrance' ? entranceFx(this.fx, x, y, itemOf(look.entrance)) : 0;
     }
 
-    g.setTransform(1 / P, 0, 0, 1 / P, 0, 0);
+    g.setTransform(this.fine / P, 0, 0, this.fine / P, 0, 0);
     g.imageSmoothingEnabled = false;
     g.fillStyle = this.floor;
     g.fillRect(0, 0, w, h);
@@ -93,9 +95,8 @@ export class Stage {
   }
 
   private stand(x: number, y: number, dt: number, at: number): void {
-    const { g, t, slot, look } = this;
+    const { g, t, slot, look, small } = this;
     if (at < this.hiddenFor) return;
-    const small = this.canvas.width < 60;
     const pet = !small || slot === 'pet' ? itemOf(look.pet) : undefined;
     if (pet?.shape) {
       if (small) return drawPet(g, pet.shape, x, y - 6, t, false, false);
@@ -115,7 +116,7 @@ export class Stage {
     const item = itemOf(this.look.trail);
     const go = trailFx(item);
     const x = Math.min(w + 80, -60 + at * Math.max(300, w * 1.35));
-    for (; go && this.trailAt < x && this.trailAt < w + 40; this.trailAt += 9) go(this.fx, this.trailAt, y, 1, 0, Math.floor(this.trailAt / 9), item!);
+    for (; go && this.trailAt < x && this.trailAt < w + 40; this.trailAt += 9) go(this.fx, this.trailAt, y, 1, 0, Math.floor(this.trailAt / 9) + 60, item!);
     if (!dt || x > w + 60) return;
     const f = dressed(this.classId, this.look, this.t)?.side[1].image;
     for (let i = 3; f && i >= 1; i--) {
@@ -128,7 +129,7 @@ export class Stage {
 
   /** You on the left, the dummy on the right. For a moment. */
   private knockOut(at: number, dt: number, x: number, y: number): void {
-    const small = this.canvas.width < 60;
+    const { small } = this;
     const [me, them] = small ? [-999, x] : [x - 66, x + 50];
     this.fighter(me, y, 'side', false);
     const dummy = findSprite('dummy');
@@ -140,6 +141,7 @@ export class Stage {
     const all = dressed(this.classId, this.look, this.t);
     if (!all) return;
     const f = (face === 'left' ? all.side : all[face])[walking ? 1 + (Math.floor(this.t * 9) % 2) : 0];
+    paintGlow(this.g, this.look.paint, x, y, this.t);
     pixelDisc(this.g, x, y + 36, 27, 9, 'rgba(11,11,14,0.25)');
     this.sprite(f.image, x, y - (Math.floor(this.t * 1.6) % 2 && !walking ? P : 0), face === 'left');
   }
@@ -159,7 +161,7 @@ export class Stage {
 
 /** A tiny stage for one item. (Titles are only words: they get none.) */
 export function thumbnail(item: Item, classId: string, floor: string, wide = false): Stage {
-  const s = new Stage(document.createElement('canvas'), wide ? 103 : 50, wide ? 52 : 40);
+  const s = new Stage(document.createElement('canvas'), wide ? 103 : 50, wide ? 52 : 40, 2);
   s.classId = classId;
   s.look = { [item.slot]: item.id };
   s.slot = item.slot;

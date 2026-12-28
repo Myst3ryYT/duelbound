@@ -9,7 +9,7 @@ import { classInfo } from '../ui/classInfo.ts';
 import { getClass } from '../sim/classes/registry.ts';
 import { dressed } from './cosmetics.ts';
 import { findSprite, outlineOf } from './sprites.ts';
-import { cardFx, frameFx } from './vfx.ts';
+import { cardFx, frameFx, paintGlow } from './vfx.ts';
 import { text, textWidth, title } from './pixels.ts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -40,6 +40,7 @@ export function drawFigure(g: Ctx, look: Look | undefined, classId: string, x: n
   if (!s) return;
   const [w, h] = [s.image.width * u, s.image.height * u];
   const top = bottom - h + (Math.floor(clock * 1.6) % 2 ? u : 0);
+  paintGlow(g, look?.paint, x, bottom - h / 2, clock, (u / 3) * 0.85);
   g.save();
   g.translate(x, 0);
   if (flip) g.scale(-1, 1);

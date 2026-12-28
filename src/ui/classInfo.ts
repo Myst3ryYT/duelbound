@@ -21,7 +21,7 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
       primary: 'One shot per click, six shots, then a reload. Every bullet hits just as hard, near or far.',
       secondary: 'Catch them and drag them all the way to you.',
       ability1: 'A tumbleweed that stuns whoever it touches. Shoot it to steer it.',
-      ability2: 'Charge in a straight line, trample them, fire in bursts.',
+      ability2: 'Charge in a straight line, trample them, fire in bursts. Nothing else works up there, and a stun throws you off.',
       mobility: 'A long dodge. Nothing can hit you at the start of it.',
     },
   },

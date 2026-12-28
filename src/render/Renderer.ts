@@ -44,7 +44,7 @@ import { RING } from '../sim/classes/boxer/ring.ts';
 import { isPhased } from '../sim/placeables.ts';
 import { Backdrop } from './backdrop.ts';
 import { petFlies } from './shapes.ts';
-import { auraFx, drawPet, entranceFx, trailFx, winFx, type Pose } from './vfx.ts';
+import { auraFx, drawPet, entranceFx, paintGlow, trailFx, winFx, type Pose } from './vfx.ts';
 
 /** A fading line left behind a fast projectile (looks only). */
 interface Trail {
@@ -106,6 +106,7 @@ export class Renderer {
   private dashes = new Map<number, { x: number; y: number; n: number }>(); // where each dash trail got to
   private pets = new Map<number, { x: number; y: number; right: boolean }>();
   private hidden = new Map<number, number>(); // fighters still making their entrance: until when (clock)
+  private thrown = new Map<number, number>(); // Sheriffs falling off their horse: since when (clock)
   private lastPhase = '';
   private wonAt = 0;
   private dt = 0;
@@ -131,7 +132,8 @@ export class Renderer {
     if (e.type === 'damage') {
       const fx = this.fx.get(e.targetId);
       if (fx) fx.trailHold = 0;
-    } else if (e.type === 'bounce') this.trails.get(e.projectileId)?.points.push({ x: e.x, y: e.y, t: this.clock });
+    } else if (e.type === 'sound' && e.sound === 'horse_throw') this.throwOff(e.x, e.y, world);
+    else if (e.type === 'bounce') this.trails.get(e.projectileId)?.points.push({ x: e.x, y: e.y, t: this.clock });
   }
 
   /** Behind the menus: a moving poster. */
@@ -183,7 +185,7 @@ export class Renderer {
     const size = view.arenaSize;
 
     // Clear the whole window, then switch to 1920x1080 screen units.
-    const dpr = window.devicePixelRatio || 1;
+    const { dpr } = view;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0b0b0e';
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -396,6 +398,11 @@ export class Renderer {
     // Sheriff roll: tumble once over the roll. Untouchable = flickering.
     let spin = 0;
     if (v.rollT > 0) spin = (1 - v.rollT / Math.max(0.001, tuning.sheriff.roll.duration)) * Math.PI * 2 * (v.rollDX < 0 ? -1 : 1);
+    const fell = (this.clock - (this.thrown.get(f.id) ?? -9)) / 0.35;
+    if (fell < 1) {
+      spin = (1 - fell) * Math.PI * -2 * (v.mountDX < 0 ? -1 : 1);
+      y -= 34 * (1 - fell) + Math.sin(fell * Math.PI) * 26; // out of the saddle, over, and down
+    }
     if (down) spin = Math.PI / 2;
     if (f.invulnT > 0) alpha *= Math.floor(this.clock * 24) % 2 ? 0.45 : 0.8;
 
@@ -407,6 +414,7 @@ export class Renderer {
     const dirs = f.kind === 'dummy' ? undefined : dressed(f.classId, this.looks[f.id], this.clock, sprite);
     // Cosmetics behind the fighter
     const aura = f.kind === 'player' && !down ? itemOf(this.looks[f.id]?.aura) : undefined;
+    if (!down && f.kind === 'player') paintGlow(ctx, this.looks[f.id]?.paint, x, y, this.clock);
     auraFx(aura)?.(ctx, this.juice.fx, x, y, this.clock, this.dt, false, aura!);
     const party = world.match?.matchWinner === f.side && !down && this.clock > this.wonAt ? itemOf(this.looks[f.id]?.win) : undefined;
     const pose: Pose | void = winFx(party)?.(ctx, this.juice.fx, x, y, this.clock - this.wonAt, this.dt, false, party!);
@@ -525,14 +533,27 @@ export class Renderer {
   }
 
   /** The Sheriff's horse: two gallop frames, leaning the way it runs. */
-  private drawHorse(f: Fighter, x: number, y: number): void {
+  /** Thrown off: he tumbles to the floor, and the horse gallops on without him. */
+  private throwOff(x: number, y: number, world: World): void {
+    const f = world.fighters.find((o) => o.classId === 'sheriff' && Math.hypot(o.x - x, o.y - y) < 40);
+    if (!f) return;
+    this.thrown.set(f.id, this.clock);
+    const { mountDX: dx, mountDY: dy } = f.vars;
+    this.juice.fx.act(0.9, (_g, age, k) => {
+      if (k > 0.6 && Math.floor(age * 24) % 2) return; // (flickers away)
+      const at = { x: snap(x + dx * age * 620), y: snap(y + dy * age * 620) };
+      this.drawHorse(f, at.x, at.y, dx, dy);
+      if (Math.random() < 0.4) this.juice.fx.puffs(at.x, at.y + 34, 1, ['#d6d7d4', '#a9aba9'], 40, 0.4);
+    }, true);
+  }
+
+  private drawHorse(f: Fighter, x: number, y: number, dx = f.vars.mountDX, dy = f.vars.mountDY): void {
     const { ctx } = this;
     const s = getSprite('horse');
     const sheet = s.image as HTMLImageElement;
     if (!sheet.naturalWidth) return;
     const fw = sheet.naturalWidth / 2;
     const fh = sheet.naturalHeight;
-    const { mountDX: dx, mountDY: dy } = f.vars;
     const frame = Math.floor(this.clock * 11) % 2;
     ctx.save();
     ctx.translate(x, y + 6 - frame * P);

@@ -15,10 +15,26 @@ export function setComfort(c: Partial<typeof COMFORT>): void {
   document.documentElement.classList.toggle('calm', COMFORT.calm);
 }
 
-export const isFullscreen = (): boolean => !!document.fullscreenElement;
+// Full screen. Older Safaris only know it under its "webkit" name.
+type Old = { webkitFullscreenElement?: Element; webkitRequestFullscreen?: () => void; webkitExitFullscreen?: () => void };
+const page = document.documentElement as HTMLElement & Old;
+const doc = document as Document & Old;
+export const canFullscreen = (): boolean => !!(page.requestFullscreen ?? page.webkitRequestFullscreen);
+export const isFullscreen = (): boolean => !!(document.fullscreenElement ?? doc.webkitFullscreenElement);
 export async function setFullscreen(on: boolean): Promise<void> {
-  if (on && !isFullscreen()) await document.documentElement.requestFullscreen?.().catch(() => {});
-  if (!on && isFullscreen()) await document.exitFullscreen().catch(() => {});
+  if (on === isFullscreen()) return;
+  try {
+    if (on) {
+      await (page.requestFullscreen ? page.requestFullscreen({ navigationUI: 'hide' }) : page.webkitRequestFullscreen?.());
+      // Esc opens the pause menu instead of leaving full screen (holding it still leaves). Chrome and Edge only.
+      await (navigator as Navigator & { keyboard?: { lock?: (keys: string[]) => Promise<void> } }).keyboard?.lock?.(['Escape']);
+    } else await (document.exitFullscreen ? document.exitFullscreen() : doc.webkitExitFullscreen?.());
+  } catch {
+    // (the browser said no: nothing lost)
+  }
+}
+export function onFullscreen(changed: () => void): void {
+  for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, changed);
 }
 
 /** Settings: never connect directly, so other players' computers don't learn our internet address. On unless someone switches it off. */

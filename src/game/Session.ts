@@ -187,7 +187,7 @@ export abstract class Session {
       total: this.tuning.kick.cooldown,
       active: false,
       ready: me.kickCd <= 0,
-      disabled: !this.tuning.rules.kick || me.vars.silenced > 0,
+      disabled: !this.tuning.rules.kick || me.vars.silenced > 0 || me.vars.mountT > 0,
     };
     return [...ACTIONS.map((slot) => ({
       basic: slot === 'mobility',
@@ -199,7 +199,7 @@ export abstract class Session {
       count: slot === 'primary' ? cls.ammo?.(me, this.tuning)?.current : undefined,
       charges: me.chargeMax[slot] > 0 ? me.charges[slot] : undefined,
       chargeMax: me.chargeMax[slot] > 0 ? me.chargeMax[slot] : undefined,
-      disabled: isOff(this.tuning, cls.id, slot) || me.vars.silenced > 0, // (caught in a Boxer's ring)
+      disabled: isOff(this.tuning, cls.id, slot) || me.vars.silenced > 0 || (me.vars.mountT > 0 && slot !== 'primary' && slot !== 'ability2'), // (caught in a Boxer's ring, or on the horse)
       ready: isReady(me, slot) || (me.chargeMax[slot] === 0 && me.cooldownTotals[slot] < 0.75), // tiny cooldowns (fire rate) don't flash the icon
     })), kick];
   }

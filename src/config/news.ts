@@ -1,6 +1,17 @@
 /** What's new: newest first. Shown from the main menu, with a dot while someone hasn't seen the top one. */
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
+    date: '28 December 2026',
+    title: 'Polish',
+    items: [
+      'Cosmetics shine now: soft light, foil, neon and lava lamps. 11 new ones, like Supernova, Main character, Oil slick and Mint condition.',
+      'Sheriff: a stun throws him off his horse, and up there all he can do is shoot. Bramble holds 2 charges instead of 3, and they come back faster.',
+      'The screen after a match has sounds, and a new background.',
+      'Friendly rooms always start with the normal rules, and warn everyone when they are not. Copy link and Copy code sit right under Invite friend.',
+      'Fights fill the window on every screen size, and there is a full screen button on the main menu.',
+    ],
+  },
+  {
     date: '27 December 2026',
     title: 'Momentum',
     items: [

@@ -30,6 +30,13 @@ const RECIPES: Record<SoundId, Layer[]> = {
   coins: [tone('square', 988, 988, 0.07, 0.13), tone('square', 1319, 1319, 0.3, 0.14, 0.07), tone('triangle', 2637, 2637, 0.2, 0.08, 0.07)],
   ui_click: [tone('square', 520, 780, 0.05, 0.14), rumble(500, 200, 0.05, 0.4)],
   ui_hover: [tone('square', 880, 880, 0.02, 0.05)],
+  card_in: [noise(500, 6000, 0.32, 0.4), tone('sawtooth', 110, 440, 0.32, 0.12), rumble(300, 90, 0.12, 0.7, 0.4)],
+  card_big: [rumble(900, 35, 0.6, 1), noise(7000, 700, 0.3, 0.45), ...[523, 659, 784, 1046].map((n) => tone('square', n, n, 0.55, 0.08)), tone('triangle', 131, 130, 0.8, 0.4), ...tune('triangle', [2093, 2637, 3136, 4186], 0.06, 0.1).map((l) => ({ ...l, at: l.at + 0.12 }))],
+  card_big_lost: [rumble(500, 30, 0.8, 1), noise(1600, 200, 0.4, 0.3), tone('sawtooth', 196, 98, 0.7, 0.14), tone('triangle', 233, 116, 0.8, 0.26), tone('triangle', 98, 49, 0.9, 0.4)],
+  card_over: [noise(5000, 700, 0.28, 0.32), rumble(420, 90, 0.1, 0.7, 0.26), tone('square', 330, 330, 0.05, 0.1, 0.27)],
+  sheet_line: [noise(2600, 5200, 0.05, 0.22), tone('square', 660, 660, 0.03, 0.07)],
+  count_tick: [tone('square', 880, 880, 0.025, 0.07)],
+  count_done: [rumble(600, 120, 0.1, 0.7), tone('square', 1046, 1046, 0.09, 0.13), tone('square', 1568, 1568, 0.22, 0.13, 0.07), tone('triangle', 3136, 3136, 0.3, 0.08, 0.07)],
   countdown: [tone('square', 392, 392, 0.12, 0.22), rumble(300, 80, 0.12, 0.6)],
   fight_start: [...tune('square', [523, 659, 784], 0.045, 0.2), tone('square', 1046, 1040, 0.32, 0.24, 0.14), rumble(500, 50, 0.4, 0.8, 0.14)],
   round_win: tune('square', [523, 659, 784, 1046], 0.09, 0.2),
@@ -179,7 +186,7 @@ const RECIPES: Record<SoundId, Layer[]> = {
 };
 
 /** Always exactly on pitch (melodies and menu sounds). */
-const STEADY = new Set<SoundId>(['reset', 'ui_click', 'coins', 'ui_hover', 'countdown', 'fight_start', 'round_win', 'pick_lock', 'round_tie', 'match_win']);
+const STEADY = new Set<SoundId>(['reset', 'ui_click', 'coins', 'ui_hover', 'countdown', 'fight_start', 'round_win', 'pick_lock', 'round_tie', 'match_win', 'card_big', 'card_big_lost', 'sheet_line', 'count_tick', 'count_done']);
 
 export interface PlayOptions {
   x?: number; // where in the arena (0..1080): panned left / right
@@ -223,6 +230,7 @@ export function audio(): { ac: AudioContext; out: GainNode } {
 
 function loadFiles(ac: AudioContext): void {
   for (const id of Object.keys(SOUNDS) as SoundId[]) {
+    if (!__SOUND_FILES__.includes(SOUNDS[id].file)) continue; // (don't ask the server for what isn't there)
     fetch(`${import.meta.env.BASE_URL}sfx/${SOUNDS[id].file}`)
       .then((r) => (r.ok && !(r.headers.get('content-type') ?? '').includes('text/html') ? r.arrayBuffer() : Promise.reject()))
       .then((data) => ac.decodeAudioData(data))
