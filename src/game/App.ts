@@ -183,7 +183,6 @@ export class App {
       rules: () => this.editRules(() => this.friendly.show()),
       normalRules: () => {
         this.setRules({});
-        this.friendly.setRules([]);
       },
       back: () => this.toMenu(),
       copy: copyText,
@@ -468,6 +467,7 @@ export class App {
     this.rules = rules;
     if (this.lab) saveSetting('rules', rules);
     if (this.online?.hosting) this.online.setRules(rules);
+    this.friendly.setRules(ruleWords(rules)); // (or our own room would still say "Normal")
   }
 
   /** Change the rules, then go back to where we were. (A guest can only look.) */
