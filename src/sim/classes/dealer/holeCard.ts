@@ -5,6 +5,7 @@
  * (they can still fight, dash and kick). Both players can see it.
  * Numbers: tuning.dealer.hole
  */
+import { PASSES } from '../../block.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef, ZoneKindDef } from '../../abilities.ts';
 import type { Fighter } from '../../types.ts';
@@ -56,7 +57,7 @@ export const holeCardZone: ZoneKindDef = {
     const h = tuning.dealer.hole;
     if (!canHit(world, z.ownerId, f) || f.invulnT > 0 || z.maxLife - z.life < h.settle) return;
     z.life = 0; // turned over
-    applyDamage(world, f, h.damage, z.ownerId);
+    applyDamage(world, f, h.damage, z.ownerId, PASSES);
     f.rootedT = Math.max(f.rootedT, h.hold);
     f.vars.pinnedT = h.hold; // (looks)
     emitSound(world, 'card_flip', z.x, z.y);

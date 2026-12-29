@@ -28,7 +28,7 @@
  */
 import { BAMBOO, HOLE, busy as busyShifting, COBRA, GORILLA, PANDA } from './classes/shifter/names.ts';
 import type { Tuning } from '../config/tuning.ts';
-import { ACTIONS, emptyInput, type ActionName, type Fighter, type Placeable, type PlayerInput, type World, type Zone } from './types.ts';
+import { ACTIONS, emptyInput, perButton, type ActionName, type Fighter, type Placeable, type PlayerInput, type World, type Zone } from './types.ts';
 import { clamp, dist, segmentCircle, segmentIntersect } from './math.ts';
 import { isReady } from './abilities.ts';
 import { canPlaceSegment, distanceTo, pathHits, isPhased } from './placeables.ts';
@@ -37,6 +37,8 @@ import { lungePlan } from './classes/fencer/lunge.ts';
 import { FLOOR_CARD, FLUSH } from './classes/dealer/aces.ts';
 import { hammerDanger } from './classes/builder/hammer.ts';
 import { nextParry } from './kick.ts';
+import { PIT } from './stage.ts';
+import { WINDUPS } from './block.ts';
 import { ownTracks } from './classes/conductor/track.ts';
 import { trackLength, trainOn } from './classes/conductor/train.ts';
 import { closestOnSegment, distToSegment } from './math.ts';
@@ -293,6 +295,18 @@ export class BotBrain {
       my += h.y;
     }
 
+    // Around a pit, not into its edge.
+    for (const z of world.zones) {
+      if (z.kind !== PIT) continue;
+      const far = dist(me.x, me.y, z.x, z.y) || 1;
+      const [px, py] = [(z.x - me.x) / far, (z.y - me.y) / far];
+      const into = mx * px + my * py;
+      if (far > z.radius + me.radius + 50 || into <= 0) continue;
+      const side = mx * -py + my * px < 0 ? -1 : 1;
+      mx = -py * side - px * 0.3;
+      my = px * side - py * 0.3;
+    }
+
     // ---- Dodge: step out of the path of something coming at us ----
     const threat = this.findThreat(world, tuning, me, enemy, skill);
     let speed = skill.moveSpeed;
@@ -360,6 +374,7 @@ export class BotBrain {
     else if (me.classId === 'shifter') this.playShifter(c);
     else if (me.classId === 'frog') this.playFrog(c);
     this.maybeKick(c);
+    this.maybeBlock(c, threat);
     if (ad) this.applyGates(ad, input, me, skill.brain, dt);
     // Don't mash: if a press did nothing, wait a moment before trying again.
     for (const slot of ACTIONS) {
@@ -406,6 +421,7 @@ export class BotBrain {
     if (me.vars.reloading > 0) range += b.reloadRetreat;
     if (me.hp < enemy.hp * b.lowHpRatio) range += 100;
     if (enemy.classId === 'builder' && me.classId !== 'builder' && isReady(enemy, 'secondary')) range = Math.max(range, 240);
+    if (enemy.vars.blocking > 0 && me.kickCd <= 0) range = Math.min(range, 70); // go and kick it open
     if (enemy.stunT > 0 || enemy.pullById === me.id || enemy.vars.reloading > 0) range = Math.min(range, b.pushRange);
     return range;
   }
@@ -416,11 +432,27 @@ export class BotBrain {
     if (me.kickCd > 0 || me.prevButtons.kick || enemy.invulnT > 0 || me.placing) return;
     if (d > me.radius + tuning.kick.range + enemy.radius - 4) return;
     if (me.classId === 'builder' && isReady(me, 'secondary')) return; // the hammer is better
-    if (!this.decide(this.kickDecisions, Math.floor(world.time * 2), c.skill.kickChance)) return; // one decision every half second
+    if (!(enemy.vars.blocking > 0 && this.smart) && !this.decide(this.kickDecisions, Math.floor(world.time * 2), c.skill.kickChance)) return; // one decision every half second
     input.aimX = c.seen.x;
     input.aimY = c.seen.y;
     input.buttons.kick = true;
   }
+
+  /** Block (Shift) a shot that's about to hit, for a moment. */
+  private maybeBlock(c: Ctx, threat: Threat | null): void {
+    const { me, input, tuning } = c;
+    const winding = WINDUPS.some((w) => me.vars[w] > 0);
+    const worn = me.vars.guardBroken || (me.vars.guardUsed ?? 0) > tuning.block.guard * 0.7;
+    if (threat && threat.time < 0.25 && !winding && !worn && this.decide(this.blockDecisions, threat.id, c.skill.blockChance)) this.blockT = 0.3 + this.rng() * 0.3;
+    this.blockT -= c.dt;
+    if (this.blockT <= 0 || worn || !tuning.rules.block) return;
+    input.buttons = perButton(false);
+    input.buttons.block = true;
+    input.aimX = c.seen.x;
+    input.aimY = c.seen.y;
+  }
+  private blockT = 0; // seconds left of blocking
+  private blockDecisions = new Map<number, boolean>();
 
   /** May we spend a shot now? (Not into a wall, and not into a dodge roll when playing smart.) */
   private canShoot(c: Ctx): boolean {
@@ -1424,6 +1456,10 @@ function hazardPush(world: World, me: Fighter, trackFear: number): { x: number; 
   };
   for (const o of world.objects) if (o.kind === 'sheriff_bramble' && !sameTeam(world, o.ownerId, me.id)) away(o.x, o.y, o.radius + me.radius + 90, 2);
   for (const z of world.zones) {
+    if (z.kind === PIT || z.ownerId === 0) {
+      away(z.x, z.y, z.radius + me.radius + 60, 3); // a pit, or something about to come up
+      continue;
+    }
     if (sameTeam(world, z.ownerId, me.id) || z.kind === FLOOR_CARD) continue; // (aces that missed are harmless)
     if (z.kind !== 'conductor_track') away(z.x, z.y, z.radius + me.radius + 20, 1.5);
     else if (trainOn(z)) {

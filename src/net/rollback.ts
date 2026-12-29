@@ -91,7 +91,7 @@ const same = (a: NetInput, b: NetInput) => a[0] === b[0] && a[1] === b[1] && a[2
 
 /** A short number that's (almost surely) different if anything at all in the world is different. */
 export function checksum(w: World): number {
-  const text = JSON.stringify([w.tick, w.nextId, w.fighters, w.projectiles, w.placeables, w.objects, w.zones, w.match]);
+  const text = JSON.stringify([w.tick, w.nextId, w.fighters, w.projectiles, w.placeables, w.objects, w.zones, w.match, w.stage]);
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
   return h >>> 0;

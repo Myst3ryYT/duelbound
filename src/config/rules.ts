@@ -31,6 +31,8 @@ export const OPTIONS: Option[] = [
   { path: 'player.dashCooldown', name: 'Dash every', choices: [[0.5, '0.5 s'], [1.5, '1.5 s'], [3, '3 s'], [6, '6 s']] },
   { path: 'rules.kick', name: 'Kick', choices: onOff },
   { path: 'rules.parry', name: 'Parry', choices: onOff },
+  { path: 'rules.block', name: 'Block', choices: onOff },
+  { path: 'rules.stage', name: 'Map events', choices: onOff },
 ];
 
 export const ABILITY_SLOTS = ['primary', 'secondary', 'ability1', 'ability2', 'mobility'] as const;
@@ -49,7 +51,7 @@ export const PRESETS: { name: string; about: string; rules: Rules }[] = [
     about: 'Everyone loses the ability that overlaps most with the rest of their kit.',
     rules: without({ sheriff: ['ability1'], refractor: ['ability2'], builder: ['ability1'], conductor: ['secondary'], slugger: ['ability1'], boxer: ['ability1'], fencer: ['ability1'], dealer: ['secondary'], shinobi: ['ability1'], shifter: ['ability1'] }),
   },
-  { name: 'Weapons only', about: 'Left click, dash and kick. That is all.', rules: everyone('secondary', 'ability1', 'ability2') },
+  { name: 'Weapons only', about: 'Left click, dash, kick and block. That is all.', rules: everyone('secondary', 'ability1', 'ability2') },
   { name: 'Glass cannon', about: 'Everything hurts three times as much.', rules: { 'rules.damage': 3, 'match.roundsToWin': 3 } },
   { name: 'Overclocked', about: 'Abilities come back four times as fast.', rules: { 'rules.cooldowns': 0.25, 'player.maxHp': 1000 } },
   { name: 'One hit', about: 'One health. First to five.', rules: { 'player.maxHp': 1, 'match.roundsToWin': 5 } },

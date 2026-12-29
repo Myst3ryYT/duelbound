@@ -123,7 +123,7 @@ export const ballObject: ObjectKindDef = {
   onTouch(world, tuning, o, f) {
     const b = tuning.slugger.ball;
     if (!canHit(world, o.ownerId, f) || !o.armed || DMath.hypot(o.vx, o.vy) < b.minSpeed) return false; // rolls right past
-    applyDamage(world, f, ballDamage(tuning, o), o.ownerId);
+    applyDamage(world, f, ballDamage(tuning, o), o.ownerId, { from: { x: f.x - o.vx, y: f.y - o.vy } });
     if (o.power > 4) emitFeat(world, 'homerun', o.ownerId); // (1 = not batted yet)
     applyHitstun(f, tuning.hitstun.ball, tuning.world.tickRate);
     // It bounces off them, slower, and more or less back to where it came from.

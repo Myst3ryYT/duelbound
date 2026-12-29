@@ -8,6 +8,7 @@
  * dashing), hayA / hayAnimT = direction and seconds left of the swing (looks only).
  * Numbers: tuning.boxer.haymaker
  */
+import { BREAKS } from '../../block.ts';
 import type { AbilityDef, ClassDef } from '../../abilities.ts';
 import { PINK } from '../../../config/palette.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
@@ -56,7 +57,7 @@ export const haymaker: AbilityDef = {
     const touches = (x: number, y: number, size: number) => inArc(f, f.aimAngle, h.range, h.arcDegrees, x, y, size);
     const hit = targets(world, f, touches);
     for (const t of hit) {
-      applyDamage(world, t, lerp(h.minDamage, h.maxDamage, power), f.id);
+      applyDamage(world, t, lerp(h.minDamage, h.maxDamage, power), f.id, BREAKS);
       applyHitstun(t, tuning.hitstun.haymaker, tuning.world.tickRate);
       t.kbVx = t.kbVy = 0;
       applyKnockback(t, f.aimAngle, lerp(h.minKnockback, h.maxKnockback, power));

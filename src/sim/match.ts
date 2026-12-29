@@ -16,6 +16,12 @@ import { emptyInput, perAction, type Fighter, type MatchState, type PlayerInput,
 import { CLASS_IDS } from '../config/classIds.ts';
 import { emitSound } from './events.ts';
 import { isDown, knockOut } from './teams.ts';
+import { newStage } from './stage.ts';
+
+/** The numbers for a match with this many fighters: 2v2 has a bigger arena. */
+export function forPlayers(tuning: Tuning, count: number): Tuning {
+  return count > 2 ? { ...tuning, world: { ...tuning.world, arenaSize: tuning.world.teamArenaSize } } : tuning;
+}
 
 export function newMatchState(tuning: Tuning): MatchState {
   return {
@@ -35,7 +41,8 @@ export function newMatchState(tuning: Tuning): MatchState {
 function spawnPoint(world: World, tuning: Tuning, f: Fighter): { x: number; y: number } {
   const c = tuning.world.arenaSize / 2;
   const team = world.fighters.filter((o) => o.side === f.side);
-  const { spawnDistance: d, spawnApart } = tuning.player;
+  const { spawnDistance, spawnApart } = tuning.player;
+  const d = spawnDistance * (team.length > 1 ? 1.35 : 1); // (more room in 2v2, but everyone on screen at the start)
   return { x: f.side === 0 ? c - d : c + d, y: c + (team.indexOf(f) - (team.length - 1) / 2) * spawnApart };
 }
 
@@ -74,6 +81,7 @@ function resetRound(world: World, tuning: Tuning): void {
   world.placeables = [];
   world.objects = [];
   world.zones = [];
+  world.stage = newStage(tuning);
   for (const f of world.fighters) resetFighter(world, f, tuning);
 }
 

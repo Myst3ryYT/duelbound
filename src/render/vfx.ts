@@ -728,7 +728,7 @@ const KOS: Record<string, Ko> = {
     w.shake(20);
     if (!COMFORT.calm) p.act(0.16, (g) => {
       g.fillStyle = 'rgba(255,255,255,0.75)';
-      g.fillRect(0, 0, 1080, 1080);
+      g.fillRect(0, 0, 2000, 2000); // (the whole arena, 2v2 too)
     });
     const smoke = [...i.colors!.slice(0, 4), '#4a4a52', '#66676c'];
     p.act(1.5, (g, age, k) => {

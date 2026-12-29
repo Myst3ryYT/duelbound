@@ -13,6 +13,8 @@ import { updateObjects } from './objects.ts';
 import { collideFightersWithPlaceables, updatePlaceables } from './placeables.ts';
 import { checkPullStuck, checkSlam, tickHitstun, tickStatusTimers, updateKnockback, updatePull } from './status.ts';
 import { runKick } from './kick.ts';
+import { runBlock } from './block.ts';
+import { fallIntoPits, newStage, updateStage } from './stage.ts';
 import { updateZones } from './zones.ts';
 import { updateDummy } from './training.ts';
 import { getClass } from './classes/registry.ts';
@@ -68,9 +70,10 @@ export function createTrainingWorld(tuning: Tuning, classId: string): World {
     objects: [],
     zones: [],
     match: null,
+    stage: newStage(tuning),
     events: [],
     nextId: 1,
-    options: { cooldownsDisabled: false, dummyFires: false, damage: 1 },
+    options: { cooldownsDisabled: false, dummyFires: false, damage: 1, block: tuning.block },
   };
   const c = tuning.world.arenaSize / 2;
   const d = tuning.player.spawnDistance;
@@ -111,6 +114,7 @@ export function stepWorld(world: World, inputs: Map<number, PlayerInput>, tuning
   const dt = 1 / tuning.world.tickRate;
   world.events.length = 0;
   world.options.damage = tuning.rules.damage;
+  world.options.block = tuning.block;
 
   // Match round flow: during the countdown and result screens everything is frozen
   // (players can still turn to aim).
@@ -126,6 +130,7 @@ export function stepWorld(world: World, inputs: Map<number, PlayerInput>, tuning
     return;
   }
 
+  updateStage(world, tuning, dt); // pits and pillars
   updateZones(world, tuning, dt); // slime puddles etc. (sets each fighter's speed multiplier)
   for (const f of world.fighters) {
     if (isDown(f)) {
@@ -143,6 +148,7 @@ export function stepWorld(world: World, inputs: Map<number, PlayerInput>, tuning
     if (!input) continue;
 
     updateAim(f, input);
+    runBlock(world, tuning, f, input, dt);
     if (f.rootedT > 0 || f.stunT > 0 || f.hitstunT > 0 || f.pullById) {
       f.vx = 0;
       f.vy = 0;
@@ -162,6 +168,7 @@ export function stepWorld(world: World, inputs: Map<number, PlayerInput>, tuning
   collideFightersWithPlaceables(world);
   for (const f of world.fighters) {
     clampToArena(f, tuning.world.arenaSize);
+    fallIntoPits(world, tuning, f, dt);
     if (!isDown(f)) checkSlam(world, tuning, f);
     checkPullStuck(f, dt);
     tickHitstun(f, dt);
@@ -187,9 +194,10 @@ export function createMatchWorld(tuning: Tuning, mode: 'bot' | 'online', classes
     objects: [],
     zones: [],
     match: newMatchState(tuning),
+    stage: newStage(tuning),
     events: [],
     nextId: 1,
-    options: { cooldownsDisabled: false, dummyFires: false, damage: 1 },
+    options: { cooldownsDisabled: false, dummyFires: false, damage: 1, block: tuning.block },
   };
   classes.forEach((classId, i) => {
     newFighter(world, {

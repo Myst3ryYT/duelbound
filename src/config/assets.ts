@@ -44,6 +44,7 @@ export const ART_PIXEL = 3; // world units per art pixel (arena art is 360 px wi
 
 export const SPRITES = {
   // ---- Arena and HUD ----
+  arena_floor_team: { file: 'arena_floor_team.png', size: 1800 }, // the same for 2v2 (600 x 600)
   arena_floor: { file: 'arena_floor.png', size: 1080 }, // the whole arena in one 360 x 360 picture
   hud_panel: { file: 'hud_panel.png', size: 420 }, // the panels behind the HUD, left and right of the arena (140 x 360)
   crosshair: { file: 'crosshair.png', size: 36 }, // replaces the mouse cursor
@@ -201,6 +202,17 @@ export const SOUNDS = {
   reset: { file: 'reset.wav' }, // training dummy HP reset
   ui_click: { file: 'ui_click.wav' }, // menu button pressed
   structure_destroyed: { file: 'structure_destroyed.wav' }, // a placeable was shot down
+  guard_up: { file: 'guard_up.wav' }, // block: guard up
+  guard_hit: { file: 'guard_hit.wav' }, // block: stopped a hit
+  guard_break: { file: 'guard_break.wav' }, // block: guard broken
+  guard_back: { file: 'guard_back.wav' }, // block: can block again after that
+  stage_warning: { file: 'stage_warning.wav' }, // the arena is about to change
+  pit_open: { file: 'pit_open.wav' }, // a pit opens
+  pit_fall: { file: 'pit_fall.wav' }, // someone falls in
+  pit_out: { file: 'pit_out.wav' }, // ...and climbs out
+  pillar_up: { file: 'pillar_up.wav' }, // a pillar comes up
+  rail_spark: { file: 'rail_spark.wav' }, // Conductor: dashed across his track
+  rail_zap: { file: 'rail_zap.wav' }, // Conductor: the sparks got someone
   fizzle: { file: 'fizzle.wav' }, // an ability failed (e.g. no room there)
   bounce: { file: 'bounce.wav' }, // a shot bounced off a wall or structure
   gun_fire: { file: 'gun_fire.wav' }, // Sheriff LC

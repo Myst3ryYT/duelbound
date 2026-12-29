@@ -20,6 +20,7 @@
 export const TUNING = {
   world: {
     arenaSize: 1080, // width and height of the square arena (1080 = top to bottom of the screen)
+    teamArenaSize: 1800, // 2v2: the arena is bigger than the screen, and the camera follows you
     tickRate: 60, // simulation steps per second (keep at 60 unless you know why)
   },
 
@@ -102,12 +103,47 @@ export const TUNING = {
     warning: 0.24, // PARRY: the hint shows this many seconds before the moment to kick (only for things that are really going to hit you)
   },
 
+  // The block (Left Shift), the same for every class. A full guard is `guard` big.
+  block: {
+    takes: 0.35, // share of the damage that still gets through (0.35 = 35%)
+    arcDegrees: 160, // how wide in front of you it covers (degrees)
+    walk: 0.45, // your walking speed while blocking (1 = normal)
+    guard: 100, // how much it can take before it breaks
+    raise: 8, // used up just by putting it up (so tapping it all the time doesn't pay)
+    drain: 30, // used up per second of holding it
+    wear: 1.1, // used up per point of damage it stops
+    beamWear: 2.5, // the Refractor's beam melts it: that times this
+    refillDelay: 0.8, // seconds after letting go before it starts coming back
+    refill: 45, // how much comes back per second
+    breakStun: 0.9, // seconds you're stunned when it breaks (then you can't block until it's full again)
+  },
+
+  // Map events: pits and pillars that come and go during a round (sim/stage.ts).
+  stage: {
+    first: 9, // seconds into a round before the first one
+    every: 6, // seconds of peace between two of them
+    warning: 1.5, // seconds the spots are marked on the floor before it happens
+    lasts: 14, // seconds it stays
+    pitSize: 115, // radius of the pit in the middle
+    smallPit: 72, // radius of the smaller pits
+    edge: 12, // how far over the edge you can be before you fall
+    fallDamage: 45, // damage for falling in
+    fallTime: 0.7, // seconds until you're back up
+    fallSafe: 0.5, // seconds nothing can hit you after climbing out
+    bigPillar: 80, // radius of the huge pillar in the middle
+    bigPillarHp: 500, // health of it
+    pillar: 36, // radius of the other pillars
+    pillarHp: 180, // health of those
+  },
+
   // Match rules. Friendly matches and the admin's test lab change these. 1 = the normal game.
   rules: {
     damage: 1, // all damage, times this
     cooldowns: 1, // length of every cooldown, times this (not the main weapon)
     kick: 1, // 0 = nobody can kick
     parry: 1, // 0 = kicks can't parry
+    block: 1, // 0 = nobody can block
+    stage: 1, // 0 = no pits and pillars
   },
 
   // Which abilities each class may use (0 = switched off, 1 = allowed).
@@ -224,6 +260,7 @@ export const TUNING = {
       lineOfSight: 0, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 0, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 0.1, // chance it kicks (F) when you get right up close
+      blockChance: 0.05, // chance it blocks each shot it sees coming
       parryChance: 0.03, // chance it parries each tumbleweed or piece of furniture coming at it
       brain: 0, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.32, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
@@ -247,6 +284,7 @@ export const TUNING = {
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 0, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 0.35, // chance it kicks (F) when you get right up close
+      blockChance: 0.15, // chance it blocks each shot it sees coming
       parryChance: 0.12, // chance it parries each tumbleweed or piece of furniture coming at it
       brain: 0.3, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.24, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
@@ -270,6 +308,7 @@ export const TUNING = {
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 1, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 0.7, // chance it kicks (F) when you get right up close
+      blockChance: 0.3, // chance it blocks each shot it sees coming
       parryChance: 0.25, // chance it parries each tumbleweed or piece of furniture coming at it
       brain: 0.7, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.17, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
@@ -293,6 +332,7 @@ export const TUNING = {
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 1, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 0.9, // chance it kicks (F) when you get right up close
+      blockChance: 0.45, // chance it blocks each shot it sees coming
       parryChance: 0.35, // chance it parries each tumbleweed or piece of furniture coming at it
       brain: 1, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.13, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
@@ -316,6 +356,7 @@ export const TUNING = {
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 1, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 1, // chance it kicks (F) when you get right up close
+      blockChance: 0.55, // chance it blocks each shot it sees coming
       parryChance: 0.5, // chance it parries each tumbleweed or piece of furniture coming at it
       brain: 1, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.1, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
@@ -713,6 +754,11 @@ export const TUNING = {
       knockback: 2300, // V: how hard it throws them sideways off the rails
       objectFling: 1300, // V: speed it throws physics objects at
       cooldown: 7.5, // V: seconds before calling it again
+    },
+    spark: { // dashing across your own track sends sparks down it, both ways
+      speed: 2200, // how fast they run
+      damage: 30, // damage to an enemy on the track
+      hold: 0.35, // seconds they can't walk after it
     },
     dash: {
       distance: 200, // SPACE: how far the dash goes

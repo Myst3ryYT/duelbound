@@ -7,17 +7,19 @@
  * and everything it produces is plain data (the World + events).
  */
 
+import type { Tuning } from '../config/tuning.ts';
+
 /** The five ability slots every class has. Keys are set in config/keybinds.ts. */
 export type ActionName = 'primary' | 'secondary' | 'ability1' | 'ability2' | 'mobility';
 export const ACTIONS: readonly ActionName[] = ['primary', 'secondary', 'ability1', 'ability2', 'mobility'];
 
-/** Every button a player can hold: the five ability slots plus the kick (F), which every class shares. */
-export type ButtonName = ActionName | 'kick';
-export const BUTTONS: readonly ButtonName[] = [...ACTIONS, 'kick'];
+/** Every button a player can hold: the five ability slots plus the kick (F) and the block (Left Shift), which every class shares. */
+export type ButtonName = ActionName | 'kick' | 'block';
+export const BUTTONS: readonly ButtonName[] = [...ACTIONS, 'kick', 'block'];
 
-/** Makes { primary: v, ..., kick: v } */
+/** Makes { primary: v, ..., kick: v, block: v } */
 export function perButton<T>(v: T): Record<ButtonName, T> {
-  return { ...perAction(v), kick: v };
+  return { ...perAction(v), kick: v, block: v };
 }
 
 /** Makes { primary: v, secondary: v, ... } */
@@ -199,6 +201,12 @@ export interface MatchState {
   picks: string[]; // for each fighter: what they chose for the next round ('' = still choosing)
 }
 
+/** The arena changing during a round (sim/stage.ts). */
+export interface StageState {
+  wait: number; // seconds until the next thing happens
+  last: number; // which one was last (so it's never the same twice in a row)
+}
+
 export interface World {
   mode: GameMode;
   tick: number; // how many simulation steps have run
@@ -209,11 +217,13 @@ export interface World {
   objects: PhysObject[];
   zones: Zone[];
   match: MatchState | null; // null in training
+  stage: StageState; // what the arena itself is up to
   events: GameEvent[]; // cleared at the start of every tick
   nextId: number;
   options: {
     cooldownsDisabled: boolean; // training option: abilities have no cooldown
     dummyFires: boolean; // training option: the dummy shoots at the player
     damage: number; // match rule: all damage times this (copied from tuning.rules every tick)
+    block: Tuning['block']; // the numbers of the block (the same as in tuning)
   };
 }

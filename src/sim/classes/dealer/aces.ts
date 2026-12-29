@@ -7,6 +7,7 @@
  * flushT = seconds until the flush blows up (0 = no flush).
  * Numbers: tuning.dealer.ace, tuning.dealer.flush
  */
+import { PASSES } from '../../block.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef, LandHook, ProjectileHook } from '../../abilities.ts';
 import type { Fighter, World } from '../../types.ts';
@@ -90,7 +91,7 @@ export function updateAces(world: World, tuning: Tuning, f: Fighter, dt: number)
       v.flushT -= dt;
       if (v.flushT > 0) continue;
       v.aces = v.flushT = 0;
-      applyDamage(world, t, flush.damage, f.id);
+      applyDamage(world, t, flush.damage, f.id, PASSES);
       emitFeat(world, 'flush', f.id);
       applyHitstun(t, tuning.hitstun.flush, tuning.world.tickRate);
       emitSound(world, 'flush', t.x, t.y);

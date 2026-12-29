@@ -12,6 +12,7 @@
  * shedT = seconds of running fast. On the target: venomT = seconds of venom left, venomBy = whose, coiledT = seconds held (looks).
  * Numbers: tuning.shifter.cobra
  */
+import { PASSES } from '../../block.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef, PlaceableKindDef, ZoneKindDef } from '../../abilities.ts';
 import type { Fighter, World, Zone } from '../../types.ts';
@@ -105,7 +106,7 @@ export const coil: AbilityDef = {
 /** Wrapped around `t`: they can't do anything. */
 function wrap(world: World, tuning: Tuning, f: Fighter, t: Fighter): void {
   const c = tuning.shifter.cobra.coil;
-  hurt(world, t, c.damage, f, COBRA);
+  hurt(world, t, c.damage, f, COBRA, PASSES);
   poison(tuning, t, f);
   t.stunT = Math.max(t.stunT, c.hold);
   t.vars.coiledT = c.hold;
@@ -190,7 +191,7 @@ export const venom: ZoneKindDef = {
     v.venomNext -= dt;
     if (v.venomNext > 0) return;
     v.venomNext += tuning.shifter.cobra.venom.every;
-    hurt(world, f, tuning.shifter.cobra.venom.damage, world.fighters.find((o) => o.id === v.venomBy), COBRA);
+    hurt(world, f, tuning.shifter.cobra.venom.damage, world.fighters.find((o) => o.id === v.venomBy), COBRA, PASSES);
     emitFx(world, 'burst', f.x, f.y - 10, '#9be84a', 10, 0.25);
   },
 };

@@ -35,6 +35,15 @@ export const LESSONS: Lesson[] = [
   { title: 'Dash', text: 'Press {mobility} while walking. For everyone it is the way out of trouble.', progress: (s) => (s.heard('roll') ? 1 : 0) },
   { title: 'Kick', text: 'Stand next to the dummy and press {kick}. It shoves people away, and every fighter has it.', progress: (s) => (s.kicked ? 1 : 0) },
   {
+    title: 'Block',
+    text: 'The dummy shoots back. Hold {block} and face it: most of the damage stays outside. It wears down, so let go now and then.',
+    progress: (s) => s.blocked / 3,
+    start: (s) => {
+      s.stepBack();
+      s.world.options.dummyFires = true;
+    },
+  },
+  {
     title: 'Parry',
     text: 'Now one is coming at you. Press {kick} just before it hits, when you see four pink corners, and it flies back.',
     progress: (s) => (s.parried ? 1 : 0),
@@ -65,6 +74,7 @@ export class TutorialSession extends TrainingSession {
   lassoed = false;
   kicked = false;
   parried = false;
+  blocked = 0;
   knockedOut = false;
   private sounds = new Set<string>();
   private nextThrow = 0;
@@ -86,7 +96,9 @@ export class TutorialSession extends TrainingSession {
 
   private begin(): void {
     this.world.options.cooldownsDisabled = true;
-    this.walked = this.hits = 0;
+    this.world.options.dummyFires = false;
+    this.world.projectiles = [];
+    this.walked = this.hits = this.blocked = 0;
     this.lassoed = this.kicked = this.parried = this.knockedOut = false;
     this.doneFor = -1;
     this.sounds.clear();
@@ -95,7 +107,7 @@ export class TutorialSession extends TrainingSession {
     const d = this.opponent;
     d.x = d.vars.homeX;
     d.y = d.vars.homeY;
-    d.stunT = d.kbVx = d.kbVy = d.pullById = 0;
+    d.stunT = d.vars.fallT = d.kbVx = d.kbVy = d.pullById = 0;
     for (const f of this.world.fighters) resetHp(this.world, f);
     this.world.events.length = 0;
     if (!this.finished) this.current.start?.(this);
@@ -166,6 +178,7 @@ export class TutorialSession extends TrainingSession {
       if (e.type === 'parry' && e.fighterId === me) this.parried = true;
       if (e.type === 'sound') {
         this.sounds.add(e.sound);
+        if (e.sound === 'guard_hit') this.blocked++;
         if (e.sound === 'hammer_hit' && this.player.kickCd > 0) this.kicked = true;
       }
     }

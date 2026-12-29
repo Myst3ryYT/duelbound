@@ -1,7 +1,7 @@
 /**
  * The view: the game is laid out on a fixed 1920 x 1080 "screen", which is
  * scaled to fit the browser window (black bars on two sides if the window has another shape).
- * The arena sits in the middle of that screen.
+ * The arena sits in the middle of that screen. If it's bigger than the screen (2v2), a camera follows you (follow).
  */
 import { ART_PIXEL } from '../config/assets.ts';
 import { COMFORT } from '../platform/comfort.ts';
@@ -93,10 +93,33 @@ export class View {
 
   /** Top-left of the arena in screen units. */
   get arenaX(): number {
-    return (SCREEN_W - this.arenaSize) / 2;
+    return this.windowX - this.camX;
   }
   get arenaY(): number {
-    return (SCREEN_H - this.arenaSize) / 2;
+    return (SCREEN_H - this.shown) / 2 - this.camY;
+  }
+  /** How much of the arena you can see (its width and height), and where that starts on the screen. */
+  get shown(): number {
+    return Math.min(this.arenaSize, SCREEN_H);
+  }
+  get windowX(): number {
+    return (SCREEN_W - this.shown) / 2;
+  }
+  // The top left corner of the part of the arena you see.
+  camX = 0;
+  camY = 0;
+  private camAt = 0; // the size of the arena it was set up for
+
+  /** Keep (x, y) in the middle, a bit towards the crosshair (screen units), without looking past the arena's edge. */
+  follow(x: number, y: number, cross: { x: number; y: number } | null, dt: number): void {
+    const most = this.arenaSize - this.shown;
+    const lean = (v: number, mid: number) => (cross ? clamp(v - mid, -this.shown / 2, this.shown / 2) * 0.3 : 0);
+    const wx = clamp(x - this.shown / 2 + lean(cross?.x ?? 0, SCREEN_W / 2), 0, most);
+    const wy = clamp(y - this.shown / 2 + lean(cross?.y ?? 0, SCREEN_H / 2), 0, most);
+    const k = this.camAt === this.arenaSize ? 1 - Math.exp(-dt * 9) : 1; // (another arena: jump there)
+    this.camAt = this.arenaSize;
+    this.camX += (wx - this.camX) * k;
+    this.camY += (wy - this.camY) * k;
   }
 
   /** Browser mouse position -> 1920x1080 screen units. (In the black beside the picture: the edge, so you never lose the crosshair.) */

@@ -22,7 +22,7 @@ import { pixelRing, snap, title } from './pixels.ts';
 type Ctx = CanvasRenderingContext2D;
 const P = ART_PIXEL;
 const TAU = Math.PI * 2;
-const FLOOR = 1080 / P; // the arena in art pixels
+const FLOOR = 1080 / P; // a duel's arena in art pixels (2v2 has a bigger one: see drawFloor)
 
 interface FloatingNumber {
   targetId: number;
@@ -145,7 +145,7 @@ export class Juice {
   }
 
   clearFloor(): void {
-    this.dg.clearRect(0, 0, FLOOR, FLOOR);
+    this.dg.clearRect(0, 0, this.decals.width, this.decals.height);
   }
 
   /** Every frame, for the end screen: how long the fighting took, and how the rounds went. */
@@ -485,8 +485,9 @@ export class Juice {
   }
 
   /** Marks on the floor (under everyone). */
-  drawFloor(ctx: Ctx): void {
-    ctx.drawImage(this.decals, 0, 0, 1080, 1080);
+  drawFloor(ctx: Ctx, size: number): void {
+    if (this.decals.width !== size / P) this.decals.width = this.decals.height = size / P; // (another arena; this wipes it too)
+    ctx.drawImage(this.decals, 0, 0, size, size);
   }
 
   drawParticles(ctx: Ctx, dt: number): void {
@@ -522,12 +523,12 @@ export class Juice {
   }
 
   /** "PARRY!" over the spot, with a count when it's a rally. */
-  drawParryText(ctx: Ctx): void {
+  drawParryText(ctx: Ctx, left: number): void {
     const t = this.parryAge;
     if (t > 0.75 || (t > 0.6 && Math.floor(t * 30) % 2)) return;
     const { x, y, mine, power } = this.parry;
     const size = t < 0.05 ? 56 : t < 0.1 ? 48 : 40;
-    const cx = Math.max(150, Math.min(930, x));
+    const cx = Math.max(left + 150, Math.min(left + 930, x));
     const top = Math.max(20, y - 130 - Math.min(1, t * 5) * 14);
     title(ctx, power > 1.9 ? 'RALLY!!' : power > 1.3 ? 'PARRY!!' : 'PARRY!', cx, top, size, t < 0.05 ? '#ffffff' : mine ? PINK : '#ff2a1a', 'center', '#0b0b0e');
   }

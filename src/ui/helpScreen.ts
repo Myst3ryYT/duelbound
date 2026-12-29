@@ -18,7 +18,9 @@ export class HelpScreen extends Screen {
       ['Your abilities', `${k('primary')} is your weapon. ${k('secondary')} ${k('ability1')} ${k('ability2')} are what makes your fighter special, and they work best together.`],
       ['Dash', `${k('mobility')} gets you out of trouble, then takes a moment to come back.`],
       ['Kick', `${k('kick')} shoves people away. It works for everyone, and it never runs out for long.`],
+      ['Block', `Hold ${k('block')} to guard yourself towards the mouse. Hits do far less, but you walk slowly, can't attack, and it wears down until it breaks. A kick breaks it at once, and so does the big hit most fighters have.`],
       ['Parry', `Kick a tumbleweed or flying furniture just before it hits you and it goes back, faster. Four pink corners mean: now. Nothing else can be parried.`],
+      ['The arena', 'Watch for yellow marks: a pillar comes up there, or a pit opens. You can\'t walk into a pit, but you can be knocked into one.'],
     ].map(([title, text]) => `<div><h2>${title}</h2><p>${text}</p></div>`).join('');
     super.show();
   }

@@ -2,6 +2,18 @@
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
     date: '28 December 2026',
+    title: 'Guard up',
+    items: [
+      'Everyone can block now: hold left Shift. Hits from the front do far less, but you are slow, can\'t attack, and the guard wears down until it breaks.',
+      'What beats a block: a kick, walking around it, or a big hit. Most fighters have one from far away, like the lasso, the beam, the train and a thrown bat. The ability texts say which.',
+      'The arena changes during a round. Yellow marks show where pillars come up and pits open. Knock someone into a pit and they feel it.',
+      'The 2v2 arena is almost three times as big, and the camera follows you. Arrows point at whoever is off screen.',
+      'Conductor: dash across your own track and sparks race down the rails both ways, zapping and holding enemies.',
+      'Friendly rooms can switch the block and the map events off.',
+    ],
+  },
+  {
+    date: '28 December 2026',
     title: 'Polish',
     items: [
       'Cosmetics shine now: soft light, foil, neon and lava lamps. 11 new ones, like Supernova, Main character, Oil slick and Mint condition.',

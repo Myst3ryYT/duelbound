@@ -310,37 +310,38 @@ def barcode(px, x, y, w, h, c, seed=1):
 def cross(px, x, y, c, r=2): px.rect(x - r, y, r * 2 + 1, 1, c); px.rect(x, y - r, 1, r * 2 + 1, c)
 
 # ----------------------------------------------------------------- arena floor (the whole 360 x 360 arena in one picture) ----
-def floor():
+def floor(S=360, word='1V1', name='arena_floor'):
     # Poured concrete with print on it. Low contrast on purpose: the only strong colours in the arena are things that matter.
-    S = 360; p = Px(S, S); r = random.Random(11); n1, n2 = noise2(1, S, S, 60), noise2(2, S, S, 12)
+    p = Px(S, S); c0 = S / 2; big = S / 360; r = random.Random(11); n1, n2 = noise2(1, S, S, 60), noise2(2, S, S, 12)
     base, joint, ink = ['#a9aba9', '#adafad', '#b1b3b1'], '#9b9d9c', '#8f9191'
     for y in range(S):
         for x in range(S):
             v = n1(x, y) * .7 + n2(x, y) * .3
             p.p(x, y, base[0] if v < .42 else base[1] if v < .58 else base[2])
-    for _ in range(760): p.p(r.randint(0, S - 1), r.randint(0, S - 1), r.choice(['#9fa1a0', '#b8bab8']))
-    for _ in range(7):                                                   # hairline cracks
-        x, y, a = r.randint(30, 330), r.randint(30, 330), r.random() * 6.28
+    for _ in range(int(760 * big * big)): p.p(r.randint(0, S - 1), r.randint(0, S - 1), r.choice(['#9fa1a0', '#b8bab8']))
+    for _ in range(int(7 * big * big)):                                                   # hairline cracks
+        x, y, a = r.randint(30, S - 30), r.randint(30, S - 30), r.random() * 6.28
         for _ in range(r.randint(14, 34)): p.p(x, y, '#9a9c9b'); a += (r.random() - .5) * 1.1; x += math.cos(a); y += math.sin(a)
-    lettering(p, 32, 133, '1V1', '#a1a3a2', 96)                          # giant print, one shade darker than the slab
+    lettering(p, round(c0 - 148 * big), round(c0 - 47 * big), word, '#a1a3a2', round(96 * big / 8) * 8)                          # giant print, one shade darker than the slab
     for i in range(60, S, 60): p.rect(i, 0, 1, S, joint); p.rect(0, i, S, 1, joint); p.rect(i + 1, 0, 1, S, '#b5b7b5'); p.rect(0, i + 1, S, 1, '#b5b7b5')
     for y in range(S):                                                   # duel ring
         for x in range(S):
-            d = math.hypot(x + .5 - 180, y + .5 - 180); a = math.degrees(math.atan2(y - 180, x - 180)) % 30
+            d = math.hypot(x + .5 - c0, y + .5 - c0) / big; a = math.degrees(math.atan2(y - c0, x - c0)) % 30
             if 79 < d < 80.2 or (83 < d < 87 and a < 3): p.p(x, y, ink)
     for i in range(60, S, 60):
         for j in range(60, S, 60): cross(p, i, j, '#6e7070', 3)
-    for x, y in ((16, 16), (296, 16), (16, 334), (296, 334)): barcode(p, x, y, 48, 8, ink, x + y)
-    lettering(p, 16, 28, 'SECTOR 01', ink, 8, 'duelbound'); lettering(p, 282, 322, 'DUELBOUND', ink, 8, 'duelbound')
-    for i in range(6): p.rect(16 + i * 7, 175, 4, 10, ink); p.rect(306 + i * 7, 175, 4, 10, ink)
+    for x, y in ((16, 16), (S - 64, 16), (16, S - 26), (S - 64, S - 26)): barcode(p, x, y, 48, 8, ink, x + y)
+    lettering(p, 16, 28, 'SECTOR 01', ink, 8, 'duelbound'); lettering(p, S - 78, S - 38, 'DUELBOUND', ink, 8, 'duelbound')
+    for i in range(6): p.rect(16 + i * 7, int(c0) - 5, 4, 10, ink); p.rect(S - 54 + i * 7, int(c0) - 5, 4, 10, ink)
     for i in range(S):                                                   # the edge: black, with ruler marks
         for d in range(4):
             for x, y in ((i, d), (i, S - 1 - d), (d, i), (S - 1 - d, i)): p.p(x, y, '#0b0b0e')
         if i % 12 == 0:
             for d in range(4, 9 if i % 60 == 0 else 6):
                 for x, y in ((i, d), (i, S - 1 - d), (d, i), (S - 1 - d, i)): p.p(x, y, '#3a3b3d')
-    p.save('arena_floor')
+    p.save(name)
 floor()
+floor(600, '2V2', 'arena_floor_team')
 
 # ----------------------------------------------------------------- side panels behind the HUD (140 x 360 each) ----
 def panel():

@@ -191,6 +191,17 @@ export abstract class Session {
       ready: me.kickCd <= 0,
       disabled: !this.tuning.rules.kick || me.vars.silenced > 0 || me.vars.mountT > 0,
     };
+    const { block, rules } = this.tuning;
+    const guard: HudAbility = {
+      ...kick,
+      name: 'Block',
+      key: keyLabel(this.keybinds.block[0]),
+      cooldown: me.vars.guardUsed ?? 0,
+      total: block.guard,
+      active: me.vars.blocking > 0,
+      ready: !me.vars.guardBroken && !(me.vars.guardUsed > 0),
+      disabled: !rules.block || me.vars.silenced > 0 || me.vars.mountT > 0,
+    };
     return [...ACTIONS.map((slot) => ({
       basic: slot === 'mobility',
       ...abilityNow(cls, me, slot),
@@ -203,7 +214,7 @@ export abstract class Session {
       chargeMax: me.chargeMax[slot] > 0 ? me.chargeMax[slot] : undefined,
       disabled: isOff(this.tuning, cls.id, slot) || me.vars.silenced > 0 || (me.vars.mountT > 0 && slot !== 'primary' && slot !== 'ability2'), // (caught in a Boxer's ring, or on the horse)
       ready: isReady(me, slot) || (me.chargeMax[slot] === 0 && me.cooldownTotals[slot] < 0.75), // tiny cooldowns (fire rate) don't flash the icon
-    })), kick];
+    })), kick, guard];
   }
 
   // ---- Dev panel test buttons ----

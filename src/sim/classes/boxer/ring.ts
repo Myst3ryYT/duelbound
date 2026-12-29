@@ -13,6 +13,7 @@
  * meanwhile (both are set again every tick), ropeAt = when the ropes last hurt them, ringHits = punches landed in this ring.
  * Numbers: tuning.boxer.ring
  */
+import { PASSES } from '../../block.ts';
 import type { AbilityDef, ZoneKindDef } from '../../abilities.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { Fighter, World, Zone } from '../../types.ts';
@@ -79,7 +80,7 @@ function bounce(world: World, tuning: Tuning, z: Zone, f: Fighter, nx: number, n
     push(f, nx, ny, Math.max(n.bounce, speed * n.springiness));
     if (fresh && canHit(world, z.ownerId, f)) {
       v.ropeAt = world.time;
-      applyDamage(world, f, n.damage, z.ownerId);
+      applyDamage(world, f, n.damage, z.ownerId, PASSES);
       f.stunT = Math.max(f.stunT, n.daze);
     }
     emitSound(world, 'rope_hit', f.x, f.y);

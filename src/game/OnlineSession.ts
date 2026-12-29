@@ -9,7 +9,7 @@ import type { InputSource } from '../input/InputSource.ts';
 import type { Fighter, MatchState, PlayerInput, World } from '../sim/types.ts';
 import { createMatchWorld } from '../sim/world.ts';
 import { isDown } from '../sim/teams.ts';
-import { pickInput } from '../sim/match.ts';
+import { forPlayers, pickInput } from '../sim/match.ts';
 import type { Renderer } from '../render/Renderer.ts';
 import { Rollback, type InputPacket, type LinkPlayers } from '../net/rollback.ts';
 import type { PlayerCard } from '../net/protocol.ts';
@@ -50,7 +50,7 @@ export class OnlineSession extends Session {
 
   constructor(keybinds: Keybinds, input: InputSource, renderer: Renderer, setup: OnlineSetup, send: (p: InputPacket, link: number) => void) {
     // A copy of its own, so the dev panel can't change a running online match.
-    const tuning: Tuning = cleanTuning(setup.tuning);
+    const tuning: Tuning = forPlayers(cleanTuning(setup.tuning), setup.classes.length);
     super(tuning, keybinds, input, renderer);
     this.seat = setup.seat;
     this.side = setup.seat < setup.classes.length / 2 ? 0 : 1;

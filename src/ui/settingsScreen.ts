@@ -10,7 +10,7 @@ import { BACK, Screen } from './screen.ts';
 const KEYS: [BindName, string][] = [
   ['moveUp', 'Up'], ['moveDown', 'Down'], ['moveLeft', 'Left'], ['moveRight', 'Right'],
   ['primary', 'Weapon'], ['secondary', 'Ability 1'], ['ability1', 'Ability 2'], ['ability2', 'Ability 3'],
-  ['mobility', 'Dash'], ['kick', 'Kick and parry'],
+  ['mobility', 'Dash'], ['kick', 'Kick and parry'], ['block', 'Block'],
 ];
 
 /** Put the player's own keys into `keybinds` (call once, at the start). */

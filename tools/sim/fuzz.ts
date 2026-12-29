@@ -11,10 +11,10 @@ import { TUNING } from '../../src/config/tuning.ts';
 import { checksum } from '../../src/net/rollback.ts';
 import { BUTTONS, emptyInput, type PlayerInput, type World } from '../../src/sim/types.ts';
 import { createMatchWorld, stepWorld } from '../../src/sim/world.ts';
+import { forPlayers } from '../../src/sim/match.ts';
 import { CLASSES } from '../bots/arena.ts';
 
 const SECONDS = 60;
-const SIZE = TUNING.world.arenaSize;
 
 function randomizer(seed: number): () => number {
   let s = seed;
@@ -34,7 +34,7 @@ function masher(rnd: () => number): (w: World, id: number) => PlayerInput {
     const foes = w.fighters.filter((f) => f.side !== me.side);
     const them = foes.find((f) => f.hp > 0) ?? foes[0];
     if (rnd() < 0.06) [p.moveX, p.moveY] = [Math.floor(rnd() * 3) - 1, Math.floor(rnd() * 3) - 1];
-    if (rnd() < 0.05) [p.aimX, p.aimY] = rnd() < 0.5 ? [them.x, them.y] : [rnd() * SIZE * 1.4 - SIZE * 0.2, rnd() * SIZE * 1.4 - SIZE * 0.2];
+    if (rnd() < 0.05) [p.aimX, p.aimY] = rnd() < 0.5 ? [them.x, them.y] : [rnd() * 1500 - 210, rnd() * 1500 - 210];
     for (const b of BUTTONS) if (rnd() < 0.08) p.buttons[b] = !p.buttons[b];
     p.seq++;
     return { ...p, buttons: { ...p.buttons } };
@@ -42,7 +42,7 @@ function masher(rnd: () => number): (w: World, id: number) => PlayerInput {
 }
 
 /** Everything that's wrong with this moment. */
-function problems(w: World, stuck: Map<number, number>): string[] {
+function problems(w: World, stuck: Map<number, number>, size: number): string[] {
   const out: string[] = [];
   const things: [string, object[]][] = [['fighter', w.fighters], ['projectile', w.projectiles], ['object', w.objects], ['structure', w.placeables], ['zone', w.zones]];
   for (const [what, list] of things) {
@@ -55,7 +55,7 @@ function problems(w: World, stuck: Map<number, number>): string[] {
       }
   }
   for (const f of w.fighters) {
-    if (f.x < 0 || f.y < 0 || f.x > SIZE || f.y > SIZE) out.push(`${f.classId} outside the arena`);
+    if (f.x < 0 || f.y < 0 || f.x > size || f.y > size) out.push(`${f.classId} outside the arena`);
     if (f.hp > f.maxHp + 0.01) out.push(`${f.classId} has more HP than it can have`);
     // Can't do anything for 6 seconds in a row = stuck.
     const held = f.hp > 0 && (f.stunT > 0 || f.rootedT > 0 || f.hitstunT > 0 || f.pullById > 0);
@@ -92,14 +92,15 @@ const seen = { downs: 0, rounds: 0, matches: 0 };
 function play(classes: string[], seed: number, found: Map<string, number>): number {
   const name = classes.length > 2 ? `${classes[0]}+${classes[1]} v ${classes[2]}+${classes[3]}` : classes.join(' v ');
   const rnd = randomizer(seed);
-  const w = createMatchWorld(TUNING, 'online', classes, classes.map((_, i) => 'ABCD'[i]));
+  const tuning = forPlayers(TUNING, classes.length);
+  const w = createMatchWorld(tuning, 'online', classes, classes.map((_, i) => 'ABCD'[i]));
   const players = classes.map(() => masher(rnd));
   const stuck = new Map<number, number>();
   let rounds = 0;
   for (let t = 0; t < SECONDS * TUNING.world.tickRate; t++) {
     try {
       const down = new Set(w.fighters.filter((f) => f.vars.down).map((f) => f.id));
-      stepWorld(w, new Map(w.fighters.map((f, i) => [f.id, players[i](w, f.id)])), TUNING);
+      stepWorld(w, new Map(w.fighters.map((f, i) => [f.id, players[i](w, f.id)])), tuning);
       if (classes.length > 2) for (const p of teamProblems(w, down)) found.set(`${name}: ${p}`, (found.get(`${name}: ${p}`) ?? 0) + 1);
       seen.downs += w.fighters.filter((f) => f.vars.down && !down.has(f.id)).length;
       const won = w.match!.wins[0] + w.match!.wins[1];
@@ -112,7 +113,7 @@ function play(classes: string[], seed: number, found: Map<string, number>): numb
       found.set(k, (found.get(k) ?? 0) + 1);
       return 0;
     }
-    if (w.match!.phase === 'fight') for (const p of problems(w, stuck)) found.set(`${name}: ${p}`, (found.get(`${name}: ${p}`) ?? 0) + 1);
+    if (w.match!.phase === 'fight') for (const p of problems(w, stuck, tuning.world.arenaSize)) found.set(`${name}: ${p}`, (found.get(`${name}: ${p}`) ?? 0) + 1);
     if (w.match!.phase === 'matchOver') {
       seen.matches++;
       break;

@@ -8,6 +8,8 @@
  * Once it slows down it's harmless. They can parry it (kick.ts), or kick a piece you haven't flung yet back at you.
  * Numbers: tuning.builder.furniture
  */
+import { overPit } from '../../stage.ts';
+import { BREAKS } from '../../block.ts';
 import type { AbilityDef, ObjectKindDef } from '../../abilities.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { Fighter, World } from '../../types.ts';
@@ -37,6 +39,7 @@ function spot(world: World, tuning: Tuning, f: Fighter, x: number, y: number): {
     px <= size - c.size &&
     py <= size - c.size &&
     !world.fighters.some((o) => !isDown(o) && dist(px, py, o.x, o.y) < c.size + o.radius) &&
+    !overPit(world, px, py, c.size) &&
     !world.placeables.some((p) => distanceTo(p, px, py) < c.size + p.radius) &&
     !world.objects.some((o) => dist(px, py, o.x, o.y) < c.size + o.radius);
   return { x: px, y: py, free };
@@ -95,7 +98,7 @@ export const furnitureObjects: ObjectKindDef[] = FURNITURE.map((kind) => ({
       return false;
     }
     if (!canHit(world, o.ownerId, f)) return false;
-    applyDamage(world, f, tuning.builder.furniture.flingDamage * o.power, o.ownerId);
+    applyDamage(world, f, tuning.builder.furniture.flingDamage * o.power, o.ownerId, BREAKS);
     emitFeat(world, 'delivery', o.ownerId);
     applyHitstun(f, tuning.hitstun.furniture, tuning.world.tickRate);
     emitSound(world, 'furniture_hit', o.x, o.y);

@@ -10,6 +10,7 @@
  * kamaOut = seconds until the sickle is back in his hand (looks only).
  * Numbers: tuning.shinobi.kusarigama
  */
+import { PASSES } from '../../block.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef } from '../../abilities.ts';
 import type { Fighter, World } from '../../types.ts';
@@ -80,7 +81,7 @@ function hook(world: World, tuning: Tuning, f: Fighter, t: Fighter): void {
   v.kamaA = DMath.atan2(t.y - f.y, t.x - f.x);
   v.hookR = dist(f.x, f.y, t.x, t.y);
   v.hookT = 0;
-  applyDamage(world, t, k.damage, f.id);
+  applyDamage(world, t, k.damage, f.id, PASSES);
   applyHitstun(t, tuning.hitstun.kusarigama, tuning.world.tickRate);
   // Whatever they were doing is over.
   const w = t.vars;
@@ -117,7 +118,7 @@ function carry(world: World, tuning: Tuning, f: Fighter, dt: number): void {
   f.rootedT = Math.max(f.rootedT, 0.04); // he stands firm meanwhile
   if (!there) return;
   v.hookId = 0;
-  applyDamage(world, t, k.flingDamage, f.id);
+  applyDamage(world, t, k.flingDamage, f.id, PASSES);
   fling(t, f.aimAngle, k.fling, f.id);
   emitSound(world, 'kama_fling', t.x, t.y);
 }

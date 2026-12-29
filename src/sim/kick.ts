@@ -2,6 +2,7 @@
  * The kick (F): every class has it. It does two jobs:
  *  - a quick shove for anyone standing too close. It also interrupts a hammer being wound up,
  *    and knocks away furniture and tumbleweeds that are just standing there.
+ *    Someone who is blocking gets their guard broken (block.ts).
  *  - THE PARRY. For a moment after pressing F, a BIG thing coming at you (flung furniture, a tumbleweed:
  *    everything marked `big` in its ObjectKindDef) is turned around. It flies back at whoever you're
  *    aiming at, harder every time. Shots, bricks, baseballs, bats and hammers can't be parried.
@@ -11,6 +12,7 @@
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, PhysObject, PlayerInput, World } from './types.ts';
 import { applyDamage } from './damage.ts';
+import { BREAKS, WINDUPS } from './block.ts';
 import { applyHitstun, applyKnockback } from './status.ts';
 import { emitFeat, emitFx, emitSound } from './events.ts';
 import { clamp, dist, inArc } from './math.ts';
@@ -57,11 +59,11 @@ function land(world: World, tuning: Tuning, f: Fighter): void {
   let hit = false;
   for (const target of world.fighters) {
     if (!canHit(world, f.id, target) || target.invulnT > 0 || !reaches(target.x, target.y, target.radius)) continue;
-    applyDamage(world, target, k.damage, f.id);
+    applyDamage(world, target, k.damage, f.id, BREAKS);
     if (target.hp <= 0) emitFeat(world, 'boot', f.id);
     applyHitstun(target, tuning.hitstun.kick, tuning.world.tickRate);
     applyKnockback(target, DMath.atan2(target.y - f.y, target.x - f.x), k.knockback);
-    target.vars.hamT = target.vars.strikeT = target.vars.batT = target.vars.lungeT = target.vars.clapT = target.vars.punchT = target.vars.coilT = target.vars.hayT = 0; // whatever they were winding up is interrupted
+    for (const w of WINDUPS) if (w !== 'holding') target.vars[w] = 0; // whatever they were winding up is interrupted
     hit = true;
   }
   for (const o of world.objects) {

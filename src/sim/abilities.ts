@@ -246,7 +246,7 @@ export function runAbilities(world: World, tuning: Tuning, f: Fighter, input: Pl
     f.cooldowns[a] = Math.max(0, f.cooldowns[a] - dt * rate);
     updateCharges(world, tuning, f, a, cls.abilities[a]);
   }
-  const stunned = f.stunT > 0 || f.hitstunT > 0 || f.vars.silenced > 0;
+  const stunned = f.stunT > 0 || f.hitstunT > 0 || f.vars.silenced > 0 || f.vars.blocking > 0; // (blocking: hands full)
   if (stunned) f.placing = null;
 
   // While stunned every button counts as "not held", without firing a "released".

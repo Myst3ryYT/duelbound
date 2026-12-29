@@ -27,7 +27,7 @@ import { findSprite, getSprite, outlineOf, washed, type Facings, type Sprite } f
 import { SCREEN_H, View } from './view.ts';
 import { drawBigText, drawHud, type HudInfo } from './hud.ts';
 import { drawIntro, type Intro } from './intro.ts';
-import { drawRails, drawTrack, drawTrain, trainNose } from './railway.ts';
+import { drawRails, drawSparks, drawTrack, drawTrain, trainNose } from './railway.ts';
 import { pixelBar, pixelDisc, pixelRing, snap, text } from './pixels.ts';
 import { flingable } from '../sim/classes/builder/hammer.ts';
 import { Juice } from './juice.ts';
@@ -40,6 +40,9 @@ import { HOLE_CARD } from '../sim/classes/dealer/holeCard.ts';
 import { BAMBOO, HOLE, SKIN, WAVE, animalOf, greyHealth, PANDA } from '../sim/classes/shifter/names.ts';
 import { drawBlade, drawSickle, drawSmokeSpot, LIME } from './shinobi.ts';
 import { drawBoxer, drawLocked, drawRing, drawRingFront, drawSpring } from './boxer.ts';
+import { drawArrow, drawGuard, drawPillar, drawStageZone } from './stage.ts';
+import { PILLAR } from '../sim/stage.ts';
+import { setEars } from '../audio/sfx.ts';
 import { RING } from '../sim/classes/boxer/ring.ts';
 import { isPhased } from '../sim/placeables.ts';
 import { Backdrop } from './backdrop.ts';
@@ -183,6 +186,7 @@ export class Renderer {
     view.arenaSize = tuning.world.arenaSize;
     view.fit(true, this.post.ready);
     const size = view.arenaSize;
+    this.moveCamera(world, prev, alpha, dt, crosshair);
 
     // Clear the whole window, then switch to 1920x1080 screen units.
     const { dpr } = view;
@@ -215,12 +219,12 @@ export class Renderer {
     juice.ambient(world, dt);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(view.arenaX, 0, size, SCREEN_H); // nothing spills over the HUD panels
+    ctx.rect(view.windowX, 0, view.shown, SCREEN_H); // nothing spills over the HUD panels
     ctx.clip();
     ctx.translate(view.snap(view.arenaX + shift.x), view.snap(view.arenaY + shift.y));
-    const floor = getSprite('arena_floor');
+    const floor = getSprite(size > SCREEN_H ? 'arena_floor_team' : 'arena_floor');
     ctx.drawImage(floor.image, 0, 0, size, size);
-    juice.drawFloor(ctx);
+    juice.drawFloor(ctx, size);
 
     for (const z of world.zones) {
       if (z.kind === 'conductor_track') drawTrack(ctx, z, tuning, this.isEnemy(z.ownerId), this.clock);
@@ -228,7 +232,9 @@ export class Renderer {
       else if (z.kind === WAVE) drawWave(ctx, z, tuning, this.isEnemy(z.ownerId) ? ENEMY : INK);
       else if (z.kind === HOLE) drawHole(ctx, z, this.isEnemy(z.ownerId) ? ENEMY : '#9be84a', this.clock);
       else if (z.kind === RING) drawRing(ctx, z, tuning, this.isEnemy(z.ownerId) ? ENEMY : BLUE);
+      else if (!z.ownerId) drawStageZone(ctx, z, tuning, this.clock);
       else this.drawPuddle(z);
+      if (z.vars?.sparkX) drawSparks(ctx, z, this.clock);
     }
     for (const p of world.placeables) this.drawPlaceable(p, tuning, isPhased(world, p));
     for (const o of world.objects) {
@@ -278,14 +284,18 @@ export class Renderer {
     else if (you && you.hp > 0) this.drawReadiness(you, at.get(you.id)!, tuning);
     if (local.parry) this.drawParryCue(at.get(local.playerId)!, local.parry);
     juice.drawParticles(ctx, dt);
-    this.drawHurtEdge(size);
+    ctx.save();
+    ctx.translate(view.snap(view.camX), view.snap(view.camY));
+    this.drawHurtEdge(view.shown);
+    ctx.restore();
     juice.drawNumbers(ctx, dt, tuning.visuals);
-    juice.drawParryText(ctx);
+    juice.drawParryText(ctx, view.camX);
+    if (size > view.shown) for (const f of world.fighters) if (f.hp > 0 && f.id !== this.localId) drawArrow(ctx, at.get(f.id)!, { x: view.camX, y: view.camY, size: view.shown }, f.name, this.isEnemy(f.id) ? ENEMY : BLUE);
     ctx.restore();
 
     // ---- Screen space (HUD) ----
     this.updateHpTrails(world, tuning, dt);
-    drawHud(ctx, world, hud, { trailHp: (id) => this.fx.get(id)?.trailHp ?? 0, juice, clock: this.clock, localId: this.localId, looks: this.looks });
+    drawHud(ctx, world, hud, { trailHp: (id) => this.fx.get(id)?.trailHp ?? 0, juice, clock: this.clock, localId: this.localId, looks: this.looks, cam: { x: view.camX, y: view.camY } });
     if (showing <= 0) drawBigText(ctx, world, hud, juice);
     else if (this.intro && drawIntro(ctx, this.intro, tuning.match.intro - showing, this.clock, tuning.match.intro, { x: view.offsetX / view.scale, y: view.offsetY / view.scale })) juice.shake(16);
 
@@ -296,6 +306,20 @@ export class Renderer {
       this.drawCrosshairBar(world, tuning, local, crosshair, alpha);
     }
     this.post.draw(view, juice, tuning.visuals);
+  }
+
+  /** A big arena (2v2): the camera follows you, or your teammate when you're out. During the countdown it shows everyone. */
+  private moveCamera(world: World, prev: Map<number, Pos>, alpha: number, dt: number, crosshair: Pos | null): void {
+    const { view } = this;
+    const me = world.fighters.find((f) => f.id === this.localId);
+    const who = me && me.hp <= 0 ? (world.fighters.find((f) => f.side === me.side && f.hp > 0) ?? me) : me;
+    const was = who && prev.get(who.id);
+    const all = !who || world.match?.phase === 'countdown';
+    const mid = view.arenaSize / 2;
+    const x = all ? mid : was ? was.x + (who.x - was.x) * alpha : who.x;
+    const y = all ? mid : was ? was.y + (who.y - was.y) * alpha : who.y;
+    view.follow(x, y, all || who !== me ? null : crosshair, dt);
+    setEars(view.camX + view.shown / 2);
   }
 
   // ----------------------------------------------------------- cosmetics ----
@@ -362,6 +386,14 @@ export class Renderer {
     const enemy = this.isEnemy(f.id);
     const feet = y + 36;
     const v = f.vars;
+
+    // Falling into a pit: spinning down into the dark, then gone until they climb out.
+    if (v.fallT > 0) {
+      const k = 1 - v.fallT / Math.max(0.01, tuning.stage.fallTime);
+      const dirs = dressed(f.classId, this.looks[f.id], this.clock, sheetOf(f));
+      if (k < 0.5 && dirs) this.drawCharacter(dirs, f, x, y + k * 50, angle, k * 9, 1 - k * 2, false, k > 0.25 ? INK : null);
+      return;
+    }
 
     // Knocked out: lying on the floor.
     const down = f.hp <= 0 && f.kind === 'player';
@@ -456,6 +488,7 @@ export class Renderer {
     if (v.daggerT > 0 && (v.daggerT > 0.8 || Math.floor(this.clock * 14) % 2)) this.drawSprite(getSprite('fencer_dagger'), x + 14, y - 8, 2.4, 1, false, false, undefined, enemy ? INK : ENEMY); // stuck in them
     if (v.gloveT > 0 || v.gloveThrowT > 0) drawGlove(ctx, f, x, y, angle, tuning, this.clock, enemy ? ENEMY : INK, this.juice.recoil.get(f.id) ?? 0);
     if (v.hand > 0) drawHeldBall(ctx, f, x, y, angle, enemy ? ENEMY : INK);
+    if (!down) drawGuard(ctx, f, { x, y }, angle, tuning, this.clock, enemy);
     if (v.parryT > 0) pixelRing(ctx, x, y, f.radius + 16, '#ffffff', 1); // braced: thrown things bounce off now
     if (v.tiedT > 0) this.drawChains(x, y);
     if (tuning.kick.cooldown - f.kickCd < 0.14 && f.kickCd > 0) this.drawArc(x, y, f.radius + tuning.kick.range, f.aimAngle, (tuning.kick.arcDegrees * Math.PI) / 360, (tuning.kick.cooldown - f.kickCd) / 0.14, enemy ? ENEMY : INK);
@@ -889,6 +922,7 @@ export class Renderer {
     const sprite = findSprite(p.kind);
     const enemy = this.isEnemy(p.ownerId);
     if (phased) return this.drawPhased(p, enemy);
+    if (p.kind === PILLAR) return drawPillar(ctx, p, this.clock);
     const built = Math.min(1, p.age / Math.max(0.001, tuning.build.time));
     if (p.shape === 'segment' && built < 1) {
       // Going up: the outline first, filled in from one end to the other.
@@ -1073,7 +1107,7 @@ export class Renderer {
 
   /** Does this belong to the other side? */
   private isEnemy(ownerId: number): boolean {
-    return !this.team.has(ownerId);
+    return ownerId !== 0 && !this.team.has(ownerId); // (0 = the arena's own)
   }
 
   // ------------------------------------------------------------ crosshair ----

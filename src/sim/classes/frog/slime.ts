@@ -8,6 +8,7 @@
  * in it is slowed and takes acid damage.
  * Numbers: tuning.frog.slime
  */
+import { PASSES } from '../../block.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { ZoneKindDef } from '../../abilities.ts';
 import type { Fighter, World } from '../../types.ts';
@@ -110,7 +111,7 @@ export const slimeZone: ZoneKindDef = {
     f.vars.acidT = (f.vars.acidT ?? 0) - dt;
     if (f.vars.acidT <= 0) {
       f.vars.acidT = s.acidTick;
-      if (dps > 0) applyDamage(world, f, dps * s.acidTick, f.vars.markBy);
+      if (dps > 0) applyDamage(world, f, dps * s.acidTick, f.vars.markBy, PASSES);
     }
   },
 };

@@ -35,7 +35,7 @@ export interface HudAbility {
   chargeMax?: number;
   ready: boolean; // can be used right now
   disabled?: boolean; // switched off: drawn greyed out
-  basic?: boolean; // the dash and the kick, which every class has: shown in their own row
+  basic?: boolean; // the dash, kick and block, which every class has: shown in their own row
 }
 
 /** Extra things the game screen wants shown. */
@@ -56,6 +56,7 @@ interface HudState {
   clock: number;
   localId: number;
   looks: Record<number, Look>; // what everyone is wearing, by fighter id
+  cam: { x: number; y: number }; // the top left corner of what you see of the arena
 }
 
 const PANEL = 420; // width of each side panel
@@ -86,7 +87,7 @@ export function drawHud(ctx: Ctx, world: World, info: HudInfo, st: HudState): vo
   if (teams) foes.forEach((f, i) => drawSmallFile(ctx, f, st, x, 556 + i * 212));
   else if (foes.length) drawFile(ctx, foes[0], info, st, x, 556);
   drawCombo(ctx, st.juice);
-  drawClock(ctx, world);
+  drawClock(ctx, world, st.cam);
 }
 
 /** Portrait, name, health and rounds won. */
@@ -227,7 +228,7 @@ function drawCombo(ctx: Ctx, j: Juice): void {
 }
 
 /**
- * Your class's four abilities. (The dash and the kick are the same for everyone, so they're in their
+ * Your class's four abilities. (Dash, kick and block are the same for everyone, so they're in their
  * own row underneath, see drawBasics.) At a glance:
  *  - ready:        full colour with a bright frame
  *  - cooling down: dark, filling back up from the bottom, big seconds number
@@ -302,19 +303,19 @@ function drawAbilities(ctx: Ctx, abilities: HudAbility[]): void {
   });
 }
 
-/** The dash and the kick: two small bars that fill back up. Blue = ready. (Also shown under your feet.) */
+/** Dash, kick and block: small bars that fill back up. Blue = ready. (Also shown under your feet.) */
 function drawBasics(ctx: Ctx, basics: HudAbility[]): void {
   basics.forEach((a, i) => {
-    const x = PAD + i * 188;
+    const w = 116;
+    const x = PAD + i * 124;
     const y = 880;
-    const w = 176;
     const fill = a.disabled ? 0 : a.ready || a.total <= 0 ? 1 : 1 - Math.min(1, a.cooldown / a.total);
     ctx.fillStyle = DARK;
-    ctx.fillRect(x, y, w, 32);
+    ctx.fillRect(x, y, w, 48);
     ctx.fillStyle = a.ready ? BLUE : DIM;
-    ctx.fillRect(x, y, Math.round((w * fill) / 4) * 4, 32);
-    text(ctx, a.name, x + 8, y + 9, 16, a.disabled ? DIM : INK);
-    text(ctx, a.disabled ? 'OFF' : a.key, x + w - 8, y + 9, 16, a.ready ? INK : PAPER, 'right');
+    ctx.fillRect(x, y, Math.round((w * fill) / 4) * 4, 48);
+    text(ctx, a.name, x + 8, y + 7, 16, a.disabled ? DIM : INK);
+    text(ctx, a.disabled ? 'OFF' : a.key, x + 8, y + 27, 16, a.ready ? INK : PAPER);
   });
 }
 
@@ -361,12 +362,12 @@ function drawSmallFile(ctx: Ctx, f: Fighter, st: HudState, x: number, y: number)
 }
 
 /** The round clock, in a black tab hanging over the arena. */
-function drawClock(ctx: Ctx, world: World): void {
+function drawClock(ctx: Ctx, world: World, cam: { x: number; y: number }): void {
   const m = world.match;
   if (!m) return;
   const secs = Math.ceil(m.roundTime);
   const late = secs <= 10 && m.phase === 'fight';
-  ctx.globalAlpha = world.fighters.some((f) => f.y < 130 && Math.abs(f.x - 540) < 120) ? 0.4 : 1; // see-through if someone's behind it
+  ctx.globalAlpha = world.fighters.some((f) => f.y - cam.y < 130 && Math.abs(f.x - cam.x - 540) < 120) ? 0.4 : 1; // see-through if someone's behind it
   ctx.fillStyle = late && m.roundTime % 1 > 0.5 ? HOT : INK;
   ctx.fillRect(SCREEN_W / 2 - 56, 0, 112, 52);
   title(ctx, String(secs), SCREEN_W / 2, 10, 32, PAPER, 'center');

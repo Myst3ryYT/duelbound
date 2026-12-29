@@ -199,13 +199,13 @@ export class Post {
     const k = view.scale * dpr;
     const x = (wx: number) => view.offsetX * dpr + (view.arenaX + wx) * k;
     const y = (wy: number) => view.offsetY * dpr + (view.arenaY + wy) * k;
-    const size = view.arenaSize;
+    const [left, top, size] = [view.camX, view.camY, view.shown]; // (the part of the arena you see)
     pass(this.mix, this.scene, w, h, null);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, a.tex);
     gl.uniform1i(this.mix.at('soft'), 1);
     gl.uniform2f(this.mix.at('screen'), outW, outH);
-    gl.uniform4f(this.mix.at('arena'), x(0), Math.max(0, y(0)), x(size), Math.min(h, y(size)));
+    gl.uniform4f(this.mix.at('arena'), x(left), Math.max(0, y(top)), x(left + size), Math.min(h, y(top + size)));
     gl.uniform1f(this.mix.at('bloom'), on ? vis.bloom : 0);
     // (Both move the picture, so they listen to the shaking slider.)
     gl.uniform1f(this.mix.at('split'), on ? juice.split * vis.split * COMFORT.shake * k : 0);

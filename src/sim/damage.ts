@@ -1,9 +1,12 @@
 /** Health changes. Only the simulation (the host, when online) changes HP. */
 import type { Fighter, World } from './types.ts';
+import { guarded, type Hit } from './block.ts';
 
-export function applyDamage(world: World, target: Fighter, amount: number, sourceId: number): void {
+/** `hit` = what a block does against it (block.ts). */
+export function applyDamage(world: World, target: Fighter, amount: number, sourceId: number, hit: Hit = {}): void {
   amount *= world.options.damage;
   if (amount <= 0 || target.hp <= 0) return;
+  amount = guarded(world, target, amount, sourceId, hit);
   // An absorb pool (like the Sheriff's horse) takes damage first; only the leftover hurts the fighter.
   const pool = target.vars.absorbHp ?? 0;
   if (pool > 0) {

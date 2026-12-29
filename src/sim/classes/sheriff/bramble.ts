@@ -7,6 +7,7 @@
  * they stop dead and are stunned, and the tumbleweed is used up.
  * Numbers: tuning.sheriff.bramble
  */
+import { BREAKS } from '../../block.ts';
 import type { AbilityDef, ObjectKindDef } from '../../abilities.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { spawnObject } from '../../objects.ts';
@@ -54,7 +55,7 @@ export const brambleObject: ObjectKindDef = {
   onTouch(world, tuning, o, f) {
     if (!canHit(world, o.ownerId, f)) return false; // your own team's tumbleweed rolls right past you
     const b = tuning.sheriff.bramble;
-    applyDamage(world, f, b.damage, o.ownerId);
+    applyDamage(world, f, b.damage, o.ownerId, BREAKS);
     if (f.pullById === o.ownerId) emitFeat(world, 'hogtied', o.ownerId);
     f.stunT = Math.max(f.stunT, b.stun); // stopped dead and stunned
     f.vx = 0;

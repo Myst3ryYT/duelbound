@@ -62,7 +62,7 @@ export const ray: AbilityDef = {
     const beam = traceRay(world, tuning, f, f.aimAngle);
     const damage = r.dps * r.tickInterval;
     const target = world.fighters.find((x) => x.id === beam.hitFighterId);
-    if (target) applyDamage(world, target, damage, f.id);
+    if (target) applyDamage(world, target, damage, f.id, { from: beam.points[beam.points.length - 2], wear: tuning.block.beamWear });
     const structure = world.placeables.find((p) => p.id === beam.hitPlaceableId);
     if (structure && !sameTeam(world, structure.ownerId, f.id)) damagePlaceable(world, structure, damage);
   },

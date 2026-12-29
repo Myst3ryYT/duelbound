@@ -6,7 +6,10 @@
  *                   (you see exactly where it will go, and so does the enemy)
  * The train always goes the way you dragged. Tracks don't block anything. On your own track you
  * walk faster, your coal catches fire (coal.ts), and the train runs along it (train.ts). One track at a time.
- * Numbers: tuning.conductor.track
+ * DASHING ACROSS YOUR OWN TRACK sends sparks down it both ways: they zap and hold any enemy on the rails.
+ * Numbers: tuning.conductor.track, tuning.conductor.spark
+ * Track variables (besides the train's): side = which side of it the owner was on, dashed = 1 if he was dashing a tick ago,
+ * sparkX = how far the sparks have run (0 = none), sparkAt = where on the track they started.
  */
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef, ZoneKindDef } from '../../abilities.ts';
@@ -15,9 +18,10 @@ import { holdToPlace, startCooldown } from '../../abilities.ts';
 import { capZones, distToZone, spawnZone } from '../../zones.ts';
 import { emitFx, emitSound } from '../../events.ts';
 import { clamp } from '../../math.ts';
-import { updateTrain } from './train.ts';
+import { trackLength, updateTrain } from './train.ts';
 import { DMath } from '../../dmath.ts';
-import { sameTeam } from '../../teams.ts';
+import { canHit, sameTeam } from '../../teams.ts';
+import { applyDamage } from '../../damage.ts';
 
 export const track: AbilityDef = {
   id: 'conductor_track',
@@ -80,6 +84,51 @@ export function ownTracks(world: World, f: Fighter): Zone[] {
   return world.zones.filter((z) => z.kind === 'conductor_track' && z.ownerId === f.id);
 }
 
+/** Has the owner just dashed across? Then sparks run down the rails. */
+function updateSparks(world: World, tuning: Tuning, z: Zone, dt: number): void {
+  const s = tuning.conductor.spark;
+  const v = (z.vars ??= {});
+  const len = trackLength(z) || 1;
+  const dx = ((z.x2 ?? z.x) - z.x) / len;
+  const dy = ((z.y2 ?? z.y) - z.y) / len;
+  const along = (x: number, y: number) => (x - z.x) * dx + (y - z.y) * dy;
+  const owner = world.fighters.find((f) => f.id === z.ownerId);
+
+  if (owner) {
+    const off = (owner.y - z.y) * dx - (owner.x - z.x) * dy; // how far to the side of it he is
+    const side = off < 0 ? -1 : 1;
+    const dashing = owner.vars.dashT > 0;
+    const across = Math.abs(owner.vars.dashDY * dx - owner.vars.dashDX * dy) > 0.25; // (not just along it)
+    const crossed = v.side !== undefined && v.side !== 0 && v.side !== side;
+    if ((dashing || v.dashed) && across && !v.sparkX && !owner.vars.sparked && (crossed || Math.abs(off) < 6)) {
+      v.sparkAt = clamp(along(owner.x, owner.y), 0, len);
+      v.sparkX = 0.01;
+      for (const k of Object.keys(v)) if (k.startsWith('zap')) delete v[k];
+      owner.vars.sparked = 1; // once per dash
+      emitFx(world, 'burst', owner.x - off * -dy, owner.y - off * dx, '#ffd34d', 40, 0.3);
+      emitSound(world, 'rail_spark', owner.x, owner.y);
+    }
+    if (!dashing && !v.dashed) owner.vars.sparked = 0;
+    v.side = side;
+    v.dashed = dashing ? 1 : 0;
+  }
+
+  if (!v.sparkX) return;
+  const before = v.sparkX;
+  v.sparkX += s.speed * dt;
+  for (const f of world.fighters) {
+    if (!canHit(world, z.ownerId, f) || f.invulnT > 0 || v['zap' + f.id] || distToZone(z, f.x, f.y) > z.radius + f.radius) continue;
+    const away = Math.abs(along(f.x, f.y) - v.sparkAt);
+    if (away > v.sparkX + f.radius || away < before - f.radius) continue;
+    v['zap' + f.id] = 1; // once per pair of sparks
+    applyDamage(world, f, s.damage, z.ownerId, { from: { x: z.x + dx * v.sparkAt, y: z.y + dy * v.sparkAt } });
+    if (!f.vars.braced) f.rootedT = Math.max(f.rootedT, s.hold);
+    emitFx(world, 'burst', f.x, f.y, '#ffd34d', 34, 0.3);
+    emitSound(world, 'rail_zap', f.x, f.y);
+  }
+  if (v.sparkAt - v.sparkX < 0 && v.sparkAt + v.sparkX > len) v.sparkX = 0; // off both ends
+}
+
 export const trackZone: ZoneKindDef = {
   kind: 'conductor_track',
 
@@ -100,6 +149,7 @@ export const trackZone: ZoneKindDef = {
       emitFx(world, 'burst', p.x, p.y, '#ff9a3a', 22, 0.2);
       emitSound(world, 'coal_ignite', p.x, p.y);
     }
+    updateSparks(world, tuning, z, dt);
     updateTrain(world, tuning, z, dt);
   },
 };

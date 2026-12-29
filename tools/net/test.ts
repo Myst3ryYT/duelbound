@@ -6,7 +6,7 @@
 import { spawn } from 'node:child_process';
 import { TUNING } from '../../src/config/tuning.ts';
 import { Rollback, checksum, type InputPacket } from '../../src/net/rollback.ts';
-import { pickInput } from '../../src/sim/match.ts';
+import { forPlayers, pickInput } from '../../src/sim/match.ts';
 import { CLASS_IDS } from '../../src/config/classIds.ts';
 import { createMatchWorld } from '../../src/sim/world.ts';
 import { BotBrain } from '../../src/sim/bot.ts';
@@ -85,12 +85,13 @@ for (const c of only && only !== 'team' ? [CASES[Number(only)]] : []) {
 
 /** 2v2: a host, two guests who only talk to the host, and a bot the host plays for. One guest leaves for good halfway: a bot takes over. */
 function teams(): void {
+  const T4 = forPlayers(TUNING, 4);
   for (const [ping, jitter, loss] of [[40, 6, 1], [140, 25, 5]])
     for (const classes of [['sheriff', 'dealer', 'fencer', 'builder'], ['boxer', 'slugger', 'shinobi', 'conductor'], ['shifter', 'builder', 'dealer', 'shifter'], ['refractor', 'dealer', 'dealer', 'refractor']]) {
-      const make = () => createMatchWorld(TUNING, 'online', classes, ['A', 'B', 'C', 'D']);
+      const make = () => createMatchWorld(T4, 'online', classes, ['A', 'B', 'C', 'D']);
       const [a, b, c, d] = make().fighters.map((f) => f.id);
       const links = [[{ from: [b], to: [a, c, d] }, { from: [c], to: [a, b, d] }], [{ from: [a, c, d], to: [b] }], [{ from: [a, b, d], to: [c] }]];
-      const players = links.map((l, i) => ({ id: [a, b, c][i], rb: new Rollback(make(), TUNING, [a, b, c][i], l, 2), bot: new BotBrain([a, b, c][i], 7 + i, 'hard'), inbox: [] as { at: number; p: InputPacket; link: number }[], next: i * 70, gone: false }));
+      const players = links.map((l, i) => ({ id: [a, b, c][i], rb: new Rollback(make(), T4, [a, b, c][i], l, 2), bot: new BotBrain([a, b, c][i], 7 + i, 'hard'), inbox: [] as { at: number; p: InputPacket; link: number }[], next: i * 70, gone: false }));
       const bots = new Map([[d, new BotBrain(d, 5, 'hard')]]);
       const [host, one, two] = players;
       const post = (to: (typeof players)[number], link: number, p: InputPacket, now: number) => rnd() * 100 >= loss && to.inbox.push({ at: now + ping / 2 + rnd() * jitter, p: JSON.parse(JSON.stringify(p)), link });
@@ -104,7 +105,7 @@ function teams(): void {
           me.rb.correct();
           ticks++;
           if (me.rb.waiting) waits++;
-          else me.rb.advance(me.bot.think(me.rb.world, TUNING), me === host ? new Map([...bots].map(([id, x]) => [id, x.think(me.rb.world, TUNING)])) : undefined);
+          else me.rb.advance(me.bot.think(me.rb.world, T4), me === host ? new Map([...bots].map(([id, x]) => [id, x.think(me.rb.world, T4)])) : undefined);
           worst = Math.max(worst, performance.now() - t0);
           if (me !== host) post(host, me === one ? 0 : 1, me.rb.packet(), now);
           else for (const [i, to] of [one, two].entries()) {

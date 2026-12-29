@@ -15,6 +15,7 @@ import { FENCER } from './fencer/index.ts';
 import { DEALER } from './dealer/index.ts';
 import { SHINOBI } from './shinobi/index.ts';
 import { SHIFTER } from './shifter/index.ts';
+import { pillarKind, pitZone, risingZone } from '../stage.ts';
 
 export const CLASSES: Record<string, ClassDef> = {
   sheriff: SHERIFF,
@@ -38,6 +39,7 @@ export function getClass(id: string): ClassDef | undefined {
 }
 
 export function getPlaceableKind(kind: string): PlaceableKindDef | undefined {
+  if (kind === pillarKind.kind) return pillarKind; // (the arena's own)
   for (const c of Object.values(CLASSES)) {
     const k = c.placeables?.find((p) => p.kind === kind);
     if (k) return k;
@@ -54,6 +56,8 @@ export function getObjectKind(kind: string): ObjectKindDef | undefined {
 }
 
 export function getZoneKind(kind: string): ZoneKindDef | undefined {
+  if (kind === pitZone.kind) return pitZone; // (the arena's own)
+  if (kind === risingZone.kind) return risingZone;
   for (const c of Object.values(CLASSES)) {
     const k = c.zones?.find((z) => z.kind === kind);
     if (k) return k;

@@ -7,6 +7,7 @@
  *   warnT = seconds of warning left,  head = how far along the track its nose is (-1 = no train)
  * Numbers: tuning.conductor.train
  */
+import { BREAKS } from '../../block.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef } from '../../abilities.ts';
 import type { World, Zone } from '../../types.ts';
@@ -38,7 +39,8 @@ export const train: AbilityDef = {
     }
     const z = free.reduce((a, b) => (distToZone(b, f.aimX, f.aimY) < distToZone(a, f.aimX, f.aimY) ? b : a));
     const t = tuning.conductor.train;
-    z.vars = { warnT: t.warning, head: 0 };
+    const { sparkX = 0, sparkAt = 0, side = 0 } = z.vars ?? {};
+    z.vars = { warnT: t.warning, head: 0, sparkX, sparkAt, side }; // (sparks run on)
     // The track has to outlast the train.
     z.life = Math.max(z.life, t.warning + (trackLength(z) + t.length) / t.speed + 0.5);
     z.maxLife = Math.max(z.maxLife, z.life);
@@ -94,7 +96,7 @@ export function updateTrain(world: World, tuning: Tuning, z: Zone, dt: number): 
   for (const f of world.fighters) {
     if (!canHit(world, z.ownerId, f) || f.invulnT > 0 || v['hit' + f.id] || !hits(f.x, f.y, f.radius)) continue;
     v['hit' + f.id] = 1; // one hit per train
-    applyDamage(world, f, t.damage, z.ownerId);
+    applyDamage(world, f, t.damage, z.ownerId, BREAKS);
     if (f.vars.tiedT > 0 || f.pullById === z.ownerId) emitFeat(world, 'ontime', z.ownerId);
     applyHitstun(f, tuning.hitstun.train, tuning.world.tickRate);
     applyKnockback(f, offRails(f.x, f.y), t.knockback);

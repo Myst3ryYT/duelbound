@@ -21,8 +21,21 @@ const RECIPES: Record<SoundId, Layer[]> = {
   hit: [tone('square', 420, 110, 0.07, 0.22), noise(3200, 700, 0.06, 0.28)],
   big_hit: [rumble(420, 60, 0.26, 0.9), tone('square', 190, 45, 0.18, 0.35), noise(5000, 500, 0.12, 0.4)],
   ko: [rumble(700, 40, 0.9, 1), tone('sawtooth', 320, 30, 0.7, 0.4), noise(7000, 200, 0.5, 0.5), tone('square', 90, 40, 0.5, 0.4, 0.12)],
+  rail_spark: [noise(8600, 3000, 0.28, 0.42), tone('sawtooth', 1900, 500, 0.2, 0.12)],
+  rail_zap: [noise(6200, 1400, 0.16, 0.6), tone('sawtooth', 700, 90, 0.18, 0.26), rumble(400, 80, 0.12, 0.6)],
   bounce: [tone('square', 1500, 900, 0.04, 0.12)],
   structure_destroyed: [rumble(500, 80, 0.25, 0.6), noise(2400, 300, 0.22, 0.4), tone('square', 180, 60, 0.12, 0.2)],
+  // the block
+  guard_up: [noise(900, 2600, 0.07, 0.16), tone('triangle', 300, 520, 0.07, 0.14)],
+  guard_hit: [tone('triangle', 760, 420, 0.1, 0.34), noise(5200, 1800, 0.05, 0.34), rumble(260, 90, 0.09, 0.4)],
+  guard_break: [noise(7600, 500, 0.32, 0.6), rumble(520, 45, 0.4, 0.9), tone('triangle', 1500, 190, 0.32, 0.3), tone('square', 240, 60, 0.2, 0.2)],
+  guard_back: [tone('triangle', 520, 520, 0.05, 0.1), tone('triangle', 780, 780, 0.08, 0.12, 0.05)],
+  // pits and pillars
+  stage_warning: [tone('square', 330, 330, 0.12, 0.12), tone('square', 330, 330, 0.12, 0.12, 0.24), rumble(120, 60, 0.8, 0.5)],
+  pit_open: [rumble(300, 35, 0.6, 1), noise(900, 150, 0.4, 0.4)],
+  pit_fall: [tone('triangle', 900, 120, 0.45, 0.28), rumble(240, 40, 0.3, 0.8, 0.4)],
+  pit_out: [noise(700, 2200, 0.12, 0.3), tone('triangle', 240, 480, 0.1, 0.16)],
+  pillar_up: [rumble(420, 50, 0.4, 0.9), noise(1500, 300, 0.25, 0.4)],
   fizzle: [tone('sawtooth', 150, 95, 0.12, 0.16), tone('sawtooth', 120, 80, 0.12, 0.16, 0.09)],
   // rounds and menus
   reset: tune('triangle', [440, 660, 880], 0.06, 0.25),
@@ -188,8 +201,11 @@ const RECIPES: Record<SoundId, Layer[]> = {
 /** Always exactly on pitch (melodies and menu sounds). */
 const STEADY = new Set<SoundId>(['reset', 'ui_click', 'coins', 'ui_hover', 'countdown', 'fight_start', 'round_win', 'pick_lock', 'round_tie', 'match_win', 'card_big', 'card_big_lost', 'sheet_line', 'count_tick', 'count_done']);
 
+let ears = 540; // the middle of what you see, in the arena
+export const setEars = (x: number): void => void (ears = x);
+
 export interface PlayOptions {
-  x?: number; // where in the arena (0..1080): panned left / right
+  x?: number; // where in the arena: panned left / right
   vol?: number; // times the normal loudness
   pitch?: number; // times the normal pitch
 }
@@ -256,7 +272,7 @@ export function playSound(id: SoundId, opt: PlayOptions = {}): void {
   bus.gain.value = opt.vol ?? 1;
   if (opt.x !== undefined) {
     const pan = ac.createStereoPanner();
-    pan.pan.value = Math.max(-0.6, Math.min(0.6, ((opt.x - 540) / 540) * 0.6));
+    pan.pan.value = Math.max(-0.6, Math.min(0.6, ((opt.x - ears) / 540) * 0.6));
     bus.connect(pan).connect(out);
   } else bus.connect(out);
 
@@ -279,7 +295,7 @@ export function playRise(seconds: number, x: number): void {
   const t = ac.currentTime;
   const s = Math.max(0.06, seconds);
   const pan = ac.createStereoPanner();
-  pan.pan.value = Math.max(-0.6, Math.min(0.6, ((x - 540) / 540) * 0.6));
+  pan.pan.value = Math.max(-0.6, Math.min(0.6, ((x - ears) / 540) * 0.6));
   pan.connect(out);
   for (const [wave, from, to, vol] of [['triangle', 520, 1180, 0.13]] as const) {
     const osc = ac.createOscillator();

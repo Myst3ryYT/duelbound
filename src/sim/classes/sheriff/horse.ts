@@ -15,6 +15,7 @@
  * The shared fighter variable it uses (other classes can use it too):
  *   vars.absorbHp - a pool of health that takes damage first (see damage.ts)
  */
+import { BREAKS } from '../../block.ts';
 import type { AbilityDef, ClassDef } from '../../abilities.ts';
 import type { Fighter, World } from '../../types.ts';
 import type { Tuning } from '../../../config/tuning.ts';
@@ -118,7 +119,7 @@ function trample(world: World, tuning: Tuning, f: Fighter): void {
   for (const target of world.fighters) {
     if (!canHit(world, f.id, target) || target.invulnT > 0) continue;
     if (dist(f.x, f.y, target.x, target.y) > f.radius + target.radius + 4) continue;
-    applyDamage(world, target, h.trampleDamage, f.id);
+    applyDamage(world, target, h.trampleDamage, f.id, BREAKS);
     if (target.pullById === f.id) emitFeat(world, 'hogtied', f.id);
     applyHitstun(target, tuning.hitstun.trample, tuning.world.tickRate);
     applyKnockback(target, DMath.atan2(target.y - f.y, target.x - f.x), h.trampleKnockback);

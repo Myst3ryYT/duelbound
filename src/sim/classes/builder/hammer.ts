@@ -12,6 +12,7 @@
  * Fighter variables: hamT = seconds wound up so far (0 = not), strikeT = seconds until the swing lands.
  * Numbers: tuning.builder.hammer (bricks: tuning.builder.wall)
  */
+import { BREAKS } from '../../block.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef } from '../../abilities.ts';
 import type { Fighter, PhysObject, Placeable, World } from '../../types.ts';
@@ -85,7 +86,7 @@ function swing(world: World, tuning: Tuning, f: Fighter): void {
   let hitSomething = false;
   for (const target of world.fighters) {
     if (!canHit(world, f.id, target) || target.invulnT > 0 || !inSwing(tuning, f, angle, target.x, target.y, target.radius)) continue;
-    applyDamage(world, target, h.damage, f.id);
+    applyDamage(world, target, h.damage, f.id, BREAKS);
     applyHitstun(target, tuning.hitstun.hammer, tuning.world.tickRate);
     applyKnockback(target, DMath.atan2(target.y - f.y, target.x - f.x), h.knockback);
     hitSomething = true;

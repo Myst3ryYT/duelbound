@@ -14,6 +14,7 @@ import { emitFx, emitSound } from './events.ts';
 import { getPlaceableKind } from './classes/registry.ts';
 import { DMath } from './dmath.ts';
 import { isDown, sameTeam } from './teams.ts';
+import { overPit, PIT } from './stage.ts';
 
 // ------------------------------------------------------------- geometry ----
 
@@ -81,7 +82,7 @@ export function canPlaceAt(world: World, tuning: Tuning, x: number, y: number, r
   if (x - r < 0 || y - r < 0 || x + r > size || y + r > size) return false;
   for (const f of world.fighters) if (!isDown(f) && dist(x, y, f.x, f.y) < r + Math.max(f.radius, tuning.player.placementCheckRadius)) return false;
   for (const p of world.placeables) if (distanceTo(p, x, y) < r + p.radius) return false;
-  return true;
+  return !overPit(world, x, y, r);
 }
 
 /** Can a line structure (thickness 2r) go from (x1, y1) to (x2, y2)? */
@@ -97,7 +98,7 @@ export function canPlaceSegment(world: World, tuning: Tuning, x1: number, y1: nu
     const d = p.shape === 'segment' ? segmentSegmentDistance(x1, y1, x2, y2, p.x1, p.y1, p.x2, p.y2) : distToSegment(p.x, p.y, x1, y1, x2, y2);
     if (d < r + p.radius) return false;
   }
-  return true;
+  return !world.zones.some((z) => z.kind === PIT && distToSegment(z.x, z.y, x1, y1, x2, y2) < z.radius + r);
 }
 
 /** Can fighter `self` stand at (x, y)? (Not in a wall, a structure or another player.) */
@@ -107,7 +108,7 @@ export function canStandAt(world: World, tuning: Tuning, self: Fighter, x: numbe
   if (x - r < 0 || y - r < 0 || x + r > size || y + r > size) return false;
   for (const f of world.fighters) if (f !== self && !isDown(f) && dist(x, y, f.x, f.y) < r + f.radius) return false;
   for (const p of world.placeables) if (!passes(world, p, self.id) && distanceTo(p, x, y) < r + p.radius) return false;
-  return true;
+  return !overPit(world, x, y, 0);
 }
 
 /** Can this fighter walk straight through this structure? (the Shifter and his teammate through the skin he shed) */
