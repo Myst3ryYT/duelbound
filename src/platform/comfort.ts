@@ -34,9 +34,9 @@ const page = document.documentElement as HTMLElement & Old;
 const doc = document as Document & Old;
 export const canFullscreen = (): boolean => !!(page.requestFullscreen ?? page.webkitRequestFullscreen);
 export const isFullscreen = (): boolean => CLIENT?.isFull() ?? !!(document.fullscreenElement ?? doc.webkitFullscreenElement);
-/** Full screen in any way, also with F11 (the browser doesn't tell isFullscreen about that one). */
+/** Full screen in any way where Esc is the browser's (so not in the client), also with F11 (the browser doesn't tell isFullscreen about that one). */
 const wide = window.matchMedia?.('(display-mode: fullscreen)');
-export const fillsScreen = (): boolean => isFullscreen() || !!wide?.matches;
+export const fillsScreen = (): boolean => !CLIENT && (isFullscreen() || !!wide?.matches);
 export async function setFullscreen(on: boolean): Promise<void> {
   if (on === isFullscreen()) return;
   if (CLIENT) return CLIENT.setFull(on);
