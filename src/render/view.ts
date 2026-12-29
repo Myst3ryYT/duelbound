@@ -31,9 +31,10 @@ export class View {
 
   /**
    * Resize the canvas backing store to the window (call every frame; cheap if unchanged).
+   * `glow` = the shaders are needed anyway. Without them it's quicker to draw it at full size (up to a point).
    * `fight` = a fight, not the menus. `enlarge` = the shaders (post.ts) can blow the picture up, so it may be drawn smaller.
    */
-  fit(fight = false, enlarge = false): void {
+  fit(fight = false, enlarge = false, glow = true): void {
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
     // One art pixel (3 world units) has to be a whole number of canvas pixels, or some would come out bigger than others.
@@ -46,7 +47,7 @@ export class View {
     const wanted = fit * real * ART_PIXEL; // screen pixels per art pixel
     const sharp = Math.floor(wanted + 0.001);
     if (fight && !COMFORT.fill && sharp >= 2) {
-      const steps = enlarge ? Math.min(MOST, sharp) : sharp;
+      const steps = enlarge && (glow || sharp > 3) ? Math.min(MOST, sharp) : sharp;
       this.scale = sharp / (ART_PIXEL * real);
       this.dpr = (steps / sharp) * real;
       this.offsetX = this.offsetY = 0;

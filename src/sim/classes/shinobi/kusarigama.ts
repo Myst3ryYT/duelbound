@@ -10,7 +10,7 @@
  * kamaOut = seconds until the sickle is back in his hand (looks only).
  * Numbers: tuning.shinobi.kusarigama
  */
-import { PASSES } from '../../block.ts';
+import { HEAVY_CLOSE, stopWindup } from '../../heavy.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef } from '../../abilities.ts';
 import type { Fighter, World } from '../../types.ts';
@@ -76,16 +76,17 @@ function hook(world: World, tuning: Tuning, f: Fighter, t: Fighter): void {
   const k = tuning.shinobi.kusarigama;
   const v = f.vars;
   v.kamaT = 0;
+  if (!applyDamage(world, t, k.damage, f.id, HEAVY_CLOSE)) return; // parried
   v.hookId = t.id;
   v.kamaDir = -v.kamaDir;
   v.kamaA = DMath.atan2(t.y - f.y, t.x - f.x);
   v.hookR = dist(f.x, f.y, t.x, t.y);
   v.hookT = 0;
-  applyDamage(world, t, k.damage, f.id, PASSES);
   applyHitstun(t, tuning.hitstun.kusarigama, tuning.world.tickRate);
   // Whatever they were doing is over.
   const w = t.vars;
-  w.hamT = w.strikeT = w.batT = w.lungeT = w.dashT = w.rollT = w.bladeT = w.kamaT = w.hookId = w.hayT = w.dartT = 0;
+  stopWindup(t);
+  w.dashT = w.rollT = w.bladeT = w.hookId = w.parryT = 0;
   t.pullById = 0;
   t.kbVx = t.kbVy = w.flungBy = 0;
   emitFx(world, 'burst', t.x, t.y, '#ffffff', 34, 0.25);
@@ -118,7 +119,7 @@ function carry(world: World, tuning: Tuning, f: Fighter, dt: number): void {
   f.rootedT = Math.max(f.rootedT, 0.04); // he stands firm meanwhile
   if (!there) return;
   v.hookId = 0;
-  applyDamage(world, t, k.flingDamage, f.id, PASSES);
+  applyDamage(world, t, k.flingDamage, f.id);
   fling(t, f.aimAngle, k.fling, f.id);
   emitSound(world, 'kama_fling', t.x, t.y);
 }

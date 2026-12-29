@@ -6,7 +6,7 @@
  * There is one health bar, but part of what an animal loses is only grey: it comes back while he is one of the
  * others. grey<animal> = how much of it that animal has, lastHp = his health a moment ago.
  */
-import { type Hit } from '../../block.ts';
+import { type Hit } from '../../heavy.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { Fighter, World } from '../../types.ts';
 import { applyDamage } from '../../damage.ts';
@@ -53,12 +53,13 @@ export function mend(tuning: Tuning, f: Fighter, dt: number): void {
 }
 
 /** Hurt someone. As all three animals within a few seconds, that's an achievement. */
-export function hurt(world: World, target: Fighter, damage: number, by: Fighter | undefined, animal: number, hit?: Hit): void {
-  if (!by) return;
-  if (damage > 0) applyDamage(world, target, damage, by.id, hit);
+export function hurt(world: World, target: Fighter, damage: number, by: Fighter | undefined, animal: number, hit?: Hit): boolean {
+  if (!by) return true;
+  if (damage > 0 && !applyDamage(world, target, damage, by.id, hit)) return false;
   by.vars['hit' + animal] = world.time;
   if (ANIMALS.every((_, i) => world.time - (by.vars['hit' + i] ?? -99) < 8)) {
     emitFeat(world, 'menagerie', by.id);
     for (let i = 0; i < ANIMALS.length; i++) by.vars['hit' + i] = -99;
   }
+  return true;
 }

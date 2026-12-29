@@ -1,6 +1,19 @@
 /** What's new: newest first. Shown from the main menu, with a dot while someone hasn't seen the top one. */
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
+    date: '29 December 2026',
+    title: 'Read them',
+    items: [
+      'Left Shift is a parry now, not a block. Time it against a heavy move and it does nothing to you, or flies back. Get it wrong and you are stunned.',
+      'Heavy moves and grabs take longer to wind up, with the same four corners around whoever does it. Press Shift during your own to fake it.',
+      'The kick reaches much further and gives you room. Kick something that is standing around and it becomes yours.',
+      'Crates and barrels come up out of the floor. Hide behind them, or send them at someone.',
+      'Dashes are shorter, come back in 0.8 seconds, and slide to a stop. You can attack while you slide.',
+      'Graphics setting: pick Fast if fights run slowly in Firefox or Zen. Automatic does it for you.',
+      'The Boxer has left.',
+    ],
+  },
+  {
     date: '28 December 2026',
     title: 'Guard up',
     items: [

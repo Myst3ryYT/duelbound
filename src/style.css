@@ -1312,6 +1312,16 @@ body {
   width: auto;
   flex: 1;
 }
+.settings select {
+  flex: none;
+  width: calc(80 * var(--u));
+  padding: calc(2 * var(--u));
+  border: calc(1 * var(--u)) solid var(--ink);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
 .settings input[type='range'] {
   flex: none;
   width: calc(80 * var(--u));

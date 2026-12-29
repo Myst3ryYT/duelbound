@@ -15,7 +15,7 @@
  * lungeBX / lungeBY = where that began, dizzyT = seconds left of being dizzy.
  * Numbers: tuning.fencer.lunge
  */
-import { BREAKS } from '../../block.ts';
+import { HEAVY_CLOSE } from '../../heavy.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef } from '../../abilities.ts';
 import type { Fighter, World } from '../../types.ts';
@@ -175,7 +175,7 @@ function strike(world: World, tuning: Tuning, f: Fighter, t: Fighter): void {
   const l = tuning.fencer.lunge;
   const v = f.vars;
   const dagger = t.vars.daggerT > 0 && t.vars.daggerBy === f.id; // driven right through: more damage, and they go flying
-  applyDamage(world, t, v.lungeHit + (dagger ? l.daggerBonus : 0), f.id, BREAKS);
+  if (!applyDamage(world, t, v.lungeHit + (dagger ? l.daggerBonus : 0), f.id, HEAVY_CLOSE)) return miss(world, tuning, f); // parried
   applyHitstun(t, tuning.hitstun.lunge, tuning.world.tickRate);
   applyKnockback(t, DMath.atan2(v.lungeDY, v.lungeDX), dagger ? l.daggerKnockback : l.knockback);
   if (dagger) {

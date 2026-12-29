@@ -46,7 +46,6 @@ interface Wave {
 }
 
 const SPARK = ['#ffffff', '#ffd800', '#ff5a1f', '#0b0b0e'] as const;
-const TEALS = ['#ffffff', '#16c7c0', '#a8fbf0']; // the Boxer's
 const CORALS = ['#ffffff', '#ff7a5a', '#b03a34'];
 const BAMBOO = ['#b0e868', '#58b848', '#2a7a34'];
 const LIMES = ['#ffffff', '#c6f000', '#7a9400'];
@@ -62,7 +61,7 @@ const TWIG = ['#e8c880', '#a8803e', '#5a3c18'] as const;
 
 /** Sounds that shake the screen: how hard. */
 /** Sounds of the few moves that are heavy enough to send a ripple through the arena (post.ts), and how strong. */
-const RIPPLES: Record<string, number> = { leap_land: 1, clap: 0.7, haymaker_hit: 0.8, train_hit: 1, ring_bell: 0.6 };
+const RIPPLES: Record<string, number> = { leap_land: 1, clap: 0.7, train_hit: 1, };
 const SHAKES: Record<string, number> = { hammer_hit: 5, wall_break: 7, furniture_hit: 8, tie_hit: 5, train_hit: 14, structure_destroyed: 4, shotgun_fire: 2.5, gun_fire: 1.6, horse_call: 3, bramble_hit: 4, track_lay: 1.5, bat_hit: 3, bat_crack: 3.5, ball_hit: 6, glove_catch: 3, glove_throw: 5, kama_hook: 4, kama_fling: 6, blade_deflect: 1.5, gorilla_hit: 3.5, clap: 11, leap: 3, leap_land: 12, panda_ram: 6, panda_bounce: 2, bamboo_break: 4, cobra_coil: 4, cross_hit: 4, body_shot: 4, haymaker_hit: 13, rope_hit: 7, ring_bell: 5, wall_slam: 11, horse_throw: 5 };
 
 /** What the end screen shows. */
@@ -314,6 +313,7 @@ export class Juice {
       case 'mirrors_fade': this.spray(x, y, 14, ['#ffffff', '#bfe8ff', '#a34dff'], 260, 0.5); break;
       case 'bramble_hit': this.debris(x, y, 20, TWIG, 340); break;
       case 'horse_call': case 'horse_leave': this.puffs(x, y, 16, DUST, 190, 0.7); break;
+      case 'slide': this.puffs(x, y + 24, 4, DUST, 60, 0.35); break;
       case 'roll': case 'dash': this.puffs(x, y + 24, 7, DUST, 90, 0.45); break;
       case 'bat_crack': this.spray(x, y, 12, ['#ffffff', '#e0203c', '#0b0b0e'], 520, 0.25); this.waves.push({ x, y, color: '#ffffff', radius: 44, duration: 0.16, age: 0, thick: 2 }); break;
       case 'ball_pop': this.puffs(x, y + 8, 6, DUST, 110, 0.4); break;
@@ -340,17 +340,6 @@ export class Juice {
         this.puffs(x, y, 22, STEAM, 170, 0.8, 2.2);
         this.spray(x, y, 8, LIMES, 420, 0.3);
         break;
-      case 'jab_hit': this.spray(x, y, 6, TEALS, 380, 0.2); break;
-      case 'cross_hit': case 'body_shot': this.spray(x, y, 14, TEALS, 560, 0.28); this.waves.push({ x, y, color: '#ffffff', radius: 46, duration: 0.16, age: 0, thick: 2 }); break;
-      case 'step_in': case 'step_out': this.puffs(x, y + 24, 9, DUST, 160, 0.45); break;
-      case 'haymaker_full': this.spray(x, y - 20, 8, ['#ffffff', PINK], 260, 0.25); break;
-      case 'haymaker_hit': this.spray(x, y, 34, ['#ffffff', '#16c7c0', '#ffd34d'], 950, 0.4); this.puffs(x, y + 14, 10, DUST, 260, 0.6); this.waves.push({ x, y, color: '#ffffff', radius: 110, duration: 0.28, age: 0, thick: 3 }); break;
-      case 'spring_shot': fired(['#ffffff', '#16c7c0'], 4, 0.4, 0.8, 50); break;
-      case 'spring_hit': this.spray(x, y, 9, TEALS, 440, 0.25); break;
-      case 'ring_break': this.puffs(x, y, 14, DUST, 300, 0.6); break;
-      case 'ring_bell': this.waves.push({ x, y, color: '#ffffff', radius: 160, duration: 0.35, age: 0, thick: 2 }); break;
-      case 'rope_hit': this.spray(x, y, 18, TEALS, 620, 0.3); break;
-      case 'rope_sling': this.spray(x, y, 8, TEALS, 420, 0.25); break;
       case 'wall_slam': this.debris(x, y, 20, ['#9fa1a0', '#6e7070', '#cfd1cf'], 460); this.puffs(x, y, 14, DUST, 240, 0.7); this.blot(x, y + 16, 9, 'rgba(11,11,14,0.45)'); break;
       case 'horse_throw': this.puffs(x, y + 10, 14, DUST, 260, 0.7); break;
       case 'mirrors_solid': this.spray(x, y, 10, ['#ffffff', '#bfe8ff'], 260, 0.3); break;

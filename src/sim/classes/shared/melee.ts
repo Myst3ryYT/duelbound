@@ -1,4 +1,4 @@
-/** What a swing or a punch hits, shared by the Shifter and the Boxer. `touches` says whether something is in its way. */
+/** What a swing or a punch hits, for the Shifter. `touches` says whether something is in its way. */
 import type { Fighter, World } from '../../types.ts';
 import { closestPoint, damagePlaceable } from '../../placeables.ts';
 import { damageObject } from '../../objects.ts';

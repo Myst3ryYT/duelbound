@@ -11,7 +11,7 @@
  *              left click confirms (`confirm`), right click or the same key cancels.
  */
 import type { Tuning } from '../config/tuning.ts';
-import { ACTIONS, perButton, type ActionName, type Fighter, type PhysObject, type Placeable, type PlayerInput, type Projectile, type World, type Zone } from './types.ts';
+import { ACTIONS, type ActionName, type Fighter, type PhysObject, type Placeable, type PlayerInput, type Projectile, type World, type Zone } from './types.ts';
 
 export type AbilityType = 'projectile' | 'placeable' | 'object' | 'misc';
 
@@ -84,6 +84,7 @@ export interface ObjectKindDef {
   solid?: boolean;
   big?: boolean; // big and slow enough to kick around: only these can be shoved or parried (kick.ts)
   flies?: boolean; // goes over structures, other objects and shots: it only touches fighters and the arena walls (a thrown bat)
+  prop?: boolean; // the arena's own (props.ts): it stays until it's broken
   ownShotsPass?: boolean; // its owner's shots go straight past it (a baseball)
   weight?(t: Tuning): number; // how heavy it is when objects collide (default 1; lower = gets pushed around more)
   pushShare?(t: Tuning): number; // solid objects: share (0..1) of a player shoving it that the object moves away (the rest moves the player)
@@ -167,6 +168,22 @@ export function holdToPlace({ fighter: f, slot, pressed, released, stunned }: Ab
   return true;
 }
 
+/**
+ * For grabs that are thrown (lasso, chain): press, and it's swung for `seconds` first. Call every tick; true on the tick it
+ * leaves. The other player sees it (heavy.ts), and it can be faked (parry.ts). Fighter variables: throwT = seconds left, throwTime = of how many.
+ */
+export function windUpThrow({ fighter: f, slot, pressed, dt }: AbilityContext, seconds: number): boolean {
+  const v = f.vars;
+  if (v.throwT > 0) {
+    if (f.stunT > 0 || f.pullById || v.dashT > 0 || v.rollT > 0) return !(v.throwT = 0) && false; // interrupted
+    if (f.hitstunT > 0) return false; // (a hit only holds it up for a moment)
+    v.throwT = Math.max(0, v.throwT - dt);
+    return v.throwT === 0;
+  }
+  if (pressed && isReady(f, slot)) v.throwT = v.throwTime = seconds;
+  return false;
+}
+
 /** What a button does for this fighter right now (it changes for a Shifter). */
 export function abilityNow(cls: ClassDef, f: Fighter, slot: ActionName): { name: string; icon: string } {
   return cls.abilityNow?.(f, slot) ?? cls.abilities[slot];
@@ -234,7 +251,6 @@ export function refundCooldown(f: Fighter, slot: ActionName): void {
 
 /** Run all five abilities of one fighter for one tick. */
 export function runAbilities(world: World, tuning: Tuning, f: Fighter, input: PlayerInput, cls: ClassDef, dt: number): void {
-  if (f.vars.silenced) input = { ...input, buttons: perButton(false) }; // caught in a Boxer's ring: he can only walk
   cls.tick?.(world, tuning, f, dt);
   for (const a of ACTIONS) {
     if (isOff(tuning, cls.id, a)) {
@@ -246,7 +262,7 @@ export function runAbilities(world: World, tuning: Tuning, f: Fighter, input: Pl
     f.cooldowns[a] = Math.max(0, f.cooldowns[a] - dt * rate);
     updateCharges(world, tuning, f, a, cls.abilities[a]);
   }
-  const stunned = f.stunT > 0 || f.hitstunT > 0 || f.vars.silenced > 0 || f.vars.blocking > 0; // (blocking: hands full)
+  const stunned = f.stunT > 0 || f.hitstunT > 0 || f.vars.parryT > 0; // (a parry takes both hands)
   if (stunned) f.placing = null;
 
   // While stunned every button counts as "not held", without firing a "released".

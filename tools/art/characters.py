@@ -158,25 +158,6 @@ def draw_all(Px):
         ['.DMccccccdMg.', 'DMapcpcpcpaMg', 'DMapcpcpcpaMg', 'DMapcpcpcpaMg', 'DMapcpcpcpaMg', 'DMapcpcpcpaMg', 'DDapcpcpcpaMM', 'HhaTTTTTTTahh', '.H.bbcaccd.h.']],
         over=socks, bare={'a': '#8a1024', 'b': '#8a1024', 'c': '#e0203c', 'd': '#ff5c70'})
 
-    # Boxer: teal headgear, gloves up, teal trunks with a gold belt, bare legs and high boots.
-    def bare_legs(px, step, facing, pal):
-        swap = {tuple(bytes.fromhex(pal[a][1:])) + (255,): pal[b] for a, b in (('1', 'o'), ('2', 'A'), ('3', 'i'))}
-        for y in range(22, 27):
-            for x in range(W):
-                c = swap.get(px.get(x, y))
-                if c: px.p(x, y, c)
-    cap = ['.....................', '.......DMMMMgg.......', '......DMMMMMMgg......']
-    guard = [(8, 12, ['oA......', 'oAAo....', '.oAADMg.', '..oDMMMg', '...DMMMg', '...WWWW.']), (9, 12, ['oA......', 'oAAo.DMg', '.oAADMMM', '..ooDMMM', '....WWW.']), (7, 12, ['oA......', 'oAAo....', '.oAADMg.', '..oDMMMg', '...DMMMg', '...WWWW.'])]
-    make('boxer', {
-        'A': '#a8683c', 'o': '#7c4428', 'i': '#cc8c58', 'q': '#1c0f14', 'z': '#5c2a20', 'D': '#0a5f66', 'M': '#0f8f90', 'g': '#16c7c0', 'W': '#f4f1e8', 'G': '#ffd34d',
-        '1': '#0a5f66', '2': '#0f8f90', '3': '#16c7c0', '4': '#1a1420', '5': '#f4f1e8'}, [
-        cap + ['.....DMMWWWWWMgg.....', '.....DMMMMMMMMgg.....', '.....DMAAAAAAAMg.....', '.....DAAAAAAAAAg.....', '.....DAAqAAAqAAg.....', '.....DMAAAoAAAMg.....', '.....DMMAzzzAMMg.....', '......DMAAAAAMg......', '.......DoooooM.......'],
-        [cap[0], '.......DMMMgg........', '......DMMMMMgg.......', '.....DMMMMWWWWg......', '.....DMMMMMMMMg......', '.....DMMMMAAAAA......', '.....DMoMMAAAAA......', '.....DMooMAAAqA......', '.....DMoMMMAAAAA.....', '.....DMMMMMAAzz......', '......DMMMMoAA.......', '.......DDooo.........'],
-        cap + ['.....DMMMMMMMMgg.....', '.....DMMMMMMMMgg.....', '.....DMMMGGGMMMg.....', '.....DMMGMMMGMMg.....', '.....DMMMGGGMMMg.....', '.....DMMMMMMMMMg.....', '.....DMMMMMMMMMg.....', '......DooAAAooM......', '.......ooooooo.......']], [
-        ['.ooAAAoAAAii.', 'oAAAAAoAAAAAi', 'oDMgAAoAADMgi', 'DMMMgAoADMMMg', 'DMMMgAoADMMMg', '.WWWoAoAoWWW.', '..ooAAoAAAi..', '..GGGGWGGGG..', '..DMMMMMMMg..'],
-        ['..oAAAi..', '.oAAAAAi.', '.oAAAAAi.', '.oAAAAAi.', '.ooAAAAi.', '.ooAAAi..', '.ooAAAi..', '.GGGGGGG.', '.DMMMMMg.'],
-        ['.ooAAAoAAAii.', 'oAAAAAoAAAAAi', 'oAoAAAoAAAioi', 'oAoAAAoAAAioi', 'oAooAAoAAooAi', 'DMooAAoAAooMg', 'DMMoAAoAAoMMg', 'DM.GGGGGGG.Mg', '...DMMMMMg...']], over=bare_legs, arms=guard)
-
     # Fencer: fencing mask, white jacket with a green sash, a dark ponytail out the back.
     make('fencer', {
         's': '#9aa0b0', 'w': '#ccd0da', 'W': '#f6f8fc', 'K': '#1a2028', 'M': '#39434e', 'm': '#566270', 'n': '#a8b8c4', 'r': '#2a1a1c', 'R': '#54322c', 'D': '#14713a', 'G': '#2fbf5b', 'g': '#7ae89a',

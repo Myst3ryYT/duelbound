@@ -34,7 +34,6 @@ export function capZones(world: World, ownerId: number, kind: string, max: numbe
 }
 
 export function updateZones(world: World, tuning: Tuning, dt: number): void {
-  for (const f of world.fighters) if (f.vars.silenced || f.vars.fists) f.vars.silenced = f.vars.fists = 0; // (the Boxer's ring sets them again)
   for (const z of world.zones) z.life -= dt;
   world.zones = world.zones.filter((z) => z.life > 0);
   for (const z of world.zones) getZoneKind(z.kind)?.update?.(world, tuning, z, dt);

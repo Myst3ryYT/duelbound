@@ -36,9 +36,10 @@ import { traceRay } from './classes/refractor/ray.ts';
 import { lungePlan } from './classes/fencer/lunge.ts';
 import { FLOOR_CARD, FLUSH } from './classes/dealer/aces.ts';
 import { hammerDanger } from './classes/builder/hammer.ts';
-import { nextParry } from './kick.ts';
+import { nextParry } from './parry.ts';
 import { PIT } from './stage.ts';
-import { WINDUPS } from './block.ts';
+import { winding } from './heavy.ts';
+import { getObjectKind } from './classes/registry.ts';
 import { ownTracks } from './classes/conductor/track.ts';
 import { trackLength, trainOn } from './classes/conductor/train.ts';
 import { closestOnSegment, distToSegment } from './math.ts';
@@ -336,8 +337,8 @@ export class BotBrain {
     input.moveY = this.keyY;
 
     // ---- Parry what's coming, if it sees it in time and has the nerve ----
-    if (this.wantsParry(world, tuning, me, skill)) {
-      input.buttons.kick = true;
+    if (this.wantsParry(world, tuning, me, enemy, skill)) {
+      input.buttons.parry = true;
       input.aimX = seen.x;
       input.aimY = seen.y;
       if (!me.placing) return input;
@@ -345,7 +346,8 @@ export class BotBrain {
 
     // ---- A planned multi-tick move (placing a structure, a combo) takes over ----
     const step = this.script[0];
-    if (step && me.stunT <= 0) {
+    const fakes = winding(tuning, me) >= this.fake && !me.prevButtons.parry && !(me.vars.strikeT > 0);
+    if (step && me.stunT <= 0 && !fakes) {
       this.scriptT += dt;
       if (step(input, me, enemy, this.hand ?? enemy) !== false || this.scriptT > 0.9) {
         this.script.shift(); // done (or it's taking too long: move on)
@@ -367,14 +369,13 @@ export class BotBrain {
     else if (me.classId === 'builder') this.playBuilder(c);
     else if (me.classId === 'conductor') this.playConductor(c);
     else if (me.classId === 'slugger') this.playSlugger(c);
-    else if (me.classId === 'boxer') this.playBoxer(c);
     else if (me.classId === 'fencer') this.playFencer(c);
     else if (me.classId === 'dealer') this.playDealer(c);
     else if (me.classId === 'shinobi') this.playShinobi(c);
     else if (me.classId === 'shifter') this.playShifter(c);
     else if (me.classId === 'frog') this.playFrog(c);
     this.maybeKick(c);
-    this.maybeBlock(c, threat);
+    this.maybeFake(c);
     if (ad) this.applyGates(ad, input, me, skill.brain, dt);
     // Don't mash: if a press did nothing, wait a moment before trying again.
     for (const slot of ACTIONS) {
@@ -385,10 +386,10 @@ export class BotBrain {
     return input;
   }
 
-  /** Kick now to send something back? It has to have seen it coming, and only tries some of the time. */
-  private wantsParry(world: World, tuning: Tuning, me: Fighter, skill: Skill): boolean {
-    if (me.kickCd > 0 || me.prevButtons.kick || me.stunT > 0) return false;
-    const cue = nextParry(world, tuning, me, tuning.bot.parryLook);
+  /** Parry now? It has to have seen it coming, and only tries some of the time. A fake can fool it. */
+  private wantsParry(world: World, tuning: Tuning, me: Fighter, enemy: Fighter, skill: Skill): boolean {
+    if (!tuning.rules.parry || me.vars.parryCd > 0 || me.prevButtons.parry || me.stunT > 0 || winding(tuning, me) > 0) return false;
+    const cue = nextParry(world, tuning, me, tuning.bot.parryLook) ?? this.swingAt(tuning, me, enemy);
     if (!cue) {
       if (this.parrySeen.size) {
         this.parrySeen.clear(); // (a hammer is a new decision each time it goes up)
@@ -397,8 +398,18 @@ export class BotBrain {
       return false;
     }
     if (!this.parrySeen.has(cue.id)) this.parrySeen.set(cue.id, world.time);
-    if (world.time - this.parrySeen.get(cue.id)! < skill.reactionTime * 0.8 || cue.t > tuning.kick.parryWindow * 0.5) return false;
+    if (world.time - this.parrySeen.get(cue.id)! < skill.reactionTime * 0.8 || cue.t > tuning.parry.window * 0.5) return false;
     return this.decide(this.parryDecisions, cue.id, skill.parryChance);
+  }
+
+  /** A heavy move the enemy is winding up that would reach us: when it could land. */
+  private swingAt(tuning: Tuning, me: Fighter, enemy: Fighter): { id: number; t: number } | null {
+    if (enemy.vars.lungeGo > 0) return { id: -enemy.id, t: 0.05 };
+    const k = winding(tuning, enemy);
+    if (!k) return null;
+    const reach = enemy.classId === 'builder' ? tuning.builder.hammer.range : enemy.classId === 'shinobi' ? tuning.shinobi.kusarigama.reach : enemy.classId === 'shifter' ? 260 : 0;
+    if (dist(me.x, me.y, enemy.x, enemy.y) > reach + me.radius + enemy.radius) return null;
+    return { id: -enemy.id, t: (1 - k) * 0.4 + 0.05 };
   }
 
   /** The network can hold an ability back, or use one right now. */
@@ -421,38 +432,40 @@ export class BotBrain {
     if (me.vars.reloading > 0) range += b.reloadRetreat;
     if (me.hp < enemy.hp * b.lowHpRatio) range += 100;
     if (enemy.classId === 'builder' && me.classId !== 'builder' && isReady(enemy, 'secondary')) range = Math.max(range, 240);
-    if (enemy.vars.blocking > 0 && me.kickCd <= 0) range = Math.min(range, 70); // go and kick it open
     if (enemy.stunT > 0 || enemy.pullById === me.id || enemy.vars.reloading > 0) range = Math.min(range, b.pushRange);
     return range;
   }
 
-  /** Kick (F) when the enemy is right on top of us. */
+  /** Kick (F) to get them away from us or stop what they're winding up, or to send something that's standing around at them. */
   private maybeKick(c: Ctx): void {
     const { me, enemy, d, input, tuning, world } = c;
-    if (me.kickCd > 0 || me.prevButtons.kick || enemy.invulnT > 0 || me.placing) return;
-    if (d > me.radius + tuning.kick.range + enemy.radius - 4) return;
-    if (me.classId === 'builder' && isReady(me, 'secondary')) return; // the hammer is better
-    if (!(enemy.vars.blocking > 0 && this.smart) && !this.decide(this.kickDecisions, Math.floor(world.time * 2), c.skill.kickChance)) return; // one decision every half second
+    const k = tuning.kick;
+    if (me.kickCd > 0 || me.prevButtons.kick || me.placing || winding(tuning, me) > 0) return;
+    const loose = c.los && d > 160 && world.objects.some((o) => {
+      const far = dist(o.x, o.y, me.x, me.y);
+      if (!getObjectKind(o.kind)?.big || far > me.radius + k.range || Math.hypot(o.vx, o.vy) > k.standing) return false;
+      return ((o.x - me.x) * (enemy.x - me.x) + (o.y - me.y) * (enemy.y - me.y)) / (far * d) > 0.75; // (roughly between us and them)
+    });
+    const close = enemy.invulnT <= 0 && d < me.radius + k.range + enemy.radius - 15 && (d < 130 || winding(tuning, enemy) > 0) && !(me.classId === 'builder' && isReady(me, 'secondary')); // (the hammer is better)
+    if (!loose && !close) return;
+    if (!this.decide(this.kickDecisions, Math.floor(world.time * 2), c.skill.kickChance)) return; // one decision every half second
     input.aimX = c.seen.x;
     input.aimY = c.seen.y;
     input.buttons.kick = true;
   }
 
-  /** Block (Shift) a shot that's about to hit, for a moment. */
-  private maybeBlock(c: Ctx, threat: Threat | null): void {
+  /** Good bots call off a heavy move now and then, to bait a parry (or a dash) out of you. */
+  private maybeFake(c: Ctx): void {
     const { me, input, tuning } = c;
-    const winding = WINDUPS.some((w) => me.vars[w] > 0);
-    const worn = me.vars.guardBroken || (me.vars.guardUsed ?? 0) > tuning.block.guard * 0.7;
-    if (threat && threat.time < 0.25 && !winding && !worn && this.decide(this.blockDecisions, threat.id, c.skill.blockChance)) this.blockT = 0.3 + this.rng() * 0.3;
-    this.blockT -= c.dt;
-    if (this.blockT <= 0 || worn || !tuning.rules.block) return;
+    const k = winding(tuning, me);
+    if (!k) return void (this.fake = this.rng() < c.skill.parryChance * 0.35 ? 0.5 + this.rng() * 0.4 : 2);
+    if (k < this.fake || me.prevButtons.parry || me.vars.strikeT > 0 || me.classId === 'refractor') return;
+    this.fake = 2;
+    this.script = [];
     input.buttons = perButton(false);
-    input.buttons.block = true;
-    input.aimX = c.seen.x;
-    input.aimY = c.seen.y;
+    input.buttons.parry = true;
   }
-  private blockT = 0; // seconds left of blocking
-  private blockDecisions = new Map<number, boolean>();
+  private fake = 2; // how far into the wind-up it lets go of it (2 = it doesn't)
 
   /** May we spend a shot now? (Not into a wall, and not into a dodge roll when playing smart.) */
   private canShoot(c: Ctx): boolean {
@@ -908,51 +921,6 @@ export class BotBrain {
     i.moveY = this.keyY;
   }
 
-  /** Always on top of them: step in, punch, and wind up the big one while they can't get away. */
-  private playBoxer(c: Ctx): void {
-    const { me, enemy, d, input, tuning } = c;
-    const b = tuning.boxer;
-    const v = me.vars;
-    const ready = (slot: ActionName) => isReady(me, slot) && !me.prevButtons[slot];
-    const gap = d - me.radius - enemy.radius;
-    const caged = v.fists > 0;
-    if (caged) {
-      // One punch per click, about as fast as a person clicks.
-      this.clickAcc = Math.min(1.5, this.clickAcc + (3 + c.skill.clickRate * 0.5) * c.dt * (0.5 + this.rng()));
-      if (gap < b.punch.range * 0.9 && this.clickAcc >= 1 && !me.prevButtons.primary) {
-        input.buttons.primary = true;
-        this.clickAcc -= 1;
-      }
-    } else if (d < b.spring.range * 0.8 && this.canShoot(c)) input.buttons.primary = true;
-
-    // About to be hit: back out if he can, otherwise dash.
-    if (c.threat && v.outT > 0 && !me.prevButtons.secondary && d < 200) return void (input.buttons.secondary = true);
-    if (c.threat && isReady(me, 'mobility')) input.buttons.mobility = true;
-
-    // Haymaker: next to them, best with ropes behind them or while they can't move.
-    if (ready('ability1') && gap < b.haymaker.range && enemy.invulnT <= 0 && (caged || enemy.stunT > 0.25 || c.tryAbility())) {
-      let t = 0;
-      const until = b.haymaker.windup + 0.05 + this.rng() * (enemy.stunT > 0.25 ? 0.1 : 0.45);
-      this.script = [
-        (i, _me, foe) => {
-          i.buttons.ability1 = true;
-          [i.aimX, i.aimY] = [foe.x, foe.y];
-          return (t += c.dt) >= until && dist(me.x, me.y, foe.x, foe.y) < me.radius + foe.radius + b.haymaker.range;
-        },
-        (i, _me, foe) => { [i.aimX, i.aimY] = [foe.x, foe.y]; },
-      ];
-      return;
-    }
-    // Getting there.
-    if (ready('secondary') && !(v.outT > 0) && c.los && d > 130 && (caged || ready('ability2') || this.rng() < c.dt) && d < b.stepIn.distance + 40 && enemy.invulnT <= 0 && this.off < 60 && (caged || c.tryAbility())) return void (input.buttons.secondary = true);
-    if (gap > 150 && isReady(me, 'mobility') && this.rng() < (this.smart ? 2 : 0.8) * c.dt) {
-      [input.moveX, input.moveY] = [(enemy.x - me.x) / d, (enemy.y - me.y) / d];
-      input.buttons.mobility = true;
-    }
-    const n = b.ring;
-    if (ready('ability2') && !caged && enemy.invulnT <= 0 && d < n.half * (this.smart ? 0.75 : 1.2) + n.reach && c.tryAbility()) input.buttons.ability2 = true;
-  }
-
   private playFencer(c: Ctx): void {
     const { me, enemy, d, input, tuning, skill } = c;
     const l = tuning.fencer.lunge;
@@ -1284,7 +1252,7 @@ export class BotBrain {
 }
 
 /** Abilities that take more than one press, so the network can't just press them. */
-const NOT_INSTANT = new Set(['buildersecondary', 'refractorability1', 'builderability1', 'refractorsecondary', 'boxersecondary', 'boxerability1', 'boxerability2', 'frogsecondary', 'conductorability1', 'builderability2', 'sluggerability2', 'sluggersecondary', 'fencersecondary', 'dealerability2', 'shiftersecondary', 'shifterability1', 'shifterability2']);
+const NOT_INSTANT = new Set(['buildersecondary', 'refractorability1', 'builderability1', 'refractorsecondary', 'frogsecondary', 'conductorability1', 'builderability2', 'sluggerability2', 'sluggersecondary', 'fencersecondary', 'dealerability2', 'shiftersecondary', 'shifterability1', 'shifterability2']);
 
 /** Seconds until an enemy train gets to us (Infinity = it won't hit us). */
 function trainArrival(z: Zone, tuning: Tuning, me: Fighter): number {
@@ -1529,7 +1497,6 @@ function reflectPoint(p: Placeable, x: number, y: number): { x: number; y: numbe
 
 function preferredRange({ classId, vars }: Fighter, t: Tuning): number {
   if (classId === 'shifter') return [t.bot.rangePanda, t.bot.rangeGorilla, t.bot.rangeCobra][vars.animal ?? 0];
-  if (classId === 'boxer') return vars.fists ? 60 : t.bot.rangeBoxer;
   if (classId === 'fencer') return t.bot.rangeFencer;
   if (classId === 'dealer') return t.bot.rangeDealer;
   if (classId === 'shinobi') return t.bot.rangeShinobi;
@@ -1543,7 +1510,6 @@ function preferredRange({ classId, vars }: Fighter, t: Tuning): number {
 
 /** How fast this fighter's main weapon flies right now (for leading shots). Infinity = instant. */
 function weaponSpeed(f: Fighter, t: Tuning): number {
-  if (f.classId === 'boxer') return f.vars.fists ? Infinity : t.boxer.spring.speed * 0.7; // (it slows down)
   if (f.classId === 'fencer') return t.fencer.cut.edgeSpeed * 0.8; // (it slows down)
   if (f.classId === 'dealer') return t.dealer.ace.speed;
   if (f.classId === 'shinobi') return t.shinobi.shuriken.speed;

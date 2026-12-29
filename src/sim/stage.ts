@@ -11,20 +11,20 @@
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, StageState, World, Zone } from './types.ts';
 import type { PlaceableKindDef, ZoneKindDef } from './abilities.ts';
-import { PASSES } from './block.ts';
 import { applyDamage } from './damage.ts';
 import { DMath } from './dmath.ts';
 import { emitFx, emitSound } from './events.ts';
 import { clamp, dist } from './math.ts';
 import { distanceTo, spawnPlaceable } from './placeables.ts';
 import { getObjectKind } from './classes/registry.ts';
+import { spawnProp } from './props.ts';
 import { isDown } from './teams.ts';
 
 export const PIT = 'stage_pit';
 export const PILLAR = 'stage_pillar';
-const RISING = 'stage_rising'; // the mark where a pillar is about to come up
+const RISING = 'stage_rising'; // the mark where a pillar (or a crate or barrel: props.ts) is about to come up
 
-export const newStage = (tuning: Tuning): StageState => ({ wait: tuning.stage.first, last: -1 });
+export const newStage = (tuning: Tuning): StageState => ({ wait: tuning.stage.first, props: tuning.props.first, last: -1 });
 
 /** One thing in an event, seen from the middle of the arena. */
 interface Part {
@@ -103,6 +103,7 @@ export const risingZone: ZoneKindDef = {
     if (z.vars!.wait > 0) return;
     z.life = 0;
     const t = tuning.stage;
+    if (z.vars!.prop) return spawnProp(world, tuning, z.vars!.prop, z.x, z.y);
     for (const p of world.placeables) if (distanceTo(p, z.x, z.y) < z.radius + p.radius) p.hp = 0; // it comes up right through whatever stood here
     const hp = z.radius > t.pillar ? t.bigPillarHp : t.pillarHp;
     spawnPlaceable(world, { ownerId: 0, kind: PILLAR, x: z.x, y: z.y, angle: 0, radius: z.radius, hp, maxHp: hp, breakT: t.lasts });
@@ -114,7 +115,7 @@ export const risingZone: ZoneKindDef = {
 export const pillarKind: PlaceableKindDef = { kind: PILLAR, update() {} };
 
 /** On the move by themselves: over a pit, but only if they get to the other side. */
-const LEAPING = ['airT', 'leapT', 'vanishT', 'digT', 'mountT', 'dashT', 'rollT', 'stepT', 'dartT', 'coilT', 'lungeGo', 'lungeBack', 'lungeFake'] as const;
+const LEAPING = ['airT', 'leapT', 'vanishT', 'digT', 'mountT', 'dashT', 'rollT', 'stepT', 'coilT', 'lungeGo', 'lungeBack', 'lungeFake'] as const;
 
 /** After everyone has moved: stop them at the edge of a pit, or let them fall in. */
 export function fallIntoPits(world: World, tuning: Tuning, f: Fighter, dt: number): void {
@@ -157,7 +158,7 @@ export function fallIntoPits(world: World, tuning: Tuning, f: Fighter, dt: numbe
     v.flungBy = v.pullHold = v.tiedT = v.pinnedT = f.pullById = f.kbVx = f.kbVy = f.rootedT = 0;
     f.stunT = f.invulnT = t.fallTime;
     emitSound(world, 'pit_fall', f.x, f.y);
-    applyDamage(world, f, t.fallDamage, f.id, PASSES);
+    applyDamage(world, f, t.fallDamage, f.id);
   }
 }
 

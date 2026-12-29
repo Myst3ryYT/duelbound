@@ -27,7 +27,7 @@ export const KEYBINDS = {
   ability2: ['KeyV'], // V
   mobility: ['Space'], // SPACE
   kick: ['KeyF'], // F: kick (same for every class)
-  block: ['ShiftLeft'], // left Shift: hold to block (same for every class)
+  parry: ['ShiftLeft'], // left Shift: parry, and fake your own heavy moves (same for every class)
 
   // ---- Menus and tools ----
   pause: ['Escape', 'KeyP'], // open / close the pause menu (P: in full screen, where browsers use Esc to leave it)

@@ -21,7 +21,7 @@ const CASES = [
   { name: 'terrible', ping: 220, jitter: 60, loss: 15 },
   { name: 'drops 4 secs', ping: 60, jitter: 8, loss: 1, gone: [20000, 24000] },
 ];
-const PAIRS: [string, string][] = [['sheriff', 'refractor'], ['shifter', 'shifter'], ['shifter', 'builder'], ['builder', 'conductor'], ['refractor', 'builder'], ['conductor', 'sheriff'], ['slugger', 'slugger'], ['builder', 'slugger'], ['boxer', 'frog'], ['slugger', 'boxer'], ['boxer', 'sheriff'], ['fencer', 'dealer'], ['dealer', 'builder'], ['refractor', 'fencer'], ['shinobi', 'sheriff'], ['slugger', 'shinobi'], ['shinobi', 'dealer'], ['boxer', 'shifter']];
+const PAIRS: [string, string][] = [['sheriff', 'refractor'], ['shifter', 'shifter'], ['shifter', 'builder'], ['builder', 'conductor'], ['refractor', 'builder'], ['conductor', 'sheriff'], ['slugger', 'slugger'], ['builder', 'slugger'], ['fencer', 'frog'], ['slugger', 'fencer'], ['fencer', 'sheriff'], ['fencer', 'dealer'], ['dealer', 'builder'], ['refractor', 'fencer'], ['shinobi', 'sheriff'], ['slugger', 'shinobi'], ['shinobi', 'dealer'], ['fencer', 'shifter']];
 let seed = 1;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
@@ -54,7 +54,7 @@ for (const c of only && only !== 'team' ? [CASES[Number(only)]] : []) {
         me.rb.correct();
         if (me.rb.lastRollback) { rolls++; depth += me.rb.lastRollback; } else me.rb.lastRollback = before;
         if (me.rb.waiting) waits++;
-        else me.rb.advance(me.rb.world.match!.phase === 'pick' ? pickInput(CLASS_IDS[Math.floor(rnd() * 10)], rnd() < 0.02) : me.bot.think(me.rb.world, T0));
+        else me.rb.advance(me.rb.world.match!.phase === 'pick' ? pickInput(CLASS_IDS[Math.floor(rnd() * CLASS_IDS.length)], rnd() < 0.02) : me.bot.think(me.rb.world, T0));
         const dt = performance.now() - t0; cost += dt; worst = Math.max(worst, dt);
         ticks++;
         const p = me.rb.packet(); bytes += JSON.stringify(p).length;
@@ -87,7 +87,7 @@ for (const c of only && only !== 'team' ? [CASES[Number(only)]] : []) {
 function teams(): void {
   const T4 = forPlayers(TUNING, 4);
   for (const [ping, jitter, loss] of [[40, 6, 1], [140, 25, 5]])
-    for (const classes of [['sheriff', 'dealer', 'fencer', 'builder'], ['boxer', 'slugger', 'shinobi', 'conductor'], ['shifter', 'builder', 'dealer', 'shifter'], ['refractor', 'dealer', 'dealer', 'refractor']]) {
+    for (const classes of [['sheriff', 'dealer', 'fencer', 'builder'], ['fencer', 'slugger', 'shinobi', 'conductor'], ['shifter', 'builder', 'dealer', 'shifter'], ['refractor', 'dealer', 'dealer', 'refractor']]) {
       const make = () => createMatchWorld(T4, 'online', classes, ['A', 'B', 'C', 'D']);
       const [a, b, c, d] = make().fighters.map((f) => f.id);
       const links = [[{ from: [b], to: [a, c, d] }, { from: [c], to: [a, b, d] }], [{ from: [a, c, d], to: [b] }], [{ from: [a, b, d], to: [c] }]];

@@ -1,6 +1,6 @@
 /**
  * REFRACTOR - RC - Mind Ray (instant, projectile)
- * Hold to fire a beam from the head. It uses a resource pool (the bar next to
+ * Hold to fire a beam from the head, after a short warm-up everyone can see (vars.rayWarm). It uses a resource pool (the bar next to
  * the crosshair) that refills after a short rest. Damage comes in small fast
  * ticks. It can bounce off mirrors (up to 3) but doesn't get stronger from them.
  * The beam's path is worked out by sim/trace.ts.
@@ -41,8 +41,10 @@ export const ray: AbilityDef = {
     const r = tuning.refractor.ray;
     if (f.vars.rayPool === undefined) f.vars.rayPool = r.pool;
 
-    const firing = held && f.vars.rayPool > 0;
-    if (firing && !f.vars.rayOn) emitSound(world, 'ray_start', f.x, f.y);
+    const wants = held && f.vars.rayPool > 0;
+    if (wants && !(f.vars.rayWarm > 0)) emitSound(world, 'ray_start', f.x, f.y);
+    f.vars.rayWarm = wants ? (f.vars.rayWarm ?? 0) + dt : 0;
+    const firing = wants && f.vars.rayWarm >= r.warmup;
     f.vars.rayOn = firing ? 1 : 0;
 
     if (!firing) {
@@ -62,7 +64,7 @@ export const ray: AbilityDef = {
     const beam = traceRay(world, tuning, f, f.aimAngle);
     const damage = r.dps * r.tickInterval;
     const target = world.fighters.find((x) => x.id === beam.hitFighterId);
-    if (target) applyDamage(world, target, damage, f.id, { from: beam.points[beam.points.length - 2], wear: tuning.block.beamWear });
+    if (target) applyDamage(world, target, damage, f.id);
     const structure = world.placeables.find((p) => p.id === beam.hitPlaceableId);
     if (structure && !sameTeam(world, structure.ownerId, f.id)) damagePlaceable(world, structure, damage);
   },

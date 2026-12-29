@@ -9,6 +9,7 @@ import type { InputSource } from '../input/InputSource.ts';
 import type { Renderer } from '../render/Renderer.ts';
 import type { GameEvent, World } from '../sim/types.ts';
 import { spawnObject } from '../sim/objects.ts';
+import { CRATE, spawnProp } from '../sim/props.ts';
 import { resetHp } from '../sim/world.ts';
 import { playSound } from '../audio/sfx.ts';
 import { TrainingSession } from './TrainingSession.ts';
@@ -33,25 +34,28 @@ export const LESSONS: Lesson[] = [
   { title: 'Bramble', text: 'Throw a tumbleweed at the dummy with {ability1}. It stuns.', progress: (s) => (s.heard('bramble_hit') ? 1 : 0) },
   { title: 'Horse', text: 'Aim, then press {ability2}. You charge in a straight line and trample whoever is there.', progress: (s) => (s.heard('horse_leave') ? 1 : 0) },
   { title: 'Dash', text: 'Press {mobility} while walking. For everyone it is the way out of trouble.', progress: (s) => (s.heard('roll') ? 1 : 0) },
-  { title: 'Kick', text: 'Stand next to the dummy and press {kick}. It shoves people away, and every fighter has it.', progress: (s) => (s.kicked ? 1 : 0) },
+  { title: 'Kick', text: 'Get close to the dummy and press {kick}. It gives you room, stops wind-ups, and every fighter has it.', progress: (s) => (s.kicked ? 1 : 0) },
   {
-    title: 'Block',
-    text: 'The dummy shoots back. Hold {block} and face it: most of the damage stays outside. It wears down, so let go now and then.',
-    progress: (s) => s.blocked / 3,
-    start: (s) => {
-      s.stepBack();
-      s.world.options.dummyFires = true;
-    },
+    title: 'Crates',
+    text: 'Stand behind the crate, aim at the dummy, and {kick} it. Things that stand around belong to whoever kicks them.',
+    progress: (s) => (s.heard('furniture_hit') ? 1 : 0),
+    start: (s) => s.stepBack(),
+    tick: (s) => s.keepCrate(),
   },
   {
     title: 'Parry',
-    text: 'Now one is coming at you. Press {kick} just before it hits, when you see four pink corners, and it flies back.',
+    text: 'Now one is coming at you. Press {parry} just before it hits, when you see four pink corners, and it flies back. Too early and you are stunned.',
     progress: (s) => (s.parried ? 1 : 0),
     start: (s) => {
       s.stepBack();
       s.throwIn(1.4);
     },
     tick: (s) => s.throwAtMe(),
+  },
+  {
+    title: 'Fake',
+    text: 'Press {secondary} to swing your lasso, then {parry} before it leaves. Nothing comes, but they may have parried already.',
+    progress: (s) => (s.player.vars.fakedT > 0 ? 1 : 0),
   },
   {
     title: 'All together',
@@ -74,7 +78,6 @@ export class TutorialSession extends TrainingSession {
   lassoed = false;
   kicked = false;
   parried = false;
-  blocked = 0;
   knockedOut = false;
   private sounds = new Set<string>();
   private nextThrow = 0;
@@ -98,7 +101,7 @@ export class TutorialSession extends TrainingSession {
     this.world.options.cooldownsDisabled = true;
     this.world.options.dummyFires = false;
     this.world.projectiles = [];
-    this.walked = this.hits = this.blocked = 0;
+    this.walked = this.hits = 0;
     this.lassoed = this.kicked = this.parried = this.knockedOut = false;
     this.doneFor = -1;
     this.sounds.clear();
@@ -153,6 +156,13 @@ export class TutorialSession extends TrainingSession {
     me.y = d.y;
   }
 
+  /** The crate lesson: there's always one between us and the dummy. */
+  keepCrate(): void {
+    if (this.world.objects.some((o) => o.kind === CRATE)) return;
+    const [me, d] = [this.player, this.opponent];
+    spawnProp(this.world, this.tuning, 1, me.x + (d.x - me.x) * 0.35, me.y + (d.y - me.y) * 0.35);
+  }
+
   throwIn(seconds: number): void {
     this.nextThrow = seconds;
   }
@@ -178,7 +188,6 @@ export class TutorialSession extends TrainingSession {
       if (e.type === 'parry' && e.fighterId === me) this.parried = true;
       if (e.type === 'sound') {
         this.sounds.add(e.sound);
-        if (e.sound === 'guard_hit') this.blocked++;
         if (e.sound === 'hammer_hit' && this.player.kickCd > 0) this.kicked = true;
       }
     }

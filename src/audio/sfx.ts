@@ -25,11 +25,11 @@ const RECIPES: Record<SoundId, Layer[]> = {
   rail_zap: [noise(6200, 1400, 0.16, 0.6), tone('sawtooth', 700, 90, 0.18, 0.26), rumble(400, 80, 0.12, 0.6)],
   bounce: [tone('square', 1500, 900, 0.04, 0.12)],
   structure_destroyed: [rumble(500, 80, 0.25, 0.6), noise(2400, 300, 0.22, 0.4), tone('square', 180, 60, 0.12, 0.2)],
-  // the block
+  // thrown into something hard
+  wall_slam: [rumble(1000, 30, 0.4, 1), noise(2200, 200, 0.24, 0.75), tone('square', 120, 40, 0.18, 0.3)],
+  // the parry
   guard_up: [noise(900, 2600, 0.07, 0.16), tone('triangle', 300, 520, 0.07, 0.14)],
-  guard_hit: [tone('triangle', 760, 420, 0.1, 0.34), noise(5200, 1800, 0.05, 0.34), rumble(260, 90, 0.09, 0.4)],
   guard_break: [noise(7600, 500, 0.32, 0.6), rumble(520, 45, 0.4, 0.9), tone('triangle', 1500, 190, 0.32, 0.3), tone('square', 240, 60, 0.2, 0.2)],
-  guard_back: [tone('triangle', 520, 520, 0.05, 0.1), tone('triangle', 780, 780, 0.08, 0.12, 0.05)],
   // pits and pillars
   stage_warning: [tone('square', 330, 330, 0.12, 0.12), tone('square', 330, 330, 0.12, 0.12, 0.24), rumble(120, 60, 0.8, 0.5)],
   pit_open: [rumble(300, 35, 0.6, 1), noise(900, 150, 0.4, 0.4)],
@@ -79,6 +79,7 @@ const RECIPES: Record<SoundId, Layer[]> = {
   mirror_break: [noise(8000, 3000, 0.2, 0.4), tone('triangle', 2600, 900, 0.12, 0.2), tone('triangle', 3300, 1700, 0.1, 0.14, 0.06)],
   mirrors_fade: [...tune('triangle', [2400, 2000, 1600, 1250, 950, 700], 0.09, 0.13), noise(6000, 1200, 0.7, 0.14)],
   mirrors_solid: [tone('triangle', 1400, 2100, 0.1, 0.22), noise(6500, 3000, 0.06, 0.26)],
+  slide: [noise(1500, 320, 0.16, 0.2), rumble(260, 90, 0.1, 0.22)],
   dash: [noise(800, 3600, 0.13, 0.32), tone('sine', 300, 760, 0.1, 0.14)],
   // builder
   nail_fire: [noise(4600, 1800, 0.035, 0.32), tone('square', 900, 320, 0.03, 0.12)],
@@ -113,26 +114,6 @@ const RECIPES: Record<SoundId, Layer[]> = {
   glove_throw: [noise(1200, 5200, 0.22, 0.5), rumble(500, 60, 0.26, 0.9), tone('sawtooth', 220, 700, 0.14, 0.14)],
   // training dummy
   dummy_fire: [tone('square', 500, 300, 0.06, 0.12)],
-  // boxer
-  jab: [noise(700, 2600, 0.06, 0.32)],
-  jab_hit: [rumble(900, 140, 0.07, 0.9), noise(2600, 700, 0.04, 0.45)],
-  cross_hit: [rumble(900, 60, 0.15, 1), noise(3200, 500, 0.07, 0.6), tone('square', 240, 70, 0.08, 0.24)],
-  step_in: [noise(500, 4200, 0.12, 0.4), rumble(420, 160, 0.06, 0.5)],
-  step_out: [noise(4200, 600, 0.12, 0.38), rumble(300, 160, 0.06, 0.4)],
-  body_shot: [rumble(700, 50, 0.16, 1), noise(1400, 300, 0.07, 0.5)],
-  spring_shot: [tone('triangle', 260, 980, 0.1, 0.3), tone('sine', 700, 1500, 0.07, 0.12), noise(900, 3200, 0.05, 0.3)],
-  spring_hit: [rumble(800, 120, 0.08, 0.85), tone('triangle', 900, 380, 0.1, 0.2), noise(2400, 700, 0.04, 0.4)],
-  haymaker_wind: [tone('sawtooth', 70, 210, 0.5, 0.13), noise(200, 900, 0.5, 0.14)],
-  haymaker_full: [tone('triangle', 1320, 1320, 0.08, 0.24), noise(5000, 7000, 0.05, 0.2)],
-  haymaker_hit: [rumble(1100, 30, 0.45, 1), noise(5200, 300, 0.16, 0.85), tone('square', 200, 40, 0.2, 0.36)],
-  haymaker_miss: [noise(300, 2200, 0.2, 0.5), rumble(260, 100, 0.12, 0.4)],
-  ring_up: [0, 0.07, 0.14, 0.21].map((at, i) => rumble(300 + i * 90, 90, 0.08, 0.8, at)),
-  ring_break: [...[0, 0.06, 0.13].map((at, i) => rumble(500 - i * 110, 80, 0.12, 0.7, at)), tone('sawtooth', 300, 90, 0.3, 0.14)],
-  ring_bell: [0, 0.16].flatMap((at) => [tone('triangle', 1175, 1170, 0.7, 0.3, at), tone('triangle', 1760, 1750, 0.5, 0.14, at), tone('square', 2350, 2340, 0.12, 0.06, at)]),
-  rope_hit: [tone('sawtooth', 90, 260, 0.2, 0.3), tone('triangle', 180, 420, 0.24, 0.28), rumble(600, 80, 0.14, 0.9)],
-  rope_sling: [tone('triangle', 200, 760, 0.18, 0.3), noise(600, 4000, 0.14, 0.34)],
-  rope_soft: [tone('triangle', 140, 220, 0.1, 0.2), rumble(300, 140, 0.05, 0.4)],
-  wall_slam: [rumble(1000, 30, 0.4, 1), noise(2200, 200, 0.24, 0.75), tone('square', 120, 40, 0.18, 0.3)],
   // fencer
   blade_cut: [noise(2600, 7500, 0.09, 0.3), tone('triangle', 2400, 3300, 0.05, 0.07)],
   blade_hit: [noise(8000, 2200, 0.07, 0.5), tone('triangle', 2900, 2100, 0.12, 0.2), rumble(600, 120, 0.08, 0.5)],

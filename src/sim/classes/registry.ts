@@ -4,7 +4,6 @@
  */
 import type { ClassDef, LandHook, ObjectKindDef, PlaceableKindDef, ProjectileHook, ZoneKindDef } from '../abilities.ts';
 import { CLASS_IDS } from '../../config/classIds.ts';
-import { BOXER } from './boxer/index.ts';
 import { SHERIFF } from './sheriff/index.ts';
 import { REFRACTOR } from './refractor/index.ts';
 import { BUILDER } from './builder/index.ts';
@@ -15,6 +14,7 @@ import { FENCER } from './fencer/index.ts';
 import { DEALER } from './dealer/index.ts';
 import { SHINOBI } from './shinobi/index.ts';
 import { SHIFTER } from './shifter/index.ts';
+import { PROP_KINDS } from '../props.ts';
 import { pillarKind, pitZone, risingZone } from '../stage.ts';
 
 export const CLASSES: Record<string, ClassDef> = {
@@ -23,7 +23,6 @@ export const CLASSES: Record<string, ClassDef> = {
   builder: BUILDER,
   conductor: CONDUCTOR,
   slugger: SLUGGER,
-  boxer: BOXER,
   fencer: FENCER,
   dealer: DEALER,
   shinobi: SHINOBI,
@@ -48,6 +47,8 @@ export function getPlaceableKind(kind: string): PlaceableKindDef | undefined {
 }
 
 export function getObjectKind(kind: string): ObjectKindDef | undefined {
+  const own = PROP_KINDS.find((o) => o.kind === kind); // (the arena's own)
+  if (own) return own;
   for (const c of Object.values(CLASSES)) {
     const k = c.objects?.find((o) => o.kind === kind);
     if (k) return k;

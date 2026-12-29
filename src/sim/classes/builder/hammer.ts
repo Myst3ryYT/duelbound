@@ -3,16 +3,17 @@
  * Hold the button to raise the hammer (you walk slower and can't shoot). Let go once it's fully up and it
  * comes down on whatever is in front; let go too early and nothing happens. Both players see the area
  * it will hit. Once it's swinging you can't turn it, and missing everything leaves you open for a moment.
- * Being kicked, stunned or dashing interrupts it. It can't be parried, but the furniture it flings can (see sim/kick.ts).
+ * Being kicked, stunned or dashing interrupts it. Both the swing and the furniture it flings can be parried (sim/parry.ts).
  * Everything in the swing:
  *  - enemy players take damage
  *  - your own brick walls break instantly and fire their bricks straight out of the wall (on the crosshair's side)
  *  - your own furniture gets flung the way you're facing (it hurts the enemy it hits, as long as it's still going fast)
+ *  - crates and barrels fly the same way, whoever's they are
  *  - enemy structures and furniture take heavy damage
  * Fighter variables: hamT = seconds wound up so far (0 = not), strikeT = seconds until the swing lands.
  * Numbers: tuning.builder.hammer (bricks: tuning.builder.wall)
  */
-import { BREAKS } from '../../block.ts';
+import { HEAVY_CLOSE } from '../../heavy.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef } from '../../abilities.ts';
 import type { Fighter, PhysObject, Placeable, World } from '../../types.ts';
@@ -24,6 +25,7 @@ import { damageObject } from '../../objects.ts';
 import { spawnProjectile } from '../../projectiles.ts';
 import { emitFx, emitSound } from '../../events.ts';
 import { inArc } from '../../math.ts';
+import { isProp } from '../../props.ts';
 import { DMath } from '../../dmath.ts';
 import { canHit, sameTeam } from '../../teams.ts';
 
@@ -72,9 +74,9 @@ function inSwing(tuning: Tuning, f: Fighter, angle: number, x: number, y: number
   return inArc(f, angle, tuning.builder.hammer.range, tuning.builder.hammer.arcDegrees, x, y, size);
 }
 
-/** Our furniture that a swing in this direction would fling (finished pieces only, unless `soon`). */
+/** Our furniture, and any crate or barrel, that a swing in this direction would fling (finished pieces only, unless `soon`). */
 export function flingable(world: World, tuning: Tuning, f: Fighter, angle: number, soon = false): PhysObject[] {
-  return world.objects.filter((o) => o.ownerId === f.id && o.kind.startsWith('builder_furniture') && (soon || tuning.builder.furniture.life - o.life >= tuning.build.time) && inSwing(tuning, f, angle, o.x, o.y, o.radius));
+  return world.objects.filter((o) => (isProp(o.kind) || (o.ownerId === f.id && o.kind.startsWith('builder_furniture') && (soon || tuning.builder.furniture.life - o.life >= tuning.build.time))) && inSwing(tuning, f, angle, o.x, o.y, o.radius));
 }
 
 /** The hammer lands. */
@@ -86,7 +88,7 @@ function swing(world: World, tuning: Tuning, f: Fighter): void {
   let hitSomething = false;
   for (const target of world.fighters) {
     if (!canHit(world, f.id, target) || target.invulnT > 0 || !inSwing(tuning, f, angle, target.x, target.y, target.radius)) continue;
-    applyDamage(world, target, h.damage, f.id, BREAKS);
+    applyDamage(world, target, h.damage, f.id, HEAVY_CLOSE);
     applyHitstun(target, tuning.hitstun.hammer, tuning.world.tickRate);
     applyKnockback(target, DMath.atan2(target.y - f.y, target.x - f.x), h.knockback);
     hitSomething = true;
@@ -104,10 +106,11 @@ function swing(world: World, tuning: Tuning, f: Fighter): void {
     o.vy = DMath.sin(angle) * h.flingSpeed;
     o.armed = 1;
     o.power = 1;
+    o.ownerId = f.id;
     hitSomething = true;
   }
   for (const o of world.objects) {
-    if (sameTeam(world, o.ownerId, f.id) && o.maxHp > 0) continue; // (our own furniture: done above)
+    if ((sameTeam(world, o.ownerId, f.id) || isProp(o.kind)) && o.maxHp > 0) continue; // (done above)
     if (!inSwing(tuning, f, angle, o.x, o.y, o.radius)) continue;
     hitSomething = true;
     if (o.maxHp > 0) damageObject(world, o, h.structureDamage);
@@ -181,7 +184,7 @@ export function flingDanger(world: World, tuning: Tuning, b: Fighter, f: Fighter
   for (const o of flingable(world, tuning, b, angle, true)) {
     const along = (f.x - o.x) * DMath.cos(angle) + (f.y - o.y) * DMath.sin(angle);
     const miss = Math.abs((f.x - o.x) * DMath.sin(angle) - (f.y - o.y) * DMath.cos(angle));
-    if (along > 0 && miss < f.radius + o.radius + 12) return left + Math.max(0, along - f.radius - tuning.kick.parryReach - o.radius) / h.flingSpeed;
+    if (along > 0 && miss < f.radius + o.radius + 12) return left + Math.max(0, along - f.radius - tuning.parry.reach - o.radius) / h.flingSpeed;
   }
   return null;
 }

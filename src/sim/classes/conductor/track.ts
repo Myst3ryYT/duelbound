@@ -94,15 +94,17 @@ function updateSparks(world: World, tuning: Tuning, z: Zone, dt: number): void {
   const along = (x: number, y: number) => (x - z.x) * dx + (y - z.y) * dy;
   const owner = world.fighters.find((f) => f.id === z.ownerId);
 
+  v.sparkWait = Math.max(0, (v.sparkWait ?? 0) - dt);
   if (owner) {
     const off = (owner.y - z.y) * dx - (owner.x - z.x) * dy; // how far to the side of it he is
     const side = off < 0 ? -1 : 1;
     const dashing = owner.vars.dashT > 0;
     const across = Math.abs(owner.vars.dashDY * dx - owner.vars.dashDX * dy) > 0.25; // (not just along it)
     const crossed = v.side !== undefined && v.side !== 0 && v.side !== side;
-    if ((dashing || v.dashed) && across && !v.sparkX && !owner.vars.sparked && (crossed || Math.abs(off) < 6)) {
+    if ((dashing || v.dashed) && across && !v.sparkX && !owner.vars.sparked && !(v.sparkWait > 0) && (crossed || Math.abs(off) < 6)) {
       v.sparkAt = clamp(along(owner.x, owner.y), 0, len);
       v.sparkX = 0.01;
+      v.sparkWait = s.cooldown;
       for (const k of Object.keys(v)) if (k.startsWith('zap')) delete v[k];
       owner.vars.sparked = 1; // once per dash
       emitFx(world, 'burst', owner.x - off * -dy, owner.y - off * dx, '#ffd34d', 40, 0.3);
@@ -121,8 +123,8 @@ function updateSparks(world: World, tuning: Tuning, z: Zone, dt: number): void {
     const away = Math.abs(along(f.x, f.y) - v.sparkAt);
     if (away > v.sparkX + f.radius || away < before - f.radius) continue;
     v['zap' + f.id] = 1; // once per pair of sparks
-    applyDamage(world, f, s.damage, z.ownerId, { from: { x: z.x + dx * v.sparkAt, y: z.y + dy * v.sparkAt } });
-    if (!f.vars.braced) f.rootedT = Math.max(f.rootedT, s.hold);
+    applyDamage(world, f, s.damage, z.ownerId);
+    f.rootedT = Math.max(f.rootedT, s.hold);
     emitFx(world, 'burst', f.x, f.y, '#ffd34d', 34, 0.3);
     emitSound(world, 'rail_zap', f.x, f.y);
   }

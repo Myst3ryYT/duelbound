@@ -32,7 +32,6 @@ export const SHEETS = {
   class_builder: { file: 'builder_sheet.png', frames: 9 },
   class_conductor: { file: 'conductor_sheet.png', frames: 9 },
   class_slugger: { file: 'slugger_sheet.png', frames: 9 },
-  class_boxer: { file: 'boxer_sheet.png', frames: 9 },
   class_fencer: { file: 'fencer_sheet.png', frames: 9 },
   class_dealer: { file: 'dealer_sheet.png', frames: 9 },
   class_shinobi: { file: 'shinobi_sheet.png', frames: 9 },
@@ -53,9 +52,6 @@ export const SPRITES = {
   fighter_default: { file: 'fighter_default.png', size: 60 }, // a player with no class
   dummy: { file: 'dummy.png', size: 64 }, // training dummy
 
-  // ---- Boxer ----
-  boxer_spring: { file: 'boxer_glove.png', size: 0 }, // LC: the glove on its spring
-  boxer_glove: { file: 'boxer_glove.png', size: 0 }, // LC, C: his fist on the way
 
   // ---- Sheriff ----
   held_sheriff: { file: 'held_sheriff.png', size: 0 }, // the gun in his hand (points right, held at its left end)
@@ -77,6 +73,8 @@ export const SPRITES = {
   builder_wall: { file: 'builder_wall.png', size: 0 }, // brick wall (cut to length from the middle; draw it lying flat, left to right)
   builder_furniture_chair: { file: 'builder_chair.png', size: 0 }, // furniture (drawn at its hitbox size)
   builder_furniture_table: { file: 'builder_table.png', size: 0 },
+  arena_crate: { file: 'arena_crate.png', size: 0 }, // nobody's (sim/props.ts)
+  arena_barrel: { file: 'arena_barrel.png', size: 0 },
   builder_furniture_couch: { file: 'builder_couch.png', size: 0 },
 
   // ---- Frog ----
@@ -128,13 +126,6 @@ export const SPRITES = {
   dummy_shot: { file: 'dummy_shot.png', size: 0 }, // what the dummy shoots
 
   // ---- Ability icons (HUD, screen pixels) ----
-  icon_boxer_spring: { file: 'icon_boxer_spring.png', size: 80 },
-  icon_boxer_jab: { file: 'icon_boxer_jab.png', size: 80 },
-  icon_boxer_step: { file: 'icon_boxer_step.png', size: 80 },
-  icon_boxer_out: { file: 'icon_boxer_out.png', size: 80 },
-  icon_boxer_haymaker: { file: 'icon_boxer_haymaker.png', size: 80 },
-  icon_boxer_ring: { file: 'icon_boxer_ring.png', size: 80 },
-  icon_boxer_dash: { file: 'icon_boxer_dash.png', size: 80 },
   icon_sheriff_gun: { file: 'icon_sheriff_gun.png', size: 64 },
   icon_sheriff_lasso: { file: 'icon_sheriff_lasso.png', size: 64 },
   icon_sheriff_bramble: { file: 'icon_sheriff_bramble.png', size: 64 },
@@ -202,10 +193,8 @@ export const SOUNDS = {
   reset: { file: 'reset.wav' }, // training dummy HP reset
   ui_click: { file: 'ui_click.wav' }, // menu button pressed
   structure_destroyed: { file: 'structure_destroyed.wav' }, // a placeable was shot down
-  guard_up: { file: 'guard_up.wav' }, // block: guard up
-  guard_hit: { file: 'guard_hit.wav' }, // block: stopped a hit
-  guard_break: { file: 'guard_break.wav' }, // block: guard broken
-  guard_back: { file: 'guard_back.wav' }, // block: can block again after that
+  guard_up: { file: 'guard_up.wav' }, // a parry starts, or a fake
+  guard_break: { file: 'guard_break.wav' }, // a parry that caught nothing
   stage_warning: { file: 'stage_warning.wav' }, // the arena is about to change
   pit_open: { file: 'pit_open.wav' }, // a pit opens
   pit_fall: { file: 'pit_fall.wav' }, // someone falls in
@@ -242,6 +231,7 @@ export const SOUNDS = {
   mirror_bounce: { file: 'mirror_bounce.wav' }, // a shot bounced off a mirror
   mirror_split: { file: 'mirror_split.wav' }, // a pellet doubled off a mirror
   mirror_break: { file: 'mirror_break.wav' }, // a mirror broke
+  slide: { file: 'slide.wav' }, // skidding to a stop after a dash
   dash: { file: 'dash.wav' }, // Refractor / Builder SPACE
   mirrors_fade: { file: 'mirrors_fade.wav' }, // Refractor V
   mirrors_solid: { file: 'mirrors_solid.wav' }, // Refractor V: they stop shots again
@@ -299,24 +289,6 @@ export const SOUNDS = {
   smoke_in: { file: 'smoke_in.wav' }, // Shinobi C: smoke goes up where he'll be
   blade_draw: { file: 'blade_draw.wav' }, // Shinobi V
   blade_deflect: { file: 'blade_deflect.wav' }, // Shinobi V: something was knocked back
-  spring_shot: { file: 'spring_shot.wav' }, // Boxer LC
-  spring_hit: { file: 'spring_hit.wav' }, // Boxer LC, hit someone
-  jab: { file: 'jab.wav' }, // Boxer LC in the ring, hit nothing
-  jab_hit: { file: 'jab_hit.wav' }, // Boxer LC in the ring
-  cross_hit: { file: 'cross_hit.wav' }, // Boxer LC in the ring, the last of a combination
-  step_in: { file: 'step_in.wav' }, // Boxer RC
-  step_out: { file: 'step_out.wav' }, // Boxer RC again
-  body_shot: { file: 'body_shot.wav' }, // Boxer RC, hit someone
-  haymaker_wind: { file: 'haymaker_wind.wav' }, // Boxer C held
-  haymaker_full: { file: 'haymaker_full.wav' }, // Boxer C: full power
-  haymaker_hit: { file: 'haymaker_hit.wav' }, // Boxer C
-  haymaker_miss: { file: 'haymaker_miss.wav' }, // Boxer C, hit nothing
-  ring_up: { file: 'ring_up.wav' }, // Boxer V
-  ring_break: { file: 'ring_break.wav' }, // Boxer V: caught nobody
-  ring_bell: { file: 'ring_bell.wav' }, // Boxer V: the ropes are up
-  rope_hit: { file: 'rope_hit.wav' }, // knocked into the ropes
-  rope_sling: { file: 'rope_sling.wav' }, // the Boxer off the ropes
-  rope_soft: { file: 'rope_soft.wav' }, // walked into the ropes
   wall_slam: { file: 'wall_slam.wav' }, // thrown into a wall
   cobra_dig: { file: 'cobra_dig.wav' }, // Shifter: the Cobra dives into the hole
   cobra_burst: { file: 'cobra_burst.wav' }, // ...and comes up again

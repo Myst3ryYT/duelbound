@@ -3,7 +3,7 @@
 A top-down 1v1 (and 2v2 with friends) arena fighting game for keyboard and mouse, playable in the browser.
 The full design spec is in [GAME_BRIEF.md](GAME_BRIEF.md).
 
-Pixel art with a brutalist Y2K look, ten classes (Sheriff, Refractor, Builder, Conductor, Slugger, Boxer, Fencer, Dealer, Shinobi, Shifter), a training yard, best-of-3 against
+Pixel art with a brutalist Y2K look, nine classes (Sheriff, Refractor, Builder, Conductor, Slugger, Fencer, Dealer, Shinobi, Shifter), a training yard, best-of-3 against
 bots that trained themselves (Easy / Normal / Hard / Expert / Insane), a gauntlet with trophies, and online 1v1
 by room code or link.
 
@@ -101,19 +101,27 @@ The code is in `src/game/gauntlet.ts`, its screen in `src/ui/gauntletScreen.ts`.
 | Tab | training: switch class |
 | R | training: put the dummy back and refill its HP |
 | G | training: make the dummy shoot at you (on / off) |
-| F | kick, and **parry** (every class, see below) |
+| F | kick (every class, see below) |
+| Left Shift | parry, and fake your own heavy moves (every class, see below) |
 | T | training: switch ability cooldowns on / off |
 | ` (the key left of 1) | open the dev panel |
 | Esc | pause menu (your moves, start over, settings, leave). In the menus it goes back. Online games keep running while it's open. |
 
-**Kick and parry.** F shoves whoever is right in front of you and interrupts whatever they're winding up (a hammer, a lunge, a bat).
-Press it just before something **big** hits you and it flies back, faster: flung furniture and tumbleweeds, nothing else. Four small corners
-snap shut around you just before one arrives: when they turn pink, kick. A parry gives you the kick straight back, so you can volley. Kick enemy
-furniture that's just standing there and it becomes yours, for a moment. (Something new that should be parryable: `big: true` in its
-`ObjectKindDef`.) Code: `src/sim/kick.ts`.
+**Kick.** F shoves away whoever is in front of you, from quite far, and interrupts whatever they're winding up. Kick something big
+that's standing around (a crate, a barrel, furniture, a tumbleweed, even the enemy's) and it's yours, flying at them. Code: `src/sim/kick.ts`.
 
-**Dashes.** Everyone's Space dash is back after 1.5 seconds, but you can't attack until a moment after it: good for getting away,
-risky for going in. The two little bars under your feet show your dash and kick; an ability that comes back pops up over your head with a sound.
+**Parry.** Press Left Shift just before something heavy hits you: big swings, grabs and big flying things. It does nothing to you, things
+fly back (harder with every volley), and whoever swung at you staggers. Press it for nothing and you're stunned. Small shots and quick
+hits can't be parried. Four corners show the moment. Code: `src/sim/parry.ts`; which moves count is up to each move (`HEAVY` in `src/sim/heavy.ts`).
+
+**Wind-ups and fakes.** Every heavy move takes about 0.4 seconds to wind up, with the same four corners closing in on whoever does it.
+Press Left Shift during your own to call it off.
+
+**Dashes.** Everyone's Space dash is back after 0.8 seconds. It's a short burst and then a slide; you can attack while you slide.
+The two little bars under your feet show your dash and kick; an ability that comes back pops up over your head with a sound.
+
+**Crates and barrels** come up out of the floor, two at a time and mirrored. They belong to nobody until someone sends them flying.
+Code: `src/sim/props.ts`.
 
 **Sheriff**
 
@@ -156,18 +164,6 @@ risky for going in. The two little bars under your feet show your dash and kick;
 | Space | Dash in the direction you're walking |
 
 The idea: lay a track, chain them to it, call the train.
-
-**Boxer**
-
-| Key | Does |
-| --- | --- |
-| Left click | Spring Glove: hold to shoot. It slows down and doesn't get far. With someone caught in his ring it's **Fists** instead: one punch per click, in combinations; the last of each hits harder. Every hit brings his dash and Step In back sooner. |
-| Right click | Step In: shoots to the crosshair and hits whoever is there, untouchable on the way. Right click again within a moment: Step Out, back the other way. |
-| C | Haymaker: hold to wind up, let go to swing. The longer, the harder, and the further they fly. He can dash while holding it. |
-| V | The Ring: a boxing ring goes up around him. Enemies inside when the bell rings can only walk for 4 seconds: no abilities, no dash, no kick. If nobody is inside it falls apart (and is back sooner). Whoever is knocked into the ropes bounces back, hurt and dazed. If he dashes into them himself they throw him across, with his dash ready again. |
-| Space | Dash in the direction you're walking |
-
-The idea: step in, ring up, punch as fast as you can, and finish with a haymaker into the ropes.
 
 **Fencer**
 
@@ -318,10 +314,10 @@ Screen shake, hit-stop, slow motion, flashes, particles: the numbers are the `vi
 
 ### Abilities and classes
 
-The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` `conductor:`, `slugger:`, `boxer:`, `fencer:`, `dealer:`, `shinobi:` and `shifter:` groups; the kick and parry are `kick:`).
+The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` `conductor:`, `slugger:`, `fencer:`, `dealer:`, `shinobi:` and `shifter:` groups; the kick and parry are `kick:`).
 
 How an ability *behaves* is in `src/sim/classes/<class>/`, one file per ability, for example
-`src/sim/classes/boxer/jab.ts`. Each file starts with a short description. The class's
+`src/sim/classes/slugger/bat.ts`. Each file starts with a short description. The class's
 `index.ts` says which ability goes on which key slot.
 
 To add a class (checklist):

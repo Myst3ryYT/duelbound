@@ -1,17 +1,26 @@
 /** PLATFORM LAYER: how someone likes to play (Settings screen), remembered in the browser. */
 import { loadSetting, saveSetting } from './storage.ts';
 
+/** auto = full, until fights turn out to run slowly (ui/meter.ts). fast = no glow and no shaders: what Firefox and Zen are slowest at. */
+export type Graphics = 'auto' | 'full' | 'fast';
+
 export const COMFORT = {
   shake: loadSetting('shake', 1), // screen shake, 0 to 1
   calm: loadSetting('calm', window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false), // nothing in the menus moves by itself
   crosshair: loadSetting('crosshair', 3), // screen pixels per crosshair pixel (whole numbers, so it stays sharp)
-  effects: loadSetting('effects', true), // shader effects: glow and ripples (render/post.ts)
+  graphics: loadSetting<Graphics>('graphics', loadSetting('effects', true) ? 'auto' : 'fast'),
+  slow: loadSetting('slow', false), // graphics on auto: fights ran slowly on this computer
+  effects: true, // follows from those two: glow, ripples and everything else the shaders do (render/post.ts)
   fill: loadSetting('fill', false), // stretch fights to the whole window, a little softer (render/view.ts)
   meter: loadSetting('meter', false), // show FPS, and the ping when online
 };
 
+const glows = () => COMFORT.graphics === 'full' || (COMFORT.graphics === 'auto' && !COMFORT.slow);
+COMFORT.effects = glows();
+
 export function setComfort(c: Partial<typeof COMFORT>): void {
   Object.assign(COMFORT, c);
+  COMFORT.effects = glows();
   for (const [k, v] of Object.entries(COMFORT)) saveSetting(k, v);
   document.documentElement.classList.toggle('calm', COMFORT.calm);
 }

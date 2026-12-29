@@ -39,11 +39,10 @@ import { FLOOR_CARD } from '../sim/classes/dealer/aces.ts';
 import { HOLE_CARD } from '../sim/classes/dealer/holeCard.ts';
 import { BAMBOO, HOLE, SKIN, WAVE, animalOf, greyHealth, PANDA } from '../sim/classes/shifter/names.ts';
 import { drawBlade, drawSickle, drawSmokeSpot, LIME } from './shinobi.ts';
-import { drawBoxer, drawLocked, drawRing, drawRingFront, drawSpring } from './boxer.ts';
-import { drawArrow, drawGuard, drawPillar, drawStageZone } from './stage.ts';
+import { winding } from '../sim/heavy.ts';
+import { drawArrow, drawParry, drawPillar, drawStageZone, drawWinding } from './stage.ts';
 import { PILLAR } from '../sim/stage.ts';
 import { setEars } from '../audio/sfx.ts';
-import { RING } from '../sim/classes/boxer/ring.ts';
 import { isPhased } from '../sim/placeables.ts';
 import { Backdrop } from './backdrop.ts';
 import { petFlies } from './shapes.ts';
@@ -88,7 +87,6 @@ const STREAK: Record<string, string> = {
   dealer_ace: '#ffffff',
   shinobi_shuriken: LIME,
   shifter_dart: '#58b848',
-  boxer_spring: '#16c7c0',
   frog_belch: '#a8d05a',
   frog_glob: '#7ad05a',
 };
@@ -184,7 +182,7 @@ export class Renderer {
     this.team = new Set(world.fighters.filter((f) => f.side === mySide).map((f) => f.id));
     this.vis = tuning.visuals;
     view.arenaSize = tuning.world.arenaSize;
-    view.fit(true, this.post.ready);
+    view.fit(true, this.post.ready, COMFORT.effects);
     const size = view.arenaSize;
     this.moveCamera(world, prev, alpha, dt, crosshair);
 
@@ -231,7 +229,6 @@ export class Renderer {
       else if (z.kind === FLOOR_CARD || z.kind === HOLE_CARD) this.drawCard(z, tuning);
       else if (z.kind === WAVE) drawWave(ctx, z, tuning, this.isEnemy(z.ownerId) ? ENEMY : INK);
       else if (z.kind === HOLE) drawHole(ctx, z, this.isEnemy(z.ownerId) ? ENEMY : '#9be84a', this.clock);
-      else if (z.kind === RING) drawRing(ctx, z, tuning, this.isEnemy(z.ownerId) ? ENEMY : BLUE);
       else if (!z.ownerId) drawStageZone(ctx, z, tuning, this.clock);
       else this.drawPuddle(z);
       if (z.vars?.sparkX) drawSparks(ctx, z, this.clock);
@@ -261,16 +258,13 @@ export class Renderer {
       this.drawFighter(world, f, fp.x, fp.y, angle, tuning);
     }
     for (const f of world.fighters) if (f.vars.kamaT > 0 || f.vars.hookId > 0) drawSickle(ctx, f, at.get(f.id)!, tuning, this.isEnemy(f.id) ? ENEMY : LIME, at.get(f.vars.hookId));
-    for (const z of world.zones) if (z.kind === RING) drawRingFront(ctx, z, tuning, this.isEnemy(z.ownerId) ? ENEMY : BLUE);
     this.updateTrails(world);
     this.drawTrails();
     for (const p of world.projectiles) {
       // Trail shots are too fast to blend between ticks (they may have bounced in between).
       const pp = p.trail > 0 ? { x: p.x, y: p.y } : pos(p.id, p.x, p.y);
-      if (p.kind === 'boxer_spring') drawSpring(ctx, p, pp, at.get(p.ownerId), this.isEnemy(p.ownerId) ? ENEMY : '#d0cec6');
       this.drawProjectile(p, pp.x, pp.y);
     }
-    for (const f of world.fighters) drawLocked(ctx, f, at.get(f.id)!, this.clock);
     for (const z of world.zones) {
       if (z.kind !== 'conductor_track') continue;
       drawTrain(ctx, z, tuning, this.isEnemy(z.ownerId));
@@ -460,7 +454,7 @@ export class Renderer {
       this.drawSprite(ball, x + jx, y + 8 - Math.abs(Math.sin(this.clock * 13)) * 6, turn, alpha, enemy, white, undefined, INK);
     } else if (dirs) {
       // Dash: solid-colour after-images behind.
-      const rush = v.rollT > 0 ? [v.rollDX, v.rollDY] : v.dashT > 0 ? [v.dashDX, v.dashDY] : v.stepT > 0 ? [v.stepDX, v.stepDY] : v.dartT > 0 ? [v.dartDX, v.dartDY] : v.lungeGo > 0 ? [v.lungeDX, v.lungeDY] : v.coilT > 0 && v.coilT <= tuning.shifter.cobra.coil.distance / tuning.shifter.cobra.coil.speed ? [v.coilX, v.coilY] : v.rushT > 0 && moving ? [f.vx / Math.hypot(f.vx, f.vy), f.vy / Math.hypot(f.vx, f.vy)] : null;
+      const rush = v.rollT > 0 ? [v.rollDX, v.rollDY] : v.dashT > 0 ? [v.dashDX, v.dashDY] : v.stepT > 0 ? [v.stepDX, v.stepDY] : v.lungeGo > 0 ? [v.lungeDX, v.lungeDY] : v.coilT > 0 && v.coilT <= tuning.shifter.cobra.coil.distance / tuning.shifter.cobra.coil.speed ? [v.coilX, v.coilY] : v.rushT > 0 && moving ? [f.vx / Math.hypot(f.vx, f.vy), f.vy / Math.hypot(f.vx, f.vy)] : null;
       if (rush) {
         const [vx, vy] = rush;
         for (let i = 3; i >= 1; i--) this.drawCharacter(dirs, f, x - (vx || 0) * i * 24, y - (vy || 0) * i * 24, angle, spin, 0.4 / i, false, trailColor(this.looks[f.id], i, this.clock) ?? (enemy ? ENEMY : INK));
@@ -482,14 +476,15 @@ export class Renderer {
     if (v.cutT > 0) this.drawSwing('held_fencer', f, x, y, tuning.fencer.cut, v.cutT, v.cutAngle, enemy);
     drawBlade(ctx, f, { x, y }, angle, tuning, this.clock, enemy ? ENEMY : LIME);
     if (f.classId === 'shifter' && !down) drawShifter(ctx, f, { x, y }, angle, tuning, this.clock, enemy ? ENEMY : INK);
-    if (f.classId === 'boxer' && !down) drawBoxer(ctx, f, { x, y }, angle, tuning, this.clock, enemy ? ENEMY : BLUE);
     drawBitten(ctx, f, { x, y }, this.clock);
     this.drawAces(f, x, y, enemy, tuning, true);
     if (v.daggerT > 0 && (v.daggerT > 0.8 || Math.floor(this.clock * 14) % 2)) this.drawSprite(getSprite('fencer_dagger'), x + 14, y - 8, 2.4, 1, false, false, undefined, enemy ? INK : ENEMY); // stuck in them
     if (v.gloveT > 0 || v.gloveThrowT > 0) drawGlove(ctx, f, x, y, angle, tuning, this.clock, enemy ? ENEMY : INK, this.juice.recoil.get(f.id) ?? 0);
     if (v.hand > 0) drawHeldBall(ctx, f, x, y, angle, enemy ? ENEMY : INK);
-    if (!down) drawGuard(ctx, f, { x, y }, angle, tuning, this.clock, enemy);
-    if (v.parryT > 0) pixelRing(ctx, x, y, f.radius + 16, '#ffffff', 1); // braced: thrown things bounce off now
+    if (Math.hypot(v.slideX || 0, v.slideY || 0) > 110 && Math.floor(this.clock * 30) !== Math.floor((this.clock - this.dt) * 30)) this.juice.puffs(x, y + 24, 1, ['#b9b7ae', '#8f8d88'], 30, 0.35); // skidding
+    const wind = down ? 0 : winding(tuning, f);
+    if (wind) drawWinding(ctx, { x, y }, wind, this.clock, enemy);
+    if (v.parryT > 0) drawParry(ctx, { x, y }, f.radius + 16, enemy);
     if (v.tiedT > 0) this.drawChains(x, y);
     if (tuning.kick.cooldown - f.kickCd < 0.14 && f.kickCd > 0) this.drawArc(x, y, f.radius + tuning.kick.range, f.aimAngle, (tuning.kick.arcDegrees * Math.PI) / 360, (tuning.kick.cooldown - f.kickCd) / 0.14, enemy ? ENEMY : INK);
 
@@ -809,7 +804,7 @@ export class Renderer {
 
   private drawObject(o: PhysObject, x: number, y: number, tuning: Tuning): void {
     const { ctx } = this;
-    const enemy = this.isEnemy(o.ownerId);
+    const enemy = o.ownerId > 0 && this.isEnemy(o.ownerId);
     const speed = Math.hypot(o.vx, o.vy);
     pixelDisc(ctx, x, y + o.radius * 0.75, o.radius * 0.9, o.radius * 0.35, 'rgba(11,11,14,0.3)');
     const sprite = findSprite(o.kind);

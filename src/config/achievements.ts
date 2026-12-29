@@ -48,7 +48,6 @@ export const ACHIEVEMENTS: Achievement[] = [
   a('builder', 'Special delivery', 'Builder: hit someone with flung furniture.', 'builder_construction', 'delivery', 1, 50),
   a('conductor', 'Right on time', 'Conductor: run the train over someone who is tied to the tracks.', 'conductor_train', 'ontime', 1, 50),
   a('slugger', 'Out of the park', 'Slugger: hit someone with a ball that was batted 4 times in a row.', 'slugger_bat', 'homerun', 1, 50),
-  a('boxer', 'Combination', 'Boxer: land 12 punches in one ring.', 'boxer_ring', 'ropes', 1, 50),
   a('fencer', 'Give that back', 'Fencer: lunge at someone who has your dagger stuck in them.', 'fencer_dagger', 'giveback', 1, 50),
   a('dealer', 'Full house', 'Dealer: land a flush.', 'dealer_deal', 'flush', 1, 50),
   a('shinobi', 'I believe this is yours', 'Shinobi: hit someone with their own shot.', 'shinobi_blade', 'returned', 1, 50),

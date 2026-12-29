@@ -3,19 +3,20 @@ import { getMusicVolume, setMusicVolume } from '../audio/music.ts';
 import { getVolume, isMuted, playSound, setMuted, setVolume } from '../audio/sfx.ts';
 import { KEYBINDS, type BindName, type Keybinds } from '../config/keybinds.ts';
 import { keyLabel } from '../input/keyLabels.ts';
-import { COMFORT, hidesAddress, isFullscreen, onFullscreen, setHidesAddress, setComfort, setFullscreen } from '../platform/comfort.ts';
+import { COMFORT, type Graphics, hidesAddress, isFullscreen, onFullscreen, setHidesAddress, setComfort, setFullscreen } from '../platform/comfort.ts';
 import { loadSetting, saveSetting } from '../platform/storage.ts';
 import { BACK, Screen } from './screen.ts';
 
 const KEYS: [BindName, string][] = [
   ['moveUp', 'Up'], ['moveDown', 'Down'], ['moveLeft', 'Left'], ['moveRight', 'Right'],
   ['primary', 'Weapon'], ['secondary', 'Ability 1'], ['ability1', 'Ability 2'], ['ability2', 'Ability 3'],
-  ['mobility', 'Dash'], ['kick', 'Kick and parry'], ['block', 'Block'],
+  ['mobility', 'Dash'], ['kick', 'Kick'], ['parry', 'Parry'],
 ];
 
 /** Put the player's own keys into `keybinds` (call once, at the start). */
 export function loadKeys(keybinds: Keybinds): void {
-  const mine = loadSetting<Partial<Record<BindName, string>>>('keys', {});
+  const mine = loadSetting<Partial<Record<BindName | 'block', string>>>('keys', {});
+  mine.parry ??= mine.block; // (what that key used to do)
   for (const [name] of KEYS) if (typeof mine[name] === 'string') keybinds[name] = [mine[name]!];
   // (someone who plays with P keeps it)
   keybinds.pause = keybinds.pause.filter((k) => k === 'Escape' || !KEYS.some(([n]) => keybinds[n].includes(k)));
@@ -45,7 +46,8 @@ export class SettingsScreen extends Screen {
             <label><span>Full screen</span><input data-id="full" type="checkbox"></label>
             <label title="Fights fill the whole window, but the pixels get a little softer."><span>Fill the window</span><input data-id="fill" type="checkbox"></label>
             <label><span>FPS and ping</span><input data-id="meter" type="checkbox"></label>
-            <label title="A soft glow, and ripples on big hits. Switch it off if the game runs slowly."><span>Glow and ripples</span><input data-id="effects" type="checkbox"></label>
+            <label title="Fast has no glow or ripples. Automatic switches to it by itself if fights run slowly."><span>Graphics</span><select data-id="graphics"><option value="auto">Automatic</option><option value="full">Full</option><option value="fast">Fast</option></select></label>
+            <p class="label">Slow in Firefox or Zen? Pick Fast.</p>
             <label><span>Crosshair</span><input data-id="crosshair" type="range" min="2" max="6" step="1"></label>
             <h2>Comfort</h2>
             <label><span>Shaking</span><input data-id="shake" type="range" min="0" max="1" step="0.1"></label>
@@ -74,7 +76,7 @@ export class SettingsScreen extends Screen {
     input('shake').addEventListener('input', () => setComfort({ shake: Number(input('shake').value) }));
     input('calm').addEventListener('change', () => setComfort({ calm: input('calm').checked }));
     input('crosshair').addEventListener('input', () => setComfort({ crosshair: Number(input('crosshair').value) }));
-    input('effects').addEventListener('change', () => setComfort({ effects: input('effects').checked }));
+    input('graphics').addEventListener('change', () => setComfort({ graphics: input('graphics').value as Graphics, slow: false }));
     input('fill').addEventListener('change', () => setComfort({ fill: input('fill').checked }));
     input('meter').addEventListener('change', () => setComfort({ meter: input('meter').checked }));
     input('full').addEventListener('change', () => void setFullscreen(input('full').checked));
@@ -102,7 +104,7 @@ export class SettingsScreen extends Screen {
     this.el<HTMLInputElement>('shake').value = String(COMFORT.shake);
     this.el<HTMLInputElement>('calm').checked = COMFORT.calm;
     this.el<HTMLInputElement>('crosshair').value = String(COMFORT.crosshair);
-    this.el<HTMLInputElement>('effects').checked = COMFORT.effects;
+    this.el<HTMLSelectElement>('graphics').value = COMFORT.graphics;
     this.el<HTMLInputElement>('fill').checked = COMFORT.fill;
     this.el<HTMLInputElement>('meter').checked = COMFORT.meter;
     this.el<HTMLInputElement>('full').checked = isFullscreen();

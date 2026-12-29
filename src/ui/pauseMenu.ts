@@ -73,8 +73,8 @@ export class PauseMenu {
           const a = (i >= 0 && cls.forms?.[form].abilities[i]) || cls.abilities[slot];
           return move(a.icon, a.name, keyLabel(this.keybinds[slot][0]), { ...classInfo(cls.id).moves, ...classInfo(cls.id).forms?.[form] }[slot]);
         }).join('') +
-        move('icon_kick', 'Kick', keyLabel(this.keybinds.kick[0]), 'Shoves people away, breaks a block, and sends big things back if you time it.') +
-        move('icon_shield', 'Block', keyLabel(this.keybinds.block[0]), 'Hold it: hits from the front do far less. You are slow, and it wears down until it breaks.')
+        move('icon_kick', 'Kick', keyLabel(this.keybinds.kick[0]), 'A long shove that stops wind-ups. Things standing around become yours and fly.') +
+        move('icon_shield', 'Parry', keyLabel(this.keybinds.parry[0]), 'Just before a heavy hit: it does nothing, or goes back. Miss and you are stunned. During your own wind-up: a fake.')
       : '';
     this.root.hidden = false;
   }

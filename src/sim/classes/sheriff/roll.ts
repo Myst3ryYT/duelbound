@@ -7,6 +7,7 @@
 import type { AbilityDef } from '../../abilities.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
 import { emitSound } from '../../events.ts';
+import { startSlide } from '../../movement.ts';
 import { DMath } from '../../dmath.ts';
 
 export const roll: AbilityDef = {
@@ -27,6 +28,7 @@ export const roll: AbilityDef = {
       f.x += f.vars.rollDX * speed * step;
       f.y += f.vars.rollDY * speed * step;
       f.vars.rollT -= dt;
+      if (f.vars.rollT <= 0) startSlide(world, tuning, f, f.vars.rollDX, f.vars.rollDY);
       return;
     }
 

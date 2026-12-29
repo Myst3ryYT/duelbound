@@ -227,7 +227,7 @@ check("can't buy what you can't pay", (await call('POST', '/api/shop', { buy: de
 const gone = ITEMS.find((i) => !i.rank && !onSale.includes(i))!;
 check("can't buy what isn't on sale today", (await call('POST', '/api/shop', { buy: gone.id }, A.token)).status === 403);
 check("can't wear what you don't own", !(await call('POST', '/api/shop', { wear: dear.id }, A.token)).me.look[dear.slot]);
-check('the fighter on your card', (await call('POST', '/api/shop', { face: 'boxer' }, A.token)).me.look.face === 'boxer' && (await call('POST', '/api/shop', { face: 'nonsense' }, A.token)).me.look.face === 'boxer');
+check('the fighter on your card', (await call('POST', '/api/shop', { face: 'fencer' }, A.token)).me.look.face === 'fencer' && (await call('POST', '/api/shop', { face: 'nonsense' }, A.token)).me.look.face === 'fencer');
 check("can't buy or wear a rank you never had", (await call('POST', '/api/shop', { buy: 'paint.duelist' }, A.token)).status === 403 && !(await call('POST', '/api/shop', { wear: 'paint.duelist' }, A.token)).me.look.paint);
 check('taking it off', !(await call('POST', '/api/shop', { off: 'title' }, A.token)).me.look.title);
 

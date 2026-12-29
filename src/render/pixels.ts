@@ -30,6 +30,29 @@ export function pixelDisc(ctx: Ctx, x: number, y: number, rx: number, ry: number
   }
 }
 
+/**
+ * A picture that never changes, drawn once and kept: far cheaper than hundreds of little squares every frame (most of all
+ * in Firefox). `draw` gets a canvas with (0, 0) in its middle, `half` units to every side; it's put down at (x, y).
+ */
+const kept = new Map<string, HTMLCanvasElement>();
+const FINE = 2 / P; // canvas pixels per unit: half an art pixel is a whole one
+export function keep(ctx: Ctx, key: string, x: number, y: number, half: number, draw: (g: Ctx) => void): void {
+  const size = Math.ceil(half / P) * P;
+  let c = kept.get(key);
+  if (!c) {
+    if (kept.size > 250) kept.clear();
+    c = document.createElement('canvas');
+    c.width = c.height = size * 2 * FINE;
+    const g = c.getContext('2d')!;
+    g.scale(FINE, FINE);
+    g.translate(size, size);
+    draw(g);
+    kept.set(key, c);
+  }
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(c, snap(x) - size, snap(y) - size, size * 2, size * 2);
+}
+
 /** A little framed bar (health, charge...), centred on x. `grey` = a paler bit after it (health that can come back). */
 export function pixelBar(ctx: Ctx, x: number, y: number, w: number, fill: number, color: string, h: number = P, grey = 0): void {
   const left = snap(x - w / 2);

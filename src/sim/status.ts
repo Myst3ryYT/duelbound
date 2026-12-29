@@ -8,7 +8,6 @@ import { dist } from './math.ts';
 import { DMath } from './dmath.ts';
 import { isDown } from './teams.ts';
 import { applyDamage } from './damage.ts';
-import { PASSES } from './block.ts';
 import { distanceTo, passes, surfaceNormal } from './placeables.ts';
 import { getObjectKind } from './classes/registry.ts';
 import { emitFx, emitSound } from './events.ts';
@@ -18,7 +17,7 @@ export function tickStatusTimers(f: Fighter, dt: number): void {
   f.stunT = Math.max(0, f.stunT - dt);
   f.invulnT = Math.max(0, f.invulnT - dt);
   f.kickCd = Math.max(0, f.kickCd - dt);
-  if (f.vars.braced) f.vars.braced = 0; // (only counts for the hit it was about, block.ts)
+  if (f.vars.braced) f.vars.braced = 0; // (only counts for the hit it was about, heavy.ts)
   f.vars.lockT = Math.max(0, (f.vars.lockT ?? 0) - dt); // can't attack (just after a dash)
   f.vars.recoverT = Math.max(0, (f.vars.recoverT ?? 0) - dt); // can't do anything but walk (just after missing with the hammer)
   f.vars.pinnedT = Math.max(0, (f.vars.pinnedT ?? 0) - dt); // standing on the Dealer's card (looks; rootedT does the work)
@@ -27,7 +26,7 @@ export function tickStatusTimers(f: Fighter, dt: number): void {
 
 /** Shove a fighter: they slide away at `speed` (units/second), slowing down by themselves. */
 export function applyKnockback(f: Fighter, angle: number, speed: number): void {
-  if (f.vars.braced) return; // blocked
+  if (f.vars.braced) return; // parried
   f.kbVx += DMath.cos(angle) * speed;
   f.kbVy += DMath.sin(angle) * speed;
 }
@@ -67,7 +66,7 @@ export function checkSlam(world: World, tuning: Tuning, f: Fighter): void {
   if (!hit) return;
   const by = v.flungBy;
   v.flungBy = f.kbVx = f.kbVy = 0;
-  applyDamage(world, f, s.damage, by, PASSES);
+  applyDamage(world, f, s.damage, by);
   f.stunT = Math.max(f.stunT, s.stun);
   emitFx(world, 'ring', f.x, f.y, '#ffffff', 70, 0.25);
   emitSound(world, 'wall_slam', f.x, f.y);

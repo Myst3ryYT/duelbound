@@ -179,7 +179,6 @@ def bolt(name, w, h, tail, dark, mid, light, shine='#ffffff'):
     p = b.px(); p.rect(w - 2 - r, h // 2 - (h % 2 == 0), 2, 1 + (h % 2 == 0), shine); p.outline(dark).save(name)
 bolt('sheriff_bullet', 12, 7, '#ff8a2a', '#5a2c10', '#ffb347', '#ffe27a', '#fffbe0')
 bolt('refractor_pellet', 8, 5, '#8a44a8', '#24303c', '#5ae0e8', '#dcfcff')
-drawn('boxer_glove', ['....KKKKKK...', '..KKDMMMggK..', 'KKWWDMMMMggK.', 'KWWWDMMMMMgCK', 'KWwWDMMMMMMgK', 'KWWWDDMMMMMMK', 'KKWWDDMMMMMK.', '..KDKKKMMKK..', '..KDDDMMK....', '...KKKKK.....'], {'K': '#0b0b0e', 'D': '#0a5f66', 'M': '#0f8f90', 'g': '#16c7c0', 'C': '#a8fbf0', 'W': '#f4f1e8', 'w': '#c0b8a8'})
 def ball():
     p = Px(11, 11); p.disc(5.5, 5.5, 5.5, '#0b0b0e'); p.disc(5.5, 5.5, 4.6, '#c8c6be'); p.disc(5.9, 5.1, 3.9, '#ffffff')
     p.art(1, 2, ['r.......r', '.r.....r.', '.r.....r.', '..r...r..', '.r.....r.', '.r.....r.', 'r.......r'], {'r': '#e0203c'}); p.save('slugger_ball')
@@ -270,6 +269,19 @@ def furniture():
     for x in (1, 25): s.rect(x, 9, 3, 14, '#9a4454'); s.rect(x, 9, 3, 1, '#d08890'); s.rect(x, 22, 3, 1, '#6a2836')
     s.outline('#2a1018').save('builder_couch')
 furniture()
+
+def props():
+    o = '#0b0b0e'
+    c = Px(21, 21); c.rect(1, 1, 19, 19, '#c9c7bf'); c.rect(1, 1, 19, 1, '#f1efe8'); c.rect(1, 1, 1, 19, '#e2e0d8'); c.rect(1, 18, 19, 2, '#8f8d88'); c.rect(18, 2, 2, 17, '#a5a39d')
+    c.rect(4, 4, 13, 13, '#8f8d88'); c.rect(5, 5, 12, 12, '#b8b6ae')
+    for i in range(12): c.p(5 + i, 5 + i, '#6e7078'); c.p(5 + i, 6 + i if i < 11 else 16, '#8f8d88')
+    for x, y in ((2, 2), (17, 2), (2, 17), (17, 17)): c.p(x, y, o)
+    c.rect(7, 9, 7, 3, '#ffd000'); c.rect(8, 9, 1, 3, o); c.rect(11, 9, 1, 3, o)
+    c.outline(o).save('arena_crate')
+    b = Px(21, 21); b.disc(10.5, 10.5, 9.6, '#7d2c10'); b.disc(10.5, 10.5, 8.8, '#ff6a1a'); b.ring(10.5, 10.5, 8.6, 1.2, '#ffa060'); b.disc(10.5, 10.5, 6, '#d8500c'); b.disc(10.5, 10.5, 4.4, '#ff6a1a')
+    b.rect(6, 9, 9, 3, o); b.rect(7, 10, 2, 1, '#ffd000'); b.rect(10, 10, 1, 1, '#ffd000'); b.rect(12, 10, 2, 1, '#ffd000'); b.p(14, 5, '#ffffff'); b.p(6, 14, '#7d2c10'); b.p(5, 13, '#7d2c10')
+    b.outline(o).save('arena_barrel')
+props()
 
 # ----------------------------------------------------------------- the railway ----
 def rails():
@@ -433,14 +445,6 @@ def icons():
     def curve(b):
         for a in range(180, 330, 22): b.arc(12, 18, 9.6, 2.2, a, a + 11, w, 14)
         stitched(b, 19, 17, 4.4)
-    # ---- Boxer ----
-    def mitten(b, x, y, k=1): b.oval(x, y, 6.4 * k, 5.6 * k, w).rect(x - 9 * k, y - 3.4 * k, 4 * k, 6.8 * k, w).oval(x - 1 * k, y + 4 * k, 3.6 * k, 2.6 * k, w).path([(x - 3.6 * k, y + 2.2 * k), (x + 1.4 * k, y + 2.6 * k)], 1, None)
-    def jabs(b): mitten(b, 15.6, 12, 1.15); [b.rect(0, y, n, 1.8, w) for y, n in ((3, 9), (20, 9))]
-    def spring(b): b.path([(1, 12), (3, 5), (5.6, 19), (8.2, 5), (10.8, 19), (13, 12)], 1.8, w); mitten(b, 17.6, 12, .95)
-    def stepin(b): b.poly([(14, 4), (23, 12), (14, 20)], w).rect(7, 9.4, 8, 5.2, w).rect(3.4, 9.4, 2, 5.2, w).rect(0, 9.4, 1.8, 5.2, w)
-    def stepout(b): b.poly([(10, 4), (1, 12), (10, 20)], w).rect(9, 9.4, 8, 5.2, w).rect(18.6, 9.4, 2, 5.2, w).rect(22.2, 9.4, 1.8, 5.2, w)
-    def haym(b): b.poly([(16 + math.sin(math.pi * i / 7) * (4.6 if i % 2 else 8.4), 9 - math.cos(math.pi * i / 7) * (4.6 if i % 2 else 8.4)) for i in range(14)], w).oval(10, 14.4, 7.6, 6.8, None); mitten(b, 9.6, 14.6, .95); b.poly([(0, 19.6), (4.4, 15.2), (7.6, 18.6), (3.4, 23)], w)
-    def ropes(b): [b.rect(2, y, 20, 1.8, w) for y in (6, 10.6, 15.2)]; [b.rect(x, 2.4, 3.8, 19, w) for x in (.6, 19.6)]; b.rect(0, 20.6, 24, 2, w)
     # ---- Fencer ----
     def slash(b): b.arc(6, 18, 15, 3.4, -88, 2, w).arc(6, 18, 10, 1.6, -80, -8, w).path([(3, 21), (10, 14)], 2, w)
     def thrust(b): b.rect(8, 11, 13, 2.2, w).poly([(19, 9.4), (24, 12.1), (19, 14.8)], w).rect(6, 7, 2.2, 10.2, w).rect(1, 10.8, 5, 2.6, w).path([(10, 5), (17, 5)], 1.6, w).path([(10, 19.2), (17, 19.2)], 1.6, w)
@@ -501,7 +505,6 @@ def icons():
     for n, f in (('sheriff_gun', gun), ('sheriff_lasso', lasso), ('sheriff_bramble', weed), ('sheriff_horse', steed), ('sheriff_roll', roll), ('refractor_shotgun', pump), ('refractor_ray', ray), ('refractor_mirror', mirror), ('refractor_dash', dash),
                  ('refractor_phase', fading), ('builder_nailgun', nail), ('builder_hammer', hammer), ('builder_wall', wall), ('builder_construction', chair), ('builder_dash', dash), ('conductor_coal', coal), ('conductor_tie', chain), ('conductor_track', rail),
                  ('conductor_train', train), ('conductor_dash', dash), ('kick', kick), ('slugger_bat', bat), ('slugger_pop', setdown), ('slugger_glove', mitt), ('slugger_curveball', curve), ('slugger_dash', dash),
-                 ('boxer_jab', jabs), ('boxer_spring', spring), ('boxer_step', stepin), ('boxer_out', stepout), ('boxer_haymaker', haym), ('boxer_ring', ropes), ('boxer_dash', dash),
                  ('fencer_cut', slash), ('fencer_lunge', thrust), ('fencer_step', hop), ('fencer_dagger', knife), ('fencer_dash', dash), ('dealer_ace', one), ('dealer_deal', four), ('dealer_reshuffle', back), ('dealer_hole', facedown), ('dealer_dash', dash),
                  ('shinobi_shuriken', stars3), ('shinobi_kusarigama', sickle), ('shinobi_smoke', puff), ('shinobi_blade', deflect), ('shinobi_dash', dash),
                  ('shifter_swap', shift), ('shifter_gorilla', ape), ('shifter_panda', bear), ('shifter_cobra', snake), ('shifter_swing', fist), ('shifter_clap', thunder), ('shifter_leap', jump), ('shifter_blowdart', pipe),
@@ -514,8 +517,8 @@ def share():
     def front(name): return Image.open(os.path.join(ART, name + '_sheet.png')).convert('RGBA').crop((0, 0, 21, 27))
     fav = Px(21, 21, '#ff5fae'); fav.im.alpha_composite(front('sheriff').crop((0, 0, 21, 19)), (0, 2)); fav.im.resize((84, 84), 0).save(os.path.join(root, 'favicon.png'))
     o = Px(400, 210, '#e8e6df')
-    for i, (n, c) in enumerate((('sheriff', '#ff8a00'), ('refractor', '#a34dff'), ('builder', '#ffd000'), ('conductor', '#3d6bff'), ('slugger', '#e0203c'), ('boxer', '#16c7c0'), ('fencer', '#2fbf5b'), ('dealer', '#f4f1e8'), ('shinobi', '#c6f000'), ('shifter', '#ff7a5a'))):
-        o.rect(i * 40, 112, 40, 98, c); o.im.alpha_composite(front(n).resize((42, 54), 0).crop((1, 0, 41, 54)), (i * 40, 156))
+    for i, (n, c) in enumerate((('sheriff', '#ff8a00'), ('refractor', '#a34dff'), ('builder', '#ffd000'), ('conductor', '#3d6bff'), ('slugger', '#e0203c'), ('fencer', '#2fbf5b'), ('dealer', '#f4f1e8'), ('shinobi', '#c6f000'), ('shifter', '#ff7a5a'))):
+        x = i * 400 // 9; o.rect(x, 112, 45, 98, c); o.im.alpha_composite(front(n).resize((42, 54), 0).crop((1, 0, 41, 54)), (x + 2, 156))
     logo = Image.open(os.path.join(ART, 'logo.png')).convert('RGBA'); logo = logo.crop(logo.getbbox())
     o.im.alpha_composite(logo, ((400 - logo.width) // 2, (112 - logo.height) // 2))
     o.im.convert('RGB').resize((1200, 630), 0).save(os.path.join(root, 'share.png'), optimize=True)

@@ -7,7 +7,6 @@
  *   warnT = seconds of warning left,  head = how far along the track its nose is (-1 = no train)
  * Numbers: tuning.conductor.train
  */
-import { BREAKS } from '../../block.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef } from '../../abilities.ts';
 import type { World, Zone } from '../../types.ts';
@@ -96,7 +95,7 @@ export function updateTrain(world: World, tuning: Tuning, z: Zone, dt: number): 
   for (const f of world.fighters) {
     if (!canHit(world, z.ownerId, f) || f.invulnT > 0 || v['hit' + f.id] || !hits(f.x, f.y, f.radius)) continue;
     v['hit' + f.id] = 1; // one hit per train
-    applyDamage(world, f, t.damage, z.ownerId, BREAKS);
+    applyDamage(world, f, t.damage, z.ownerId);
     if (f.vars.tiedT > 0 || f.pullById === z.ownerId) emitFeat(world, 'ontime', z.ownerId);
     applyHitstun(f, tuning.hitstun.train, tuning.world.tickRate);
     applyKnockback(f, offRails(f.x, f.y), t.knockback);

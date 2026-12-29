@@ -8,7 +8,7 @@ import type { Tuning } from '../config/tuning.ts';
 import type { Projectile, World } from './types.ts';
 import { segmentCircle } from './math.ts';
 import { applyDamage } from './damage.ts';
-import { PASSES } from './block.ts';
+import { HEAVY } from './heavy.ts';
 import { bounceNormal, closestPoint, damagePlaceable, isPhased, pathHits } from './placeables.ts';
 import { hitPoints, hitRadius } from './hitbox.ts';
 import { emitFx, emitSound } from './events.ts';
@@ -214,9 +214,11 @@ export function updateProjectiles(world: World, tuning: Tuning, dt: number): voi
         if (f.invulnT > 0 || !canHit(world, p.ownerId, f)) continue;
         const bodyR = hitRadius(f, tuning);
         if (!hitPoints(f).some((h) => segmentCircle(ox, oy, nx, ny, h.x, h.y, bodyR + hitR) >= 0)) continue;
-        applyDamage(world, f, p.damage * (f.stunT > 0 ? p.stunnedMultiplier : 1), p.ownerId, p.behavior === 'lasso' || p.behavior === 'tie' ? PASSES : { from: { x: f.x - p.vx, y: f.y - p.vy } });
-        applyHitstun(f, p.hitstun, tuning.world.tickRate);
-        getProjectileHook(p.behavior)?.(world, tuning, p, f);
+        const rope = p.behavior === 'lasso' || p.behavior === 'tie';
+        if (applyDamage(world, f, p.damage * (f.stunT > 0 ? p.stunnedMultiplier : 1), p.ownerId, rope ? HEAVY : undefined)) {
+          applyHitstun(f, p.hitstun, tuning.world.tickRate);
+          getProjectileHook(p.behavior)?.(world, tuning, p, f);
+        }
         emitFx(world, 'burst', nx, ny, '#ffffff', 14, 0.2);
         hitSomeone = true;
         alive = false;

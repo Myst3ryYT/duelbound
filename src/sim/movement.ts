@@ -1,8 +1,9 @@
 /**
  * Fighter movement: snappy walking, bumping into each other and the arena walls.
  */
+import { emitSound } from './events.ts';
 import type { Tuning } from '../config/tuning.ts';
-import type { Fighter, PlayerInput } from './types.ts';
+import type { Fighter, PlayerInput, World } from './types.ts';
 import { clamp, length } from './math.ts';
 import { DMath } from './dmath.ts';
 import { isDown } from './teams.ts';
@@ -22,7 +23,7 @@ export function moveFighter(f: Fighter, input: PlayerInput, tuning: Tuning, dt: 
   }
   const dirX = input.moveX / len;
   const dirY = input.moveY / len;
-  const topSpeed = tuning.player.moveSpeed * (f.vars.speedMult || 1) * (f.vars.selfSlow || 1) * (f.vars.blocking > 0 ? tuning.block.walk : 1); // winding up a hammer slows you down; zones (like Frog slime) can speed you up or slow you down
+  const topSpeed = tuning.player.moveSpeed * (f.vars.speedMult || 1) * (f.vars.selfSlow || 1); // winding up a hammer slows you down; zones (like Frog slime) can speed you up or slow you down
   const maxSpeed = topSpeed * Math.min(1, len); // len < 1 only with analog sticks
   const step = topSpeed / Math.max(1, tuning.player.accelFrames);
   const speed = Math.min(maxSpeed, length(f.vx, f.vy) + step);
@@ -30,6 +31,25 @@ export function moveFighter(f: Fighter, input: PlayerInput, tuning: Tuning, dt: 
   f.vy = dirY * speed;
   f.x += f.vx * dt;
   f.y += f.vy * dt;
+}
+
+/** The end of a dash: the rest of its speed carries you on along the floor. (You can walk and attack meanwhile.) */
+export function startSlide(world: World, tuning: Tuning, f: Fighter, dirX: number, dirY: number): void {
+  emitSound(world, 'slide', f.x, f.y);
+  f.vars.slideX = dirX * tuning.player.slide.speed;
+  f.vars.slideY = dirY * tuning.player.slide.speed;
+}
+
+/** Every tick: slide on, slower and slower. */
+export function updateSlide(tuning: Tuning, f: Fighter, dt: number): void {
+  const v = f.vars;
+  if (!v.slideX && !v.slideY) return;
+  if (f.stunT > 0 || f.pullById || f.rootedT > 0 || length(v.slideX, v.slideY) < 25) return void (v.slideX = v.slideY = 0);
+  f.x += v.slideX * dt;
+  f.y += v.slideY * dt;
+  const drag = DMath.exp(-tuning.player.slide.friction * dt);
+  v.slideX *= drag;
+  v.slideY *= drag;
 }
 
 /** Point the fighter at where the player is aiming. */

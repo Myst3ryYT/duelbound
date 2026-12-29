@@ -9,7 +9,7 @@
  * Numbers: tuning.builder.furniture
  */
 import { overPit } from '../../stage.ts';
-import { BREAKS } from '../../block.ts';
+import { HEAVY } from '../../heavy.ts';
 import type { AbilityDef, ObjectKindDef } from '../../abilities.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { Fighter, World } from '../../types.ts';
@@ -98,7 +98,7 @@ export const furnitureObjects: ObjectKindDef[] = FURNITURE.map((kind) => ({
       return false;
     }
     if (!canHit(world, o.ownerId, f)) return false;
-    applyDamage(world, f, tuning.builder.furniture.flingDamage * o.power, o.ownerId, BREAKS);
+    if (!applyDamage(world, f, tuning.builder.furniture.flingDamage * o.power, o.ownerId, HEAVY)) return false;
     emitFeat(world, 'delivery', o.ownerId);
     applyHitstun(f, tuning.hitstun.furniture, tuning.world.tickRate);
     emitSound(world, 'furniture_hit', o.x, o.y);

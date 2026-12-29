@@ -35,7 +35,7 @@ export interface HudAbility {
   chargeMax?: number;
   ready: boolean; // can be used right now
   disabled?: boolean; // switched off: drawn greyed out
-  basic?: boolean; // the dash, kick and block, which every class has: shown in their own row
+  basic?: boolean; // the dash, kick and parry, which every class has: shown in their own row
 }
 
 /** Extra things the game screen wants shown. */
@@ -130,9 +130,9 @@ function drawFighterCard(ctx: Ctx, world: World, f: Fighter, info: HudInfo, st: 
 
 /** A word for what's wrong with them right now. */
 function drawState(ctx: Ctx, f: Fighter, x: number, y: number): void {
-  const state = f.hp <= 0 ? 'KNOCKED OUT' : f.stunT > 0 ? 'STUNNED' : f.pullById ? 'ROPED' : f.vars.silenced > 0 ? 'NO MOVES' : f.vars.reloading > 0 ? 'RELOADING' : f.vars.mountT > 0 ? 'RIDING' : f.invulnT > 0 ? 'UNTOUCHABLE' : '';
+  const state = f.hp <= 0 ? 'KNOCKED OUT' : f.stunT > 0 ? 'STUNNED' : f.pullById ? 'ROPED' : f.vars.reloading > 0 ? 'RELOADING' : f.vars.mountT > 0 ? 'RIDING' : f.invulnT > 0 ? 'UNTOUCHABLE' : '';
   if (!state) return;
-  ctx.fillStyle = f.stunT > 0 || f.pullById || f.vars.silenced > 0 ? HOT : PAPER;
+  ctx.fillStyle = f.stunT > 0 || f.pullById ? HOT : PAPER;
   ctx.fillRect(x, y, textWidth(ctx, state, 16) + 14, 28);
   text(ctx, state, x + 8, y + 7, 16, INK);
 }
@@ -228,7 +228,7 @@ function drawCombo(ctx: Ctx, j: Juice): void {
 }
 
 /**
- * Your class's four abilities. (Dash, kick and block are the same for everyone, so they're in their
+ * Your class's four abilities. (Dash, kick and parry are the same for everyone, so they're in their
  * own row underneath, see drawBasics.) At a glance:
  *  - ready:        full colour with a bright frame
  *  - cooling down: dark, filling back up from the bottom, big seconds number
@@ -303,7 +303,7 @@ function drawAbilities(ctx: Ctx, abilities: HudAbility[]): void {
   });
 }
 
-/** Dash, kick and block: small bars that fill back up. Blue = ready. (Also shown under your feet.) */
+/** Dash, kick and parry: small bars that fill back up. Blue = ready. (Also shown under your feet.) */
 function drawBasics(ctx: Ctx, basics: HudAbility[]): void {
   basics.forEach((a, i) => {
     const w = 116;

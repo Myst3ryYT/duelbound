@@ -13,13 +13,13 @@ import type { Tuning } from '../config/tuning.ts';
 export type ActionName = 'primary' | 'secondary' | 'ability1' | 'ability2' | 'mobility';
 export const ACTIONS: readonly ActionName[] = ['primary', 'secondary', 'ability1', 'ability2', 'mobility'];
 
-/** Every button a player can hold: the five ability slots plus the kick (F) and the block (Left Shift), which every class shares. */
-export type ButtonName = ActionName | 'kick' | 'block';
-export const BUTTONS: readonly ButtonName[] = [...ACTIONS, 'kick', 'block'];
+/** Every button a player can hold: the five ability slots plus the kick (F) and the parry (Left Shift), which every class shares. */
+export type ButtonName = ActionName | 'kick' | 'parry';
+export const BUTTONS: readonly ButtonName[] = [...ACTIONS, 'kick', 'parry'];
 
-/** Makes { primary: v, ..., kick: v, block: v } */
+/** Makes { primary: v, ..., kick: v, parry: v } */
 export function perButton<T>(v: T): Record<ButtonName, T> {
-  return { ...perAction(v), kick: v, block: v };
+  return { ...perAction(v), kick: v, parry: v };
 }
 
 /** Makes { primary: v, secondary: v, ... } */
@@ -204,6 +204,7 @@ export interface MatchState {
 /** The arena changing during a round (sim/stage.ts). */
 export interface StageState {
   wait: number; // seconds until the next thing happens
+  props: number; // seconds until the next crates or barrels (sim/props.ts)
   last: number; // which one was last (so it's never the same twice in a row)
 }
 
@@ -224,6 +225,6 @@ export interface World {
     cooldownsDisabled: boolean; // training option: abilities have no cooldown
     dummyFires: boolean; // training option: the dummy shoots at the player
     damage: number; // match rule: all damage times this (copied from tuning.rules every tick)
-    block: Tuning['block']; // the numbers of the block (the same as in tuning)
+    parry: Tuning['parry']; // the numbers of the parry (the same as in tuning)
   };
 }
