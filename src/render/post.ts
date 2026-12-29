@@ -98,7 +98,7 @@ export class Post {
   private blur!: Program;
   private mix!: Program;
   private scene!: WebGLTexture;
-  private from = ''; // the size of the game's canvas last time
+  private from = ''; // the size and place of the picture last time
   private small: { tex: WebGLTexture; to: WebGLFramebuffer }[] = [];
 
   constructor(private game: HTMLCanvasElement) {
@@ -145,16 +145,19 @@ export class Post {
     const { gl, canvas, game } = this;
     const on = COMFORT.effects;
     const [w, h] = [game.width, game.height];
-    const real = window.devicePixelRatio || 1;
-    const [outW, outH] = [Math.round(window.innerWidth * real), Math.round(window.innerHeight * real)];
+    const { outW, outH } = view;
     if (!gl || (!on && w === outW && h === outH)) return this.hide(); // (nothing to do)
     const [sw, sh] = [Math.ceil(w / SMALL), Math.ceil(h / SMALL)];
-    if (canvas.width !== outW || canvas.height !== outH || this.from !== `${w}x${h}` || canvas.hidden) {
-      this.from = `${w}x${h}`;
+    const real = window.devicePixelRatio || 1;
+    const from = [w, h, view.left, view.top, real].join();
+    if (canvas.width !== outW || canvas.height !== outH || this.from !== from || canvas.hidden) {
+      this.from = from;
       canvas.width = outW;
       canvas.height = outH;
-      canvas.style.width = game.style.width;
-      canvas.style.height = game.style.height;
+      canvas.style.left = `${view.left}px`;
+      canvas.style.top = `${view.top}px`;
+      canvas.style.width = `${outW / real}px`;
+      canvas.style.height = `${outH / real}px`;
       for (const s of this.small) {
         gl.bindTexture(gl.TEXTURE_2D, s.tex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, sw, sh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);

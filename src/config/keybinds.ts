@@ -29,7 +29,7 @@ export const KEYBINDS = {
   kick: ['KeyF'], // F: kick (same for every class)
 
   // ---- Menus and tools ----
-  pause: ['Escape'], // open / close the pause menu
+  pause: ['Escape', 'KeyP'], // open / close the pause menu (P: in full screen, where browsers use Esc to leave it)
   devPanel: ['Backquote'], // open / close the dev tuning panel
   resetDummy: ['KeyR'], // training: refill the dummy's HP
   toggleCooldowns: ['KeyT'], // training: switch ability cooldowns on / off

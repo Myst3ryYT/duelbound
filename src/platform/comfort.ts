@@ -6,6 +6,7 @@ export const COMFORT = {
   calm: loadSetting('calm', window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false), // nothing in the menus moves by itself
   crosshair: loadSetting('crosshair', 3), // screen pixels per crosshair pixel (whole numbers, so it stays sharp)
   effects: loadSetting('effects', true), // shader effects: glow and ripples (render/post.ts)
+  fill: loadSetting('fill', false), // stretch fights to the whole window, a little softer (render/view.ts)
   meter: loadSetting('meter', false), // show FPS, and the ping when online
 };
 
@@ -21,12 +22,17 @@ const page = document.documentElement as HTMLElement & Old;
 const doc = document as Document & Old;
 export const canFullscreen = (): boolean => !!(page.requestFullscreen ?? page.webkitRequestFullscreen);
 export const isFullscreen = (): boolean => !!(document.fullscreenElement ?? doc.webkitFullscreenElement);
+/** Full screen in any way, also with F11 (the browser doesn't tell isFullscreen about that one). */
+const wide = window.matchMedia?.('(display-mode: fullscreen)');
+export const fillsScreen = (): boolean => isFullscreen() || !!wide?.matches;
 export async function setFullscreen(on: boolean): Promise<void> {
   if (on === isFullscreen()) return;
   try {
     if (on) {
-      await (page.requestFullscreen ? page.requestFullscreen({ navigationUI: 'hide' }) : page.webkitRequestFullscreen?.());
-      // Esc opens the pause menu instead of leaving full screen (holding it still leaves). Chrome and Edge only.
+      // Esc opens the pause menu instead of leaving full screen (holding it still leaves). Firefox takes that as an option...
+      const how = { navigationUI: 'hide', keyboardLock: 'browser' } as FullscreenOptions;
+      await (page.requestFullscreen ? page.requestFullscreen(how) : page.webkitRequestFullscreen?.());
+      // ...Chrome and Edge want to be asked separately.
       await (navigator as Navigator & { keyboard?: { lock?: (keys: string[]) => Promise<void> } }).keyboard?.lock?.(['Escape']);
     } else await (document.exitFullscreen ? document.exitFullscreen() : doc.webkitExitFullscreen?.());
   } catch {
@@ -35,6 +41,20 @@ export async function setFullscreen(on: boolean): Promise<void> {
 }
 export function onFullscreen(changed: () => void): void {
   for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, changed);
+}
+
+/** Someone left full screen with Esc: browsers often keep that key for themselves then, and the game never hears it. */
+export function onEscapedFullscreen(left: () => void): void {
+  let f11 = -1e9;
+  let ours = fillsScreen();
+  window.addEventListener('keydown', (e) => e.code === 'F11' && (f11 = performance.now()), true);
+  const look = () => {
+    const was = ours;
+    ours = fillsScreen();
+    if (was && !ours && performance.now() - f11 > 1000) left();
+  };
+  onFullscreen(look);
+  wide?.addEventListener('change', look);
 }
 
 /** Settings: never connect directly, so other players' computers don't learn our internet address. On unless someone switches it off. */

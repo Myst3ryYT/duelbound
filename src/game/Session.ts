@@ -7,6 +7,7 @@ import type { Feats } from './feats.ts';
 import type { Tuning } from '../config/tuning.ts';
 import type { Keybinds } from '../config/keybinds.ts';
 import type { InputSource } from '../input/InputSource.ts';
+import { fillsScreen } from '../platform/comfort.ts';
 import { keyLabel } from '../input/keyLabels.ts';
 import { ACTIONS, type Fighter, type GameEvent, type PlayerInput, type World } from '../sim/types.ts';
 import { applyDamage, resetHp, stepWorld } from '../sim/world.ts';
@@ -170,7 +171,8 @@ export abstract class Session {
   }
 
   protected key(name: keyof Keybinds): string {
-    return keyLabel(this.keybinds[name][0]);
+    const keys = this.keybinds[name];
+    return keyLabel(name === 'pause' && fillsScreen() ? (keys[1] ?? keys[0]) : keys[0]);
   }
 
   private abilityHud(): HudAbility[] {

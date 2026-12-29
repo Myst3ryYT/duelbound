@@ -17,6 +17,8 @@ const KEYS: [BindName, string][] = [
 export function loadKeys(keybinds: Keybinds): void {
   const mine = loadSetting<Partial<Record<BindName, string>>>('keys', {});
   for (const [name] of KEYS) if (typeof mine[name] === 'string') keybinds[name] = [mine[name]!];
+  // (someone who plays with P keeps it)
+  keybinds.pause = keybinds.pause.filter((k) => k === 'Escape' || !KEYS.some(([n]) => keybinds[n].includes(k)));
 }
 
 export class SettingsScreen extends Screen {
@@ -41,6 +43,7 @@ export class SettingsScreen extends Screen {
           <section>
             <h2>Screen</h2>
             <label><span>Full screen</span><input data-id="full" type="checkbox"></label>
+            <label title="Fights fill the whole window, but the pixels get a little softer."><span>Fill the window</span><input data-id="fill" type="checkbox"></label>
             <label><span>FPS and ping</span><input data-id="meter" type="checkbox"></label>
             <label title="A soft glow, and ripples on big hits. Switch it off if the game runs slowly."><span>Glow and ripples</span><input data-id="effects" type="checkbox"></label>
             <label><span>Crosshair</span><input data-id="crosshair" type="range" min="2" max="6" step="1"></label>
@@ -72,6 +75,7 @@ export class SettingsScreen extends Screen {
     input('calm').addEventListener('change', () => setComfort({ calm: input('calm').checked }));
     input('crosshair').addEventListener('input', () => setComfort({ crosshair: Number(input('crosshair').value) }));
     input('effects').addEventListener('change', () => setComfort({ effects: input('effects').checked }));
+    input('fill').addEventListener('change', () => setComfort({ fill: input('fill').checked }));
     input('meter').addEventListener('change', () => setComfort({ meter: input('meter').checked }));
     input('full').addEventListener('change', () => void setFullscreen(input('full').checked));
     onFullscreen(() => (input('full').checked = isFullscreen()));
@@ -99,6 +103,7 @@ export class SettingsScreen extends Screen {
     this.el<HTMLInputElement>('calm').checked = COMFORT.calm;
     this.el<HTMLInputElement>('crosshair').value = String(COMFORT.crosshair);
     this.el<HTMLInputElement>('effects').checked = COMFORT.effects;
+    this.el<HTMLInputElement>('fill').checked = COMFORT.fill;
     this.el<HTMLInputElement>('meter').checked = COMFORT.meter;
     this.el<HTMLInputElement>('full').checked = isFullscreen();
     this.el<HTMLInputElement>('hide').checked = hidesAddress();

@@ -73,7 +73,7 @@ import { TutorialSession } from './TutorialSession.ts';
 import { warnTouchDevice } from '../platform/device.ts';
 import { isOutdated, watchForUpdates } from '../platform/update.ts';
 import { matchBreak } from '../platform/breaks.ts';
-import { COMFORT, setComfort } from '../platform/comfort.ts';
+import { COMFORT, onEscapedFullscreen, setComfort } from '../platform/comfort.ts';
 
 export class App {
   private session: Session | null = null;
@@ -840,6 +840,13 @@ export class App {
   private lastFrame = performance.now();
 
   private startLoop(): void {
+    // Esc out of full screen, in a fight: they wanted the menu.
+    onEscapedFullscreen(() => {
+      const s = this.session;
+      if (!s?.ready || s.matchOver || this.settingsScreen.isOpen) return;
+      this.input.consumeMenu('pause'); // (in case the game heard the key as well)
+      if (!this.pauseMenu.isOpen) this.setPaused(true);
+    });
     // Simulation: on a timer, so it keeps going while the window is in the background.
     steadyTimer(() => this.tick(), 4);
     // Drawing: every screen refresh.
@@ -859,7 +866,7 @@ export class App {
     this.lastTick = now;
     if (!s || !s.ready) return;
 
-    if (this.input.consumeMenu('pause') && !s.matchOver) this.setPaused(!this.pauseMenu.isOpen);
+    if (this.input.consumeMenu('pause') && !s.matchOver && !this.settingsScreen.isOpen) this.setPaused(!this.pauseMenu.isOpen);
     this.devPanelKey();
 
     const paused = this.pauseMenu.isOpen && !s.online; // online games never pause

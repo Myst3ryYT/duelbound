@@ -10,6 +10,8 @@ export const NEWS: { date: string; title: string; items: string[] }[] = [
       'Friendly rooms always start with the normal rules, and warn everyone when they are not. Copy link and Copy code sit right under Invite friend.',
       'Fights fill the window on every screen size, and there is a full screen button on the main menu.',
       'Fights run a lot faster in Firefox, Zen and the like.',
+      'Fights are perfectly sharp in every window now, with a black border if the size does not fit. "Fill the window" in Settings brings the stretched picture back.',
+      'P opens the menu too, for when Esc would take you out of full screen.',
     ],
   },
   {
