@@ -107,15 +107,18 @@ The code is in `src/game/gauntlet.ts`, its screen in `src/ui/gauntletScreen.ts`.
 | ` (the key left of 1) | open the dev panel |
 | Esc | pause menu (your moves, start over, settings, leave). In the menus it goes back. Online games keep running while it's open. |
 
-**Kick.** F shoves away whoever is in front of you, from quite far, and interrupts whatever they're winding up. Kick something big
-that's standing around (a crate, a barrel, furniture, a tumbleweed, even the enemy's) and it's yours, flying at them. Code: `src/sim/kick.ts`.
+**Kick: for things.** F sends back anything big that's flying at you (press it just before it hits, and you can volley), and takes over
+whatever is standing around: a crate, a barrel, furniture, a tumbleweed, even the enemy's. It also shoves away whoever is in front of you,
+from quite far, and interrupts what they're winding up. Code: `src/sim/kick.ts`.
 
-**Parry.** Press Left Shift just before something heavy hits you: big swings, grabs and big flying things. It does nothing to you, things
-fly back (harder with every volley), and whoever swung at you staggers. Press it for nothing and you're stunned. Small shots and quick
-hits can't be parried. Four corners show the moment. Code: `src/sim/parry.ts`; which moves count is up to each move (`HEAVY` in `src/sim/heavy.ts`).
+**Parry: for attacks.** Press Left Shift just before a hammer, lunge, clap, leap, coil, sickle or horse hits you: nothing happens to you,
+and they stagger. Press it for nothing and you're stunned. Code: `src/sim/parry.ts`; which attacks count is up to each one (`HEAVY` in
+`src/sim/heavy.ts`). Shots, ropes, chains and trains can't be stopped: dodge them.
 
-**Wind-ups and fakes.** Every heavy move takes about 0.4 seconds to wind up, with the same four corners closing in on whoever does it.
-Press Left Shift during your own to call it off.
+**The key.** Whichever button stops what's coming pops up over your head, pink when it's time. Code: `src/sim/threats.ts`.
+
+**Wind-ups and fakes.** Heavy moves take about 0.4 seconds to wind up: they crouch, draw back, and the weapon glints when it's ready
+(`src/render/windup.ts`). Press Left Shift during your own to call it off.
 
 **Dashes.** Everyone's Space dash is back after 0.8 seconds. It's a short burst and then a slide; you can attack while you slide.
 The two little bars under your feet show your dash and kick; an ability that comes back pops up over your head with a sound.

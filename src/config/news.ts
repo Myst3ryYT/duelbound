@@ -2,11 +2,23 @@
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
     date: '29 December 2026',
+    title: 'Kick things, parry people',
+    items: [
+      'Kicking is for things: anything big that flies at you goes back at them, harder every time.',
+      'Parrying is for attacks: hammers, lunges, claps, leaps, coils, sickles and horses.',
+      'The right key pops up over your head. It turns pink when it is time.',
+      'No more corners around people. Whoever winds up a heavy move crouches, draws back and shakes, and the weapon glints when it is ready.',
+      'The lasso and the chain leave at once again, and nobody can deflect them. The thrown bat is quicker too.',
+      'The Sheriff rolls his tumbleweed together in his hands before it pops out.',
+      'Fewer crates and barrels.',
+    ],
+  },
+  {
+    date: '29 December 2026',
     title: 'Read them',
     items: [
-      'Left Shift is a parry now, not a block. Time it against a heavy move and it does nothing to you, or flies back. Get it wrong and you are stunned.',
-      'Heavy moves and grabs take longer to wind up, with the same four corners around whoever does it. Press Shift during your own to fake it.',
-      'The kick reaches much further and gives you room. Kick something that is standing around and it becomes yours.',
+      'Left Shift is a parry now, not a block. Get it wrong and you are stunned. Press it during your own heavy move to fake it.',
+      'The kick reaches much further and gives you room.',
       'Crates and barrels come up out of the floor. Hide behind them, or send them at someone.',
       'Dashes are shorter, come back in 0.8 seconds, and slide to a stop. You can attack while you slide.',
       'Graphics setting: pick Fast if fights run slowly in Firefox or Zen. Automatic does it for you.',

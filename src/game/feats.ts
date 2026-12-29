@@ -38,7 +38,7 @@ export class Feats {
   see(events: GameEvent[], world: World, me: Fighter): void {
     for (const e of events) {
       if (e.type === 'feat' && e.fighterId === me.id) this.add(e.feat);
-      if (e.type === 'parry' && e.fighterId === me.id) this.add(e.power > this.tuning.parry.damage * 1.01 ? 'volley' : 'parry');
+      if (e.type === 'parry' && e.fighterId === me.id) this.add(e.power > this.tuning.kick.backDamage * 1.01 ? 'volley' : 'parry');
       if (e.type !== 'damage') continue;
       if (e.targetId === me.id) this.hurt = true;
       else if (e.sourceId === me.id) {

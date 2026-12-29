@@ -143,6 +143,13 @@ export function drawShifter(ctx: Ctx, f: Fighter, at: Pos, aim: number, tuning: 
     for (const s of [-1, 1]) turned(ctx, getSprite('shifter_fist'), at.x + s * (30 + k * 12) + shake, at.y - k * 34, -Math.PI / 2 + s * 0.5 * k);
     if (k >= 1) pixelRing(ctx, at.x, at.y, f.radius + 34 + (Math.floor(clock * 16) % 2) * P, color, 1, 3);
   }
+  const jump = tuning.shifter.cobra.coil.distance / tuning.shifter.cobra.coil.speed;
+  if (v.coilT > jump) {
+    // About to spring: the head goes back, jaws open, and the body curls up under it.
+    const k = 1 - (v.coilT - jump) / tuning.shifter.cobra.coil.windup;
+    for (let i = 0; i < 3; i++) pixelRing(ctx, at.x, at.y + 30 - i * 8, 30 - i * 6 - k * 6, i % 2 ? '#6fd05a' : '#2f9a4c', 2);
+    turned(ctx, getSprite('shifter_fangs'), at.x + Math.cos(aim) * (34 - k * 22), at.y - 10 + Math.sin(aim) * (34 - k * 22), aim);
+  }
   if (v.biteT > 0) {
     const k = 1 - v.biteT / Math.max(0.01, tuning.shifter.cobra.bite.biteTime);
     const r = 30 + Math.sin(Math.min(1, k * 1.3) * Math.PI) * tuning.shifter.cobra.bite.range * 0.8;

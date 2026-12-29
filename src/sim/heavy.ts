@@ -1,8 +1,9 @@
 /**
- * Heavy moves: the big attacks and grabs every fighter has. What they share:
- *  - you see them coming: a wind-up of about 0.4 seconds, with the same mark around whoever does it (winding, render/stage.ts)
+ * Heavy moves: the big attacks fighters have. What they share:
+ *  - they're done with the body, right in front of you: a hammer, a lunge, a leap. (Things flying at you are for the kick: kick.ts.)
+ *  - you see them coming: they crouch and draw back for about 0.4 seconds (winding, drawn in render/windup.ts)
  *  - they can be FAKED: press parry (Shift) during the wind-up and nothing comes (parry.ts)
- *  - they can be PARRIED (parry.ts). Everything else can't: ordinary shots, quick hits, traps, trains and explosions.
+ *  - they can be PARRIED (parry.ts). Everything else can't: shots, ropes, quick hits, traps, trains and explosions.
  * This file only knows about the hits themselves, so everything that does damage can use it.
  */
 import type { Tuning } from '../config/tuning.ts';
@@ -18,7 +19,7 @@ export const HEAVY: Hit = { heavy: true };
 export const HEAVY_CLOSE: Hit = { heavy: true, close: true };
 
 /** Everything that can be wound up. A kick, a stagger or a fake stops it. */
-const WINDUPS = ['hamT', 'strikeT', 'batT', 'lungeT', 'clapT', 'coilT', 'kamaT', 'throwT', 'rayWarm', 'holding'] as const;
+const WINDUPS = ['hamT', 'strikeT', 'batT', 'lungeT', 'clapT', 'coilT', 'kamaT', 'conjT', 'rayWarm', 'holding'] as const;
 
 /** Whatever `f` was winding up is off. (`placing`: also what they were about to build.) */
 export function stopWindup(f: Fighter, placing = true): void {
@@ -39,7 +40,6 @@ export function winding(t: Tuning, f: Fighter): number {
     up(v.clapT, t.shifter.gorilla.clap.windup),
     v.coilT > jump ? up(t.shifter.cobra.coil.windup + jump - v.coilT, t.shifter.cobra.coil.windup) : 0,
     v.kamaT > kama.swingTime ? up(kama.windup + kama.swingTime - v.kamaT, kama.windup) : 0,
-    v.throwT > 0 ? up(v.throwTime - v.throwT, v.throwTime) : 0,
     v.rayWarm > 0 && !v.rayOn ? up(v.rayWarm, t.refractor.ray.warmup) : 0,
   );
 }

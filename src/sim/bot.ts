@@ -36,7 +36,7 @@ import { traceRay } from './classes/refractor/ray.ts';
 import { lungePlan } from './classes/fencer/lunge.ts';
 import { FLOOR_CARD, FLUSH } from './classes/dealer/aces.ts';
 import { hammerDanger } from './classes/builder/hammer.ts';
-import { nextParry } from './parry.ts';
+import { nextThreat } from './threats.ts';
 import { PIT } from './stage.ts';
 import { winding } from './heavy.ts';
 import { getObjectKind } from './classes/registry.ts';
@@ -336,9 +336,10 @@ export class BotBrain {
     input.moveX = this.keyX;
     input.moveY = this.keyY;
 
-    // ---- Parry what's coming, if it sees it in time and has the nerve ----
-    if (this.wantsParry(world, tuning, me, enemy, skill)) {
-      input.buttons.parry = true;
+    // ---- Kick or parry what's coming, if it sees it in time and has the nerve ----
+    const counter = this.counter(world, tuning, me, skill);
+    if (counter) {
+      input.buttons[counter] = true;
       input.aimX = seen.x;
       input.aimY = seen.y;
       if (!me.placing) return input;
@@ -386,30 +387,19 @@ export class BotBrain {
     return input;
   }
 
-  /** Parry now? It has to have seen it coming, and only tries some of the time. A fake can fool it. */
-  private wantsParry(world: World, tuning: Tuning, me: Fighter, enemy: Fighter, skill: Skill): boolean {
-    if (!tuning.rules.parry || me.vars.parryCd > 0 || me.prevButtons.parry || me.stunT > 0 || winding(tuning, me) > 0) return false;
-    const cue = nextParry(world, tuning, me, tuning.bot.parryLook) ?? this.swingAt(tuning, me, enemy);
+  /** Press kick or parry now, against something about to hit us? It has to have seen it coming, and only tries some of the time. A fake can fool it. */
+  private counter(world: World, tuning: Tuning, me: Fighter, skill: Skill): 'kick' | 'parry' | null {
+    if (me.stunT > 0 || me.placing || winding(tuning, me) > 0) return null;
+    const cue = nextThreat(world, tuning, me, tuning.bot.parryLook);
     if (!cue) {
-      if (this.parrySeen.size) {
-        this.parrySeen.clear(); // (a hammer is a new decision each time it goes up)
-        this.parryDecisions.clear();
-      }
-      return false;
+      this.parrySeen.clear(); // (a hammer is a new decision each time it goes up)
+      this.parryDecisions.clear();
+      return null;
     }
     if (!this.parrySeen.has(cue.id)) this.parrySeen.set(cue.id, world.time);
-    if (world.time - this.parrySeen.get(cue.id)! < skill.reactionTime * 0.8 || cue.t > tuning.parry.window * 0.5) return false;
-    return this.decide(this.parryDecisions, cue.id, skill.parryChance);
-  }
-
-  /** A heavy move the enemy is winding up that would reach us: when it could land. */
-  private swingAt(tuning: Tuning, me: Fighter, enemy: Fighter): { id: number; t: number } | null {
-    if (enemy.vars.lungeGo > 0) return { id: -enemy.id, t: 0.05 };
-    const k = winding(tuning, enemy);
-    if (!k) return null;
-    const reach = enemy.classId === 'builder' ? tuning.builder.hammer.range : enemy.classId === 'shinobi' ? tuning.shinobi.kusarigama.reach : enemy.classId === 'shifter' ? 260 : 0;
-    if (dist(me.x, me.y, enemy.x, enemy.y) > reach + me.radius + enemy.radius) return null;
-    return { id: -enemy.id, t: (1 - k) * 0.4 + 0.05 };
+    if (me.prevButtons[cue.button] || (cue.button === 'kick' ? me.kickCd : me.vars.parryCd) > 0) return null;
+    if (world.time - this.parrySeen.get(cue.id)! < skill.reactionTime * 0.8 || cue.t > tuning.parry.window * 0.5) return null;
+    return this.decide(this.parryDecisions, cue.id, skill.parryChance) ? cue.button : null;
   }
 
   /** The network can hold an ability back, or use one right now. */

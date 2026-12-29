@@ -1,11 +1,11 @@
 ﻿/**
  * SHERIFF - RC - Lasso (instant, projectile/misc)
- * Swings it for a moment, then throws a lasso. If it catches the enemy, it deals a little damage and drags
+ * Throws a lasso. It flies slowly enough to dodge, so there's no wind-up, and nothing can parry it. If it catches the enemy, it deals a little damage and drags
  * them to the Sheriff. Structures block it; it flies straight through tumbleweeds.
  * Numbers: tuning.sheriff.lasso
  */
 import type { AbilityDef, ProjectileHook } from '../../abilities.ts';
-import { startCooldown, windUpThrow } from '../../abilities.ts';
+import { isReady, startCooldown } from '../../abilities.ts';
 import { spawnProjectile } from '../../projectiles.ts';
 import { startPull } from '../../status.ts';
 import { emitSound } from '../../events.ts';
@@ -19,11 +19,9 @@ export const lasso: AbilityDef = {
   icon: 'icon_sheriff_lasso',
   cooldown: (t) => t.sheriff.lasso.cooldown,
 
-  update(ctx) {
-    const { world, tuning, fighter: f, slot } = ctx;
+  update({ world, tuning, fighter: f, slot, pressed }) {
+    if (!pressed || !isReady(f, slot) || f.vars.mountT > 0) return; // (not from the horse)
     const l = tuning.sheriff.lasso;
-    if (f.vars.mountT > 0) return void (f.vars.throwT = 0); // (not from the horse)
-    if (!windUpThrow(ctx, l.windup)) return;
     spawnProjectile(world, tuning, {
       ownerId: f.id,
       kind: 'sheriff_lasso',

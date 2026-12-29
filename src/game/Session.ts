@@ -16,7 +16,7 @@ import { abilityNow, buildPreview, isOff, isReady } from '../sim/abilities.ts';
 import type { LocalView, Renderer } from '../render/Renderer.ts';
 import type { HudAbility, HudInfo } from '../render/hud.ts';
 import { playRise, playSound, playSoundByName } from '../audio/sfx.ts';
-import { nextParry } from '../sim/parry.ts';
+import { nextThreat } from '../sim/threats.ts';
 
 export abstract class Session {
   world!: World;
@@ -120,7 +120,7 @@ export abstract class Session {
     // No uses left (e.g. all mirrors recharging): show it as blocked.
     if (preview && me.placing && !isReady(me, me.placing) && !me.vars.placeDrag) preview.valid = false;
     this.noticeReady(me);
-    return { playerId: me.id, aim, preview, parry: this.parryWarning() };
+    return { playerId: me.id, aim, preview, keyHint: this.keyHint() };
   }
 
   /** One of our abilities just came back: play a sound and pop its icon up over our head. (Not for the quick ones.) */
@@ -139,22 +139,23 @@ export abstract class Session {
     }
   }
 
-  /** Something is about to hit us that we could parry: the hint, a split second before. Plays its little sound once for each thing. */
-  private parryWarning(): LocalView['parry'] {
+  /** Something is about to hit us: the key that stops it, a split second before. Plays its little sound once for each thing. */
+  private keyHint(): LocalView['keyHint'] {
     const world = this.world;
     const me = world.fighters.find((f) => f.id === this.player.id);
-    const { warning, window } = this.tuning.parry;
     const fighting = !world.match || world.match.phase === 'fight';
-    const cue = me && me.hp > 0 && fighting && me.stunT <= 0 && !(me.vars.gloveT > 0) && !(me.vars.parryCd > 0) && me.invulnT <= 0 ? nextParry(world, this.tuning, me, warning) : null;
-    if (!cue) {
-      this.risingFor = 0;
+    const can = me && me.hp > 0 && fighting && me.stunT <= 0 && !(me.vars.gloveT > 0) && !(me.vars.mountT > 0) && me.invulnT <= 0;
+    const cue = can ? nextThreat(world, this.tuning, me, this.tuning.parry.warning) : null;
+    if (!cue || (cue.button === 'kick' ? me!.kickCd : me!.vars.parryCd) > 0) {
+      if (!cue) this.risingFor = 0;
       return null;
     }
     if (this.risingFor !== cue.id) {
       this.risingFor = cue.id;
       playRise(cue.t, me!.x);
     }
-    return { t: cue.t, total: warning, now: cue.t < window * 0.7, key: this.key('parry') };
+    const { parry, kick } = this.tuning;
+    return { now: cue.sure && cue.t < (cue.button === 'kick' ? kick.catchTime : parry.window) * 0.7, key: this.key(cue.button) };
   }
 
   hud(): HudInfo {
@@ -207,7 +208,7 @@ export abstract class Session {
       key: keyLabel(this.keybinds[slot][0]),
       cooldown: me.cooldowns[slot] * (slot === 'primary' ? 1 : slow),
       total: me.cooldownTotals[slot] * (slot === 'primary' ? 1 : slow),
-      active: me.placing === slot || (slot === 'secondary' && me.vars.hamT > 0) || (slot === 'ability1' && me.vars.gloveT > 0) || (slot === 'ability2' && (me.vars.hand > 0 || me.vars.phaseT > 0)) || (slot === 'secondary' && (me.vars.clapT > 0 || me.vars.throwT > 0)) || ACTIONS[me.vars.holding - 1] === slot,
+      active: me.placing === slot || (slot === 'secondary' && me.vars.hamT > 0) || (slot === 'ability1' && me.vars.gloveT > 0) || (slot === 'ability2' && (me.vars.hand > 0 || me.vars.phaseT > 0)) || (slot === 'secondary' && me.vars.clapT > 0) || (slot === 'ability1' && me.vars.conjT > 0) || ACTIONS[me.vars.holding - 1] === slot,
       count: slot === 'primary' ? cls.ammo?.(me, this.tuning)?.current : undefined,
       charges: me.chargeMax[slot] > 0 ? me.charges[slot] : undefined,
       chargeMax: me.chargeMax[slot] > 0 ? me.chargeMax[slot] : undefined,

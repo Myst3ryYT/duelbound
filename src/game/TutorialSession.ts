@@ -8,7 +8,10 @@ import type { BindName, Keybinds } from '../config/keybinds.ts';
 import type { InputSource } from '../input/InputSource.ts';
 import type { Renderer } from '../render/Renderer.ts';
 import type { GameEvent, World } from '../sim/types.ts';
+import { applyDamage } from '../sim/damage.ts';
+import { HEAVY_CLOSE, stopWindup } from '../sim/heavy.ts';
 import { spawnObject } from '../sim/objects.ts';
+import { applyHitstun } from '../sim/status.ts';
 import { CRATE, spawnProp } from '../sim/props.ts';
 import { resetHp } from '../sim/world.ts';
 import { playSound } from '../audio/sfx.ts';
@@ -31,7 +34,7 @@ export const LESSONS: Lesson[] = [
   { title: 'Walk', text: 'Walk around with {moveUp} {moveLeft} {moveDown} {moveRight}.', progress: (s) => s.walked / 400 },
   { title: 'Shoot', text: 'Aim with the mouse and hit the dummy with {primary}. Six shots, then you reload.', progress: (s) => s.hits / 4 },
   { title: 'Lasso', text: 'Aim at the dummy and press {secondary}. It drags them to you.', progress: (s) => (s.lassoed ? 1 : 0) },
-  { title: 'Bramble', text: 'Throw a tumbleweed at the dummy with {ability1}. It stuns.', progress: (s) => (s.heard('bramble_hit') ? 1 : 0) },
+  { title: 'Bramble', text: 'Press {ability1}: a tumbleweed rolls together in your hands and pops out at the dummy. It stuns.', progress: (s) => (s.heard('bramble_hit') ? 1 : 0) },
   { title: 'Horse', text: 'Aim, then press {ability2}. You charge in a straight line and trample whoever is there.', progress: (s) => (s.heard('horse_leave') ? 1 : 0) },
   { title: 'Dash', text: 'Press {mobility} while walking. For everyone it is the way out of trouble.', progress: (s) => (s.heard('roll') ? 1 : 0) },
   { title: 'Kick', text: 'Get close to the dummy and press {kick}. It gives you room, stops wind-ups, and every fighter has it.', progress: (s) => (s.kicked ? 1 : 0) },
@@ -43,9 +46,9 @@ export const LESSONS: Lesson[] = [
     tick: (s) => s.keepCrate(),
   },
   {
-    title: 'Parry',
-    text: 'Now one is coming at you. Press {parry} just before it hits, when you see four pink corners, and it flies back. Too early and you are stunned.',
-    progress: (s) => (s.parried ? 1 : 0),
+    title: 'Kick it back',
+    text: 'Now one is coming at you. {kick} it back when the key lights up over your head. Kicking is for anything that flies at you.',
+    progress: (s) => (s.sentBack ? 1 : 0),
     start: (s) => {
       s.stepBack();
       s.throwIn(1.4);
@@ -53,9 +56,11 @@ export const LESSONS: Lesson[] = [
     tick: (s) => s.throwAtMe(),
   },
   {
-    title: 'Fake',
-    text: 'Press {secondary} to swing your lasso, then {parry} before it leaves. Nothing comes, but they may have parried already.',
-    progress: (s) => (s.player.vars.fakedT > 0 ? 1 : 0),
+    title: 'Parry',
+    text: 'The dummy found a hammer. Stay close, and press {parry} just as it swings. Parrying is for attacks. Too early and you are stunned.',
+    progress: (s) => (s.parried ? 1 : 0),
+    start: (s) => s.stepClose(),
+    tick: (s) => s.swingAtMe(),
   },
   {
     title: 'All together',
@@ -78,6 +83,7 @@ export class TutorialSession extends TrainingSession {
   lassoed = false;
   kicked = false;
   parried = false;
+  sentBack = false;
   knockedOut = false;
   private sounds = new Set<string>();
   private nextThrow = 0;
@@ -102,9 +108,10 @@ export class TutorialSession extends TrainingSession {
     this.world.options.dummyFires = false;
     this.world.projectiles = [];
     this.walked = this.hits = 0;
-    this.lassoed = this.kicked = this.parried = this.knockedOut = false;
+    this.lassoed = this.kicked = this.parried = this.sentBack = this.knockedOut = false;
     this.doneFor = -1;
     this.sounds.clear();
+    stopWindup(this.opponent);
     this.world.objects = [];
     // Everyone fresh, and the dummy back in its place.
     const d = this.opponent;
@@ -156,6 +163,39 @@ export class TutorialSession extends TrainingSession {
     me.y = d.y;
   }
 
+  /** The parry lesson: right next to the dummy. */
+  stepClose(): void {
+    const [me, d] = [this.player, this.opponent];
+    me.x = d.x + (d.x > this.tuning.world.arenaSize / 2 ? -110 : 110);
+    me.y = d.y;
+    this.nextThrow = 1.2;
+  }
+  /** ...which has a hammer: up, a moment, and down, again and again. (The same rules as the Builder's, sim/classes/builder/hammer.ts.) */
+  swingAtMe(): void {
+    const [me, d, h] = [this.player, this.opponent, this.tuning.builder.hammer];
+    const v = d.vars;
+    const dt = 1 / this.tuning.world.tickRate;
+    d.aimAngle = v.strikeT > 0 ? v.swingAngle : Math.atan2(me.y - d.y, me.x - d.x);
+    v.swingT = Math.max(0, (v.swingT ?? 0) - dt);
+    if (d.stunT > 0) return;
+    if (v.strikeT > 0) {
+      v.strikeT -= dt;
+      if (v.strikeT > 0) return;
+      v.swingT = h.swingTime;
+      this.nextThrow = 1.2;
+      playSound('hammer_swing', { x: d.x });
+      const played = this.world.events.length;
+      if (Math.hypot(me.x - d.x, me.y - d.y) < h.range + me.radius + d.radius && applyDamage(this.world, me, 20, d.id, HEAVY_CLOSE)) applyHitstun(me, 10, this.tuning.world.tickRate);
+      this.playEvents(this.world.events.slice(played), this.world); // (this tick's others have been played already)
+    } else if (v.hamT > 0) {
+      v.hamT += dt;
+      if (v.hamT < h.windup + 0.25) return;
+      v.hamT = 0;
+      v.strikeT = 0.2; // (slower than the real one)
+      v.swingAngle = d.aimAngle;
+    } else if ((this.nextThrow -= dt) <= 0) v.hamT = dt;
+  }
+
   /** The crate lesson: there's always one between us and the dummy. */
   keepCrate(): void {
     if (this.world.objects.some((o) => o.kind === CRATE)) return;
@@ -185,7 +225,7 @@ export class TutorialSession extends TrainingSession {
     for (const e of events) {
       if (e.type === 'damage' && e.sourceId === me) this.hits++;
       if (e.type === 'hpReset' && this.hits) this.knockedOut = true;
-      if (e.type === 'parry' && e.fighterId === me) this.parried = true;
+      if (e.type === 'parry' && e.fighterId === me) this.parried = this.sentBack = true;
       if (e.type === 'sound') {
         this.sounds.add(e.sound);
         if (e.sound === 'hammer_hit' && this.player.kickCd > 0) this.kicked = true;

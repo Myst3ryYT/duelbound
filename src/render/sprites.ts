@@ -105,6 +105,20 @@ export function washed(image: Pic, color: string): HTMLCanvasElement {
   });
 }
 
+/** The same fighter, crouched by `n` pixels: everything above the legs sinks down over them. */
+const crouches = new Map<string, WeakMap<object, HTMLCanvasElement>>();
+export function crouched(image: Pic, n: number): HTMLCanvasElement {
+  return cached(crouches, String(n), image, () => {
+    const c = document.createElement('canvas');
+    const [w, h] = [(c.width = widthOf(image)), (c.height = heightOf(image))];
+    const waist = Math.round(h * 0.8);
+    const g = c.getContext('2d')!;
+    g.drawImage(image, 0, waist + n, w, h - waist - n, 0, waist + n, w, h - waist - n);
+    g.drawImage(image, 0, 0, w, waist, 0, n, w, waist);
+    return c;
+  });
+}
+
 /** Just a one-pixel outline around the picture (the canvas is one pixel bigger on every side). */
 export function outlineOf(image: Pic, color: string): HTMLCanvasElement {
   return cached(outlines, color, image, () => {

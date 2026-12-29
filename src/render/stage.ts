@@ -81,27 +81,6 @@ export function drawPillar(ctx: Ctx, p: Placeable, clock: number): void {
   if (hurt > 0) pixelBar(ctx, p.x, p.y - tall - r - 15, 48, p.hp / p.maxHp, '#e9e7df');
 }
 
-const PINK = '#ff2e88';
-/**
- * Someone winding up a heavy move (sim/heavy.ts): four corners close in on them, and flash when it's ready to land.
- * The same for every fighter, so you always know when a parry could be worth it.
- */
-export function drawWinding(ctx: Ctx, at: Pos, k: number, clock: number, enemy: boolean): void {
-  const ready = k >= 1;
-  const r = snap(34 + (1 - Math.min(1, k)) * 30);
-  const color = ready && Math.floor(clock * 16) % 2 ? '#ffffff' : enemy ? PINK : '#43b4ff';
-  for (const [w, c] of [[P * 3, INK], [P, color]] as const) {
-    ctx.fillStyle = c;
-    const o = (w - P) / 2;
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-      const [x, y] = [snap(at.x) + sx * r, snap(at.y) + sy * r];
-      const long = P * (ready ? 6 : 4);
-      ctx.fillRect((sx < 0 ? x : x - long + P) - o, y - o, long + o * 2, w);
-      ctx.fillRect(x - o, (sy < 0 ? y : y - long + P) - o, w, long + o * 2);
-    }
-  }
-}
-
 /** A parry being held: a bright ring for that split second. */
 export function drawParry(ctx: Ctx, at: Pos, r: number, enemy: boolean): void {
   keep(ctx, `parry ${r} ${enemy}`, at.x, at.y, r + 12, (g) => {

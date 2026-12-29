@@ -169,18 +169,17 @@ export function holdToPlace({ fighter: f, slot, pressed, released, stunned }: Ab
 }
 
 /**
- * For grabs that are thrown (lasso, chain): press, and it's swung for `seconds` first. Call every tick; true on the tick it
- * leaves. The other player sees it (heavy.ts), and it can be faked (parry.ts). Fighter variables: throwT = seconds left, throwTime = of how many.
+ * Making something in your hands before you throw it (Bramble): press, and it takes `seconds`. Call every tick; true on the
+ * tick it's done. Drawn in render/windup.ts. Fighter variable: conjT = seconds left.
  */
-export function windUpThrow({ fighter: f, slot, pressed, dt }: AbilityContext, seconds: number): boolean {
+export function conjure({ fighter: f, slot, pressed, dt }: AbilityContext, seconds: number): boolean {
   const v = f.vars;
-  if (v.throwT > 0) {
-    if (f.stunT > 0 || f.pullById || v.dashT > 0 || v.rollT > 0) return !(v.throwT = 0) && false; // interrupted
-    if (f.hitstunT > 0) return false; // (a hit only holds it up for a moment)
-    v.throwT = Math.max(0, v.throwT - dt);
-    return v.throwT === 0;
+  if (!(v.conjT > 0)) {
+    if (pressed && isReady(f, slot)) v.conjT = seconds;
+    return false;
   }
-  if (pressed && isReady(f, slot)) v.throwT = v.throwTime = seconds;
+  if (f.stunT > 0 || f.pullById) v.conjT = 0; // dropped it
+  else if (f.hitstunT <= 0) return (v.conjT = Math.max(0, v.conjT - dt)) === 0; // (a hit only holds it up for a moment)
   return false;
 }
 

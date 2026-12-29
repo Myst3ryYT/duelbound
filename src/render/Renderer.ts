@@ -23,7 +23,7 @@ import { ART_PIXEL, type SpriteId } from '../config/assets.ts';
 import { itemOf, type Look } from '../config/cosmetics.ts';
 import { dressed, sheetOf, trailColor } from './cosmetics.ts';
 import { drawBitten, drawDigging, drawHole, drawShifter, drawShifterFloor, drawWave, leapHeight } from './shifter.ts';
-import { findSprite, getSprite, outlineOf, washed, type Facings, type Sprite } from './sprites.ts';
+import { crouched, findSprite, getSprite, outlineOf, washed, type Facings, type Sprite } from './sprites.ts';
 import { SCREEN_H, View } from './view.ts';
 import { drawBigText, drawHud, type HudInfo } from './hud.ts';
 import { drawIntro, type Intro } from './intro.ts';
@@ -40,7 +40,8 @@ import { HOLE_CARD } from '../sim/classes/dealer/holeCard.ts';
 import { BAMBOO, HOLE, SKIN, WAVE, animalOf, greyHealth, PANDA } from '../sim/classes/shifter/names.ts';
 import { drawBlade, drawSickle, drawSmokeSpot, LIME } from './shinobi.ts';
 import { winding } from '../sim/heavy.ts';
-import { drawArrow, drawParry, drawPillar, drawStageZone, drawWinding } from './stage.ts';
+import { drawConjure, drawGlint, drawKey, drawWarmup, glintAt, stance } from './windup.ts';
+import { drawArrow, drawParry, drawPillar, drawStageZone } from './stage.ts';
 import { PILLAR } from '../sim/stage.ts';
 import { setEars } from '../audio/sfx.ts';
 import { isPhased } from '../sim/placeables.ts';
@@ -67,7 +68,7 @@ export interface LocalView {
   playerId: number;
   aim: { x: number; y: number } | null; // crosshair position in world units, this frame
   preview: PlacementPreview | null; // ghost of a structure being placed
-  parry: { t: number; total: number; now: boolean; key: string } | null; // something to parry arrives in t seconds; now = kick!
+  keyHint: { now: boolean; key: string } | null; // something is about to hit us: the key that stops it. now = press it!
 }
 
 type Pos = { x: number; y: number };
@@ -276,7 +277,7 @@ export class Renderer {
     if (you && you.vars.hand > 0) drawCurves(ctx, at.get(you.id)!, local.aim ?? { x: you.aimX, y: you.aimY }, tuning, this.clock);
     if (you && you.vars.vanishT > 0) drawSmokeSpot(ctx, you, tuning, local.aim ?? { x: you.aimX, y: you.aimY }, this.clock);
     else if (you && you.hp > 0) this.drawReadiness(you, at.get(you.id)!, tuning);
-    if (local.parry) this.drawParryCue(at.get(local.playerId)!, local.parry);
+    if (local.keyHint) drawKey(ctx, at.get(local.playerId)!, local.keyHint.key, local.keyHint.now);
     juice.drawParticles(ctx, dt);
     ctx.save();
     ctx.translate(view.snap(view.camX), view.snap(view.camY));
@@ -482,8 +483,10 @@ export class Renderer {
     if (v.gloveT > 0 || v.gloveThrowT > 0) drawGlove(ctx, f, x, y, angle, tuning, this.clock, enemy ? ENEMY : INK, this.juice.recoil.get(f.id) ?? 0);
     if (v.hand > 0) drawHeldBall(ctx, f, x, y, angle, enemy ? ENEMY : INK);
     if (Math.hypot(v.slideX || 0, v.slideY || 0) > 110 && Math.floor(this.clock * 30) !== Math.floor((this.clock - this.dt) * 30)) this.juice.puffs(x, y + 24, 1, ['#b9b7ae', '#8f8d88'], 30, 0.35); // skidding
+    if (v.conjT > 0) drawConjure(ctx, f, { x, y }, angle, tuning, this.clock);
     const wind = down ? 0 : winding(tuning, f);
-    if (wind) drawWinding(ctx, { x, y }, wind, this.clock, enemy);
+    if (v.rayWarm > 0 && !v.rayOn) drawWarmup(ctx, { x, y }, angle, wind, this.clock, enemy ? ENEMY : '#a34dff');
+    else if (wind >= 1 && !(v.strikeT > 0)) { const g = glintAt(f, { x, y }, angle); drawGlint(ctx, g.x, g.y, this.clock); }
     if (v.parryT > 0) drawParry(ctx, { x, y }, f.radius + 16, enemy);
     if (v.tiedT > 0) this.drawChains(x, y);
     if (tuning.kick.cooldown - f.kickCd < 0.14 && f.kickCd > 0) this.drawArc(x, y, f.radius + tuning.kick.range, f.aimAngle, (tuning.kick.arcDegrees * Math.PI) / 360, (tuning.kick.cooldown - f.kickCd) / 0.14, enemy ? ENEMY : INK);
@@ -522,8 +525,12 @@ export class Renderer {
     const step = Math.floor(this.clock * 9) % 2;
     // Standing still: idle frame. Walking: swap between the two walk frames, bobbing up a pixel.
     const frame = walking ? set[1 + step] : set[0];
-    const px = x;
-    const py = y - (walking && step ? P : 0);
+    // Winding something up, or swinging it: the whole body shows it.
+    const st = tuning && !down ? stance(tuning, f, aim, this.clock) : null;
+    const image = st ? crouched(frame.image, st.down) : frame.image;
+    if (st) spin += st.tilt;
+    const px = x + (st?.x ?? 0);
+    const py = y - (walking && step ? P : 0) + (st?.y ?? 0);
 
     const weapon = () => {
       const s = findSprite('held_' + f.classId);
@@ -539,7 +546,7 @@ export class Renderer {
       const reach = 6 + stretch + (f.classId === 'conductor' ? rc * 18 - 6 : -rc * 12);
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.translate(px, py + 10);
+      ctx.translate(px, py + 10 + (st ? st.down * P : 0));
       ctx.rotate(aim + (f.classId === 'conductor' ? 0 : (left ? 1 : -1) * rc * 0.25)); // the barrel kicks up
       if (left) ctx.scale(1, -1); // never upside down
       const h = s.size * s.aspect;
@@ -554,8 +561,8 @@ export class Renderer {
     ctx.globalAlpha = alpha;
     const w = frame.size;
     const h = frame.size * frame.aspect;
-    if (tuning) ctx.drawImage(outlineOf(frame.image, enemy ? ENEMY : INK), -w / 2 - P, -h / 2 - P, w + P * 2, h + P * 2);
-    ctx.drawImage(wash ? washed(frame.image, wash) : frame.image, -w / 2, -h / 2, w, h);
+    if (tuning) ctx.drawImage(outlineOf(image, enemy ? ENEMY : INK), -w / 2 - P, -h / 2 - P, w + P * 2, h + P * 2);
+    ctx.drawImage(wash ? washed(image, wash) : image, -w / 2, -h / 2, w, h);
     ctx.restore();
     if (!back) weapon();
   }
@@ -705,23 +712,6 @@ export class Renderer {
       ctx.fillRect(x - 3, y - 3, size + 6, size + 6);
       ctx.drawImage(s.image, x, y, size, size);
     });
-  }
-
-  /** Something is about to hit you that a kick could send back: four corners snap shut around you. Pink = kick now. */
-  private drawParryCue(at: Pos, cue: NonNullable<LocalView['parry']>): void {
-    const { ctx } = this;
-    const r = snap(44 + Math.max(0, cue.t / cue.total) * 28);
-    const color = cue.now ? PINK : '#ffffff';
-    const x = snap(at.x);
-    const y = snap(at.y);
-    for (const [c, pad] of [[INK, P / 2], [color, 0]] as const) {
-      ctx.fillStyle = c;
-      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        ctx.fillRect(Math.min(x + sx * r, x + sx * (r - 12)) - pad, y + sy * r - pad, 12 + P + pad * 2, P + pad * 2);
-        ctx.fillRect(x + sx * r - pad, Math.min(y + sy * r, y + sy * (r - 12)) - pad, P + pad * 2, 12 + P + pad * 2);
-      }
-    }
-    if (cue.now) text(ctx, cue.key, at.x + r + 18, at.y - r - 4, 16, color, 'center', INK);
   }
 
   /** A chunky slash that sweeps round, for melee hits. `k` = 0..1 through the swing. */

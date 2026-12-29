@@ -1,12 +1,12 @@
 /**
  * CONDUCTOR - RC - Tie Down (instant, projectile)
- * Swings it for a moment, then throws a loop of chain. Whoever it catches is yanked straight onto your nearest track and tied to
+ * Throws a loop of chain. Whoever it catches is yanked straight onto your nearest track and tied to
  * the rails for a moment: call the train! A structure in the way stops them early (they're tied up there).
  * With no track down they're only tied up where they stand, for a shorter time.
  * Numbers: tuning.conductor.tie
  */
 import type { AbilityDef, ProjectileHook } from '../../abilities.ts';
-import { startCooldown, windUpThrow } from '../../abilities.ts';
+import { isReady, startCooldown } from '../../abilities.ts';
 import { spawnProjectile } from '../../projectiles.ts';
 import { applyHitstun, startPullTo, tieUp } from '../../status.ts';
 import { distToZone } from '../../zones.ts';
@@ -23,10 +23,9 @@ export const tie: AbilityDef = {
   icon: 'icon_conductor_tie',
   cooldown: (t) => t.conductor.tie.cooldown,
 
-  update(ctx) {
-    const { world, tuning, fighter: f, slot } = ctx;
+  update({ world, tuning, fighter: f, slot, pressed }) {
+    if (!pressed || !isReady(f, slot)) return;
     const c = tuning.conductor.tie;
-    if (!windUpThrow(ctx, c.windup)) return;
     spawnProjectile(world, tuning, {
       ownerId: f.id,
       kind: 'conductor_tie',

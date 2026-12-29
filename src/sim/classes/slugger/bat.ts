@@ -10,7 +10,6 @@
  * batLostT = seconds it has been gone.
  * Numbers: tuning.slugger.bat
  */
-import { HEAVY } from '../../heavy.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef, ObjectKindDef } from '../../abilities.ts';
 import type { Fighter, World } from '../../types.ts';
@@ -200,7 +199,7 @@ export const batObject: ObjectKindDef = {
   onTouch(world, tuning, o, f) {
     if (!o.armed || !canHit(world, o.ownerId, f)) return false;
     const b = tuning.slugger.bat;
-    if (!applyDamage(world, f, b.throwDamage * o.power, o.ownerId, HEAVY)) return !(o.armed = 0); // parried: it drops on the spot, and comes back late
+    applyDamage(world, f, b.throwDamage * o.power, o.ownerId);
     applyHitstun(f, tuning.hitstun.bat, tuning.world.tickRate);
     applyKnockback(f, DMath.atan2(o.vy, o.vx), b.throwKnockback);
     emitSound(world, 'bat_hit', f.x, f.y);

@@ -89,34 +89,37 @@ export const TUNING = {
     windup: 0.1, // seconds before the kick lands
     cooldown: 2, // seconds between kicks
     shoveSpeed: 950, // speed of furniture, crates, barrels and tumbleweeds you kick
-    standing: 300, // enemy things going faster than this can't be kicked, only parried
-    takenLife: 3, // seconds furniture or a tumbleweed you kicked or parried lasts after that
+    standing: 300, // enemy things going faster than this are flying: those go back only if they're coming at you
+    catchTime: 0.25, // seconds after pressing in which it sends back what's flying at you
+    catchReach: 90, // ...within this distance of your body, on any side
+    again: 0.25, // seconds before the next kick after one that sent something back (so you can volley)
+    safe: 0.2, // seconds nothing can hit you after that
+    backSpeed: 1.2, // speed of what you send back, times how fast it came in
+    backMin: 1100, // ...but at least this fast
+    backMax: 1900, // ...and at most this fast
+    backDamage: 1.2, // it does this many times its damage (again for every kick in a volley)
+    maxPower: 2, // most that can add up to
+    takenLife: 3, // seconds furniture or a tumbleweed you kicked lasts after that
   },
 
-  // The parry (left Shift), the same for every class: stops heavy moves (sim/heavy.ts) and sends big things back.
+  // The parry (left Shift), the same for every class: stops heavy moves (sim/heavy.ts). For things flying at you there's the kick.
   parry: {
     window: 0.2, // seconds after pressing in which it works
     missStun: 0.6, // seconds you're stunned if nothing heavy came
     stagger: 0.5, // seconds whoever attacked you up close is stunned if it worked
     safe: 0.2, // seconds nothing can hit you after one that worked
-    again: 0.25, // seconds before the next one after one that worked (so you can rally)
+    again: 0.25, // seconds before the next one after one that worked 
     fakeDelay: 0.12, // seconds before you can attack after a fake
     fakeCooldown: 1, // moves that start their cooldown at once (sickle, coil): this much is left of it after a fake
-    reach: 55, // how far from your body it catches things
-    speedup: 1.2, // speed of the returned thing, times how fast it came in
-    minSpeed: 1100, // ...but at least this fast
-    maxSpeed: 1900, // ...and at most this fast
-    damage: 1.2, // it does this many times its damage (again for every parry in a rally)
-    maxPower: 2, // most that can add up to
-    warning: 0.3, // the hint shows this many seconds before the moment to press (big things, ropes and hammers that are really going to hit you)
+    warning: 0.35, // the key to press pops up over your head this many seconds before the moment (parry and kick)
   },
 
   // Crates and barrels: they belong to nobody, everyone can kick them around (sim/props.ts).
   props: {
-    first: 2, // seconds into a round before the first two
-    every: 9, // seconds between two more
-    most: 4, // the most at once in a duel
-    mostTeams: 8, // ...and in 2v2
+    first: 4, // seconds into a round before the first two
+    every: 14, // seconds between two more
+    most: 2, // no new ones while there are this many in a duel
+    mostTeams: 4, // ...and in 2v2
     nearest: 150, // how close to the middle they come up
     furthest: 400, // ...and how far from it
     size: 30, // radius
@@ -422,7 +425,6 @@ export const TUNING = {
     lasso: {
       range: 800, // RC: how far the lasso flies
       speed: 800, // RC: how fast the lasso flies
-      windup: 0.4, // RC: seconds he swings it before it leaves
       damage: 20, // RC: damage when it catches someone
       pullSpeed: 1000, // RC: how fast the caught player is dragged to the Sheriff
       size: 9, // RC: radius of the lasso loop
@@ -440,6 +442,7 @@ export const TUNING = {
       friction: 0.6, // C: how quickly it slows down by itself (0 = rolls forever)
       size: 42, // C: radius of the tumbleweed
       charges: 2, // C: tumbleweeds stored up (like mirrors)
+      windup: 0.28, // C: seconds he rolls it together before it pops out
       chargeTime: 5.5, // C: seconds for one stored tumbleweed to come back
     },
     horse: {
@@ -664,7 +667,6 @@ export const TUNING = {
     tie: {
       range: 640, // RC: how far the chain flies
       speed: 950, // RC: how fast it flies
-      windup: 0.4, // RC: seconds he swings it before it leaves
       size: 9, // RC: radius of the loop
       damage: 15, // RC: damage when it catches someone
       pullSpeed: 1300, // RC: how fast they're yanked onto the track
@@ -730,7 +732,7 @@ export const TUNING = {
       ballArc: 240, // LC: how wide a swing is for the ball (degrees): it only has to be roughly in front of you
       ballReach: 14, // LC: extra reach for hitting the ball (swung or thrown), so it's never a pixel off
       structureDamage: 60, // LC: damage to enemy structures and furniture
-      holdTime: 0.4, // LC: hold at least this long, then let go, to throw it instead
+      holdTime: 0.33, // LC: hold at least this long, then let go, to throw it instead
       throwSpeed: 1100, // LC: speed of the thrown bat
       throwDistance: 440, // LC: how far it flies before it comes back
       throwSize: 26, // LC: radius of the spinning bat

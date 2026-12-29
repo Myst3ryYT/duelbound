@@ -1,7 +1,7 @@
 /**
  * Crates and barrels: loose things that belong to nobody, for everyone to use. They come up out of the floor like the
- * pillars do, two at a time and mirrored, so it's fair. Hide behind one, shoot it to pieces, kick it at someone (kick.ts),
- * hit it with the Builder's hammer (hardest of all), or parry it when it comes at you (parry.ts).
+ * pillars do, two at a time and mirrored, so it's fair. Hide behind one, shoot it to pieces, kick it at someone, or back
+ * at them (kick.ts), or hit it with the Builder's hammer (hardest of all).
  * Whoever sent it flying owns it until it slows down again; then it's nobody's (owner 0).
  *   crate:  heavy, hits hard, breaks on whoever it hits, takes more shots.
  *   barrel: rolls much further, bounces off walls, and rolls on after a hit.
@@ -11,7 +11,6 @@ import type { Tuning } from '../config/tuning.ts';
 import type { ObjectKindDef } from './abilities.ts';
 import type { World } from './types.ts';
 import { applyDamage } from './damage.ts';
-import { HEAVY } from './heavy.ts';
 import { DMath } from './dmath.ts';
 import { emitFx, emitSound } from './events.ts';
 import { dist } from './math.ts';
@@ -38,7 +37,7 @@ const propKind = (kind: string): ObjectKindDef => {
     onTouch(world, tuning, o, f) {
       const m = mine(tuning);
       if (!o.armed || !canHit(world, o.ownerId, f)) return false;
-      if (!applyDamage(world, f, m.damage * o.power, o.ownerId, HEAVY)) return false; // (parried: it's on its way back)
+      applyDamage(world, f, m.damage * o.power, o.ownerId);
       applyHitstun(f, tuning.hitstun.prop, tuning.world.tickRate);
       applyKnockback(f, DMath.atan2(o.vy, o.vx), m.knockback);
       emitSound(world, 'furniture_hit', o.x, o.y);
@@ -70,7 +69,7 @@ export function updateProps(world: World, tuning: Tuning, dt: number): void {
   const mid = tuning.world.arenaSize / 2;
   const size = mid / 540;
   const most = size > 1 ? t.mostTeams : t.most;
-  if (world.objects.filter((o) => isProp(o.kind)).length + 2 > most) return;
+  if (world.objects.filter((o) => isProp(o.kind)).length >= most) return;
   // "Random", from where everyone happens to be standing (like stage.ts).
   const luck = world.fighters.reduce((n, f) => (n * 31 + Math.floor(f.x) * 7 + Math.floor(f.y)) % 100003, world.tick);
   const kind = Math.floor(luck / 16) % 2; // both the same, so neither side gets the better one

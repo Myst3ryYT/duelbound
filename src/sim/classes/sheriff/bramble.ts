@@ -1,15 +1,14 @@
 ﻿/**
- * SHERIFF - C - Bramble (instant, object)
- * Summons a tumbleweed next to the Sheriff, thrown in the direction you're aiming.
+ * SHERIFF - C - Bramble (short wind-up, object)
+ * Rolls a tumbleweed together in his hands for a moment, then it pops out, thrown in the direction you're aiming.
  * Two are stored up, like mirrors (one comes back every chargeTime seconds).
  * Shooting it knocks it around; it bounces off walls and structures.
  * Touching it hurts and stuns the enemy (the Sheriff's own tumbleweed leaves him alone):
  * they stop dead and are stunned, and the tumbleweed is used up.
  * Numbers: tuning.sheriff.bramble
  */
-import { HEAVY } from '../../heavy.ts';
 import type { AbilityDef, ObjectKindDef } from '../../abilities.ts';
-import { isReady, startCooldown } from '../../abilities.ts';
+import { conjure, startCooldown } from '../../abilities.ts';
 import { spawnObject } from '../../objects.ts';
 import { applyDamage } from '../../damage.ts';
 import { emitFeat, emitFx, emitSound } from '../../events.ts';
@@ -25,9 +24,11 @@ export const bramble: AbilityDef = {
   cooldown: (t) => t.sheriff.bramble.chargeTime,
   charges: (t) => t.sheriff.bramble.charges,
 
-  update({ world, tuning, fighter: f, slot, pressed }) {
-    if (!pressed || !isReady(f, slot) || f.vars.mountT > 0) return; // (not from the horse)
+  update(ctx) {
+    const { world, tuning, fighter: f, slot } = ctx;
     const b = tuning.sheriff.bramble;
+    if (f.vars.mountT > 0) return void (f.vars.conjT = 0); // (not from the horse)
+    if (!conjure(ctx, b.windup)) return;
     const dirX = DMath.cos(f.aimAngle);
     const dirY = DMath.sin(f.aimAngle);
     spawnObject(world, {
@@ -42,6 +43,7 @@ export const bramble: AbilityDef = {
     });
     startCooldown(world, f, slot, b.chargeTime);
     emitSound(world, 'bramble_spawn', f.x, f.y);
+    emitFx(world, 'burst', f.x + dirX * b.spawnDistance, f.y + dirY * b.spawnDistance, '#c8a060', b.size * 1.5, 0.2);
   },
 };
 
@@ -55,7 +57,7 @@ export const brambleObject: ObjectKindDef = {
   onTouch(world, tuning, o, f) {
     if (!canHit(world, o.ownerId, f)) return false; // your own team's tumbleweed rolls right past you
     const b = tuning.sheriff.bramble;
-    if (!applyDamage(world, f, b.damage, o.ownerId, HEAVY)) return false;
+    applyDamage(world, f, b.damage, o.ownerId);
     if (f.pullById === o.ownerId) emitFeat(world, 'hogtied', o.ownerId);
     f.stunT = Math.max(f.stunT, b.stun); // stopped dead and stunned
     f.vx = 0;

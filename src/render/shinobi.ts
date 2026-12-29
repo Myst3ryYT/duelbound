@@ -17,9 +17,10 @@ export function drawSickle(ctx: Ctx, f: Fighter, at: Pos, tuning: Tuning, color:
   const v = f.vars;
   if (!(v.kamaT > 0) && !hooked) return;
   const k = tuning.shinobi.kusarigama;
-  const a = hooked ? Math.atan2(hooked.y - at.y, hooked.x - at.x) : v.kamaA;
   const winding = v.kamaT > k.swingTime ? (v.kamaT - k.swingTime) / Math.max(0.01, k.windup) : 0; // 1 -> 0 while it's thrown out
-  const reach = hooked ? Math.hypot(hooked.x - at.x, hooked.y - at.y) - 8 : k.reach * (1 - winding * 0.75);
+  // Winding up: he whirls it round, further and further out, ending where the swing starts.
+  const a = hooked ? Math.atan2(hooked.y - at.y, hooked.x - at.x) : v.kamaA - v.kamaDir * winding * Math.PI * 3;
+  const reach = hooked ? Math.hypot(hooked.x - at.x, hooked.y - at.y) - 8 : k.reach * (winding ? 0.25 + (1 - winding) * 0.35 : 1);
   // Where it has just been: a crescent that gets thinner.
   if (!winding) {
     ctx.fillStyle = color;
