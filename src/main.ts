@@ -12,6 +12,8 @@ import { View } from './render/view.ts';
 import { Renderer } from './render/Renderer.ts';
 import { loadSprites } from './render/sprites.ts';
 import { App } from './game/App.ts';
+import { warmUp } from './game/warmup.ts';
+import { CLIENT } from './platform/comfort.ts';
 import { watchForCrashes } from './platform/crash.ts';
 import { loadKeys } from './ui/settingsScreen.ts';
 
@@ -32,6 +34,7 @@ await Promise.race([Promise.all([document.fonts.load('8px Duelbound'), document.
 const view = new View(canvas);
 const renderer = new Renderer(canvas, view);
 const input = new KeyboardMouseInput(keybinds, canvas, view.clientToScreen);
+if (CLIENT) await warmUp(tuning, keybinds, input, renderer);
 const app = new App(uiRoot, tuning, tuningSource, keybinds, input, renderer);
 document.getElementById('loading')?.remove();
 

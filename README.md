@@ -377,4 +377,5 @@ The simulation runs at a fixed 60 ticks per second, independent of the screen's 
 It always shows the newest version of the game; a new installer is only needed when `client/` itself changes.
 
 - `cd client`, `npm install`, then `npm start` to try it, or `npm run build` to make `client/dist/Duelbound-Setup.exe`.
+- Behind the loading screen it draws every fighter's effects once (`src/game/warmup.ts`), so the first fight doesn't stutter.
 - It isn't signed (that takes a paid certificate), so Windows warns the first time: *More info > Run anyway*.
