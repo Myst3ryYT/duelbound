@@ -1,0 +1,24 @@
+{
+  "name": "duelbound-client",
+  "productName": "Duelbound",
+  "version": "1.0.0",
+  "description": "Duelbound in its own window",
+  "author": "Duelbound",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "dev.duelbound.client",
+    "files": ["main.js", "preload.js", "offline.html", "icon.png"],
+    "electronLanguages": ["en-US"],
+    "win": { "target": "nsis", "icon": "icon.png" },
+    "nsis": { "oneClick": true, "artifactName": "Duelbound-Setup.exe", "deleteAppDataOnUninstall": false }
+  }
+}

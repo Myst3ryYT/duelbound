@@ -25,17 +25,21 @@ export function setComfort(c: Partial<typeof COMFORT>): void {
   document.documentElement.classList.toggle('calm', COMFORT.calm);
 }
 
+/** The desktop client, if that's where we are (client/preload.js). Its window does full screen itself, so Esc is always ours. */
+export const CLIENT = (window as { duelboundClient?: { isFull(): boolean; setFull(on: boolean): void; onFull(changed: () => void): void; quit(): void } }).duelboundClient;
+
 // Full screen. Older Safaris only know it under its "webkit" name.
 type Old = { webkitFullscreenElement?: Element; webkitRequestFullscreen?: () => void; webkitExitFullscreen?: () => void };
 const page = document.documentElement as HTMLElement & Old;
 const doc = document as Document & Old;
 export const canFullscreen = (): boolean => !!(page.requestFullscreen ?? page.webkitRequestFullscreen);
-export const isFullscreen = (): boolean => !!(document.fullscreenElement ?? doc.webkitFullscreenElement);
+export const isFullscreen = (): boolean => CLIENT?.isFull() ?? !!(document.fullscreenElement ?? doc.webkitFullscreenElement);
 /** Full screen in any way, also with F11 (the browser doesn't tell isFullscreen about that one). */
 const wide = window.matchMedia?.('(display-mode: fullscreen)');
 export const fillsScreen = (): boolean => isFullscreen() || !!wide?.matches;
 export async function setFullscreen(on: boolean): Promise<void> {
   if (on === isFullscreen()) return;
+  if (CLIENT) return CLIENT.setFull(on);
   try {
     if (on) {
       // Esc opens the pause menu instead of leaving full screen (holding it still leaves). Firefox takes that as an option...
@@ -49,6 +53,7 @@ export async function setFullscreen(on: boolean): Promise<void> {
   }
 }
 export function onFullscreen(changed: () => void): void {
+  CLIENT?.onFull(changed);
   for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, changed);
 }
 

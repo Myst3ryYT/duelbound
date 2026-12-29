@@ -367,3 +367,11 @@ the guest draws, and how long to wait for a dropped player.
 | `src/dev/`, `tools/` | Dev-panel helpers, the dev-server hook that saves `tuning.ts`, the art scripts (`tools/art/`) and bot training (`tools/bots/`). |
 
 The simulation runs at a fixed 60 ticks per second, independent of the screen's frame rate.
+
+## The desktop client
+
+`client/` is a small Electron app: the live site, full screen, in its own window (Chromium, so it runs the same for everyone).
+It always shows the newest version of the game; a new installer is only needed when `client/` itself changes.
+
+- `cd client`, `npm install`, then `npm start` to try it, or `npm run build` to make `client/dist/Duelbound-Setup.exe`.
+- It isn't signed (that takes a paid certificate), so Windows warns the first time: *More info > Run anyway*.

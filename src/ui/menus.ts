@@ -4,7 +4,7 @@
  */
 import { tierOf } from '../config/ranks.ts';
 import { profile } from '../net/account.ts';
-import { canFullscreen, isFullscreen, onFullscreen, setFullscreen } from '../platform/comfort.ts';
+import { canFullscreen, CLIENT, isFullscreen, onFullscreen, setFullscreen } from '../platform/comfort.ts';
 import { CLASS_ORDER } from '../sim/classes/registry.ts';
 import { Logo } from './logo.ts';
 import { unseenNews } from './newsScreen.ts';
@@ -50,11 +50,12 @@ export class MainMenu extends Screen {
         <div class="more">${MORE.map(([id, name]) => `<button data-id="${id}">${name}</button>`).join('')}</div>
       </div>
       <div class="corner"><button class="purse" data-id="purse"></button><button data-id="help" title="How to play">?</button><button data-id="full"></button><button data-id="settings" title="Settings">${GEAR}</button></div>
-      <div class="small-print"><button data-id="news">What's new<i></i></button><button data-id="bug">Report a bug</button><a href="./privacy.html" target="_blank">Privacy</a><a href="./terms.html" target="_blank">Terms</a></div>`,
+      <div class="small-print"><button data-id="news">What's new<i></i></button><button data-id="bug">Report a bug</button><a href="./privacy.html" target="_blank">Privacy</a><a href="./terms.html" target="_blank">Terms</a>${CLIENT ? '<button data-id="quit">Quit</button>' : ''}</div>`,
       'home-screen',
     );
     this.el('logo').replaceWith(this.logo.canvas);
     for (const [id, go] of Object.entries(actions)) this.onClick(id, go);
+    if (CLIENT) this.onClick('quit', () => CLIENT!.quit());
     const full = this.el('full');
     const draw = () => {
       full.innerHTML = isFullscreen() ? SHRINK : GROW;
