@@ -9,7 +9,7 @@ import type { World } from '../sim/types.ts';
 import type { Look } from '../config/cosmetics.ts';
 import type { Rules } from '../config/rules.ts';
 import type { InputPacket } from './rollback.ts';
-import type { BotDifficulty } from '../sim/bot.ts';
+import type { BotSetup } from '../sim/bot.ts';
 
 /** What the other player gets to know about someone. */
 export interface PlayerCard {
@@ -40,7 +40,7 @@ export interface RoomSeat {
   classId: string;
   ready: boolean;
   again: boolean; // wants a rematch
-  bot: boolean;
+  bot: BotSetup | null; // null = a person
   away: boolean; // their connection dropped
 }
 
@@ -48,7 +48,6 @@ export interface RoomSeat {
 export interface RoomState {
   phase: 'room' | 'pick' | 'match';
   seats: (RoomSeat | null)[]; // 0 and 1 against 2 and 3
-  skill: BotDifficulty; // how good the bots are
   rules: Rules;
   n: number; // version of the rules
   tweaked: boolean;

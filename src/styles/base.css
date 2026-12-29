@@ -1,0 +1,54 @@
+/*
+ * Page and menu styling. The game itself is drawn on the canvas.
+ * The look: flat slabs of black, bone white, blue and pink, hard edges, big heavy type, a little film grain. No gradients, no glow.
+ * Everything in the menus is measured in interface pixels: var(--u) is the size of one
+ * (set in ui/uiFeel.ts so the menus always fit). Text is only ever 8, 16 or 24 of them tall.
+ */
+@font-face {
+  font-family: Duelbound;
+  src: url('/fonts/duelbound.ttf');
+}
+@font-face {
+  font-family: 'Duelbound Wide';
+  src: url('/fonts/duelbound-wide.ttf');
+}
+:root {
+  --u: 2px;
+  --ticker: 0px; /* height of the black strip under the main menu (render/backdrop.ts) */
+  --ink: #0b0b0e;
+  --paper: #e9e7df;
+  --shade: #c9c7be; /* paper, a step darker */
+  --dim: #66655f;
+  --blue: #43b4ff; /* selected, ready, yours */
+  --pink: #ff5fb0; /* titles and highlights */
+  --hot: #ff2a1a;
+  --warn: #ffd800; /* something isn't as usual */
+  --wide: 'Duelbound Wide', Duelbound, monospace;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--ink);
+  font-family: Duelbound, monospace;
+  user-select: none;
+}
+
+#game {
+  display: block;
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100vh;
+  background: var(--ink);
+  cursor: none; /* the game draws its own crosshair */
+}
+
+/* The same picture with the shader effects, exactly on top (render/post.ts). The mouse goes through to the game. */
+.post {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}

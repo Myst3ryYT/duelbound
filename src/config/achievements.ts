@@ -40,7 +40,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   a('combo', 'On a roll', 'Land 15 hits in one combo.', 'burst', 'combo', 1, 75),
   a('heavy', 'Hardly a fair fight', 'Deal 400 damage in one combo.', 'burst', 'heavy', 1, 150),
   a('boot', 'The boot', 'Finish someone with a kick.', 'kick', 'boot', 1, 75),
-  a('parry', 'Return to sender', 'Stop a heavy attack, or kick back something big.', 'kick', 'parry', 1, 50),
+  a('parry', 'Return to sender', 'Stop a heavy attack with a kick, or send back something big.', 'kick', 'parry', 1, 50),
   a('volley', 'Couch tennis', 'Kick back something that was already kicked back.', 'kick', 'volley', 1, 150),
   // ---- One for every fighter: the thing their whole kit is about ----
   a('sheriff', 'Hogtied', 'Sheriff: hit someone with Bramble or the Horse while your lasso has them.', 'sheriff_lasso', 'hogtied', 1, 50),

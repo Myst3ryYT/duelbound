@@ -13,13 +13,13 @@ import type { Tuning } from '../config/tuning.ts';
 export type ActionName = 'primary' | 'secondary' | 'ability1' | 'ability2' | 'mobility';
 export const ACTIONS: readonly ActionName[] = ['primary', 'secondary', 'ability1', 'ability2', 'mobility'];
 
-/** Every button a player can hold: the five ability slots plus the kick (F) and the parry (Left Shift), which every class shares. */
-export type ButtonName = ActionName | 'kick' | 'parry';
-export const BUTTONS: readonly ButtonName[] = [...ACTIONS, 'kick', 'parry'];
+/** Every button a player can hold: the five ability slots plus the kick (F), which every class shares. */
+export type ButtonName = ActionName | 'kick';
+export const BUTTONS: readonly ButtonName[] = [...ACTIONS, 'kick'];
 
-/** Makes { primary: v, ..., kick: v, parry: v } */
+/** Makes { primary: v, ..., kick: v } */
 export function perButton<T>(v: T): Record<ButtonName, T> {
-  return { ...perAction(v), kick: v, parry: v };
+  return { ...perAction(v), kick: v };
 }
 
 /** Makes { primary: v, secondary: v, ... } */
@@ -154,7 +154,7 @@ export interface PhysObject {
   hp: number; // health, for objects that can be shot to pieces (0 = can't be)
   maxHp: number;
   armed: number; // 1 while it's been flung and hurts on contact (Builder furniture)
-  power: number; // its damage is multiplied by this (goes up with every parry)
+  power: number; // its damage is multiplied by this (goes up every time it's kicked back)
   air: number; // how high up it is; above 0 it touches nothing (the Slugger's popped ball)
   curve: number; // while curveT > 0 its path bends by this many radians per second (the Slugger's curveball)
   curveT: number;
@@ -181,7 +181,7 @@ export type GameEvent =
   | { type: 'hpReset'; targetId: number }
   | { type: 'sound'; sound: string; x: number; y: number }
   | { type: 'bounce'; projectileId: number; x: number; y: number } // so trails can show the exact corner
-  | { type: 'parry'; fighterId: number; x: number; y: number; angle: number; power: number } // a kick sent something back
+  | { type: 'counter'; fighterId: number; x: number; y: number; angle: number; power: number } // a kick stopped a heavy move, or sent something back
   | { type: 'feat'; feat: string; fighterId: number } // they did something there's an achievement for (config/achievements.ts)
   | { type: 'fx'; fx: 'ring' | 'burst'; x: number; y: number; color: string; radius: number; duration: number };
 
@@ -225,6 +225,6 @@ export interface World {
     cooldownsDisabled: boolean; // training option: abilities have no cooldown
     dummyFires: boolean; // training option: the dummy shoots at the player
     damage: number; // match rule: all damage times this (copied from tuning.rules every tick)
-    parry: Tuning['parry']; // the numbers of the parry (the same as in tuning)
+    kick: Tuning['kick']; // the numbers of the kick (the same as in tuning)
   };
 }

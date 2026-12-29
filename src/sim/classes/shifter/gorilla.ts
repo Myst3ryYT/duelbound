@@ -7,7 +7,7 @@
  *    everyone sees where he'll land. He leaves a hole in the floor there, for the Cobra to dive into (cobra.ts).
  * Fresh out of a fast roll everything he does hits harder, for one attack: whatever lands uses the speed up (momentum below).
  * Fighter variables: clapK / leapK = how much harder that clap or leap hits; punchT = seconds until the fist lands, swipeT = swing animation, side = which fist;
- * clapT = seconds his arms have been going up; leapT = seconds left in the air, leapX0.. / leapX.. = from and to.
+ * clapT = seconds his arms have been going up; clappedT = seconds left of the clap itself (looks); leapT = seconds left in the air, leapX0.. / leapX.. = from and to.
  * Numbers: tuning.shifter.gorilla
  */
 import { HEAVY, HEAVY_CLOSE } from '../../heavy.ts';
@@ -89,6 +89,7 @@ export const clap: AbilityDef = {
   update({ world, tuning, fighter: f, input, slot, pressed, dt }) {
     const c = tuning.shifter.gorilla.clap;
     const v = f.vars;
+    v.clappedT = Math.max(0, (v.clappedT ?? 0) - dt);
     if (!(v.clapT > 0)) {
       if (!pressed || !isReady(f, slot) || busy(f) || f.pullById) return;
       v.clapT = dt;
@@ -107,6 +108,7 @@ export const clap: AbilityDef = {
     if (!full) return; // let go too early: he just puts his arms down
     startCooldown(world, f, slot, c.cooldown);
     v.swipeT = v.rushT = 0;
+    v.clappedT = 0.25;
     spawnZone(world, { ownerId: f.id, kind: WAVE, x: f.x, y: f.y, radius: 0, life: c.range / c.speed + 0.05, vars: { angle: f.aimAngle, r: 0, power: v.clapK } });
     emitSound(world, 'clap', f.x, f.y);
   },

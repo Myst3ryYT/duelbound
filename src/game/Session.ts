@@ -15,8 +15,7 @@ import { getClass } from '../sim/classes/registry.ts';
 import { abilityNow, buildPreview, isOff, isReady } from '../sim/abilities.ts';
 import type { LocalView, Renderer } from '../render/Renderer.ts';
 import type { HudAbility, HudInfo } from '../render/hud.ts';
-import { playRise, playSound, playSoundByName } from '../audio/sfx.ts';
-import { nextThreat } from '../sim/threats.ts';
+import { playSound, playSoundByName } from '../audio/sfx.ts';
 
 export abstract class Session {
   world!: World;
@@ -28,7 +27,6 @@ export abstract class Session {
   protected renderer: Renderer;
   private form = 0; // the Shifter: which animal we were a moment ago
   private coolingDown = new Set<string>(); // which of our abilities were cooling down a moment ago
-  private risingFor = 0; // id of the thing the rising parry sound was last played for
 
   constructor(tuning: Tuning, keybinds: Keybinds, input: InputSource, renderer: Renderer) {
     this.tuning = tuning;
@@ -120,7 +118,7 @@ export abstract class Session {
     // No uses left (e.g. all mirrors recharging): show it as blocked.
     if (preview && me.placing && !isReady(me, me.placing) && !me.vars.placeDrag) preview.valid = false;
     this.noticeReady(me);
-    return { playerId: me.id, aim, preview, keyHint: this.keyHint() };
+    return { playerId: me.id, aim, preview };
   }
 
   /** One of our abilities just came back: play a sound and pop its icon up over our head. (Not for the quick ones.) */
@@ -137,25 +135,6 @@ export abstract class Session {
         this.renderer.juice.popIcon(abilityNow(getClass(me.classId)!, me, slot).icon);
       }
     }
-  }
-
-  /** Something is about to hit us: the key that stops it, a split second before. Plays its little sound once for each thing. */
-  private keyHint(): LocalView['keyHint'] {
-    const world = this.world;
-    const me = world.fighters.find((f) => f.id === this.player.id);
-    const fighting = !world.match || world.match.phase === 'fight';
-    const can = me && me.hp > 0 && fighting && me.stunT <= 0 && !(me.vars.gloveT > 0) && !(me.vars.mountT > 0) && me.invulnT <= 0;
-    const cue = can ? nextThreat(world, this.tuning, me, this.tuning.parry.warning) : null;
-    if (!cue || (cue.button === 'kick' ? me!.kickCd : me!.vars.parryCd) > 0) {
-      if (!cue) this.risingFor = 0;
-      return null;
-    }
-    if (this.risingFor !== cue.id) {
-      this.risingFor = cue.id;
-      playRise(cue.t, me!.x);
-    }
-    const { parry, kick } = this.tuning;
-    return { now: cue.sure && cue.t < (cue.button === 'kick' ? kick.catchTime : parry.window) * 0.7, key: this.key(cue.button) };
   }
 
   hud(): HudInfo {
@@ -187,20 +166,10 @@ export abstract class Session {
       name: 'Kick',
       key: keyLabel(this.keybinds.kick[0]),
       cooldown: me.kickCd,
-      total: this.tuning.kick.cooldown,
+      total: me.vars.kickTotal || this.tuning.kick.cooldown,
       active: false,
       ready: me.kickCd <= 0,
       disabled: !this.tuning.rules.kick || me.vars.mountT > 0,
-    };
-    const parry: HudAbility = {
-      ...kick,
-      name: 'Parry',
-      key: keyLabel(this.keybinds.parry[0]),
-      cooldown: me.vars.parryCd ?? 0,
-      total: this.tuning.parry.missStun,
-      active: me.vars.parryT > 0,
-      ready: !(me.vars.parryCd > 0),
-      disabled: !this.tuning.rules.parry || me.vars.mountT > 0,
     };
     return [...ACTIONS.map((slot) => ({
       basic: slot === 'mobility',
@@ -214,7 +183,7 @@ export abstract class Session {
       chargeMax: me.chargeMax[slot] > 0 ? me.chargeMax[slot] : undefined,
       disabled: isOff(this.tuning, cls.id, slot) || (me.vars.mountT > 0 && slot !== 'primary' && slot !== 'ability2'), // (on the horse)
       ready: isReady(me, slot) || (me.chargeMax[slot] === 0 && me.cooldownTotals[slot] < 0.75), // tiny cooldowns (fire rate) don't flash the icon
-    })), kick, parry];
+    })), kick];
   }
 
   // ---- Dev panel test buttons ----
@@ -253,7 +222,7 @@ export abstract class Session {
         const target = world.fighters.find((f) => f.id === e.targetId);
         if (target?.kind === 'player' && target.hp <= 0) playSound('ko');
       }
-      if (e.type === 'parry') playSound('parry', { x: e.x, pitch: 0.7 + e.power * 0.3 }); // higher with every parry in a rally
+      if (e.type === 'counter') playSound('counter', { x: e.x, pitch: 0.7 + e.power * 0.3 }); // higher with every kick in a rally
       if (e.type === 'hpReset') playSound('reset');
       if (e.type === 'sound') playSoundByName(e.sound, e.x || e.y ? { x: e.x } : {}); // (0, 0) = not from anywhere: no left / right
     }

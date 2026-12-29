@@ -5,7 +5,7 @@
  *  Everything you can wear. It only changes how things look, never how anything plays.
  *
  *  To add something: add a line. The id must stay the same forever (it's written on people's accounts).
- *    fx      which effect draws it (src/render/vfx.ts has one function per name)
+ *    fx      which effect draws it (src/render/fx/ has one function per name)
  *    shape   the little picture an effect throws around (src/render/shapes.ts)
  *    colors  what the effect is coloured with. Paint: dark to light
  *    ramps   animated paint: several sets of colours that move over the clothes
@@ -230,7 +230,7 @@ export const ITEMS: Item[] = [
   card('diamond', 'Diamond plate', L, { rank: 'Diamond', fx: 'facets', colors: ['#1c4ac0', '#43b4ff', '#c8f4ff', '#ffffff'] }),
   card('duelist', 'The last one standing', L, { rank: 'Duelist', fx: 'facets', colors: ['#8a0a3a', '#ff2a6a', '#ff5fb0', '#ffc82a'] }),
 
-  // ---- Card frames (render/vfx.ts, FRAMES) ----
+  // ---- Card frames (render/fx/cards.ts, FRAMES) ----
   frame('ink', 'Black tie', C, { price: 60, fx: 'solid', colors: ['#0b0b0e', '#3c3c48', '#0b0b0e'] }),
   frame('pink', 'Highlighter', C, { price: 60, fx: 'solid', colors: ['#ff5fb0', '#ffc0de', '#ff5fb0'] }),
   frame('blue', 'Biro', C, { price: 60, fx: 'solid', colors: ['#1c62b0', '#43b4ff', '#1c62b0'] }),

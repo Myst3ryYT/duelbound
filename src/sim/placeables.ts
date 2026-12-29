@@ -8,7 +8,7 @@
  * Most stand still, but they can drift (vx, vy).
  */
 import type { Tuning } from '../config/tuning.ts';
-import type { Fighter, Placeable, World } from './types.ts';
+import type { Placeable, World } from './types.ts';
 import { closestOnSegment, dist, distToSegment, segmentCapsule, segmentCircle, segmentSegmentDistance } from './math.ts';
 import { emitFx, emitSound } from './events.ts';
 import { getPlaceableKind } from './classes/registry.ts';
@@ -99,16 +99,6 @@ export function canPlaceSegment(world: World, tuning: Tuning, x1: number, y1: nu
     if (d < r + p.radius) return false;
   }
   return !world.zones.some((z) => z.kind === PIT && distToSegment(z.x, z.y, x1, y1, x2, y2) < z.radius + r);
-}
-
-/** Can fighter `self` stand at (x, y)? (Not in a wall, a structure or another player.) */
-export function canStandAt(world: World, tuning: Tuning, self: Fighter, x: number, y: number): boolean {
-  const r = self.radius;
-  const size = tuning.world.arenaSize;
-  if (x - r < 0 || y - r < 0 || x + r > size || y + r > size) return false;
-  for (const f of world.fighters) if (f !== self && !isDown(f) && dist(x, y, f.x, f.y) < r + f.radius) return false;
-  for (const p of world.placeables) if (!passes(world, p, self.id) && distanceTo(p, x, y) < r + p.radius) return false;
-  return !overPit(world, x, y, 0);
 }
 
 /** Can this fighter walk straight through this structure? (the Shifter and his teammate through the skin he shed) */

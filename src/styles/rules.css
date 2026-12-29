@@ -1,0 +1,64 @@
+/* ---------- Friendly match, rules, admin ---------- */
+.menu-box.rules {
+  width: calc(600 * var(--u));
+  gap: calc(4 * var(--u));
+}
+.rules .two {
+  grid-template-columns: 1.25fr 1fr;
+}
+.presets {
+  display: flex;
+  gap: calc(3 * var(--u));
+}
+.rules .two section {
+  gap: calc(3 * var(--u));
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: calc(2 * var(--u));
+}
+.option > span {
+  width: calc(76 * var(--u));
+}
+.abilities {
+  max-height: calc(200 * var(--u));
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--u));
+  padding: calc(2 * var(--u));
+}
+.menu-box button.ability {
+  padding: 0;
+  line-height: 0;
+  margin-right: calc(3 * var(--u));
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--blue);
+}
+.ability img {
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+  image-rendering: pixelated;
+}
+.menu-box button.ability.off {
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--shade);
+}
+.ability.off img {
+  filter: grayscale(1);
+  opacity: 0.25;
+}
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: calc(4 * var(--u));
+}
+.figures div {
+  padding: calc(5 * var(--u)) calc(6 * var(--u)) calc(3 * var(--u));
+  background: var(--ink);
+  color: var(--paper);
+}
+.figures b {
+  display: block;
+  font: normal calc(16 * var(--u)) / 1.1 var(--wide);
+  color: var(--pink);
+}

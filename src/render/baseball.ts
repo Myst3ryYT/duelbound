@@ -3,7 +3,7 @@ import type { Tuning } from '../config/tuning.ts';
 import type { Fighter } from '../sim/types.ts';
 import { ART_PIXEL } from '../config/assets.ts';
 import { curvePath } from '../sim/classes/slugger/curveball.ts';
-import { getSprite, outlineOf, washed } from './sprites.ts';
+import { getSprite, inked } from './sprites.ts';
 import { snap, title } from './pixels.ts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -18,12 +18,11 @@ function stamp(ctx: Ctx, id: 'slugger_ball' | 'slugger_glove', x: number, y: num
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  ctx.drawImage(outlineOf(s.image, outline), -s.size / 2 - P, -h / 2 - P, s.size + P * 2, h + P * 2);
-  ctx.drawImage(white ? washed(s.image, '#ffffff') : s.image, -s.size / 2, -h / 2, s.size, h);
+  ctx.drawImage(inked(s.image, outline, white ? '#ffffff' : ''), -s.size / 2 - P, -h / 2 - P, s.size + P * 2, h + P * 2);
   ctx.restore();
 }
 
-/** The glove held out in front, the area it catches things in, and how much it's going to throw back. */
+/** The glove held out in front, sucking things in, and how much it's going to throw back. */
 export function drawGlove(ctx: Ctx, f: Fighter, x: number, y: number, angle: number, tuning: Tuning, clock: number, color: string, recoil: number): void {
   const g = tuning.slugger.glove;
   const v = f.vars;
@@ -32,12 +31,7 @@ export function drawGlove(ctx: Ctx, f: Fighter, x: number, y: number, angle: num
   const half = (g.arcDegrees * Math.PI) / 360;
   ctx.fillStyle = color;
   if (!throwing) {
-    // The rim, and dashes being sucked in towards the glove
-    const steps = Math.ceil((2 * half * reach) / (P * 2));
-    for (let i = 0; i <= steps; i++) {
-      const a = angle - half + (2 * half * i) / steps;
-      ctx.fillRect(snap(x + Math.cos(a) * reach), snap(y + Math.sin(a) * reach), P, P);
-    }
+    // Dashes being sucked in towards the glove
     for (let i = 0; i < 7; i++) {
       const a = angle - half + (2 * half * (i + 0.5)) / 7;
       const k = (clock * 2.2 + i * 0.37) % 1;

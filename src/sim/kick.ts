@@ -1,16 +1,22 @@
 /**
- * The kick (F): every class has it. It makes room:
- *  - a long, wide shove for anyone in front of you. It also interrupts whatever heavy move they were winding up.
+ * The kick (F): every class has it, and it's the one answer to everything that isn't a shot. Pressed:
+ *  - whoever is in front of you is shoved a long way. If they were winding up a heavy move (heavy.ts), it's off: they're
+ *    stunned instead, and stay where you can reach them.
+ *  - a heavy attack that lands just after you pressed does nothing to you, and whoever did it up close is stunned.
+ *  - big things flying at you go back where you're aiming, harder every time. A thrown bat or a baseball is only knocked away.
  *  - furniture, crates, barrels and tumbleweeds that are standing around become YOURS and fly where you're aiming.
- *  - big things flying at you go back where you're aiming, harder every time (press it just before they hit). Then the kick
- *    is ready again at once, so you can volley. A thrown bat or a baseball is only knocked away.
- * It can't be parried, and it doesn't go through walls. Attacks are what the parry is for (parry.ts).
+ *  - during your OWN wind-up it calls that move off: a fake. That costs no kick.
+ * What you get for it: stopping something gives the kick back at once (so you can volley), hitting someone or something
+ * costs the usual wait, and kicking nothing costs a longer one. Everybody can see who has none (render/Renderer.ts).
+ * It doesn't go through walls.
+ * Fighter variables: kickT = seconds until the foot lands, catchT = seconds left in which it stops things,
+ * kickWon = 1 once this kick stopped something, kickTotal = how long the wait is in all, kickAgo = seconds since the press (looks).
  * Numbers: tuning.kick
  */
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, PhysObject, PlayerInput, World } from './types.ts';
 import { applyDamage } from './damage.ts';
-import { stopWindup } from './heavy.ts';
+import { countered, setKickCooldown, stagger, stopWindup, winding } from './heavy.ts';
 import { applyHitstun, applyKnockback } from './status.ts';
 import { emitFeat, emitFx, emitSound } from './events.ts';
 import { clamp, dist, inArc } from './math.ts';
@@ -22,15 +28,19 @@ import { canHit, sameTeam } from './teams.ts';
 export function runKick(world: World, tuning: Tuning, f: Fighter, input: PlayerInput, dt: number): void {
   const k = tuning.kick;
   const v = f.vars;
-  if (f.stunT > 0 || f.pullById || v.mountT > 0 || v.parryT > 0) return void (v.kickT = v.catchT = 0); // (no kicking from the saddle)
+  v.kickAgo = Math.min(9, (v.kickAgo ?? 9) + dt);
+  if (f.stunT > 0 || f.pullById || v.mountT > 0) return void (v.kickT = v.catchT = 0); // (no kicking from the saddle)
   if (!tuning.rules.kick) {
     f.kickCd = 99; // switched off by the match rules
     return;
   }
   const pressed = input.buttons.kick && !f.prevButtons.kick;
+  if (pressed && winding(tuning, f) > 0) return fake(world, tuning, f);
   if (pressed && f.kickCd <= 0 && f.hitstunT <= 0 && !(v.lockT > 0) && !(v.recoverT > 0)) {
-    f.kickCd = k.cooldown;
+    setKickCooldown(f, k.missCooldown); // (less if it hits: see land)
+    v.kickWon = 0;
     v.kickT = k.windup;
+    v.kickAgo = 0;
     v.catchT = k.catchTime;
     emitSound(world, 'hammer_swing', f.x, f.y);
   }
@@ -42,6 +52,17 @@ export function runKick(world: World, tuning: Tuning, f: Fighter, input: PlayerI
     v.kickT -= dt;
     if (v.kickT <= 0) land(world, tuning, f);
   }
+}
+
+/** Called off: they only saw it coming. (Not once it's on its way.) */
+function fake(world: World, tuning: Tuning, f: Fighter): void {
+  const v = f.vars;
+  if (v.strikeT > 0) return;
+  const k = tuning.kick;
+  if (v.coilT > 0 || v.kamaT > 0) f.cooldowns.secondary = Math.min(f.cooldowns.secondary, k.fakeCooldown); // (those start theirs at once)
+  stopWindup(f);
+  v.lockT = Math.max(v.lockT ?? 0, k.fakeDelay);
+  emitSound(world, 'fake', f.x, f.y);
 }
 
 const BIG = (o: PhysObject): boolean => !!getObjectKind(o.kind)?.big;
@@ -85,10 +106,7 @@ function sendBack(world: World, tuning: Tuning, f: Fighter): void {
     power = Math.max(power, o.power);
   }
   if (!power) return;
-  f.kickCd = k.again;
-  f.invulnT = Math.max(f.invulnT, k.safe);
-  const out = f.radius + 14;
-  world.events.push({ type: 'parry', fighterId: f.id, x: f.x + DMath.cos(f.aimAngle) * out, y: f.y + DMath.sin(f.aimAngle) * out, angle: f.aimAngle, power });
+  countered(world, f, f.aimAngle, power);
 }
 
 /** The foot arrives: shove whoever and whatever is in front of us. */
@@ -104,8 +122,13 @@ function land(world: World, tuning: Tuning, f: Fighter): void {
     applyDamage(world, target, k.damage, f.id);
     if (target.hp <= 0) emitFeat(world, 'boot', f.id);
     applyHitstun(target, tuning.hitstun.kick, tuning.world.tickRate);
-    applyKnockback(target, DMath.atan2(target.y - f.y, target.x - f.x), k.knockback);
-    stopWindup(target, false);
+    // Caught winding something up (or just now, landing it): stunned right here, instead of far away.
+    const caught = winding(tuning, target) > 0;
+    applyKnockback(target, DMath.atan2(target.y - f.y, target.x - f.x), caught || (f.vars.kickWon && target.stunT > 0) ? k.stunKnockback : k.knockback);
+    if (caught) {
+      stagger(world, target);
+      countered(world, f, f.aimAngle, 1);
+    } else stopWindup(target, false);
     hit = true;
   }
   for (const o of world.objects) {
@@ -125,5 +148,7 @@ function land(world: World, tuning: Tuning, f: Fighter): void {
   }
   const out = f.radius + k.range * 0.6;
   emitFx(world, 'burst', f.x + dx * out, f.y + dy * out, '#ffffff', 34, 0.15);
-  if (hit) emitSound(world, 'hammer_hit', f.x, f.y);
+  if (!hit) return;
+  if (!f.vars.kickWon) setKickCooldown(f, k.cooldown);
+  emitSound(world, 'hammer_hit', f.x, f.y);
 }

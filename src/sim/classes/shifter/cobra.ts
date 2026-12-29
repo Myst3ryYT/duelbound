@@ -106,7 +106,7 @@ export const coil: AbilityDef = {
 /** Wrapped around `t`: they can't do anything. */
 function wrap(world: World, tuning: Tuning, f: Fighter, t: Fighter): void {
   const c = tuning.shifter.cobra.coil;
-  if (!hurt(world, t, c.damage, f, COBRA, HEAVY_CLOSE)) return; // parried
+  if (!hurt(world, t, c.damage, f, COBRA, HEAVY_CLOSE)) return; // they kicked just in time
   poison(tuning, t, f);
   t.stunT = Math.max(t.stunT, c.hold);
   t.vars.coiledT = c.hold;

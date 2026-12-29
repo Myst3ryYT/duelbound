@@ -1,14 +1,20 @@
 /**
  * A little stage: a fighter showing off cosmetics on a canvas, with the same effects as in a match
- * (render/vfx.ts). The shop and the locker have a big one, and a tiny one for every item.
+ * (render/fx/). The shop and the locker have a big one, and a tiny one for every item.
  */
 import { ART_PIXEL } from '../config/assets.ts';
 import { itemOf, type Item, type Look, type Slot } from '../config/cosmetics.ts';
 import { dressed, trailColor } from '../render/cosmetics.ts';
 import { Particles } from '../render/particles.ts';
 import { pixelDisc } from '../render/pixels.ts';
-import { findSprite, outlineOf, washed } from '../render/sprites.ts';
-import { auraFx, cardFx, drawPet, entranceFx, frameFx, koFx, paintGlow, trailFx, winFx } from '../render/vfx.ts';
+import { BACK, findSprite, FRONT, inked, SIDE, washed } from '../render/sprites.ts';
+import { auraFx, paintGlow } from '../render/fx/auras.ts';
+import { cardFx, frameFx } from '../render/fx/cards.ts';
+import { entranceFx } from '../render/fx/entrances.ts';
+import { koFx } from '../render/fx/knockouts.ts';
+import { drawPet } from '../render/fx/pets.ts';
+import { trailFx } from '../render/fx/trails.ts';
+import { winFx } from '../render/fx/wins.ts';
 
 const P = ART_PIXEL;
 const INK = '#0b0b0e';
@@ -118,7 +124,7 @@ export class Stage {
     const x = Math.min(w + 80, -60 + at * Math.max(300, w * 1.35));
     for (; go && this.trailAt < x && this.trailAt < w + 40; this.trailAt += 9) go(this.fx, this.trailAt, y, 1, 0, Math.floor(this.trailAt / 9) + 60, item!);
     if (!dt || x > w + 60) return;
-    const f = dressed(this.classId, this.look, this.t)?.side[1].image;
+    const f = dressed(this.classId, this.look, this.t)?.icon(SIDE, 'walk').image;
     for (let i = 3; f && i >= 1; i--) {
       this.g.globalAlpha = 0.7 / i;
       this.g.drawImage(washed(f, trailColor(this.look, i, this.t) ?? INK), Math.round((x - i * 26) / P) * P - 10 * P, Math.round(y / P) * P - 13 * P, f.width * P, f.height * P);
@@ -140,7 +146,7 @@ export class Stage {
   private fighter(x: number, y: number, face: 'front' | 'side' | 'back' | 'left', walking: boolean): void {
     const all = dressed(this.classId, this.look, this.t);
     if (!all) return;
-    const f = (face === 'left' ? all.side : all[face])[walking ? 1 + (Math.floor(this.t * 9) % 2) : 0];
+    const f = all.icon(face === 'front' ? FRONT : face === 'back' ? BACK : SIDE, walking ? 'walk' : 'stand', walking ? Math.floor(this.t * 12) % 4 : 0);
     paintGlow(this.g, this.look.paint, x, y, this.t);
     pixelDisc(this.g, x, y + 36, 27, 9, 'rgba(11,11,14,0.25)');
     this.sprite(f.image, x, y - (Math.floor(this.t * 1.6) % 2 && !walking ? P : 0), face === 'left');
@@ -153,8 +159,7 @@ export class Stage {
     g.translate(Math.round(x / P) * P, Math.round(y / P) * P);
     if (flip) g.scale(-1, 1);
     const [left, top] = [-Math.floor(image.width / 2) * P, -Math.floor(image.height / 2) * P];
-    g.drawImage(outlineOf(image, INK), left - P, top - P, w + P * 2, h + P * 2);
-    g.drawImage(image, left, top, w, h);
+    g.drawImage(inked(image, INK), left - P, top - P, w + P * 2, h + P * 2);
     g.restore();
   }
 }

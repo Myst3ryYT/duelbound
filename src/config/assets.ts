@@ -20,24 +20,22 @@
  */
 
 /**
- * Character sprite sheets: one PNG with the frames side by side, left to right.
- * 9 frames = 3 facings x 3 frames each: [idle, walk 1, walk 2] for front (aiming down), then side (aiming right,
- * flipped for left), then back (aiming up). While walking the two walk frames swap back and forth. The gun is drawn separately on top, pointing exactly where you aim.
- * Frames are 21 x 27 pixels, drawn at 3 world units per pixel (so 63 x 81 units).
- * The first frame also becomes the character's menu picture.
+ * Character sprite sheets: a grid of frames of 45 x 41 pixels. Three rows, one for each way they can face: front (aiming down),
+ * side (aiming right, flipped for left), back (aiming up). The columns are poses: standing, walking, kicking, winding up...
+ * (which is which: poses.ts). What they hold is drawn on top, in their hand. Drawn by tools/art/rig.py, for everyone at once.
  */
 export const SHEETS = {
-  class_sheriff: { file: 'sheriff_sheet.png', frames: 9 },
-  class_refractor: { file: 'refractor_sheet.png', frames: 9 },
-  class_builder: { file: 'builder_sheet.png', frames: 9 },
-  class_conductor: { file: 'conductor_sheet.png', frames: 9 },
-  class_slugger: { file: 'slugger_sheet.png', frames: 9 },
-  class_fencer: { file: 'fencer_sheet.png', frames: 9 },
-  class_dealer: { file: 'dealer_sheet.png', frames: 9 },
-  class_shinobi: { file: 'shinobi_sheet.png', frames: 9 },
-  class_shifter: { file: 'shifter_sheet.png', frames: 9 }, // the Shifter as a gorilla
-  class_panda: { file: 'panda_sheet.png', frames: 9 }, // ...a panda
-  class_cobra: { file: 'cobra_sheet.png', frames: 9 }, // ...a cobra
+  class_sheriff: { file: 'sheriff_sheet.png' },
+  class_refractor: { file: 'refractor_sheet.png' },
+  class_builder: { file: 'builder_sheet.png' },
+  class_conductor: { file: 'conductor_sheet.png' },
+  class_slugger: { file: 'slugger_sheet.png' },
+  class_fencer: { file: 'fencer_sheet.png' },
+  class_dealer: { file: 'dealer_sheet.png' },
+  class_shinobi: { file: 'shinobi_sheet.png' },
+  class_shifter: { file: 'shifter_sheet.png' }, // the Shifter as a gorilla
+  class_panda: { file: 'panda_sheet.png' }, // ...a panda
+  class_cobra: { file: 'cobra_sheet.png' }, // ...a cobra
 } as const;
 export const ART_PIXEL = 3; // world units per art pixel (arena art is 360 px wide for the 1080-unit arena)
 
@@ -193,8 +191,7 @@ export const SOUNDS = {
   reset: { file: 'reset.wav' }, // training dummy HP reset
   ui_click: { file: 'ui_click.wav' }, // menu button pressed
   structure_destroyed: { file: 'structure_destroyed.wav' }, // a placeable was shot down
-  guard_up: { file: 'guard_up.wav' }, // a parry starts, or a fake
-  guard_break: { file: 'guard_break.wav' }, // a parry that caught nothing
+  fake: { file: 'fake.wav' }, // someone called off their heavy move
   stage_warning: { file: 'stage_warning.wav' }, // the arena is about to change
   pit_open: { file: 'pit_open.wav' }, // a pit opens
   pit_fall: { file: 'pit_fall.wav' }, // someone falls in
@@ -238,7 +235,7 @@ export const SOUNDS = {
   nail_fire: { file: 'nail_fire.wav' }, // Builder LC
   hammer_charge: { file: 'hammer_charge.wav' }, // Builder RC held: winding up
   hammer_ready: { file: 'hammer_ready.wav' }, // Builder RC: wound up, let go to swing
-  parry: { file: 'parry.wav' }, // a kick sent something back
+  counter: { file: 'counter.wav' }, // a kick stopped a heavy move, or sent something back
   hammer_swing: { file: 'hammer_swing.wav' }, // Builder RC, hit nothing
   hammer_hit: { file: 'hammer_hit.wav' }, // Builder RC, hit something
   wall_place: { file: 'wall_place.wav' }, // Builder C placed

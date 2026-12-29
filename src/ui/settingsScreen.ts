@@ -10,13 +10,12 @@ import { BACK, Screen } from './screen.ts';
 const KEYS: [BindName, string][] = [
   ['moveUp', 'Up'], ['moveDown', 'Down'], ['moveLeft', 'Left'], ['moveRight', 'Right'],
   ['primary', 'Weapon'], ['secondary', 'Ability 1'], ['ability1', 'Ability 2'], ['ability2', 'Ability 3'],
-  ['mobility', 'Dash'], ['kick', 'Kick'], ['parry', 'Parry'],
+  ['mobility', 'Dash'], ['kick', 'Kick'],
 ];
 
 /** Put the player's own keys into `keybinds` (call once, at the start). */
 export function loadKeys(keybinds: Keybinds): void {
-  const mine = loadSetting<Partial<Record<BindName | 'block', string>>>('keys', {});
-  mine.parry ??= mine.block; // (what that key used to do)
+  const mine = loadSetting<Partial<Record<BindName, string>>>('keys', {});
   for (const [name] of KEYS) if (typeof mine[name] === 'string') keybinds[name] = [mine[name]!];
   // (someone who plays with P keeps it)
   keybinds.pause = keybinds.pause.filter((k) => k === 'Escape' || !KEYS.some(([n]) => keybinds[n].includes(k)));

@@ -127,6 +127,8 @@ place a mirror down that bullets bounce off. Up to 3 mirrors can be placed at on
 
 **OPEN QUESTION: FOUR ABILITIES OR THREE?** Being tested with the "One fewer" rules in friendly matches and the test lab. (For example, the Builder's brick wall and furniture do much the same job.)
 
+**ONE KICK** (29 December 2026, replaces the parry below): kicking someone who winds up a heavy move stuns them, kicking just as one lands makes it do nothing, and a kick at nothing costs 3 seconds. Wind-ups are shown by the fighter's own animation, never by markers on the floor.
+
 **MELEE AND PARRY** (December 2026): melee is a commitment, range is the default. The hammer is held to wind up and released to swing, shown on the floor, and a miss leaves the Builder open. Damage never depends on distance: flung furniture and bullets hurt the same everywhere (furniture only while it's flying fast). Every class can parry thrown things and hammers with a well-timed kick (F), and send them back. Dashes are frequent (1.5 s, every class) but you can't attack right after one.
 
 **GAUNTLET** (added December 2026): beat every class on every difficulty, in any order and with any character. A trophy per difficulty, stars for not losing a round. It has a full screen of its own.

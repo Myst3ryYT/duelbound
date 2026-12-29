@@ -175,7 +175,7 @@ function strike(world: World, tuning: Tuning, f: Fighter, t: Fighter): void {
   const l = tuning.fencer.lunge;
   const v = f.vars;
   const dagger = t.vars.daggerT > 0 && t.vars.daggerBy === f.id; // driven right through: more damage, and they go flying
-  if (!applyDamage(world, t, v.lungeHit + (dagger ? l.daggerBonus : 0), f.id, HEAVY_CLOSE)) return miss(world, tuning, f); // parried
+  if (!applyDamage(world, t, v.lungeHit + (dagger ? l.daggerBonus : 0), f.id, HEAVY_CLOSE)) return miss(world, tuning, f); // they kicked just in time
   applyHitstun(t, tuning.hitstun.lunge, tuning.world.tickRate);
   applyKnockback(t, DMath.atan2(v.lungeDY, v.lungeDX), dagger ? l.daggerKnockback : l.knockback);
   if (dagger) {

@@ -28,7 +28,7 @@ export interface Lesson {
 }
 
 const REST = 0.9; // seconds between a finished lesson and the next one
-const THROW_EVERY = 2.6; // seconds between tumbleweeds in the parry lesson
+const THROW_EVERY = 2.6; // seconds between tumbleweeds in the "Kick it back" lesson
 
 export const LESSONS: Lesson[] = [
   { title: 'Walk', text: 'Walk around with {moveUp} {moveLeft} {moveDown} {moveRight}.', progress: (s) => s.walked / 400 },
@@ -37,7 +37,7 @@ export const LESSONS: Lesson[] = [
   { title: 'Bramble', text: 'Press {ability1}: a tumbleweed rolls together in your hands and pops out at the dummy. It stuns.', progress: (s) => (s.heard('bramble_hit') ? 1 : 0) },
   { title: 'Horse', text: 'Aim, then press {ability2}. You charge in a straight line and trample whoever is there.', progress: (s) => (s.heard('horse_leave') ? 1 : 0) },
   { title: 'Dash', text: 'Press {mobility} while walking. For everyone it is the way out of trouble.', progress: (s) => (s.heard('roll') ? 1 : 0) },
-  { title: 'Kick', text: 'Get close to the dummy and press {kick}. It gives you room, stops wind-ups, and every fighter has it.', progress: (s) => (s.kicked ? 1 : 0) },
+  { title: 'Kick', text: 'Get close to the dummy and press {kick}. It gives you room, and every fighter has it. If you kick nothing it takes longer to come back.', progress: (s) => (s.kicked ? 1 : 0) },
   {
     title: 'Crates',
     text: 'Stand behind the crate, aim at the dummy, and {kick} it. Things that stand around belong to whoever kicks them.',
@@ -47,7 +47,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     title: 'Kick it back',
-    text: 'Now one is coming at you. {kick} it back when the key lights up over your head. Kicking is for anything that flies at you.',
+    text: 'Now one is coming at you. Press {kick} just before it hits, and it goes back where you aim.',
     progress: (s) => (s.sentBack ? 1 : 0),
     start: (s) => {
       s.stepBack();
@@ -56,9 +56,9 @@ export const LESSONS: Lesson[] = [
     tick: (s) => s.throwAtMe(),
   },
   {
-    title: 'Parry',
-    text: 'The dummy found a hammer. Stay close, and press {parry} just as it swings. Parrying is for attacks. Too early and you are stunned.',
-    progress: (s) => (s.parried ? 1 : 0),
+    title: 'Stop an attack',
+    text: 'The dummy found a hammer. Watch it go up, and {kick} before it comes down on you. That stuns whoever is swinging.',
+    progress: (s) => (s.sentBack ? 1 : 0),
     start: (s) => s.stepClose(),
     tick: (s) => s.swingAtMe(),
   },
@@ -82,7 +82,6 @@ export class TutorialSession extends TrainingSession {
   hits = 0;
   lassoed = false;
   kicked = false;
-  parried = false;
   sentBack = false;
   knockedOut = false;
   private sounds = new Set<string>();
@@ -108,7 +107,7 @@ export class TutorialSession extends TrainingSession {
     this.world.options.dummyFires = false;
     this.world.projectiles = [];
     this.walked = this.hits = 0;
-    this.lassoed = this.kicked = this.parried = this.sentBack = this.knockedOut = false;
+    this.lassoed = this.kicked = this.sentBack = this.knockedOut = false;
     this.doneFor = -1;
     this.sounds.clear();
     stopWindup(this.opponent);
@@ -163,7 +162,7 @@ export class TutorialSession extends TrainingSession {
     me.y = d.y;
   }
 
-  /** The parry lesson: right next to the dummy. */
+  /** "Stop an attack": right next to the dummy. */
   stepClose(): void {
     const [me, d] = [this.player, this.opponent];
     me.x = d.x + (d.x > this.tuning.world.arenaSize / 2 ? -110 : 110);
@@ -206,7 +205,7 @@ export class TutorialSession extends TrainingSession {
   throwIn(seconds: number): void {
     this.nextThrow = seconds;
   }
-  /** The parry lesson: a tumbleweed from the dummy, again and again. */
+  /** "Kick it back": a tumbleweed from the dummy, again and again. */
   throwAtMe(): void {
     this.nextThrow -= 1 / this.tuning.world.tickRate;
     if (this.nextThrow > 0) return;
@@ -225,7 +224,7 @@ export class TutorialSession extends TrainingSession {
     for (const e of events) {
       if (e.type === 'damage' && e.sourceId === me) this.hits++;
       if (e.type === 'hpReset' && this.hits) this.knockedOut = true;
-      if (e.type === 'parry' && e.fighterId === me) this.parried = this.sentBack = true;
+      if (e.type === 'counter' && e.fighterId === me) this.sentBack = true;
       if (e.type === 'sound') {
         this.sounds.add(e.sound);
         if (e.sound === 'hammer_hit' && this.player.kickCd > 0) this.kicked = true;

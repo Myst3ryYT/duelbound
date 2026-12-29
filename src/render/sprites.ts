@@ -4,6 +4,7 @@
  * different sized pixels. A missing PNG falls back to its code-drawn placeholder.
  */
 import { ART_PIXEL, SHEETS, SPRITES, type SpriteId } from '../config/assets.ts';
+import { FRAME_H, FRAME_W, POSES, type PoseName } from '../config/poses.ts';
 import { PLACEHOLDERS } from './placeholders.ts';
 
 export interface Sprite {
@@ -12,15 +13,36 @@ export interface Sprite {
   aspect: number; // height / width of the image
 }
 
+type Pic = Sprite['image'];
 const sprites = new Map<string, Sprite>();
 
-/** The three facings of a sprite-sheet character. */
-export interface Facings {
-  front: Sprite[]; // aiming down: [idle, walk 1, walk 2]
-  side: Sprite[]; // aiming right (flip it for left)
-  back: Sprite[]; // aiming up
+/** Which way someone is turned: towards us (aiming down), to the right (flip it for left), or away (aiming up). */
+export const FRONT = 0;
+export const SIDE = 1;
+export const BACK = 2;
+export type Facing = 0 | 1 | 2;
+
+/** The part of a frame that menus show: a fighter standing there, without the room for their kicks (21 x 29). */
+const ICON = { x: 12, y: 5, w: 21, h: 29 };
+
+/** A character sheet (tools/art/rig.py). Frames are cut out, and painted, the first time they're needed. */
+export class Sheet {
+  private frames: Sprite[] = [];
+  private icons: Sprite[] = [];
+  constructor(private make: (facing: Facing, column: number) => Pic) {}
+
+  /** The n-th frame of a pose. */
+  frame(facing: Facing, column: number): Sprite {
+    return (this.frames[facing * 100 + column] ??= { image: this.make(facing, column), size: FRAME_W * ART_PIXEL, aspect: FRAME_H / FRAME_W });
+  }
+
+  /** Cut to size for a menu. */
+  icon(facing: Facing = FRONT, pose: PoseName = 'stand', n = 0): Sprite {
+    const column = POSES[pose][0] + n;
+    return (this.icons[facing * 100 + column] ??= { image: cut(this.frame(facing, column).image, ICON.x, ICON.y, ICON.w, ICON.h), size: ICON.w * ART_PIXEL, aspect: ICON.h / ICON.w });
+  }
 }
-const facings = new Map<string, Facings>();
+const sheets = new Map<string, Sheet>();
 
 function load(file: string, onload: (img: HTMLImageElement) => void): void {
   const img = new Image();
@@ -29,13 +51,12 @@ function load(file: string, onload: (img: HTMLImageElement) => void): void {
   img.src = `${import.meta.env.BASE_URL}art/${file}`;
 }
 
-/** Cut frame `i` (of `n`) out of a sheet. */
-function cut(img: HTMLImageElement, i: number, n: number): Sprite {
+function cut(img: Pic, x: number, y: number, w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
-  c.width = img.naturalWidth / n;
-  c.height = img.naturalHeight;
-  c.getContext('2d')!.drawImage(img, -i * c.width, 0);
-  return { image: c, size: c.width * ART_PIXEL, aspect: c.height / c.width };
+  c.width = w;
+  c.height = h;
+  c.getContext('2d')!.drawImage(img, -x, -y);
+  return c;
 }
 
 /** The Frog (parked) and a fighter without a class have no picture files: don't go asking the server for them. */
@@ -51,18 +72,18 @@ export function loadSprites(): void {
     load(SPRITES[id].file, (img) => sprites.set(id, { image: img, size: img.naturalWidth * ART_PIXEL, aspect: img.naturalHeight / img.naturalWidth }));
   }
   for (const id of Object.keys(SHEETS) as (keyof typeof SHEETS)[]) {
-    sprites.set(id, { image: blank, size: 63, aspect: 27 / 21 });
+    sprites.set(id, { image: blank, size: ICON.w * ART_PIXEL, aspect: ICON.h / ICON.w });
     load(SHEETS[id].file, (img) => {
-      const f = Array.from({ length: SHEETS[id].frames }, (_, i) => cut(img, i, SHEETS[id].frames));
-      facings.set(id, { front: f.slice(0, 3), side: f.slice(3, 6), back: f.slice(6, 9) });
-      sprites.set(id, f[0]); // menus show the front view
+      const sheet = new Sheet((facing, column) => cut(img, column * FRAME_W, facing * FRAME_H, FRAME_W, FRAME_H));
+      sheets.set(id, sheet);
+      sprites.set(id, sheet.icon()); // (for menus)
     });
   }
 }
 
-/** The facing frames for a sprite id, if it comes from a sheet. */
-export function getFacings(id: string): Facings | undefined {
-  return facings.get(id);
+/** The character sheet with this sprite id, once it has loaded. */
+export function getSheet(id: string): Sheet | undefined {
+  return sheets.get(id);
 }
 
 export function getSprite(id: SpriteId): Sprite {
@@ -76,7 +97,6 @@ export function findSprite(name: string): Sprite | undefined {
 
 // ------------------------------------------------- recoloured copies (made once, then reused) ----
 
-type Pic = Sprite['image'];
 const widthOf = (p: Pic) => (p instanceof HTMLImageElement ? p.naturalWidth : p.width);
 const heightOf = (p: Pic) => (p instanceof HTMLImageElement ? p.naturalHeight : p.height);
 const washes = new Map<string, WeakMap<Pic, HTMLCanvasElement>>();
@@ -105,20 +125,6 @@ export function washed(image: Pic, color: string): HTMLCanvasElement {
   });
 }
 
-/** The same fighter, crouched by `n` pixels: everything above the legs sinks down over them. */
-const crouches = new Map<string, WeakMap<object, HTMLCanvasElement>>();
-export function crouched(image: Pic, n: number): HTMLCanvasElement {
-  return cached(crouches, String(n), image, () => {
-    const c = document.createElement('canvas');
-    const [w, h] = [(c.width = widthOf(image)), (c.height = heightOf(image))];
-    const waist = Math.round(h * 0.8);
-    const g = c.getContext('2d')!;
-    g.drawImage(image, 0, waist + n, w, h - waist - n, 0, waist + n, w, h - waist - n);
-    g.drawImage(image, 0, 0, w, waist, 0, n, w, waist);
-    return c;
-  });
-}
-
 /** Just a one-pixel outline around the picture (the canvas is one pixel bigger on every side). */
 export function outlineOf(image: Pic, color: string): HTMLCanvasElement {
   return cached(outlines, color, image, () => {
@@ -130,6 +136,23 @@ export function outlineOf(image: Pic, color: string): HTMLCanvasElement {
     for (const [x, y] of [[0, 1], [2, 1], [1, 0], [1, 2]]) g.drawImage(solid, x, y);
     g.globalCompositeOperation = 'destination-out';
     g.drawImage(solid, 1, 1);
+    return c;
+  });
+}
+
+/**
+ * The picture and its outline in one, so it's one thing to draw instead of two (one pixel bigger on every side).
+ * `wash` = a colour painted over the picture first.
+ */
+const inks = new Map<string, WeakMap<Pic, HTMLCanvasElement>>();
+export function inked(image: Pic, outline: string, wash = ''): HTMLCanvasElement {
+  return cached(inks, outline + wash, image, () => {
+    const c = document.createElement('canvas');
+    c.width = widthOf(image) + 2;
+    c.height = heightOf(image) + 2;
+    const g = c.getContext('2d')!;
+    g.drawImage(outlineOf(image, outline), 0, 0);
+    g.drawImage(wash ? washed(image, wash) : image, 1, 1);
     return c;
   });
 }

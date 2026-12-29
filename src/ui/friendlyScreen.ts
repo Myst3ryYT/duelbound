@@ -1,16 +1,22 @@
 /**
  * Friendly match: your room, for a 1v1 or a 2v2. Big slots with everybody's card in them, your team on the left;
- * an empty one says how to fill it. The code to share is at the bottom, and everything you rarely need (rules, bots'
- * skill, mixing the teams) is behind "Options". The room opens by itself; anyone with the code or the link can come
- * in, also without an account.
+ * an empty one says how to fill it: with a friend or a bot. Every bot has its own settings (botMenu.ts), one click on
+ * it away. The code to share is at the bottom, and everything you rarely need (rules, mixing the teams) is behind
+ * "Options". The room opens by itself; anyone with the code or the link can come in, also without an account.
  */
 import { playSound } from '../audio/sfx.ts';
+import { loadSetting, saveSetting } from '../platform/storage.ts';
 import { profile } from '../net/account.ts';
 import type { RoomSeat, RoomState } from '../net/protocol.ts';
 import { CARD_H, CARD_W, drawCard, type CardInfo } from '../render/card.ts';
-import { BOT_DIFFICULTIES, type BotDifficulty } from '../sim/bot.ts';
+import { BOT_DIFFICULTIES, type BotSetup } from '../sim/bot.ts';
 import { CLASS_ORDER } from '../sim/classes/registry.ts';
+import { BotMenu } from './botMenu.ts';
 import { BACK, Screen } from './screen.ts';
+import { textButton } from './uiFeel.ts';
+
+/** A new bot is like the last one you set up. */
+const lastBot = (): BotSetup => loadSetting('bot', { skill: 'normal', plays: 'random' });
 
 export interface FriendlyActions {
   /** Open the friends panel. */
@@ -22,13 +28,13 @@ export interface FriendlyActions {
   copy: (text: string) => Promise<boolean>;
   /** 1v1 or 2v2? */
   mode: (teams: boolean) => void;
+  /** Put a bot on this seat, or change the one that's there. */
+  bot: (seat: number, bot: BotSetup) => void;
+  remove: (seat: number) => void;
+  start: () => void;
   // 2v2:
   sit: (seat: number) => void;
-  addBot: (seat: number) => void;
-  remove: (seat: number) => void;
-  skill: (s: BotDifficulty) => void;
   mix: () => void;
-  start: () => void;
 }
 
 export class FriendlyScreen extends Screen {
@@ -38,6 +44,7 @@ export class FriendlyScreen extends Screen {
   private shown = ''; // what the slots look like now (they're only rebuilt when something changed)
   private cards: { canvas: HTMLCanvasElement; card: CardInfo }[] = [];
   private timer = 0;
+  private botMenu: BotMenu;
 
   constructor(parent: HTMLElement, private actions: FriendlyActions) {
     super(
@@ -56,7 +63,6 @@ export class FriendlyScreen extends Screen {
       </main>
       <div class="options" data-id="options" hidden>
         <button class="rules-strip" data-id="rules"></button>
-        <div data-id="bots"><span>Bot skill</span><div class="tabs" data-id="skill"></div></div>
         <button data-id="mix">Mix the teams</button>
       </div>
       <footer>
@@ -67,6 +73,7 @@ export class FriendlyScreen extends Screen {
       </footer>`,
       'full-screen friendly',
     );
+    this.botMenu = new BotMenu(parent);
     this.onClick('back', actions.back);
     this.onClick('one', () => actions.mode(false));
     this.onClick('teams', () => actions.mode(true));
@@ -102,14 +109,34 @@ export class FriendlyScreen extends Screen {
     this.el('more').classList.toggle('selected', on);
   }
 
-  open(rules: string[], teams = false): void {
+  /** `rival` = the bot we're about to fight, one against one. */
+  open(rules: string[], teams = false, rival: BotSetup | null = null): void {
     this.setRules(rules);
     this.showOptions(false);
     this.el<HTMLInputElement>('joinCode').value = '';
     this.setMode(teams);
-    const me = profile();
-    this.fill([{ name: me?.name ?? 'You', dp: me?.dp ?? null, look: me?.look, classId: '' }, ...(teams ? [null] : [])], teams ? [null, null] : [null], 0, null);
+    this.setRival(rival);
     this.show();
+  }
+
+  /** Until there's a room with seats in it: just us, and maybe a bot. */
+  setRival(bot: BotSetup | null): void {
+    const me = profile();
+    this.fill([{ name: me?.name ?? 'You', dp: me?.dp ?? null, look: me?.look, classId: '' }, ...(this.teams ? [null] : [])], this.teams ? [null, null] : [bot && { name: 'Bot', bot }], 0, null);
+    if (this.teams) return;
+    this.el<HTMLButtonElement>('start').disabled = !bot;
+    this.showWaiting();
+  }
+
+  /** One against one: what are we waiting for? */
+  private showWaiting(): void {
+    const { disabled } = this.el<HTMLButtonElement>('start');
+    this.setStatus(!disabled ? 'Ready when you are.' : this.room ? 'Invite someone, or add a bot.' : 'Opening your room...');
+  }
+
+  hide(): void {
+    this.botMenu.hide();
+    super.hide();
   }
 
   show(): void {
@@ -135,7 +162,8 @@ export class FriendlyScreen extends Screen {
     this.el('one').classList.toggle('selected', !teams);
     this.el('teams').classList.toggle('selected', teams);
     this.el('modes').hidden = this.el('join').hidden = !host;
-    for (const id of ['bots', 'mix', 'start']) this.el(id).hidden = !teams || !host;
+    this.el('mix').hidden = !teams || !host;
+    this.el('start').hidden = !host;
     this.el<HTMLButtonElement>('start').disabled = true;
     this.el('whose').textContent = host ? 'Your room' : "Your friend's room";
     this.el('oursName').textContent = teams ? 'Your team' : 'You';
@@ -147,24 +175,14 @@ export class FriendlyScreen extends Screen {
     this.setMode(true, host);
     const mine = mySeat < 2 ? 0 : 2;
     this.fill(room.seats.slice(mine, mine + 2), room.seats.slice(2 - mine, 4 - mine), mySeat, room);
-    this.el('skill').replaceChildren(...BOT_DIFFICULTIES.map((d) => this.button(d.name, d.id === room.skill ? 'selected' : '', () => this.actions.skill(d.id))));
     const free = room.seats.filter((s) => !s).length;
     this.el<HTMLButtonElement>('start').disabled = free > 0;
     this.setStatus(free ? `${4 - free} of 4 here` : host ? 'Everyone is here!' : 'Everyone is here. The host can start.');
   }
 
-  private button(label: string, className: string, go: () => void): HTMLButtonElement {
-    const b = Object.assign(document.createElement('button'), { textContent: label, className });
-    b.addEventListener('click', () => {
-      playSound('ui_click');
-      go();
-    });
-    return b;
-  }
-
   /** Both teams' slots, ours first. `room` = null: nobody but us yet. */
   private fill(ours: Partial<RoomSeat | null>[], theirs: Partial<RoomSeat | null>[], mySeat: number, room: RoomState | null): void {
-    const now = JSON.stringify([ours, theirs, mySeat, room?.skill, this.host, this.teams]);
+    const now = JSON.stringify([ours, theirs, mySeat, this.host, this.teams]);
     if (now === this.shown) return;
     this.shown = now;
     this.cards = [];
@@ -178,25 +196,34 @@ export class FriendlyScreen extends Screen {
     const box = document.createElement('div');
     box.className = `slot ${s ? '' : 'free'} ${s?.away ? 'away' : ''}`;
     if (!s) {
-      box.append(Object.assign(document.createElement('i'), { textContent: '+' }), this.button('Invite friend', 'main', () => this.actions.friends()));
+      box.append(Object.assign(document.createElement('i'), { textContent: '+' }), textButton('Invite friend', 'main', () => this.actions.friends()));
       const copies = document.createElement('div');
       for (const what of ['link', 'code'] as const) {
-        const b = this.button(`Copy ${what}`, '', () => this.copy(what, b));
+        const b = textButton(`Copy ${what}`, '', () => this.copy(what, b));
         b.disabled = !this.room;
         copies.append(b);
       }
       box.append(copies);
-      if (room && this.host) box.append(this.button('Add bot', '', () => this.actions.addBot(at)));
-      if (room && !ours) box.append(this.button('Switch to here', '', () => this.actions.sit(at)));
+      if (this.host && (room || !this.teams)) box.append(textButton('Add bot', '', () => this.actions.bot(at, lastBot())));
+      if (room && !ours) box.append(textButton('Switch to here', '', () => this.actions.sit(at)));
       return box;
     }
     const canvas = Object.assign(document.createElement('canvas'), { width: CARD_W + 8, height: CARD_H + 8 });
-    this.cards.push({ canvas, card: { name: s.name ?? '', dp: s.dp ?? null, look: s.look, face: s.bot ? CLASS_ORDER[(at * 3 + 1) % CLASS_ORDER.length] : s.classId || undefined } });
-    const tag = document.createElement('span');
-    tag.textContent = at === mySeat && ours ? 'You' : s.bot ? `${BOT_DIFFICULTIES.find((d) => d.id === room?.skill)?.name ?? ''} bot` : s.away ? 'Connection lost...' : '';
-    box.append(canvas, tag);
-    if (this.host && at !== mySeat) box.append(this.button('Remove', 'remove', () => this.actions.remove(at)));
+    this.cards.push({ canvas, card: { name: s.name ?? '', dp: s.dp ?? null, look: s.look, face: !s.bot ? s.classId || undefined : s.bot.plays === 'random' ? CLASS_ORDER[(at * 3 + 1) % CLASS_ORDER.length] : s.bot.plays } });
+    box.append(canvas);
+    if (s.bot) {
+      const bot = s.bot;
+      const about = `${BOT_DIFFICULTIES.find((d) => d.id === bot.skill)!.name} bot`;
+      if (this.host) box.append(textButton(`${about}: change`, 'settings', () => this.botMenu.open(bot, (b) => this.changeBot(at, b))));
+      else box.append(Object.assign(document.createElement('span'), { textContent: about }));
+    } else box.append(Object.assign(document.createElement('span'), { textContent: at === mySeat && ours ? 'You' : s.away ? 'Connection lost...' : '' }));
+    if (this.host && at !== mySeat) box.append(textButton('Remove', 'remove', () => this.actions.remove(at)));
     return box;
+  }
+
+  private changeBot(seat: number, bot: BotSetup): void {
+    saveSetting('bot', bot);
+    this.actions.bot(seat, bot);
   }
 
   /** Null = still opening. */
@@ -204,7 +231,8 @@ export class FriendlyScreen extends Screen {
     this.room = room;
     this.el('code').textContent = room?.code ?? '.....';
     this.root.querySelectorAll<HTMLButtonElement>('[data-id^="copy"], .slot.free > div button').forEach((b) => (b.disabled = !room));
-    this.setStatus(room ? 'Waiting for someone to join...' : 'Opening your room...');
+    if (!this.teams) this.showWaiting();
+    else if (!room) this.setStatus('Opening your room...');
   }
 
   setStatus(text: string, error = false): void {

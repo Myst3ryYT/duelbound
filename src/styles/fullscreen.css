@@ -1,0 +1,43 @@
+/* ---------- Screens that fill the whole window (gauntlet, shop, locker, ranked) ---------- */
+.full-screen button {
+  font: inherit;
+  text-transform: uppercase;
+  color: var(--paper);
+  background: var(--ink);
+  border: 0;
+  cursor: pointer;
+}
+.full-screen button:hover {
+  background: var(--pink);
+  color: var(--ink);
+}
+.full-screen button:active {
+  transform: translate(var(--u), var(--u));
+}
+.full-screen canvas,
+.full-screen img {
+  image-rendering: pixelated;
+}
+.full-screen > header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  padding: calc(8 * var(--u)) calc(14 * var(--u));
+  background: var(--ink);
+  color: var(--paper);
+}
+.full-screen > header button {
+  padding: calc(5 * var(--u)) calc(10 * var(--u)) calc(4 * var(--u));
+  color: var(--ink);
+  background: var(--paper);
+}
+.full-screen h1,
+.full-screen h2 {
+  margin: 0;
+  font: normal calc(24 * var(--u)) / 1 var(--wide);
+  text-transform: uppercase;
+}
+.full-screen h1 {
+  color: var(--pink);
+}

@@ -1,0 +1,85 @@
+/* ---------- Choosing a fighter online: who's ready ---------- */
+.lineup {
+  display: flex;
+  gap: calc(4 * var(--u));
+}
+.lineup[hidden] {
+  display: none;
+}
+.lineup > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--u));
+  padding-right: calc(5 * var(--u));
+  color: var(--paper);
+  background: var(--ink);
+  border-left: calc(4 * var(--u)) solid var(--blue);
+}
+.lineup > .foe {
+  border-color: var(--hot);
+}
+.lineup canvas {
+  width: calc(21 * var(--u));
+  image-rendering: pixelated;
+}
+.lineup div div {
+  flex: 1;
+  min-width: 0;
+}
+.lineup b,
+.lineup span {
+  display: block;
+  font-weight: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lineup span,
+.lineup em {
+  font-style: normal;
+  color: #a9aba9;
+}
+.lineup > .ready {
+  color: var(--ink);
+  background: #5ae08a;
+}
+.lineup > .ready span {
+  color: var(--ink);
+}
+.lineup > .ready em {
+  font: normal calc(8 * var(--u)) / 1 var(--wide);
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.is-ready .menu-box {
+  outline-color: #5ae08a;
+  box-shadow: 0 0 0 calc(5 * var(--u)) #5ae08a;
+}
+.is-ready .row.bottom .primary {
+  color: var(--ink);
+  background: #5ae08a;
+}
+.friendly .tabs button:not(.selected),
+.friendly footer button:not(.start) {
+  color: var(--paper);
+  background: #33333d;
+}
+.friendly footer button,
+.friendly .slot button,
+.options button {
+  padding: calc(5 * var(--u)) calc(7 * var(--u)) calc(4 * var(--u));
+}
+.friendly footer button.start {
+  padding: calc(10 * var(--u)) calc(14 * var(--u)) calc(8 * var(--u));
+}
+.friendly footer button.selected:not(.start),
+.friendly footer button:not(.start, :disabled):hover {
+  color: var(--ink);
+  background: var(--pink);
+}
+.options button:not(.rules-strip, .selected) {
+  color: var(--paper);
+  background: #33333d;
+}

@@ -17,7 +17,6 @@ const count = (n: number) => NUMBERS[n] ?? String(n);
 const PLAY = [
   ['ranked', 'Ranked'],
   ['friendly', 'Friendly match'],
-  ['bot', 'Fight a bot'],
   ['gauntlet', 'Gauntlet'],
 ] as const;
 /** Smaller, below them. */
@@ -46,7 +45,7 @@ export class MainMenu extends Screen {
       `<div class="home">
         <div data-id="logo"></div>
         <div class="tagline">One on one. ${count(CLASS_ORDER.length)} fighters. Best of three.</div>
-        <nav>${PLAY.map(([id, name]) => `<button data-id="${id}">${name}<em></em></button>`).join('')}</nav>
+        <nav>${PLAY.map(([id, name]) => `<button data-id="${id}">${name}<em>${id === 'friendly' ? 'Friends or bots' : ''}</em></button>`).join('')}</nav>
         <div class="more">${MORE.map(([id, name]) => `<button data-id="${id}">${name}</button>`).join('')}</div>
       </div>
       <div class="corner"><button class="purse" data-id="purse"></button><button data-id="help" title="How to play">?</button><button data-id="full"></button><button data-id="settings" title="Settings">${GEAR}</button></div>

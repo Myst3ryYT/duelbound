@@ -15,7 +15,7 @@ import { DebugLink, NET_STATS } from '../net/netDebug.ts';
 import type { PlayerCard, RoomSeat, RoomState, TeamMsg } from '../net/protocol.ts';
 import { cleanWorld } from '../net/trust.ts';
 import { makeKey, type GuestPeer, type HostRoom, type NetLink } from '../platform/peer.ts';
-import { BOT_DIFFICULTIES, type BotDifficulty } from '../sim/bot.ts';
+import { BOT_DIFFICULTIES, type BotSetup } from '../sim/bot.ts';
 import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
 import { BUILD, cleanName, QUIET, type OnlineDeps } from './OnlineGame.ts';
 import { TeamSession } from './TeamSession.ts';
@@ -47,6 +47,9 @@ interface Guest {
   no: number; // which connection of the rollback is theirs
 }
 
+/** The bot that plays on for someone who left. */
+const STAND_IN: BotSetup = { skill: 'normal', plays: 'random' };
+
 const now = () => performance.now() / 1000;
 const others = (seat: number) => [0, 1, 2, 3].filter((i) => i !== seat);
 
@@ -54,7 +57,7 @@ export class TeamGame {
   readonly hosting: boolean;
   readonly code: string;
   /** What everyone sees. The host's is the real one. */
-  room: RoomState = { phase: 'room', seats: [null, null, null, null], skill: 'normal', rules: {}, n: 0, tweaked: false };
+  room: RoomState = { phase: 'room', seats: [null, null, null, null], rules: {}, n: 0, tweaked: false };
   mySeat = 0;
   session: TeamSession | null = null;
   private closed = false;
@@ -152,14 +155,11 @@ export class TeamGame {
     this.changed();
   }
 
-  setSkill(skill: BotDifficulty): void {
-    this.room.skill = skill;
-    this.changed();
-  }
-
-  addBot(seat: number): void {
-    if (this.room.seats[seat] || this.room.phase !== 'room') return;
-    this.room.seats[seat] = { ...this.seatFor({ name: 'Bot', dp: null }), bot: true, ready: true };
+  /** A bot on a free seat, or other settings for the one that's there. */
+  setBot(seat: number, bot: BotSetup): void {
+    const s = this.room.seats[seat];
+    if ((s && !s.bot) || this.room.phase !== 'room') return;
+    this.room.seats[seat] = { ...(s ?? this.seatFor({ name: 'Bot', dp: null })), bot, ready: true };
     this.changed();
   }
 
@@ -187,8 +187,8 @@ export class TeamGame {
   /** All four seats are taken: on to choosing fighters. */
   toPick(): void {
     if (!this.full) return;
-    const free = [...CLASS_ORDER].sort(() => Math.random() - 0.5);
-    for (const s of this.room.seats) Object.assign(s!, { ready: s!.bot, again: false }, s!.bot ? { classId: free.pop() } : {});
+    const free = CLASS_ORDER.filter((id) => !this.room.seats.some((s) => s!.bot?.plays === id)).sort(() => Math.random() - 0.5);
+    for (const s of this.room.seats) Object.assign(s!, { ready: !!s!.bot, again: false }, s!.bot ? { classId: s!.bot.plays === 'random' ? free.pop() : s!.bot.plays } : {});
     this.room.phase = 'pick';
     this.session = null;
     this.changed(true);
@@ -196,7 +196,7 @@ export class TeamGame {
 
   /** Back to the seats. */
   toRoom(): void {
-    for (const s of this.room.seats) if (s) Object.assign(s, { ready: s.bot, again: false });
+    for (const s of this.room.seats) if (s) Object.assign(s, { ready: !!s.bot, again: false });
     this.room.phase = 'room';
     this.session = null;
     this.changed();
@@ -217,7 +217,7 @@ export class TeamGame {
     const base = cleanName(card.name, 'Guest');
     let name = base;
     for (let i = 2; this.room.seats.some((s) => s?.name === name); i++) name = `${base.slice(0, 12)} ${i}`;
-    return { name, dp: card.dp, look: card.look, classId: CLASS_ORDER[0], ready: false, again: false, bot: false, away: false };
+    return { name, dp: card.dp, look: card.look, classId: CLASS_ORDER[0], ready: false, again: false, bot: null, away: false };
   }
 
   /** Someone opened a connection to our room (`key` = they were here before). */
@@ -274,7 +274,7 @@ export class TeamGame {
       this.send(g, { t: 'start', m: setup.matchNo, seat: g.seat, classes: setup.classes, names: setup.names, tuning: t });
     });
     this.play({ ...setup, seat: this.mySeat, links: this.guests.map((g) => ({ from: [g.seat], to: others(g.seat) })) });
-    seats.forEach((s, i) => s.bot && this.session!.addBot(i, this.room.skill));
+    seats.forEach((s, i) => s.bot && this.session!.addBot(i, s.bot.skill));
   }
 
   /** A guest is gone for good. */
@@ -286,9 +286,9 @@ export class TeamGame {
     const name = this.name(g.seat);
     if (phase === 'match' && this.session) {
       // A bot plays on for them.
-      this.session.takeOver(g.no, g.seat, this.room.skill);
+      this.session.takeOver(g.no, g.seat, STAND_IN.skill);
       this.subs.add(g.seat);
-      Object.assign(seats[g.seat]!, { bot: true, away: false });
+      Object.assign(seats[g.seat]!, { bot: STAND_IN, away: false });
       this.say(this.session.matchOver ? `${name} left.` : `${name} left. A bot plays on for them.`);
     } else {
       seats[g.seat] = null;
@@ -536,9 +536,8 @@ function cleanRoom(r: RoomState): RoomState | null {
       classId: getClass(s.classId) ? s.classId : CLASS_ORDER[0],
       ready: s.ready === true,
       again: s.again === true,
-      bot: s.bot === true,
+      bot: s.bot ? { skill: BOT_DIFFICULTIES.find((d) => d.id === s.bot!.skill)?.id ?? 'normal', plays: getClass(s.bot.plays) ? s.bot.plays : 'random' } : null,
       away: s.away === true,
     };
-  const skill = BOT_DIFFICULTIES.find((d) => d.id === r.skill)?.id ?? 'normal';
-  return { phase: r.phase, seats: r.seats.map(seat), skill, rules: cleanRules(r.rules), n: Number(r.n), tweaked: r.tweaked === true };
+  return { phase: r.phase, seats: r.seats.map(seat), rules: cleanRules(r.rules), n: Number(r.n), tweaked: r.tweaked === true };
 }

@@ -27,9 +27,8 @@ const RECIPES: Record<SoundId, Layer[]> = {
   structure_destroyed: [rumble(500, 80, 0.25, 0.6), noise(2400, 300, 0.22, 0.4), tone('square', 180, 60, 0.12, 0.2)],
   // thrown into something hard
   wall_slam: [rumble(1000, 30, 0.4, 1), noise(2200, 200, 0.24, 0.75), tone('square', 120, 40, 0.18, 0.3)],
-  // the parry
-  guard_up: [noise(900, 2600, 0.07, 0.16), tone('triangle', 300, 520, 0.07, 0.14)],
-  guard_break: [noise(7600, 500, 0.32, 0.6), rumble(520, 45, 0.4, 0.9), tone('triangle', 1500, 190, 0.32, 0.3), tone('square', 240, 60, 0.2, 0.2)],
+  // calling a heavy move off
+  fake: [noise(900, 2600, 0.07, 0.16), tone('triangle', 300, 520, 0.07, 0.14)],
   // pits and pillars
   stage_warning: [tone('square', 330, 330, 0.12, 0.12), tone('square', 330, 330, 0.12, 0.12, 0.24), rumble(120, 60, 0.8, 0.5)],
   pit_open: [rumble(300, 35, 0.6, 1), noise(900, 150, 0.4, 0.4)],
@@ -56,8 +55,8 @@ const RECIPES: Record<SoundId, Layer[]> = {
   pick_lock: tune('square', [523, 784], 0.05, 0.22),
   round_tie: tune('triangle', [440, 392, 440, 392], 0.13, 0.3),
   match_win: [...tune('square', [523, 523, 523, 659, 784, 659, 784, 1046], 0.11, 0.18), ...tune('triangle', [262, 262, 262, 330, 392, 330, 392, 523], 0.11, 0.3)],
-  // parry: a crack, a bell that rings on, and a little fanfare
-  parry: [noise(9000, 2500, 0.1, 0.7), rumble(900, 40, 0.4, 1), tone('triangle', 2640, 2600, 0.7, 0.34), tone('triangle', 3960, 3900, 0.5, 0.16), tone('square', 1320, 1310, 0.12, 0.2), ...tune('square', [784, 1175, 1568], 0.045, 0.16)],
+  // a kick that stopped something: a crack, a bell that rings on, and a little fanfare
+  counter: [noise(9000, 2500, 0.1, 0.7), rumble(900, 40, 0.4, 1), tone('triangle', 2640, 2600, 0.7, 0.34), tone('triangle', 3960, 3900, 0.5, 0.16), tone('square', 1320, 1310, 0.12, 0.2), ...tune('square', [784, 1175, 1568], 0.045, 0.16)],
   // sheriff
   gun_fire: [noise(6500, 900, 0.09, 0.6), rumble(700, 70, 0.14, 0.75), tone('square', 520, 70, 0.07, 0.2)],
   lasso_throw: [noise(900, 2600, 0.18, 0.25), tone('triangle', 260, 520, 0.16, 0.14)],
@@ -269,29 +268,6 @@ export function playSound(id: SoundId, opt: PlayOptions = {}): void {
   for (const l of RECIPES[id]) playLayer(ac, bus, l, now + l.at, pitch);
 }
 
-/** The "you could parry this" sound: a short, quiet tone that climbs for `seconds` and peaks when you should kick. */
-export function playRise(seconds: number, x: number): void {
-  if (!ctx) return; // (nothing has made a sound yet)
-  const { ac, out } = audio();
-  const t = ac.currentTime;
-  const s = Math.max(0.06, seconds);
-  const pan = ac.createStereoPanner();
-  pan.pan.value = Math.max(-0.6, Math.min(0.6, ((x - ears) / 540) * 0.6));
-  pan.connect(out);
-  for (const [wave, from, to, vol] of [['triangle', 520, 1180, 0.13]] as const) {
-    const osc = ac.createOscillator();
-    const gain = ac.createGain();
-    osc.type = wave;
-    osc.frequency.setValueAtTime(from, t);
-    osc.frequency.exponentialRampToValueAtTime(to, t + s);
-    gain.gain.setValueAtTime(vol * 0.15, t);
-    gain.gain.exponentialRampToValueAtTime(vol, t + s); // louder and louder...
-    gain.gain.exponentialRampToValueAtTime(0.001, t + s + 0.06); // ...then gone
-    osc.connect(gain).connect(pan);
-    osc.start(t);
-    osc.stop(t + s + 0.08);
-  }
-}
 
 function playLayer(ac: AudioContext, out: AudioNode, l: Layer, t: number, pitch: number): void {
   const gain = ac.createGain();

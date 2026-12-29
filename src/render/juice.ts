@@ -16,7 +16,7 @@ import type { Fighter, GameEvent, World } from '../sim/types.ts';
 import { flushFx } from './cards.ts';
 import { Particles, pick, rand } from './particles.ts';
 import { findSprite } from './sprites.ts';
-import { koFx } from './vfx.ts';
+import { koFx } from './fx/knockouts.ts';
 import { pixelRing, snap, title } from './pixels.ts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -71,11 +71,11 @@ export interface MatchStats {
   hits: number;
   bestCombo: number;
   bestHit: number;
-  parries: number;
+  counters: number;
   time: number; // seconds of fighting
   rounds: { winner: number; classes: string[] }[]; // who won each round, and who everyone was
 }
-const noStats = (): MatchStats => ({ dealt: 0, taken: 0, hits: 0, bestCombo: 0, bestHit: 0, parries: 0, time: 0, rounds: [] });
+const noStats = (): MatchStats => ({ dealt: 0, taken: 0, hits: 0, bestCombo: 0, bestHit: 0, counters: 0, time: 0, rounds: [] });
 
 export class Juice {
   /** Seconds the whole game should freeze for (offline only; the App counts it down). */
@@ -91,9 +91,9 @@ export class Juice {
   /** Seconds since the last K.O. (large = none), and where. */
   koAge = 99;
   koAt = { x: 540, y: 540 };
-  /** Seconds since the last parry, where it was, which way the thing went and how strong the rally is. */
-  parryAge = 99;
-  parry = { x: 0, y: 0, angle: 0, power: 1, mine: true };
+  /** Seconds since a kick last stopped something, where it was, which way the thing went and how strong the rally is. */
+  counterAge = 99;
+  counter = { x: 0, y: 0, angle: 0, power: 1, mine: true };
   /** Icons of abilities that just came back, popping up over your head. */
   icons: { id: string; age: number }[] = [];
   /** The local player's running combo. */
@@ -136,7 +136,7 @@ export class Juice {
     this.recoil.clear();
     this.flash.clear();
     this.shakeAmp = this.hurt = this.hitMarker = this.hitstop = this.kickX = this.kickY = 0;
-    this.koAge = this.parryAge = 99;
+    this.koAge = this.counterAge = 99;
     this.icons = [];
     this.combo = { hits: 0, damage: 0, age: 99, pop: 0 };
     this.stats = noStats();
@@ -160,7 +160,7 @@ export class Juice {
     this.vis = v;
     this.localId = localId;
     if (e.type === 'damage') this.hit(e, world, localId, v);
-    else if (e.type === 'parry') this.parried(e, v);
+    else if (e.type === 'counter') this.countered(e, v);
     else if (e.type === 'fx') {
       if (e.fx === 'ring') this.waves.push({ x: e.x, y: e.y, color: e.color, radius: e.radius, duration: e.duration, age: 0, thick: 1 });
       this.spray(e.x, e.y, e.fx === 'burst' ? 6 : 4, [e.color, '#ffffff', e.color], e.radius * 4 + 60, 0.35);
@@ -229,16 +229,16 @@ export class Juice {
     if (target && target.hp <= 0 && target.kind === 'player' && (this.koAge > 1 || this.koId !== target.id)) this.knockout(target, a, e.sourceId);
   }
 
-  /** PARRY! Freeze, flash, a burst of lines, a shower of sparks the way it went. */
-  private parried(e: Extract<GameEvent, { type: 'parry' }>, v: Tuning['visuals']): void {
+  /** A kick stopped something. Freeze, flash, a burst of lines, a shower of sparks the way it went. */
+  private countered(e: Extract<GameEvent, { type: 'counter' }>, v: Tuning['visuals']): void {
     const mine = e.fighterId === this.localId;
-    if (mine) this.stats.parries++;
+    if (mine) this.stats.counters++;
     const color = mine ? PINK : '#ff2a1a';
-    this.parryAge = 0;
+    this.counterAge = 0;
     this.ripple(e.x, e.y, 0.8, 300, 0.4);
     this.split = Math.max(this.split, 0.6);
-    this.parry = { x: e.x, y: e.y, angle: e.angle, power: e.power, mine };
-    this.hitstop = Math.max(this.hitstop, v.parryStop);
+    this.counter = { x: e.x, y: e.y, angle: e.angle, power: e.power, mine };
+    this.hitstop = Math.max(this.hitstop, v.counterStop);
     this.shake(9 + e.power * 3, Math.cos(e.angle), Math.sin(e.angle));
     this.flash.set(e.fighterId, 0.16);
     for (const [r, t, c] of [[90, 0.2, '#ffffff'], [170, 0.32, color], [260, 0.45, '#0b0b0e']] as const) this.waves.push({ x: e.x, y: e.y, color: c, radius: r, duration: t, age: 0, thick: 2 });
@@ -458,7 +458,7 @@ export class Juice {
     this.hurt = Math.max(0, this.hurt - dt * 2.2);
     this.hitMarker = Math.max(0, this.hitMarker - dt * 6);
     this.koAge += dt;
-    this.parryAge += dt;
+    this.counterAge += dt;
     for (const i of this.icons) i.age += dt;
     this.icons = this.icons.filter((i) => i.age < 0.9);
     this.split = Math.max(0, this.split - dt * 4);
@@ -497,11 +497,11 @@ export class Juice {
     this.icons.push({ id, age: 0 });
   }
 
-  /** The burst of lines behind a parry (drawn under the fighters). */
-  drawParryBurst(ctx: Ctx): void {
-    const k = this.parryAge / 0.28;
+  /** The burst of lines behind it (drawn under the fighters). */
+  drawCounterBurst(ctx: Ctx): void {
+    const k = this.counterAge / 0.28;
     if (k >= 1) return;
-    const { x, y, mine } = this.parry;
+    const { x, y, mine } = this.counter;
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * TAU + (i % 3) * 0.09;
       const from = 46 + k * 190 + (i % 2) * 24;
@@ -511,15 +511,15 @@ export class Juice {
     }
   }
 
-  /** "PARRY!" over the spot, with a count when it's a rally. */
-  drawParryText(ctx: Ctx, left: number): void {
-    const t = this.parryAge;
-    if (t > 0.75 || (t > 0.6 && Math.floor(t * 30) % 2)) return;
-    const { x, y, mine, power } = this.parry;
+  /** Something big going back and forth: "RALLY!" over the spot. */
+  drawRally(ctx: Ctx, left: number): void {
+    const t = this.counterAge;
+    const { x, y, mine, power } = this.counter;
+    if (power < 1.3 || t > 0.75 || (t > 0.6 && Math.floor(t * 30) % 2)) return;
     const size = t < 0.05 ? 56 : t < 0.1 ? 48 : 40;
     const cx = Math.max(left + 150, Math.min(left + 930, x));
     const top = Math.max(20, y - 130 - Math.min(1, t * 5) * 14);
-    title(ctx, power > 1.9 ? 'RALLY!!' : power > 1.3 ? 'PARRY!!' : 'PARRY!', cx, top, size, t < 0.05 ? '#ffffff' : mine ? PINK : '#ff2a1a', 'center', '#0b0b0e');
+    title(ctx, power > 1.9 ? 'RALLY!!' : 'RALLY!', cx, top, size, t < 0.05 ? '#ffffff' : mine ? PINK : '#ff2a1a', 'center', '#0b0b0e');
   }
 
   drawNumbers(ctx: Ctx, dt: number, v: Tuning['visuals']): void {

@@ -1,0 +1,193 @@
+/* ---------- Pick your fighter ---------- */
+.menu-box.select {
+  width: calc(590 * var(--u));
+  gap: calc(4 * var(--u));
+  padding-bottom: calc(6 * var(--u));
+}
+.select-main {
+  display: flex;
+  gap: calc(10 * var(--u));
+}
+.roster {
+  width: calc(184 * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--u));
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(5, calc(34 * var(--u)));
+  gap: calc(3 * var(--u));
+}
+.menu-box .tile {
+  position: relative;
+  height: calc(32 * var(--u));
+  padding: 0;
+  overflow: hidden;
+  line-height: 0;
+  text-align: center;
+  background: var(--theme);
+}
+.tile canvas {
+  width: calc(42 * var(--u)); /* 2 per art pixel; the tile cuts off the edges */
+  height: calc(42 * var(--u));
+  margin-left: calc(-4 * var(--u));
+  image-rendering: pixelated;
+}
+.menu-box .tile:hover {
+  background: var(--paper);
+}
+.menu-box .tile.selected {
+  background: var(--theme);
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--ink);
+  z-index: 1;
+}
+.tile.selected::after,
+.tile.theirs::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(4 * var(--u));
+  background: var(--blue);
+}
+.tile.theirs::after {
+  inset: 0 0 auto;
+  background: var(--hot);
+}
+.menu-box .tile.empty {
+  background: repeating-linear-gradient(135deg, var(--shade) 0 var(--u), transparent 0 calc(4 * var(--u)));
+}
+.tiles.small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(2 * var(--u));
+}
+.menu-box .tiles.small .tile {
+  width: calc(21 * var(--u));
+  height: calc(16 * var(--u));
+}
+.tiles.small .tile canvas {
+  width: calc(21 * var(--u));
+  height: calc(21 * var(--u));
+  margin: 0;
+}
+.menu-box .tiles.small .tile.any {
+  width: auto;
+  padding: 0 calc(5 * var(--u));
+  background: var(--ink);
+  line-height: 1;
+}
+.menu-box .tiles.small .tile.any.selected {
+  background: var(--blue);
+}
+.chosen {
+  position: relative;
+  flex: 1;
+  min-height: calc(76 * var(--u));
+  overflow: hidden;
+  background: var(--theme);
+}
+.chosen canvas {
+  position: absolute;
+  left: calc(40 * var(--u));
+  top: max(calc(3 * var(--u)), calc(100% - 134 * var(--u)));
+  width: calc(105 * var(--u)); /* 5 per art pixel */
+  image-rendering: pixelated;
+}
+.chosen b {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: calc(4 * var(--u)) calc(6 * var(--u)) calc(2 * var(--u));
+  font: normal calc(16 * var(--u)) / 1 var(--wide);
+  text-transform: uppercase;
+  color: var(--paper);
+  background: var(--ink);
+}
+.details {
+  flex: 1;
+  border-top: calc(6 * var(--u)) solid var(--theme);
+  padding-top: calc(4 * var(--u));
+}
+.details .tagline {
+  color: var(--dim);
+}
+.ratings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(1 * var(--u)) calc(16 * var(--u));
+  margin: calc(3 * var(--u)) 0 calc(4 * var(--u));
+}
+.ratings div {
+  display: flex;
+  justify-content: space-between;
+}
+.blocks {
+  display: flex;
+  gap: var(--u);
+}
+.blocks * {
+  width: calc(10 * var(--u));
+  height: calc(7 * var(--u));
+  background: var(--shade);
+}
+.blocks u {
+  background: var(--ink);
+}
+.details ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.forms {
+  display: flex;
+  gap: calc(3 * var(--u));
+  margin-bottom: calc(4 * var(--u));
+}
+.details li {
+  display: flex;
+  gap: calc(6 * var(--u));
+  align-items: flex-start;
+  margin-bottom: calc(2 * var(--u));
+  min-height: calc(29 * var(--u));
+}
+.details li.off {
+  opacity: 0.45;
+}
+.details li img {
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+  image-rendering: pixelated;
+  background: var(--ink); /* (the icons are plain white) */
+  outline: calc(2 * var(--u)) solid var(--ink);
+  margin: calc(2 * var(--u));
+}
+.details li b,
+.combo b {
+  font-weight: normal;
+  text-transform: uppercase;
+}
+.details p {
+  color: var(--dim);
+}
+.menu-box kbd {
+  font: inherit;
+  color: var(--pink);
+  background: var(--ink);
+  padding: 0 calc(2 * var(--u));
+}
+.combo {
+  background: var(--pink);
+  padding: calc(3 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u));
+}
+/* A box on top of another screen */
+.screen.over {
+  background: rgba(11, 11, 14, 0.7);
+}
+.menu-box.bot-menu {
+  width: calc(300 * var(--u));
+}
+.bot-menu p {
+  margin: 0;
+  color: var(--dim);
+}

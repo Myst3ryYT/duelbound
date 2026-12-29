@@ -13,7 +13,6 @@ import { updateObjects } from './objects.ts';
 import { collideFightersWithPlaceables, updatePlaceables } from './placeables.ts';
 import { checkPullStuck, checkSlam, tickHitstun, tickStatusTimers, updateKnockback, updatePull } from './status.ts';
 import { runKick } from './kick.ts';
-import { runParry } from './parry.ts';
 import { updateProps } from './props.ts';
 import { fallIntoPits, newStage, updateStage } from './stage.ts';
 import { updateZones } from './zones.ts';
@@ -74,7 +73,7 @@ export function createTrainingWorld(tuning: Tuning, classId: string): World {
     stage: newStage(tuning),
     events: [],
     nextId: 1,
-    options: { cooldownsDisabled: false, dummyFires: false, damage: 1, parry: tuning.parry },
+    options: { cooldownsDisabled: false, dummyFires: false, damage: 1, kick: tuning.kick },
   };
   const c = tuning.world.arenaSize / 2;
   const d = tuning.player.spawnDistance;
@@ -115,7 +114,7 @@ export function stepWorld(world: World, inputs: Map<number, PlayerInput>, tuning
   const dt = 1 / tuning.world.tickRate;
   world.events.length = 0;
   world.options.damage = tuning.rules.damage;
-  world.options.parry = tuning.parry;
+  world.options.kick = tuning.kick;
 
   // Match round flow: during the countdown and result screens everything is frozen
   // (players can still turn to aim).
@@ -150,7 +149,6 @@ export function stepWorld(world: World, inputs: Map<number, PlayerInput>, tuning
     if (!input) continue;
 
     updateAim(f, input);
-    runParry(world, tuning, f, input, dt);
     if (f.rootedT > 0 || f.stunT > 0 || f.hitstunT > 0 || f.pullById) {
       f.vx = 0;
       f.vy = 0;
@@ -200,7 +198,7 @@ export function createMatchWorld(tuning: Tuning, mode: 'bot' | 'online', classes
     stage: newStage(tuning),
     events: [],
     nextId: 1,
-    options: { cooldownsDisabled: false, dummyFires: false, damage: 1, parry: tuning.parry },
+    options: { cooldownsDisabled: false, dummyFires: false, damage: 1, kick: tuning.kick },
   };
   classes.forEach((classId, i) => {
     newFighter(world, {
@@ -222,8 +220,4 @@ export function createMatchWorld(tuning: Tuning, mode: 'bot' | 'online', classes
     f.aimY = f.y;
   }
   return world;
-}
-
-export function findFighter(world: World, id: number): Fighter | undefined {
-  return world.fighters.find((f) => f.id === id);
 }

@@ -7,7 +7,7 @@ import { PINK } from '../config/palette.ts';
 import { COMFORT } from '../platform/comfort.ts';
 import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
 import { classInfo } from '../ui/classInfo.ts';
-import { getFacings, outlineOf, washed } from './sprites.ts';
+import { FRONT, getSheet, inked, washed } from './sprites.ts';
 import { barcode, globe, text, textWidth, title } from './pixels.ts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -41,7 +41,7 @@ export class Backdrop {
     const k = Math.max(1, Math.ceil(Math.max(cw / W, ch / H)));
     this.bottom = Math.min(H, Math.floor((H + ch / k) / 2));
     this.poster();
-    // The menus stay above the black strip (style.css, .home).
+    // The menus stay above the black strip (styles/menu.css).
     const strip = Math.round((TICKER_H * k * window.innerHeight) / ch);
     if (strip !== this.strip) document.documentElement.style.setProperty('--ticker', `${(this.strip = strip)}px`);
 
@@ -82,18 +82,16 @@ export class Backdrop {
     globe(g, 292, 44, 26, t, INK);
 
     // The fighter, eight times life size
-    const set = getFacings(getClass(id)?.sprite ?? '');
-    if (set) {
-      const f = set.front[1 + (Math.floor(t * 1.5) % 2)];
+    const f = getSheet(getClass(id)?.sprite ?? '')?.icon(FRONT, 'walk', Math.floor(t * 2) % 4);
+    if (f) {
       const k = 8;
       const fresh = COMFORT.calm ? 1 : Math.min(1, (t % HOLD) / 0.45);
       const x = 284 + Math.round((1 - fresh) ** 3 * 220);
-      const y = 36 + (Math.floor(t * 1.5) % 2) * 2;
+      const y = 22;
       const w = f.image.width;
       const h = f.image.height;
       g.drawImage(washed(f.image, INK), x + 10, y + 10, w * k, h * k);
-      g.drawImage(outlineOf(f.image, INK), x - k / 2, y - k / 2, w * k + k, h * k + k);
-      g.drawImage(f.image, x, y, w * k, h * k);
+      g.drawImage(inked(f.image, INK), x - k, y - k, (w + 2) * k, (h + 2) * k);
     }
 
     // Print marks

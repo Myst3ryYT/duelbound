@@ -1,7 +1,6 @@
 /**
  * Pick your fighter. A grid of small tiles (room for 20 and more), the picked one large underneath, and
- * everything they can do on the right. Against a bot you also pick who it plays and how good it is; online
- * it shows what the other player is up to and which rules you're playing with.
+ * everything they can do on the right. Online it also shows what the others are up to.
  */
 import { ICON_FILE } from '../config/assets.ts';
 import type { Keybinds } from '../config/keybinds.ts';
@@ -9,23 +8,14 @@ import { allowPath, ruleValue, type Rules } from '../config/rules.ts';
 import { playSound } from '../audio/sfx.ts';
 import { keyLabel } from '../input/keyLabels.ts';
 import { profile } from '../net/account.ts';
-import { BOT_DIFFICULTIES, type BotDifficulty } from '../sim/bot.ts';
 import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
 import { ACTIONS } from '../sim/types.ts';
 import { classInfo } from './classInfo.ts';
 import { BACK, Screen } from './screen.ts';
-import { drawHead, drawPortrait } from './uiFeel.ts';
+import { classTile, drawHead, drawPortrait } from './uiFeel.ts';
 
 const PER_ROW = 5;
 const FORM_SLOTS: string[] = ['primary', 'secondary', 'ability1']; // what changes with the Shifter's animal
-
-export type CharSelectMode = 'training' | 'bot' | 'online';
-
-export interface CharSelection {
-  classId: string;
-  botClass: string; // 'random' or a class id
-  difficulty: BotDifficulty;
-}
 
 interface Person {
   name: string;
@@ -35,15 +25,14 @@ interface Person {
 }
 
 interface Handlers {
-  confirm?: (sel: CharSelection) => void; // training / bot
-  change?: (classId: string, ready: boolean) => void; // online: every new pick and every "ready"
+  confirm?: (classId: string) => void; // against the dummy or a bot
+  change?: (classId: string, ready: boolean) => void; // online: every new pick and every "ready" (without this, we're on our own)
   rules?: () => void; // the rules strip was clicked (no strip without this)
   back: () => void;
 }
 
 export class CharacterSelect extends Screen {
-  private mode: CharSelectMode = 'training';
-  private sel: CharSelection = { classId: CLASS_ORDER[0], botClass: 'random', difficulty: 'normal' };
+  private classId = CLASS_ORDER[0];
   private ready = false;
   private form = 0; // the Shifter: which animal's moves are shown
   private theirs: string[] = []; // what the other side has picked
@@ -60,13 +49,9 @@ export class CharacterSelect extends Screen {
         <div class="select-main">
           <div class="roster">
             <div class="tiles" data-id="tiles"></div>
-            <div class="chosen"><canvas data-id="big" width="21" height="28"></canvas><b data-id="name"></b></div>
+            <div class="chosen"><canvas data-id="big" width="21" height="30"></canvas><b data-id="name"></b></div>
           </div>
           <div class="details" data-id="details"></div>
-        </div>
-        <div class="bot-options" data-id="botOptions">
-          <span class="label">Bot plays</span><div class="tiles small" data-id="botClasses"></div>
-          <span class="label">Skill</span><div class="row" data-id="difficulty"></div>
         </div>
         <div class="lineup" data-id="lineup"></div>
         <div class="row bottom">
@@ -77,17 +62,16 @@ export class CharacterSelect extends Screen {
     this.onClick('back', () => this.handlers.back());
     this.onClick('rules', () => this.handlers.rules?.());
     this.onClick('confirm', () => {
-      if (this.mode === 'online') {
+      if (this.online) {
         this.ready = !this.ready;
-        this.handlers.change?.(this.sel.classId, this.ready);
+        this.handlers.change?.(this.classId, this.ready);
         this.refresh();
-      } else this.handlers.confirm?.({ ...this.sel });
+      } else this.handlers.confirm?.(this.classId);
     });
   }
 
-  open(mode: CharSelectMode, initial: Partial<CharSelection>, handlers: Handlers): void {
-    this.mode = mode;
-    this.sel = { ...this.sel, ...initial };
+  open(classId: string, handlers: Handlers): void {
+    this.classId = classId;
     this.ready = false;
     this.theirs = [];
     this.people = [];
@@ -95,24 +79,32 @@ export class CharacterSelect extends Screen {
     this.rules = {};
     this.handlers = handlers;
     this.setNote('');
-    this.el('botOptions').hidden = mode !== 'bot';
     this.el('rules').hidden = !handlers.rules;
-    this.el('lineup').hidden = mode !== 'online';
+    this.el('lineup').hidden = !this.online;
     this.refresh();
     this.show();
-    this.animate();
+  }
+
+  show(): void {
+    const again = this.isOpen;
+    super.show();
+    if (!again) this.animate();
+  }
+
+  private get online(): boolean {
+    return !!this.handlers.change;
   }
 
   /** Online, Esc doesn't leave: that would cost someone their match by accident. */
   escape(): void {
-    if (this.mode !== 'online') super.escape();
+    if (!this.online) super.escape();
   }
 
   /** The picked fighter walks on the spot. */
   private animate = (): void => {
     if (!this.isOpen) return;
     const t = performance.now() / 1000;
-    drawPortrait(this.el<HTMLCanvasElement>('big'), this.sel.classId, t, true, 'front', profile()?.look, getClass(this.sel.classId)?.forms?.[this.form].sprite);
+    drawPortrait(this.el<HTMLCanvasElement>('big'), this.classId, t, true, 'front', profile()?.look, getClass(this.classId)?.forms?.[this.form].sprite);
     requestAnimationFrame(this.animate);
   };
 
@@ -130,8 +122,8 @@ export class CharacterSelect extends Screen {
 
   /** Online: everyone in a row, our side first. Whoever is ready is green all over. */
   private showLineup(): void {
-    if (this.mode !== 'online') return;
-    const all: (Person & { me?: boolean })[] = [{ name: 'You', classId: this.sel.classId, ready: this.ready, mate: true, me: true }, ...this.people];
+    if (!this.online) return;
+    const all: (Person & { me?: boolean })[] = [{ name: 'You', classId: this.classId, ready: this.ready, mate: true, me: true }, ...this.people];
     this.el('lineup').replaceChildren(...all.map((p) => {
       const d = document.createElement('div');
       d.className = `${p.ready ? 'ready' : ''} ${p.mate ? 'mate' : 'foe'}`;
@@ -174,65 +166,31 @@ export class CharacterSelect extends Screen {
     this.el('note').textContent = text;
   }
 
-  private tile(id: string, pick: () => void, className: string, label = ''): HTMLButtonElement {
-    const b = document.createElement('button');
-    b.className = `tile ${className}`;
-    b.title = getClass(id)?.name ?? label;
-    b.setAttribute('aria-label', b.title);
-    if (label) b.textContent = label;
-    else {
-      b.style.setProperty('--theme', classInfo(id).color);
-      const c = document.createElement('canvas');
-      c.width = c.height = 21;
-      drawHead(c, id);
-      b.append(c);
-    }
-    b.addEventListener('click', () => {
-      playSound('ui_click');
-      pick();
-      this.refresh();
-    });
-    return b;
-  }
-
   private refresh(): void {
-    const { classId, botClass, difficulty } = this.sel;
+    const { classId } = this;
     const tiles: HTMLElement[] = CLASS_ORDER.map((id) =>
-      this.tile(id, () => {
-        this.sel.classId = id;
+      classTile(id, `${id === classId ? 'selected' : ''} ${this.theirs.includes(id) ? 'theirs' : ''}`, () => {
+        this.classId = id;
         this.form = 0;
-        if (this.mode !== 'online') return;
         this.ready = false;
         this.handlers.change?.(id, false);
-      }, `${id === classId ? 'selected' : ''} ${this.theirs.includes(id) ? 'theirs' : ''}`),
+        this.refresh();
+      }),
     );
     while (tiles.length % PER_ROW || tiles.length < PER_ROW * 2) tiles.push(Object.assign(document.createElement('i'), { className: 'tile empty' }));
     this.el('tiles').replaceChildren(...tiles);
     this.el('name').textContent = getClass(classId)?.name ?? '';
 
-    if (this.mode === 'bot') {
-      this.el('botClasses').replaceChildren(
-        this.tile('random', () => (this.sel.botClass = 'random'), `any ${botClass === 'random' ? 'selected' : ''}`, 'Anyone'),
-        ...CLASS_ORDER.map((id) => this.tile(id, () => (this.sel.botClass = id), id === botClass ? 'selected' : '')),
-      );
-      this.el('difficulty').replaceChildren(
-        ...BOT_DIFFICULTIES.map((d) => {
-          const b = this.tile(d.id, () => (this.sel.difficulty = d.id), '', d.name);
-          b.className = `chip ${d.id === difficulty ? 'selected' : ''}`;
-          return b;
-        }),
-      );
-    }
     this.showDetails();
     const confirm = this.el('confirm');
-    confirm.textContent = this.mode === 'online' ? (this.ready ? "You're ready! Click to undo" : 'Ready up') : 'Start';
-    this.root.classList.toggle('is-ready', this.mode === 'online' && this.ready);
+    confirm.textContent = this.online ? (this.ready ? "You're ready! Click to undo" : 'Ready up') : 'Start';
+    this.root.classList.toggle('is-ready', this.online && this.ready);
     this.showLineup();
   }
 
   /** The right-hand side: ratings and what every button does. */
   private showDetails(): void {
-    const cls = getClass(this.sel.classId);
+    const cls = getClass(this.classId);
     if (!cls) return;
     const info = classInfo(cls.id);
     const blocks = (label: string, value: number) => {

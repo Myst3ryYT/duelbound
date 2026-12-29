@@ -13,10 +13,10 @@ import { greyHealth } from '../sim/classes/shifter/names.ts';
 import { classInfo } from '../ui/classInfo.ts';
 import { itemOf, type Look } from '../config/cosmetics.ts';
 import { ART_PIXEL } from '../config/assets.ts';
-import { cardFx } from './vfx.ts';
+import { cardFx } from './fx/cards.ts';
 import { dressed, sheetOf } from './cosmetics.ts';
-import { findSprite, getSprite, outlineOf, washed } from './sprites.ts';
-import { barcode, text, textWidth, title } from './pixels.ts';
+import { findSprite, getSprite, inked, washed } from './sprites.ts';
+import { barcode, stamp, text, textWidth, title } from './pixels.ts';
 import type { Juice } from './juice.ts';
 import { SCREEN_H, SCREEN_W } from './view.ts';
 
@@ -35,7 +35,7 @@ export interface HudAbility {
   chargeMax?: number;
   ready: boolean; // can be used right now
   disabled?: boolean; // switched off: drawn greyed out
-  basic?: boolean; // the dash, kick and parry, which every class has: shown in their own row
+  basic?: boolean; // the dash and the kick, which every class has: shown in their own row
 }
 
 /** Extra things the game screen wants shown. */
@@ -191,9 +191,13 @@ function portrait(ctx: Ctx, f: Fighter, x: number, y: number, w: number, h: numb
   ctx.fillRect(x, y, w, h);
   const card = f.kind === 'player' && !hurt ? itemOf(st.looks[f.id]?.card) : undefined;
   cardFx(card)?.(ctx, x, y, w, h, u, st.clock, card!);
-  ctx.fillStyle = 'rgba(11,11,14,0.18)';
-  if (!card) for (let i = 0; i < h; i += 4) ctx.fillRect(x + w - Math.max(0, i - h * 0.3), y + i, w, 4); // without a card: a darker corner, cut on the diagonal
-  const s = f.kind === 'dummy' ? findSprite('dummy') : (dressed(f.classId, st.looks[f.id], st.clock, sheetOf(f))?.front[0] ?? findSprite(sheetOf(f)));
+  // Without a card: a darker corner, cut on the diagonal
+  if (!card)
+    stamp(ctx, `corner ${w} ${h}`, x, y, w, h, (g) => {
+      g.fillStyle = 'rgba(11,11,14,0.18)';
+      for (let i = 0; i < h; i += 4) g.fillRect(w - Math.max(0, i - h * 0.3), i, w, 4);
+    });
+  const s = f.kind === 'dummy' ? findSprite('dummy') : (dressed(f.classId, st.looks[f.id], st.clock, sheetOf(f))?.icon() ?? findSprite(sheetOf(f)));
   if (s) {
     const bob = f.hp > 0 && Math.floor(st.clock * 2 + f.side) % 2 ? 0 : u;
     const pw = (s.size / ART_PIXEL) * u;
@@ -203,8 +207,7 @@ function portrait(ctx: Ctx, f: Fighter, x: number, y: number, w: number, h: numb
       ctx.translate(x * 2 + w, 0); // they look at you
       ctx.scale(-1, 1);
     }
-    ctx.drawImage(outlineOf(s.image, INK), left - u, y + u + bob - u, pw + u * 2, ph + u * 2);
-    ctx.drawImage(f.hp <= 0 ? washed(s.image, 'rgba(11,11,14,0.7)') : s.image, left, y + u + bob, pw, ph);
+    ctx.drawImage(inked(s.image, INK, f.hp <= 0 ? 'rgba(11,11,14,0.7)' : ''), left - u, y + bob, pw + u * 2, ph + u * 2);
   }
   ctx.restore();
 }
@@ -228,7 +231,7 @@ function drawCombo(ctx: Ctx, j: Juice): void {
 }
 
 /**
- * Your class's four abilities. (Dash, kick and parry are the same for everyone, so they're in their
+ * Your class's four abilities. (The dash and the kick are the same for everyone, so they're in their
  * own row underneath, see drawBasics.) At a glance:
  *  - ready:        full colour with a bright frame
  *  - cooling down: dark, filling back up from the bottom, big seconds number
@@ -303,7 +306,7 @@ function drawAbilities(ctx: Ctx, abilities: HudAbility[]): void {
   });
 }
 
-/** Dash, kick and parry: small bars that fill back up. Blue = ready. (Also shown under your feet.) */
+/** The dash and the kick: small bars that fill back up. Blue = ready. (Also shown under your feet.) */
 function drawBasics(ctx: Ctx, basics: HudAbility[]): void {
   basics.forEach((a, i) => {
     const w = 116;

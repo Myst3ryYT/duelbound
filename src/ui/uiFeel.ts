@@ -5,8 +5,31 @@
 import { playSound } from '../audio/sfx.ts';
 import type { Look } from '../config/cosmetics.ts';
 import { dressed } from '../render/cosmetics.ts';
-import { findSprite } from '../render/sprites.ts';
+import { findSprite, FRONT, SIDE } from '../render/sprites.ts';
 import { getClass } from '../sim/classes/registry.ts';
+import { classInfo } from './classInfo.ts';
+
+/** A button with a click sound. */
+export function textButton(label: string, className: string, go: () => void): HTMLButtonElement {
+  const b = Object.assign(document.createElement('button'), { textContent: label, className });
+  b.addEventListener('click', () => {
+    playSound('ui_click');
+    go();
+  });
+  return b;
+}
+
+/** A small tile with a fighter's face on it. */
+export function classTile(id: string, className: string, go: () => void): HTMLButtonElement {
+  const b = textButton('', `tile ${className}`, go);
+  b.title = getClass(id)?.name ?? '';
+  b.setAttribute('aria-label', b.title);
+  b.style.setProperty('--theme', classInfo(id).color);
+  const c = Object.assign(document.createElement('canvas'), { width: 21, height: 21 });
+  drawHead(c, id);
+  b.append(c);
+  return b;
+}
 
 export function setupUiFeel(root: HTMLElement): void {
   // The menus are designed for 640 x 360 pixels. --u is how many screen pixels each one gets.
@@ -27,18 +50,17 @@ export function drawPortrait(canvas: HTMLCanvasElement, classId: string, time = 
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = false;
-  const set = dressed(classId, look, 0, sheet)?.[view];
-  const s = set ? set[walking ? 1 + (Math.floor(time * 7) % 2) : 0] : findSprite(sheet);
+  const s = dressed(classId, look, 0, sheet)?.icon(view === 'side' ? SIDE : FRONT, walking ? 'walk' : 'stand', walking ? Math.floor(time * 8) % 4 : 0) ?? findSprite(sheet);
   if (!s) return;
   const w = canvas.width;
   const h = Math.round(w * s.aspect);
-  const bob = walking ? Math.floor(time * 7) % 2 : Math.floor(time * 1.6) % 2;
-  ctx.drawImage(s.image, 0, canvas.height - h - (bob ? 1 : 0), w, h);
+  const bob = !walking && Math.floor(time * 1.6) % 2 ? 1 : 0;
+  ctx.drawImage(s.image, 0, canvas.height - h - bob, w, h);
 }
 
 /** Just the head and shoulders, for small tiles (a 21 x 21 canvas). False = the picture hasn't loaded yet. */
 export function drawHead(canvas: HTMLCanvasElement, classId: string, look?: Look): boolean {
-  const s = dressed(classId, look)?.front[0] ?? findSprite(getClass(classId)?.sprite ?? '');
+  const s = dressed(classId, look)?.icon() ?? findSprite(getClass(classId)?.sprite ?? '');
   const ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);

@@ -27,11 +27,12 @@ Other commands:
 
 ## Playing online
 
-Click **Friendly match**. Your room is open straight away.
+Click **Friendly match**. Your room is open straight away. Nobody around? **Add bot**, then click the button under it to
+choose how good it is and who it plays. In a 2v2 every bot has its own settings.
 
 1. **Friends:** click your player icon (top right). Add someone by their account name; once they say yes you see each other online. Click **Invite** and they get a pop-up wherever they are in the game.
 2. **No account:** send the link or the 5-letter code. They open the link, or type the code under *Got a code?*.
-3. **Rules:** the host can change them, also between matches: rounds, time, health, damage, cooldowns, walking, dash, kick, parry, and which abilities are allowed. There are ready-made mixes ("One fewer" takes one ability away from everybody). Changing them un-readies both players.
+3. **Rules:** the host can change them, also between matches: rounds, time, health, damage, cooldowns, walking, dash, kick, and which abilities are allowed. There are ready-made mixes ("One fewer" takes one ability away from everybody). Changing them un-readies both players.
 4. Both pick a class and click **Ready up**.
 
 **2v2:** click *2v2* on the same screen. Up to three friends join with the same code (or an invite); anyone can move to a free seat, and the host can fill empty ones with bots and mix the teams. There is no friendly fire, and a round ends when both of a team are down. Everyone is connected to the host, so it runs best when the one with the best connection hosts. If someone drops out they have a few seconds to come back, then a bot plays on for them.
@@ -78,7 +79,7 @@ To run it on your own computer: `npm run build` once, then `npm run server` next
 
 - **Coins:** `src/config/coins.ts` has every way to earn them: a daily gift (a random amount), ranked wins, reaching a new division, gauntlet trophies, all the stars on a trophy, and achievements. Friendly matches, bot matches and single gauntlet fights pay nothing. The server pays them and sends the reason along, so every notice says what it was for. There's no real money anywhere.
 - **Achievements:** the list is `src/config/achievements.ts`. Each watches one number and is done when it reaches its goal. The numbers are counted in `src/game/feats.ts` (ranked, bots and gauntlet only); an ability reports its special moment with `emitFeat()`.
-- **Shop and locker:** about 195 cosmetics in ten kinds, in two halves. Character: paint, trails, auras, pets, entrances, knock-outs, victories. Card: backgrounds, frames, titles, and the fighter on it. The shop has two of every kind plus two random deals, and changes at 6 AM and 6 PM US Central time (`shopOn` in `cosmetics.ts`); the locker is where you wear them. The card (`src/render/card.ts`) is also the profile picture. They only change looks. Items and prices: `src/config/cosmetics.ts`; the effects behind them: `src/render/vfx.ts` (add an effect there, then name it in an item's `fx`). The server keeps the coins and checks every purchase.
+- **Shop and locker:** about 195 cosmetics in ten kinds, in two halves. Character: paint, trails, auras, pets, entrances, knock-outs, victories. Card: backgrounds, frames, titles, and the fighter on it. The shop has two of every kind plus two random deals, and changes at 6 AM and 6 PM US Central time (`shopOn` in `cosmetics.ts`); the locker is where you wear them. The card (`src/render/card.ts`) is also the profile picture. They only change looks. Items and prices: `src/config/cosmetics.ts`; the effects behind them: `src/render/fx/` (add an effect there, then name it in an item's `fx`). The server keeps the coins and checks every purchase.
 - **Admins:** the account named **GARDNN** (`OWNER` in `server/hub.ts`) is the owner. It sees *Admin panel* and *Test lab* on the main menu. The panel has four tabs. *Players*: coins, ranked points, ranked breaks, a fresh start in ranked, bans. *Ranked*: the matches of the last 30 days (each can be taken back), things worth a look, and starting the next season (owner only). *Reports*: reports, bugs and crashes (kept for 90 days). *Tools*: a message to everyone online, and a log of everything admins did. Only the owner can make other people admins.
 - **Test lab:** the match rules plus *Every number* (the dev panel), against the dummy, a bot or a friend. Nothing you change there touches ranked or the gauntlet.
 
@@ -101,27 +102,26 @@ The code is in `src/game/gauntlet.ts`, its screen in `src/ui/gauntletScreen.ts`.
 | Tab | training: switch class |
 | R | training: put the dummy back and refill its HP |
 | G | training: make the dummy shoot at you (on / off) |
-| F | kick (every class, see below) |
-| Left Shift | parry, and fake your own heavy moves (every class, see below) |
+| F | kick, and fake your own heavy moves (every class, see below) |
 | T | training: switch ability cooldowns on / off |
 | ` (the key left of 1) | open the dev panel |
 | Esc | pause menu (your moves, start over, settings, leave). In the menus it goes back. Online games keep running while it's open. |
 
-**Kick: for things.** F sends back anything big that's flying at you (press it just before it hits, and you can volley), and takes over
-whatever is standing around: a crate, a barrel, furniture, a tumbleweed, even the enemy's. It also shoves away whoever is in front of you,
-from quite far, and interrupts what they're winding up. Code: `src/sim/kick.ts`.
+**The kick** (F) is the one answer to everything that isn't a shot:
+- Kick someone who is winding up a heavy move: it's off, and they're stunned.
+- A heavy attack that lands just after you kick does nothing to you, and whoever did it up close is stunned.
+- Anything big that's flying at you goes back where you aim, harder every time. Whatever stands around becomes yours and flies.
+- Otherwise it shoves people away.
 
-**Parry: for attacks.** Press Left Shift just before a hammer, lunge, clap, leap, coil, sickle or horse hits you: nothing happens to you,
-and they stagger. Press it for nothing and you're stunned. Code: `src/sim/parry.ts`; which attacks count is up to each one (`HEAVY` in
-`src/sim/heavy.ts`). Shots, ropes, chains and trains can't be stopped: dodge them.
+Stopping something gives the kick back at once, a normal hit costs 2 seconds, and kicking nothing costs 3. The ring under
+everybody is their kick: empty = they have none, and it fills up again like a clock. Shots, ropes, chains and trains can't be
+stopped: dodge them. Code: `src/sim/kick.ts`; which moves are heavy: `src/sim/heavy.ts`.
 
-**The key.** Whichever button stops what's coming pops up over your head, pink when it's time. Code: `src/sim/threats.ts`.
-
-**Wind-ups and fakes.** Heavy moves take about 0.4 seconds to wind up: they crouch, draw back, and the weapon glints when it's ready
-(`src/render/windup.ts`). Press Left Shift during your own to call it off.
+**Wind-ups and fakes.** Heavy moves take about 0.4 seconds to wind up. You see it on the fighter (no markers): they draw back,
+and the weapon glints once when it's ready. Press F during your own to call it off.
 
 **Dashes.** Everyone's Space dash is back after 0.8 seconds. It's a short burst and then a slide; you can attack while you slide.
-The two little bars under your feet show your dash and kick; an ability that comes back pops up over your head with a sound.
+An ability that comes back pops up over your head with a sound.
 
 **Crates and barrels** come up out of the floor, two at a time and mirrored. They belong to nobody until someone sends them flying.
 Code: `src/sim/props.ts`.
@@ -196,7 +196,7 @@ The idea: five aces in someone are a flush, and a flush blows up.
 
 | Key | Does |
 | --- | --- |
-| Left click | Shuriken: hold to keep throwing three at once in a narrow fan. |
+| Left click | Shuriken: hold to keep throwing three at once in a quick burst. |
 | Right click | Kusarigama: a sickle on a chain, once around him. Whoever it catches is swung back the other way and thrown at his crosshair. If they hit a wall, a structure or furniture, that hurts and stuns them for a second. |
 | C | Smoke: he's gone, untouchable, and steps out of a second cloud at the crosshair a moment later. |
 | V | Blade: for two seconds everything thrown at him flies back towards his crosshair, a little scattered. Ropes and chains are cut. Beams, trains and melee get through. |
@@ -266,7 +266,8 @@ Also in `src/config/tuning.ts`: the `match:` group (countdown, round clock, roun
 A bot is two things working together:
 
 - **Hand-written skills** (`src/sim/bot.ts`): aiming ahead of you, dodging, walking around walls, and each class's
-  combos (bramble + lasso, build + hammer, mirror bank shots, track + chain + train, keeping the rally going...) and parries.
+  combos (bramble + lasso, build + hammer, mirror bank shots, track + chain + train, keeping the rally going...) and kicks. The brain is in
+  `src/sim/bot.ts`, how it plays each class in `src/sim/bot/plays.ts`.
 - **A small neural network per class** (`src/sim/botNet.ts`, weights in `src/sim/botWeights.ts`) that decides *when*:
   where to stand, when to rush in, which abilities to save. It learned by playing hundreds of thousands of rounds
   against the plain bots and against itself.
@@ -295,11 +296,12 @@ Each action lists the key(s) for it. Key names are explained at the top of the f
 it shows up in the game (refresh the page).
 
 Everything is drawn at **3 world units per pixel**, so pixels are always the same size (no mixels). The arena is 360 x 360
-pixels, characters are 21 x 27. A character sheet is 189 x 27: nine frames in a row, 3 facing down, 3 facing right,
-3 facing up (each: standing, step 1, step 2). Held weapons point **right**. The game adds the outlines itself. Ability icons are 24 x 24, white on nothing.
+pixels, characters stand about 21 x 27. A character sheet has three rows (seen from the side, the front and the back) of 42
+frames of 45 x 41: standing, walking, running, dashing, kicking, winding up, swinging, being hurt... Which column is what,
+and where the hands are in it, is in `src/config/poses.ts` (written by the art script). Held weapons point **right**. The game adds the outlines itself. Ability icons are 24 x 24, white on nothing.
 
 The art is made by a script: `python tools/art/make_art.py` (needs Python with Pillow and numpy); the characters are in
-`tools/art/characters.py`. **It overwrites its PNGs**, so once you've redrawn one by hand, delete its line from the
+`tools/art/characters.py` and `animals.py`, and the poses they all share in `tools/art/rig.py`. **It overwrites its PNGs**, so once you've redrawn one by hand, delete its line from the
 script. The first hand-drawn Sheriff is kept in `tools/art/sheriff_original_16x20.png`. The two fonts (normal and wide) come from `tools/art/make_font.py`.
 
 ### Sounds and music
@@ -317,7 +319,7 @@ Screen shake, hit-stop, slow motion, flashes, particles: the numbers are the `vi
 
 ### Abilities and classes
 
-The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` `conductor:`, `slugger:`, `fencer:`, `dealer:`, `shinobi:` and `shifter:` groups; the kick and parry are `kick:`).
+The numbers for every ability are in `src/config/tuning.ts` (look for the `sheriff:`, `refractor:`, `builder:` `conductor:`, `slugger:`, `fencer:`, `dealer:`, `shinobi:` and `shifter:` groups; the kick is `kick:`).
 
 How an ability *behaves* is in `src/sim/classes/<class>/`, one file per ability, for example
 `src/sim/classes/slugger/bat.ts`. Each file starts with a short description. The class's
@@ -332,7 +334,7 @@ To add a class (checklist):
 4. Add its numbers as a new group in `src/config/tuning.ts` (comment every line; the dev panel builds itself from this file).
 5. Add its art and sounds to `src/config/assets.ts`, and its menu text to `src/ui/classInfo.ts`.
    Characters with a sprite sheet are listed in `SHEETS` (see the comment there).
-6. Teach the bot to use it (a `play...` function in `src/sim/bot.ts`), add it to `CLASSES` in `src/sim/botNet.ts` and `tools/bots/arena.ts`, and retrain. Run the headless tests in your scratch folder or `npm run build` (typechecks everything).
+6. Teach the bot to use it (a `play...` function in `src/sim/bot/plays.ts`), add it to `CLASSES` in `src/sim/botNet.ts` and `tools/bots/arena.ts`, and retrain. Run the headless tests in your scratch folder or `npm run build` (typechecks everything).
 
 Things every class gets for free: the kick (F), hitstun, knockback (`src/sim/status.ts`), and some shared fighter variables:
 `vars.absorbHp` (a health pool that takes damage first, like the Sheriff's horse), `vars.airT` (airborne: passes over
@@ -344,7 +346,7 @@ its own resource, like the Frog's slime.
 
 Every screen has its own file in `src/ui/`: `menus.ts` (main menu), `characterSelect.ts` (room for 20 fighters), `friendlyScreen.ts`,
 `friendsPanel.ts` (the player icon), `rankedScreens.ts` (ranked, account), `rulesScreen.ts`, `shopScreen.ts` (shop and locker; the moving pictures are `stage.ts`), `settingsScreen.ts`, `helpScreen.ts`, `newsScreen.ts` (its text: `src/config/news.ts`, add an entry on top when you change something players notice), `reportBox.ts`, `adminScreen.ts`. The tutorial is `src/game/TutorialSession.ts` with `lessonBox.ts`. The animated logo is `logo.ts`; the little squares when you click are `menuFx.ts`, the rank emblems `src/render/emblem.ts`. The gauntlet's screen is `src/ui/gauntletScreen.ts`. The pause menu is `src/ui/pauseMenu.ts` and the
-end-of-match screen is `src/ui/matchOverMenu.ts`. Their look is in `src/style.css`.
+end-of-match screen is `src/ui/matchOverMenu.ts`. Their look is in `src/styles/`.
 
 ### Online settings
 
@@ -360,7 +362,7 @@ the guest draws, and how long to wait for a dropped player.
 | `src/config/` | Tuning numbers, keybinds, asset list. The things you tweak. |
 | `src/sim/` | The game rules. No drawing, sound or browser code (checked by `npm run typecheck`), so it can run without a window: for training bots, testing the netcode, or on a server. |
 | `src/input/` | Turns keyboard and mouse into a `PlayerInput` each tick. A controller would be another input source. |
-| `src/render/` | Draws the world (`Renderer.ts`), HUD (`hud.ts`), effects (`juice.ts`), shader effects (`post.ts`), trains (`railway.ts`) and the menu background (`backdrop.ts`). |
+| `src/render/` | Draws the world: `Renderer.ts` decides what comes when, `fighters.ts` draws the fighters (`animation.ts` picks their frame), `things.ts` everything else, `crosshair.ts` the crosshair. Also the HUD (`hud.ts`), effects (`juice.ts`), shader effects (`post.ts`), cosmetics (`fx/`), trains (`railway.ts`) and the menu background (`backdrop.ts`). |
 | `src/audio/` | Sound effects and music. |
 | `src/ui/` | HTML menus and the dev panel. |
 | `src/game/` | Glue: runs a session (input → simulation → visuals/sound). |

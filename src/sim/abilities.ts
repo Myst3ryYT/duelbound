@@ -82,7 +82,7 @@ export interface ObjectKindDef {
    * Non-solid ones (tumbleweed) get knocked around by every shot.
    */
   solid?: boolean;
-  big?: boolean; // big and slow enough to kick around: only these can be shoved or parried (kick.ts)
+  big?: boolean; // big and slow enough to kick around: only these can be shoved or sent back (kick.ts)
   flies?: boolean; // goes over structures, other objects and shots: it only touches fighters and the arena walls (a thrown bat)
   prop?: boolean; // the arena's own (props.ts): it stays until it's broken
   ownShotsPass?: boolean; // its owner's shots go straight past it (a baseball)
@@ -170,7 +170,7 @@ export function holdToPlace({ fighter: f, slot, pressed, released, stunned }: Ab
 
 /**
  * Making something in your hands before you throw it (Bramble): press, and it takes `seconds`. Call every tick; true on the
- * tick it's done. Drawn in render/windup.ts. Fighter variable: conjT = seconds left.
+ * tick it's done. Drawn in render/charging.ts. Fighter variable: conjT = seconds left.
  */
 export function conjure({ fighter: f, slot, pressed, dt }: AbilityContext, seconds: number): boolean {
   const v = f.vars;
@@ -243,11 +243,6 @@ function updateCharges(world: World, tuning: Tuning, f: Fighter, slot: ActionNam
   }
 }
 
-/** Give a cooldown back (e.g. it turned out to be blocked). */
-export function refundCooldown(f: Fighter, slot: ActionName): void {
-  f.cooldowns[slot] = 0;
-}
-
 /** Run all five abilities of one fighter for one tick. */
 export function runAbilities(world: World, tuning: Tuning, f: Fighter, input: PlayerInput, cls: ClassDef, dt: number): void {
   cls.tick?.(world, tuning, f, dt);
@@ -261,7 +256,7 @@ export function runAbilities(world: World, tuning: Tuning, f: Fighter, input: Pl
     f.cooldowns[a] = Math.max(0, f.cooldowns[a] - dt * rate);
     updateCharges(world, tuning, f, a, cls.abilities[a]);
   }
-  const stunned = f.stunT > 0 || f.hitstunT > 0 || f.vars.parryT > 0; // (a parry takes both hands)
+  const stunned = f.stunT > 0 || f.hitstunT > 0;
   if (stunned) f.placing = null;
 
   // While stunned every button counts as "not held", without firing a "released".

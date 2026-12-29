@@ -3,7 +3,7 @@ import { ART_PIXEL } from '../config/assets.ts';
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, Zone } from '../sim/types.ts';
 import { getSprite, type Sprite } from './sprites.ts';
-import { pixelRing, snap } from './pixels.ts';
+import { keep, pixelDisc, pixelRing, slash, snap } from './pixels.ts';
 
 type Ctx = CanvasRenderingContext2D;
 type Pos = { x: number; y: number };
@@ -27,28 +27,10 @@ export function leapHeight(f: Fighter, tuning: Tuning): number {
   return f.vars.leapT > 0 ? Math.sin(Math.PI * (1 - f.vars.leapT / Math.max(0.01, l.time))) * l.height : 0;
 }
 
-/** On the floor: where a leap is going to land, and what a clap would reach. */
-export function drawShifterFloor(ctx: Ctx, f: Fighter, at: Pos, aim: Pos | null, tuning: Tuning, color: string, clock: number): void {
-  const v = f.vars;
-  const g = tuning.shifter.gorilla;
-  if (v.leapT > 0) {
-    const k = 1 - v.leapT / Math.max(0.01, g.leap.time);
-    pixelRing(ctx, v.leapX, v.leapY, g.leap.radius, color, 2, Math.floor(clock * 12) % 2 ? 0 : 2);
-    pixelRing(ctx, v.leapX, v.leapY, g.leap.radius * k, color, 1);
-  }
-  if (v.clapT > 0) {
-    const angle = aim ? Math.atan2(aim.y - at.y, aim.x - at.x) : f.aimAngle;
-    const half = (g.clap.arcDegrees * Math.PI) / 360;
-    const k = Math.min(1, v.clapT / g.clap.windup);
-    ctx.fillStyle = color;
-    ctx.globalAlpha = k >= 1 ? 0.5 + 0.25 * (Math.floor(clock * 12) % 2) : 0.4;
-    // Two edges, and rings that fill the space between them as his arms go up.
-    for (let r = f.radius + 12; r < g.clap.range; r += P * 3)
-      for (const side of [-1, 1]) ctx.fillRect(snap(at.x + Math.cos(angle + half * side) * r), snap(at.y + Math.sin(angle + half * side) * r), P, P);
-    for (let r = 90; r <= g.clap.range * k; r += 90)
-      for (let a = -half; a <= half; a += (P * 3) / r) ctx.fillRect(snap(at.x + Math.cos(angle + a) * r), snap(at.y + Math.sin(angle + a) * r), P, P);
-    ctx.globalAlpha = 1;
-  }
+/** Something heavy is about to come down (or up) here: its shadow, darker and wider the closer it gets. `k` = 0..1. */
+export function drawImpactShadow(ctx: Ctx, x: number, y: number, radius: number, k: number): void {
+  const r = snap(radius * (0.35 + 0.65 * k));
+  keep(ctx, `impact ${r}`, x, y, r + P, (g) => pixelDisc(g, 0, 0, r, r * 0.8, `rgba(11,11,14,${0.14 + 0.24 * k})`));
 }
 
 /** The shockwave rolling out: a thick front with thinner ones behind it, broken up like cracks. */
@@ -93,7 +75,7 @@ export function drawHole(ctx: Ctx, z: Zone, color: string, clock: number): void 
   if (!blink) pixelRing(ctx, z.x, z.y, z.radius + 6 + Math.sin(clock * 5) * 3, color, 1, 3);
 }
 
-/** The Cobra under the floor: a crack runs along above him, and a ring shows where he comes up. */
+/** The Cobra under the floor: a crack runs along above him, and the floor goes dark where he comes up. */
 export function drawDigging(ctx: Ctx, f: Fighter, at: Pos, tuning: Tuning, clock: number, color: string): void {
   const v = f.vars;
   const len = Math.hypot(at.x - v.digX0, at.y - v.digY0) || 1;
@@ -109,13 +91,13 @@ export function drawDigging(ctx: Ctx, f: Fighter, at: Pos, tuning: Tuning, clock
     ctx.fillRect(snap(at.x + Math.cos(a) * (10 + i * 2)), snap(at.y - Math.abs(Math.sin(a * 3)) * 20 + 6), P * 2, P * 2);
   }
   const k = 1 - v.digT / Math.max(0.01, v.digTime);
-  const r = tuning.shifter.cobra.coil.digRadius;
-  pixelRing(ctx, v.digX, v.digY, r, color, 2, Math.floor(clock * 14) % 2 ? 0 : 2);
-  pixelRing(ctx, v.digX, v.digY, r * k, color, 1);
+  drawImpactShadow(ctx, v.digX, v.digY, tuning.shifter.cobra.coil.digRadius, k);
+  ctx.fillStyle = color;
+  for (let i = 0; i < 5; i++) ctx.fillRect(snap(v.digX + Math.cos(i * 2.5) * 40 * k), snap(v.digY + Math.sin(i * 2.5) * 32 * k), P * 2, P);
 }
 
 /** Fists and fangs, over the fighter. */
-export function drawShifter(ctx: Ctx, f: Fighter, at: Pos, aim: number, tuning: Tuning, clock: number, color: string): void {
+export function drawShifter(ctx: Ctx, f: Fighter, at: Pos, aim: number, tuning: Tuning, color: string): void {
   const v = f.vars;
   const g = tuning.shifter.gorilla;
   if (v.punchT > 0 || v.swipeT > 0) {
@@ -126,29 +108,8 @@ export function drawShifter(ctx: Ctx, f: Fighter, at: Pos, aim: number, tuning: 
     const dir = v.side ? 1 : -1;
     const now = a - dir * half + dir * 2 * half * Math.min(1, k * 1.5);
     const reach = f.radius + g.swing.range;
-    if (k > 0) {
-      ctx.fillStyle = color;
-      for (let r = reach * 0.55; r <= reach; r += P)
-        for (let b = 0; b < half * 1.5 * (1 - k) + 0.1; b += P / r) {
-          const c = now - dir * b;
-          if (Math.abs(c - a) <= half && b / (half * 1.5) < (r / reach - 0.5) * 2) ctx.fillRect(snap(at.x + Math.cos(c) * r), snap(at.y + Math.sin(c) * r), P, P);
-        }
-    }
+    if (k > 0) slash(ctx, at.x, at.y, reach, a, half, k, color, dir);
     turned(ctx, getSprite('shifter_fist'), at.x + Math.cos(now) * (v.punchT > 0 ? 40 : reach - 26), at.y + 6 + Math.sin(now) * (v.punchT > 0 ? 40 : reach - 26), now);
-  }
-  if (v.clapT > 0) {
-    // Both fists going up, further apart the longer he holds. Ready: they shake.
-    const k = Math.min(1, v.clapT / g.clap.windup);
-    const shake = k >= 1 ? Math.sin(clock * 60) * 3 : 0;
-    for (const s of [-1, 1]) turned(ctx, getSprite('shifter_fist'), at.x + s * (30 + k * 12) + shake, at.y - k * 34, -Math.PI / 2 + s * 0.5 * k);
-    if (k >= 1) pixelRing(ctx, at.x, at.y, f.radius + 34 + (Math.floor(clock * 16) % 2) * P, color, 1, 3);
-  }
-  const jump = tuning.shifter.cobra.coil.distance / tuning.shifter.cobra.coil.speed;
-  if (v.coilT > jump) {
-    // About to spring: the head goes back, jaws open, and the body curls up under it.
-    const k = 1 - (v.coilT - jump) / tuning.shifter.cobra.coil.windup;
-    for (let i = 0; i < 3; i++) pixelRing(ctx, at.x, at.y + 30 - i * 8, 30 - i * 6 - k * 6, i % 2 ? '#6fd05a' : '#2f9a4c', 2);
-    turned(ctx, getSprite('shifter_fangs'), at.x + Math.cos(aim) * (34 - k * 22), at.y - 10 + Math.sin(aim) * (34 - k * 22), aim);
   }
   if (v.biteT > 0) {
     const k = 1 - v.biteT / Math.max(0.01, tuning.shifter.cobra.bite.biteTime);
@@ -165,21 +126,18 @@ export function drawShifter(ctx: Ctx, f: Fighter, at: Pos, aim: number, tuning: 
 /** On whoever the Cobra got: coils around them, and venom dripping. */
 export function drawBitten(ctx: Ctx, f: Fighter, at: Pos, clock: number): void {
   if (f.vars.coiledT > 0)
-    for (let row = 0; row < 3; row++)
-      for (let i = -8; i <= 8; i++) {
-        const y = snap(at.y - 8 + row * 15 + Math.sqrt(64 - i * i) * 0.9 - i * 0.5);
-        ctx.fillStyle = INK;
-        ctx.fillRect(snap(at.x + i * P) - P, y - P, P * 3, P * 5);
-      }
-  if (f.vars.coiledT > 0)
-    for (let row = 0; row < 3; row++)
-      for (let i = -8; i <= 8; i++) {
-        const y = snap(at.y - 8 + row * 15 + Math.sqrt(64 - i * i) * 0.9 - i * 0.5);
-        ctx.fillStyle = '#6fd05a';
-        ctx.fillRect(snap(at.x + i * P), y, P, P);
-        ctx.fillStyle = (i + row) % 4 ? '#2f9a4c' : '#b8f078';
-        ctx.fillRect(snap(at.x + i * P), y + P, P, P * 2);
-      }
+    keep(ctx, 'coils', at.x, at.y + 12, 45, (g) => {
+      for (const ink of [true, false])
+        for (let row = 0; row < 3; row++)
+          for (let i = -8; i <= 8; i++) {
+            const [x, y] = [i * P, snap(-20 + row * 15 + Math.sqrt(64 - i * i) * 0.9 - i * 0.5)];
+            g.fillStyle = ink ? INK : '#6fd05a';
+            g.fillRect(ink ? x - P : x, ink ? y - P : y, ink ? P * 3 : P, ink ? P * 5 : P);
+            if (ink) continue;
+            g.fillStyle = (i + row) % 4 ? '#2f9a4c' : '#b8f078';
+            g.fillRect(x, y + P, P, P * 2);
+          }
+    });
   if (f.vars.venomT > 0) {
     ctx.fillStyle = '#9be84a';
     for (let i = 0; i < 4; i++) {

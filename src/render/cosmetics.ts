@@ -6,7 +6,8 @@
 import { itemOf, type Look } from '../config/cosmetics.ts';
 import { getClass } from '../sim/classes/registry.ts';
 import type { Fighter } from '../sim/types.ts';
-import { getFacings, type Facings, type Sprite } from './sprites.ts';
+import { FRAME_W } from '../config/poses.ts';
+import { getSheet, Sheet, type Sprite } from './sprites.ts';
 
 /** The colours of each fighter's clothes, dark to light. (A new fighter: list theirs here. Not listed = can't be painted.) */
 const CLOTHES: Record<string, string[]> = {
@@ -24,21 +25,21 @@ const CLOTHES: Record<string, string[]> = {
 };
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-const done = new WeakMap<Facings, Map<string, Facings>>();
+const done = new WeakMap<Sheet, Map<string, Sheet>>();
 
 /** Animated paint: which set of colours a pixel gets in a frame, and how many frames there are before it repeats. */
 const MOVES: Record<string, { frames: (n: number) => number; ramp: (x: number, y: number, f: number, n: number) => number }> = {
-  halves: { frames: () => 1, ramp: (x) => (x < 11 ? 0 : 1) },
-  halvesFlash: { frames: () => 2, ramp: (x, _y, f) => (x < 11 ? f : 1 - f) },
+  halves: { frames: () => 1, ramp: (x) => (x < FRAME_W / 2 ? 0 : 1) },
+  halvesFlash: { frames: () => 2, ramp: (x, _y, f) => (x < FRAME_W / 2 ? f : 1 - f) },
   pulse: { frames: (n) => n, ramp: (_x, _y, f) => f },
   diagonal: { frames: (n) => n * 3, ramp: (x, y, f, n) => Math.floor((x + y + f) / 3) % n },
   flow: { frames: (n) => n * 2, ramp: (x, y, f, n) => Math.floor((y + (x % 5 > 2 ? 1 : 0) + f) / 2) % n },
   sparkle: { frames: (n) => n, ramp: (x, y, f, n) => (((x * 73) ^ (y * 151)) + f) % n },
 };
 
-/** This fighter's frames, painted if their look says so. (time in seconds: some paint moves) */
-export function dressed(classId: string, look: Look | undefined, time = 0, sprite = getClass(classId)?.sprite ?? ''): Facings | undefined {
-  const plain = getFacings(sprite); // (another sheet than usual: the Shifter as another animal)
+/** This fighter's sheet, painted if their look says so. (time in seconds: some paint moves) */
+export function dressed(classId: string, look: Look | undefined, time = 0, sprite = getClass(classId)?.sprite ?? ''): Sheet | undefined {
+  const plain = getSheet(sprite); // (another sheet than usual: the Shifter as another animal)
   const item = itemOf(look?.paint);
   const ramps = item?.ramps ?? (item?.colors ? [item.colors] : null);
   const clothes = CLOTHES[sprite.replace('class_', '')] ?? CLOTHES[classId];
@@ -51,8 +52,7 @@ export function dressed(classId: string, look: Look | undefined, time = 0, sprit
   let f = made.get(key);
   if (!f) {
     const swaps = ramps.map((colors) => new Map(clothes.map((c, i) => [rgb(c).join(), rgb(colors[Math.min(colors.length - 1, Math.floor((i / clothes.length) * colors.length))])])));
-    const paint = (s: Sprite) => ({ ...s, image: repaint(s.image, (x, y) => swaps[move ? move.ramp(x, y, frame, ramps.length) : 0]) });
-    f = { front: plain.front.map(paint), side: plain.side.map(paint), back: plain.back.map(paint) };
+    f = new Sheet((facing, column) => repaint(plain.frame(facing, column).image, (x, y) => swaps[move ? move.ramp(x, y, frame, ramps.length) : 0]));
     made.set(key, f);
   }
   return f;

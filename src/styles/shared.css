@@ -1,0 +1,169 @@
+/* ---------- Parts several screens share ---------- */
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(14 * var(--u));
+}
+.two section {
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--u));
+  min-width: 0;
+}
+.two h2:not(:first-child) {
+  margin-top: calc(6 * var(--u));
+}
+.three {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.25fr;
+  gap: calc(16 * var(--u));
+}
+.three section {
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--u));
+  min-width: 0;
+}
+.three h2:not(:first-child) {
+  margin-top: calc(6 * var(--u));
+}
+.menu-box form:not([data-id='form']) {
+  flex-direction: row;
+  gap: calc(3 * var(--u));
+}
+.menu-box form:not([data-id='form']) input {
+  flex: 1;
+}
+.menu-box .chip {
+  padding: calc(3 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u));
+}
+.menu-box .rules-strip {
+  display: flex;
+  gap: calc(8 * var(--u));
+  padding: calc(3 * var(--u)) calc(5 * var(--u)) calc(2 * var(--u));
+}
+.rules-strip b {
+  font-weight: normal;
+  color: var(--pink);
+}
+.rules-strip span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rules-strip i {
+  font-style: normal;
+  color: var(--blue);
+}
+.rules-strip:hover * {
+  color: var(--ink);
+}
+/* A list of people (friends, admin) */
+.people {
+  height: calc(150 * var(--u));
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: calc(2 * var(--u));
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  padding: calc(2 * var(--u)) calc(3 * var(--u));
+  border-left: calc(4 * var(--u)) solid var(--shade);
+  background: rgba(11, 11, 14, 0.06);
+}
+.person.online { border-color: var(--blue); }
+.person.busy { border-color: var(--hot); }
+.person.ask { border-color: var(--pink); }
+.person > div {
+  flex: 1;
+  min-width: 0;
+}
+.person b {
+  display: block;
+  font-weight: normal;
+}
+.person span {
+  color: var(--dim);
+}
+.menu-box .person button {
+  padding: calc(3 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u));
+}
+.toasts {
+  position: fixed;
+  top: calc(8 * var(--u));
+  right: calc(8 * var(--u));
+  z-index: 30;
+  width: calc(205 * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--u));
+  font: calc(8 * var(--u)) / 1.25 Duelbound, monospace;
+}
+/* (where your player icon is up there) */
+#ui-root:has(.friends-panel:not([hidden])) .toasts {
+  top: auto;
+  bottom: calc(24 * var(--u));
+}
+.toasts > div {
+  padding: calc(5 * var(--u)) calc(6 * var(--u));
+  background: var(--pink);
+  color: var(--ink);
+  outline: calc(2 * var(--u)) solid var(--ink);
+  animation: toast 0.2s steps(5);
+}
+@keyframes toast {
+  from { transform: translateX(110%); }
+}
+.toasts b {
+  display: block;
+  font: normal calc(8 * var(--u)) / 1.4 var(--wide);
+  text-transform: uppercase;
+}
+.toasts > div > div {
+  display: flex;
+  gap: calc(4 * var(--u));
+  margin-top: calc(4 * var(--u));
+}
+.toasts button {
+  flex: 1;
+  font: inherit;
+  border: 0;
+  padding: calc(4 * var(--u)) calc(4 * var(--u)) calc(3 * var(--u));
+  background: var(--ink);
+  color: var(--paper);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.toasts button:hover {
+  background: var(--blue);
+  color: var(--ink);
+}
+
+/* Coins and achievements: always with what they're for */
+.toasts > .earned {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  column-gap: calc(6 * var(--u));
+  align-items: center;
+  background: #ffc82a;
+}
+.toasts > .earned.achievement {
+  background: var(--blue);
+}
+.earned img {
+  grid-row: span 2;
+  width: calc(24 * var(--u));
+  background: var(--ink);
+  image-rendering: pixelated;
+}
+.earned span {
+  grid-column: 2;
+}
+.earned em {
+  grid-area: 1 / 3 / 3 / 4;
+  font: normal calc(16 * var(--u)) / 1 var(--wide);
+}

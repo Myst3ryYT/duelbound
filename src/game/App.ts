@@ -2,13 +2,12 @@
  * The App: which screen is showing, which session is running, and the main loop.
  *
  *   Main menu -> Ranked     -> (log in) -> find a duel (fight bots meanwhile) -> character select -> online match
- *             -> Friendly match -> 1v1 or 2v2 -> (invite, or a code) -> character select + rules -> online match
- *             -> Play vs Bot -> character select (+ bot class, difficulty) -> bot match
+ *             -> Friendly match -> 1v1 or 2v2 -> friends (invited, or with a code) and bots -> character select -> match
  *             -> Gauntlet    -> who to beat -> a bot match -> back to who's left
  *             -> Training    -> character select -> training
  *             -> Shop <-> Locker, Achievements (and how to earn coins), Settings, How to play
  *   Top right: the player icon, with the friends panel behind it (Account, invites)
- *             -> Test lab, Admin panel (admins only) -> any rules you like, against a bot or the dummy
+ *             -> Test lab, Admin panel (admins only) -> any rules you like, in a friendly match or against the dummy
  *
  * The simulation ticks at a fixed rate on a timer (so online matches keep
  * running even if the window is in the background); drawing happens every frame.
@@ -19,7 +18,7 @@ import type { KeyboardMouseInput } from '../input/KeyboardMouseInput.ts';
 import type { Renderer } from '../render/Renderer.ts';
 import { setSong } from '../audio/music.ts';
 import { CLASS_ORDER, getClass } from '../sim/classes/registry.ts';
-import { BOT_DIFFICULTIES, type BotDifficulty } from '../sim/bot.ts';
+import { BOT_DIFFICULTIES, type BotDifficulty, type BotSetup } from '../sim/bot.ts';
 import { PauseMenu } from '../ui/pauseMenu.ts';
 import { setupUiFeel } from '../ui/uiFeel.ts';
 import { GauntletScreen, TROPHY_FILE } from '../ui/gauntletScreen.ts';
@@ -28,7 +27,7 @@ import { NetOverlay } from '../ui/netOverlay.ts';
 import { MatchOverMenu } from '../ui/matchOverMenu.ts';
 import type { CardInfo } from '../render/card.ts';
 import { MainMenu, MessageScreen } from '../ui/menus.ts';
-import { CharacterSelect, type CharSelection } from '../ui/characterSelect.ts';
+import { CharacterSelect } from '../ui/characterSelect.ts';
 import { FriendsPanel } from '../ui/friendsPanel.ts';
 import { FriendlyScreen } from '../ui/friendlyScreen.ts';
 import { RulesScreen } from '../ui/rulesScreen.ts';
@@ -80,7 +79,8 @@ export class App {
   private online: OnlineGame | TeamGame | null = null;
   private teams = false; // friendly matches: 2v2
   private lastClass = CLASS_ORDER[0];
-  private lastBot: CharSelection = { classId: CLASS_ORDER[0], botClass: 'random', difficulty: 'normal' };
+  private rival: BotSetup | null = null; // friendly 1v1: the bot we're up against
+  private gauntletSkill: BotDifficulty = 'normal';
 
   readonly devPanel: DevPanel;
   private netOverlay: NetOverlay;
@@ -114,7 +114,7 @@ export class App {
 
   /** The rules for friendly matches (always normal when a room opens) and the test lab (which remembers its own). See config/rules.ts. */
   private rules: Rules = {};
-  /** In the test lab: training and bot matches use those rules too. */
+  /** In the test lab: training uses those rules too. */
   private lab = false;
 
   private tuning: Tuning;
@@ -131,7 +131,7 @@ export class App {
 
     this.netOverlay = new NetOverlay(uiRoot);
     this.chat = new Chat(uiRoot, () => this.input.releaseAll());
-    this.queuePill = new QueuePill(uiRoot, { stop: () => this.matchmaker.cancel(), bot: () => this.startBotMatch(this.lastClass, 'random', this.lastBot.difficulty) });
+    this.queuePill = new QueuePill(uiRoot, { stop: () => this.matchmaker.cancel(), bot: () => this.quickBot(this.lastClass, 'normal') });
     this.rankedScreen = new RankedScreen(uiRoot, { find: () => this.findDuel(), back: () => this.toMenu(), report: (name) => this.reportBox.player(name, []) });
     this.accountScreen = new AccountScreen(uiRoot, () => this.toMenu());
     this.matchmaker.onMatch = (m) => {
@@ -172,7 +172,6 @@ export class App {
       bug: () => this.reportBox.bug(),
       admin: () => this.showOnly(() => this.adminScreen.open()),
       lab: () => this.openLab(),
-      bot: () => this.chooseForBot(),
       gauntlet: () => this.openGauntlet(),
       training: () => this.chooseForTraining(),
     });
@@ -181,18 +180,15 @@ export class App {
       friends: () => this.friendsPanel.open(true),
       join: (code) => void this.joinMatch(code),
       rules: () => this.editRules(() => this.friendly.show()),
-      normalRules: () => {
-        this.setRules({});
-      },
+      normalRules: () => this.setRules({}),
       back: () => this.toMenu(),
       copy: copyText,
       mode: (teams) => this.setTeams(teams),
       sit: (seat) => this.team?.sit(seat),
-      addBot: (seat) => this.team?.addBot(seat),
-      remove: (seat) => this.team?.remove(seat),
-      skill: (s) => this.team?.setSkill(s),
+      bot: (seat, bot) => (this.teams ? this.team?.setBot(seat, bot) : this.setRival(bot)),
+      remove: (seat) => (this.teams ? this.team?.remove(seat) : this.setRival(null)),
       mix: () => this.team?.mix(),
-      start: () => this.team?.toPick(),
+      start: () => (this.teams ? this.team?.toPick() : this.chooseForBot()),
     });
     this.rulesScreen = new RulesScreen(uiRoot, () => this.devPanel.toggle());
     this.adminScreen = new AdminScreen(uiRoot, { lab: () => this.openLab(), numbers: () => this.devPanel.toggle(), back: () => this.toMenu() });
@@ -292,7 +288,7 @@ export class App {
       if (!s.skipped) addStats({ lesson: 1 });
       this.setSession(null);
       this.showOnly(() =>
-        this.messageScreen.open("That's everything", 'Every fighter has their own five moves, and everyone can kick. Try one out against an easy bot, or look at who else there is.', () => this.startBotMatch('sheriff', 'random', 'easy'), 'Fight an easy bot', { label: 'Main menu', go: () => this.toMenu() }),
+        this.messageScreen.open("That's everything", 'Every fighter has their own five moves, and everyone can kick. Try one out against an easy bot, or look at who else there is.', () => this.quickBot('sheriff', 'easy'), 'Fight an easy bot', { label: 'Main menu', go: () => this.toMenu() }),
       );
     };
     this.setSession(s);
@@ -411,7 +407,7 @@ export class App {
   private setSession(s: Session | null): void {
     this.session?.dispose();
     this.session = s;
-    if (s && !this.lab && (s instanceof BotMatchSession || this.online instanceof RankedGame)) s.feats = new Feats(s.numbers, s instanceof BotMatchSession && s.difficulty === 'insane');
+    if (s && !this.lab && s.numbers === this.tuning && (s instanceof BotMatchSession || this.online instanceof RankedGame)) s.feats = new Feats(s.numbers, s instanceof BotMatchSession && s.difficulty === 'insane');
     const mine = profile()?.look ?? {};
     const theirs = this.duel?.rival.look ?? {};
     const looks = this.team?.looks;
@@ -458,7 +454,7 @@ export class App {
     const s = this.session;
     if (!(s instanceof BotMatchSession)) return;
     if (s.gauntlet) this.startGauntlet(s.playerClass, s.gauntlet);
-    else this.startBotMatch(s.playerClass, s.botClass, s.difficulty);
+    else this.startBotMatch(s.playerClass, { skill: s.difficulty, plays: s.botClass }, s.numbers);
   }
 
   // ---------------------------------------------------- rules and test lab ----
@@ -477,15 +473,14 @@ export class App {
     this.friendly.setRules(ruleWords(guest ? this.online!.rules : this.rules), !guest);
   }
 
-  /** Admins: try any rules, against the dummy, a bot, or a friend. */
+  /** Admins: try any rules, against the dummy or in a friendly match. */
   private openLab(): void {
     if (!this.lab) this.rules = cleanRules(loadSetting('rules', {}));
     this.lab = true;
     this.showOnly(() =>
       this.rulesScreen.open('Test lab', this.rules, (r) => this.setRules(r), [
-        { label: 'With a friend', go: () => void this.openFriendly() },
+        { label: 'Friendly match', go: () => void this.openFriendly() },
         { label: 'Training', go: () => this.chooseForTraining() },
-        { label: 'Fight a bot', go: () => this.chooseForBot() },
       ], true, () => this.toMenu()),
     );
   }
@@ -497,62 +492,62 @@ export class App {
     if (this.devPanel.isOpen) this.devPanel.refresh();
   }
 
-  private labStrip() {
-    return this.lab ? { rules: () => this.openLab() } : {};
-  }
-  private showLabRules(): void {
-    if (this.lab) this.charSelect.setRules(this.rules, ruleWords(this.rules), true);
-  }
-
   // -------------------------------------------------------- training / bot ----
 
+  /** Choosing a fighter for a game on this computer. `rules` = click on the rules, if they matter here. */
+  private chooseFighter(start: (classId: string) => void, back: () => void, rules?: () => void): void {
+    this.charSelect.open(this.lastClass, {
+      confirm: (classId) => {
+        this.lastClass = classId;
+        this.showOnly();
+        start(classId);
+      },
+      back,
+      rules,
+    });
+    if (rules) this.charSelect.setRules(this.rules, ruleWords(this.rules), true);
+  }
+
   private chooseForTraining(): void {
-    this.showOnly(() =>
-      this.charSelect.open('training', { classId: this.lastClass }, {
-        confirm: (sel) => {
-          this.lastClass = sel.classId;
-          this.showOnly();
-          this.labRules(true);
-          this.setSession(new TrainingSession(this.tuning, this.keybinds, this.input, this.renderer, sel.classId));
-        },
-        back: () => (this.lab ? this.openLab() : this.toMenu()),
-        ...this.labStrip(),
-      }),
-    );
-    this.showLabRules();
+    const start = (classId: string) => {
+      this.labRules(true);
+      this.setSession(new TrainingSession(this.tuning, this.keybinds, this.input, this.renderer, classId));
+    };
+    this.showOnly(() => (this.lab ? this.chooseFighter(start, () => this.openLab(), () => this.openLab()) : this.chooseFighter(start, () => this.toMenu())));
   }
 
+  /** A friendly match against a bot. Nobody can join any more: the room closes. */
   private chooseForBot(): void {
-    this.showOnly(() =>
-      this.charSelect.open('bot', { ...this.lastBot, classId: this.lastClass }, {
-        confirm: (sel) => {
-          this.lastClass = sel.classId;
-          this.lastBot = sel;
-          this.showOnly();
-          this.startBotMatch(sel.classId, sel.botClass, sel.difficulty);
-        },
-        back: () => (this.lab ? this.openLab() : this.toMenu()),
-        ...this.labStrip(),
-      }),
-    );
-    this.showLabRules();
+    const start = (classId: string) => {
+      const numbers = structuredClone(this.tuning);
+      applyRules(numbers, this.rules);
+      this.startBotMatch(classId, this.rival ?? { skill: 'normal', plays: 'random' }, ruleWords(this.rules).length ? numbers : this.tuning);
+    };
+    const choose = () => this.chooseFighter(start, () => void this.openFriendly(true), () => this.editRules(choose));
+    this.leaveRoom(choose);
   }
 
-  private startBotMatch(playerClass: string, botClass: string, difficulty: BotDifficulty): void {
-    const bot = botClass === 'random' ? CLASS_ORDER[Math.floor(Math.random() * CLASS_ORDER.length)] : botClass;
+  /** Straight into a fight against anyone, with the normal rules. */
+  private quickBot(classId: string, skill: BotDifficulty): void {
+    this.rules = {};
+    this.rival = { skill, plays: 'random' };
+    this.startBotMatch(classId, this.rival);
+  }
+
+  private startBotMatch(classId: string, bot: BotSetup, numbers: Tuning = this.tuning): void {
+    const plays = bot.plays === 'random' ? CLASS_ORDER[Math.floor(Math.random() * CLASS_ORDER.length)] : bot.plays;
     this.showOnly();
-    this.labRules(true);
-    this.setSession(new BotMatchSession(this.tuning, this.keybinds, this.input, this.renderer, playerClass, bot, difficulty));
+    this.setSession(new BotMatchSession(numbers, this.keybinds, this.input, this.renderer, classId, plays, bot.skill));
   }
 
   private openGauntlet(): void {
     this.setSession(null);
-    this.showOnly(() => this.gauntlet.open(this.lastClass, this.lastBot.difficulty));
+    this.showOnly(() => this.gauntlet.open(this.lastClass, this.gauntletSkill));
   }
 
   private startGauntlet(classId: string, fight: GauntletFight): void {
     this.lastClass = classId;
-    this.lastBot = { ...this.lastBot, difficulty: fight.difficulty };
+    this.gauntletSkill = fight.difficulty;
     this.showOnly();
     this.setSession(new BotMatchSession(this.tuning, this.keybinds, this.input, this.renderer, classId, fight.enemy, fight.difficulty, fight));
   }
@@ -629,7 +624,7 @@ export class App {
       showWaiting: (code) => {
         this.setSession(null);
         this.chat.open(null);
-        if (!this.friendly.isOpen) this.showOnly(() => this.friendly.open(ruleWords(this.rules)));
+        if (!this.friendly.isOpen) this.showOnly(() => this.friendly.open(ruleWords(this.rules), false, this.rival));
         this.friendly.setRoom({ code, link: shareLink(code) });
       },
       showLobby: (game, mine, theirs, fresh) => {
@@ -637,10 +632,11 @@ export class App {
         if (fresh || !(this.charSelect.isOpen || this.rulesScreen.isOpen)) {
           this.setSession(null);
           if (!ranked) this.matchmaker.cancel(); // (they found their duel)
+          this.rival = null; // (people go before bots)
           if (game.side === 0) this.matchmaker.uninvite();
           if (!this.chat.isOpen) this.chat.open((text) => game.chat(text));
           this.showOnly(() =>
-            this.charSelect.open('online', { classId: this.lastClass }, {
+            this.charSelect.open(this.lastClass, {
               change: (classId, ready) => {
                 this.lastClass = classId;
                 this.online?.pick(classId, ready);
@@ -699,7 +695,7 @@ export class App {
           if (game.hosting) this.matchmaker.uninvite();
           this.friendsPanel.forgetInvites();
           this.showOnly(() =>
-            this.charSelect.open('online', { classId: this.lastClass }, {
+            this.charSelect.open(this.lastClass, {
               change: (classId, ready) => {
                 this.lastClass = classId;
                 game.pick(classId, ready);
@@ -742,7 +738,7 @@ export class App {
     const g = this.online;
     const room = g?.phase === 'waiting' ? g.giveRoom() : null;
     if (room) return this.useRoom(room);
-    this.leaveRoom(() => this.friendly.open(ruleWords(this.rules), teams));
+    this.leaveRoom(() => this.friendly.open(ruleWords(this.rules), teams, this.rival));
     this.friendly.setRoom(null);
     void this.openRoom();
   }
@@ -755,7 +751,7 @@ export class App {
       g.setRules(this.rules);
     } else {
       this.setOnline(OnlineGame.host(this.deps(), this.rules, room));
-      if (this.friendly.isOpen) this.friendly.open(ruleWords(this.rules));
+      if (this.friendly.isOpen) this.friendly.open(ruleWords(this.rules), false, this.rival);
       this.friendly.setRoom({ code: room.code, link: shareLink(room.code) });
     }
   }
@@ -764,17 +760,22 @@ export class App {
     return { tuning: this.tuning, keybinds: this.keybinds, input: this.input, renderer: this.renderer, ui: this.onlineUi(), me: { name: profile()?.name ?? 'Guest', dp: profile()?.dp ?? null, look: profile()?.look } };
   }
 
-  /** The friendly match screen, with a room of our own. */
-  private async openFriendly(): Promise<void> {
-    this.online?.leave();
-    this.setOnline(null);
-    this.setSession(null);
-    if (!this.lab) this.rules = {}; // (from the test lab: with its rules)
+  /** The friendly match screen, with a room of our own. `again` = with the same rules and bot as before. */
+  private async openFriendly(again = false): Promise<void> {
+    if (!again && !this.lab) this.rules = {}; // (from the test lab: with its rules)
+    if (!again) this.rival = null;
     this.lab = false;
     this.teams = false;
-    this.showOnly(() => this.friendly.open(ruleWords(this.rules)));
+    this.setSession(null);
+    this.leaveRoom(() => this.friendly.open(ruleWords(this.rules), false, this.rival));
     this.friendly.setRoom(null);
     await this.openRoom();
+  }
+
+  /** Friendly 1v1: fight this bot (null = wait for a friend after all). */
+  private setRival(bot: BotSetup | null): void {
+    this.rival = bot;
+    this.friendly.setRival(bot);
   }
 
   /** From the panel: ask a friend into our room, opening one if there isn't any. */
@@ -881,7 +882,7 @@ export class App {
     }
     s.handleMenuKeys();
     const tickTime = 1 / this.tuning.world.tickRate;
-    const slow = s.online ? s.speed : juice.koAge < v.koSlowTime ? v.koSlowSpeed : juice.parryAge < v.parrySlowTime ? v.parrySlowSpeed : 1; // a knock-out or a parry plays in slow motion
+    const slow = s.online ? s.speed : juice.koAge < v.koSlowTime ? v.koSlowSpeed : juice.counterAge < v.counterSlowTime ? v.counterSlowSpeed : 1; // a knock-out or a kick that stopped something plays in slow motion
     this.accumulator += dt * slow;
     while (this.accumulator >= tickTime) {
       s.step();

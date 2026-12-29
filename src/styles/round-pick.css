@@ -1,0 +1,134 @@
+/* ---------- Ranked, between rounds: your next fighter ---------- */
+.round-pick {
+  flex-direction: column;
+  gap: calc(8 * var(--u));
+  color: var(--paper);
+  background: rgba(11, 11, 14, 0.88);
+}
+.round-pick > * {
+  width: calc(420 * var(--u));
+}
+.round-pick header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: normal calc(16 * var(--u)) / 1 var(--wide);
+}
+.round-pick header b {
+  min-width: calc(60 * var(--u));
+  white-space: nowrap;
+  font-weight: normal;
+}
+.round-pick header b:last-child {
+  text-align: right;
+}
+.round-pick h1 {
+  margin: 0;
+  font: inherit;
+  text-transform: uppercase;
+  color: var(--pink);
+}
+.round-pick .bar {
+  height: calc(4 * var(--u));
+  background: #33333d;
+}
+.round-pick .bar i {
+  display: block;
+  height: 100%;
+  background: var(--pink);
+}
+.big-tiles {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: calc(5 * var(--u));
+}
+.big-tiles button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  font: inherit;
+  text-transform: uppercase;
+  color: var(--paper);
+  background: var(--theme);
+  cursor: pointer;
+}
+.big-tiles canvas {
+  width: calc(63 * var(--u)); /* 3 per art pixel */
+  height: calc(63 * var(--u));
+  background: none !important;
+  image-rendering: pixelated;
+}
+.big-tiles span {
+  align-self: stretch;
+  padding: calc(4 * var(--u)) 0 calc(3 * var(--u));
+  background: var(--ink);
+}
+.big-tiles button:hover:not(:disabled) {
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--paper);
+}
+.big-tiles .selected {
+  box-shadow: 0 0 0 calc(3 * var(--u)) var(--blue);
+}
+.big-tiles .selected span {
+  color: var(--ink);
+  background: var(--blue);
+}
+.big-tiles .out {
+  filter: grayscale(1);
+  opacity: 0.3;
+  cursor: default;
+}
+.round-pick.locked .big-tiles button:not(.selected) {
+  opacity: 0.25;
+}
+.round-pick.locked .selected {
+  box-shadow: 0 0 0 calc(3 * var(--u)) #5ae08a;
+}
+.round-pick.locked .selected span {
+  background: #5ae08a;
+}
+.round-pick footer {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  align-items: center;
+  gap: calc(8 * var(--u));
+}
+.round-pick footer button {
+  font: normal calc(8 * var(--u)) / 1 var(--wide);
+  padding: calc(10 * var(--u)) calc(6 * var(--u)) calc(8 * var(--u));
+  border: 0;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--blue);
+  cursor: pointer;
+}
+.round-pick footer button:hover {
+  background: var(--pink);
+}
+.round-pick.locked footer button {
+  background: #5ae08a;
+}
+.round-pick .side div {
+  display: flex;
+  gap: calc(3 * var(--u));
+  margin-top: calc(3 * var(--u));
+}
+.round-pick .side canvas {
+  width: calc(21 * var(--u));
+  height: calc(21 * var(--u));
+  image-rendering: pixelated;
+  filter: grayscale(0.6);
+}
+.round-pick .theirs {
+  text-align: right;
+}
+.round-pick .theirs div {
+  justify-content: flex-end;
+}
+.round-pick .done {
+  color: #5ae08a;
+}

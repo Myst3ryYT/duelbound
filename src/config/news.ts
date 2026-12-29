@@ -2,6 +2,21 @@
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
     date: '29 December 2026',
+    title: 'One kick for everything',
+    items: [
+      'The parry is gone: kicking does it all. Kick someone who is winding up a heavy move and they are stunned.',
+      'A heavy attack that lands just as you kick does nothing to you.',
+      'Kick air and you wait 3 seconds for the next one. Stop something and it is back at once.',
+      'The ring under everyone is their kick. Empty means they have none.',
+      'Press kick during your own heavy move to fake it. Shift does nothing any more.',
+      'Every fighter is drawn anew, with real animations for running, dashing, kicking, winding up, swinging and getting hurt.',
+      'No more markers on the floor. Watch the fighter.',
+      'The Shinobi throws three shuriken in a quick burst, not in a fan.',
+      'Bots live in friendly matches now, and every bot has its own settings.',
+    ],
+  },
+  {
+    date: '29 December 2026',
     title: 'Kick things, parry people',
     items: [
       'Kicking is for things: anything big that flies at you goes back at them, harder every time.',

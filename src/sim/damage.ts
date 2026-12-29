@@ -2,7 +2,7 @@
 import type { Fighter, World } from './types.ts';
 import { stopped, type Hit } from './heavy.ts';
 
-/** `hit` = can it be parried (heavy.ts)? Returns false if it was: then nothing else should happen to them either. */
+/** `hit` = can a kick stop it (heavy.ts)? Returns false if one did: then nothing else should happen to them either. */
 export function applyDamage(world: World, target: Fighter, amount: number, sourceId: number, hit: Hit = {}): boolean {
   amount *= world.options.damage;
   if (stopped(world, target, sourceId, hit)) return false;

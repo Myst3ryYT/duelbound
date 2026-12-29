@@ -9,7 +9,7 @@ window.addEventListener('keydown', (e) => {
   // Esc first closes the friends panel (it does that itself), or leaves the box you're typing in.
   if (document.querySelector('.friends-panel.open')) return;
   if (e.target instanceof HTMLInputElement && ['text', 'password'].includes(e.target.type)) return e.target.blur();
-  const open = all.find((s) => s.isOpen);
+  const open = all.filter((s) => s.isOpen).pop(); // (the last one made is on top)
   if (!open) return;
   e.stopImmediatePropagation(); // (one press closes one thing: not the pause menu behind it as well)
   open.escape();

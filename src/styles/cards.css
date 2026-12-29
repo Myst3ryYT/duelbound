@@ -1,0 +1,179 @@
+/* ---------- Shop shelves, the locker's two halves, cards ---------- */
+.card-view {
+  align-self: center;
+  width: calc(124 * var(--u));
+  image-rendering: pixelated;
+}
+.wardrobe [hidden] {
+  display: none;
+}
+.shelves {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: start;
+  gap: calc(8 * var(--u));
+  padding: calc(2 * var(--u)) calc(4 * var(--u)) calc(10 * var(--u)) calc(2 * var(--u));
+}
+.shelves h2 {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--pink);
+}
+.shelves h2.half {
+  margin-top: calc(6 * var(--u));
+  padding-bottom: calc(3 * var(--u));
+  border-bottom: calc(2 * var(--u)) solid #33333d;
+}
+.deals,
+.shelf {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(5 * var(--u));
+}
+.deals {
+  grid-column: 1 / -1;
+  padding: calc(6 * var(--u));
+  background: #3a1a2c;
+}
+.shelf {
+  padding: calc(5 * var(--u));
+  background: #1f1f26;
+}
+.shelf h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font: normal calc(8 * var(--u)) / 1 var(--wide);
+  text-transform: uppercase;
+}
+.shelf .item canvas {
+  width: 100%;
+}
+.deals .item {
+  position: relative;
+}
+.deals .item.featured {
+  grid-column: auto;
+}
+.deals .item canvas {
+  width: 100%;
+}
+.item em {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: calc(4 * var(--u)) calc(5 * var(--u)) calc(3 * var(--u));
+  font: normal calc(8 * var(--u)) / 1 var(--wide);
+  color: var(--ink);
+  background: var(--pink);
+}
+.item .price {
+  color: #ffc82a;
+}
+.item .price s {
+  color: #7a7a84;
+}
+.wardrobe.overview {
+  grid-template-columns: 0 1fr;
+}
+.overview aside,
+.overview .tabs,
+.overview .wall,
+.wardrobe:not(.overview) .halves {
+  display: none;
+}
+.wardrobe.overview main {
+  grid-column: 1 / -1;
+  padding: calc(10 * var(--u));
+}
+.halves {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(10 * var(--u));
+}
+.halves section {
+  display: grid;
+  grid-template: auto auto 1fr / auto 1fr;
+  gap: 0 calc(8 * var(--u));
+  padding: calc(8 * var(--u));
+  min-height: 0;
+  background: #1f1f26;
+  border-top: calc(3 * var(--u)) solid var(--blue);
+}
+.halves section.card {
+  border-color: var(--pink);
+}
+.halves h2,
+.halves p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.halves p {
+  margin-bottom: calc(6 * var(--u));
+  color: #a9aba9;
+}
+.halves .stage canvas,
+.halves .card-view {
+  width: calc(150 * var(--u));
+  align-self: start;
+}
+.slots {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--u));
+  min-width: 0;
+}
+.full-screen .slot {
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--u));
+  padding: 0;
+  text-align: left;
+  text-transform: none;
+  background: #2c2c36;
+  border-left: calc(3 * var(--u)) solid var(--rarity, #4a4a55);
+}
+.slot canvas,
+.slot q {
+  flex: none;
+  width: calc(37.5 * var(--u));
+  height: calc(30 * var(--u));
+  image-rendering: pixelated;
+}
+.slot q {
+  display: grid;
+  place-items: center;
+  quotes: none;
+  font: calc(16 * var(--u)) / 1 var(--wide);
+  color: #6a6a78;
+}
+.slot div {
+  min-width: 0;
+}
+.slot b,
+.slot span {
+  display: block;
+  font-weight: normal;
+}
+.slot span {
+  color: #a9aba9;
+}
+.full-screen .slot:hover {
+  background: var(--paper);
+}
+.halves .card .slot canvas,
+.halves .card .slot q {
+  width: calc(50 * var(--u));
+  height: calc(40 * var(--u));
+}
+.friends-panel canvas {
+  width: calc(27 * var(--u));
+  height: calc(27 * var(--u));
+}
+.friends-panel .me-button {
+  padding: 0;
+}

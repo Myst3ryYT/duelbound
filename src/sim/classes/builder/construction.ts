@@ -5,7 +5,7 @@
  * work the same) just in front of the Builder. It's solid cover: it blocks players
  * and enemy shots, and breaks once the enemy has done enough damage to it.
  * Hit it with the Sledge Hammer to fling it: it deals big damage to the enemy it hits.
- * Once it slows down it's harmless. They can parry it (kick.ts), or kick a piece you haven't flung yet back at you.
+ * Once it slows down it's harmless. They can kick it back (kick.ts), or kick a piece you haven't flung yet back at you.
  * Numbers: tuning.builder.furniture
  */
 import { overPit } from '../../stage.ts';

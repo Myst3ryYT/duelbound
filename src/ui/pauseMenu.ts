@@ -73,8 +73,7 @@ export class PauseMenu {
           const a = (i >= 0 && cls.forms?.[form].abilities[i]) || cls.abilities[slot];
           return move(a.icon, a.name, keyLabel(this.keybinds[slot][0]), { ...classInfo(cls.id).moves, ...classInfo(cls.id).forms?.[form] }[slot]);
         }).join('') +
-        move('icon_kick', 'Kick', keyLabel(this.keybinds.kick[0]), 'Against things: what flies at you goes back, what stands around becomes yours. Shoves people away too.') +
-        move('icon_shield', 'Parry', keyLabel(this.keybinds.parry[0]), 'Against attacks: just before a hammer, lunge or leap lands. Miss and you are stunned. During your own wind-up: a fake.')
+        move('icon_kick', 'Kick', keyLabel(this.keybinds.kick[0]), 'Shoves people away. Stops heavy attacks and stuns whoever did them, and sends back what flies at you. During your own wind-up: a fake.')
       : '';
     this.root.hidden = false;
   }

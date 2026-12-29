@@ -8,8 +8,9 @@ import { tierOf } from '../config/ranks.ts';
 import { classInfo } from '../ui/classInfo.ts';
 import { getClass } from '../sim/classes/registry.ts';
 import { dressed } from './cosmetics.ts';
-import { findSprite, outlineOf } from './sprites.ts';
-import { cardFx, frameFx, paintGlow } from './vfx.ts';
+import { findSprite, FRONT, inked, SIDE } from './sprites.ts';
+import { paintGlow } from './fx/auras.ts';
+import { cardFx, frameFx } from './fx/cards.ts';
 import { text, textWidth, title } from './pixels.ts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -36,7 +37,7 @@ export function drawBackground(g: Ctx, look: Look | undefined, classId: string, 
 
 /** A fighter from the front, `u` per pixel, the middle of their feet-side edge at (x, y). Walking = steps on the spot. */
 export function drawFigure(g: Ctx, look: Look | undefined, classId: string, x: number, bottom: number, u: number, clock: number, side = false, flip = false): void {
-  const s = dressed(classId, look, clock)?.[side ? 'side' : 'front'][0] ?? findSprite(getClass(classId)?.sprite ?? '');
+  const s = dressed(classId, look, clock)?.icon(side ? SIDE : FRONT) ?? findSprite(getClass(classId)?.sprite ?? '');
   if (!s) return;
   const [w, h] = [s.image.width * u, s.image.height * u];
   const top = bottom - h + (Math.floor(clock * 1.6) % 2 ? u : 0);
@@ -44,8 +45,7 @@ export function drawFigure(g: Ctx, look: Look | undefined, classId: string, x: n
   g.save();
   g.translate(x, 0);
   if (flip) g.scale(-1, 1);
-  g.drawImage(outlineOf(s.image, INK), -w / 2 - u, top - u, w + u * 2, h + u * 2);
-  g.drawImage(s.image, -w / 2, top, w, h);
+  g.drawImage(inked(s.image, INK), -w / 2 - u, top - u, w + u * 2, h + u * 2);
   g.restore();
 }
 
@@ -57,11 +57,10 @@ export function drawAvatar(g: Ctx, look: Look | undefined, x: number, y: number,
   g.clip();
   g.imageSmoothingEnabled = false;
   drawBackground(g, look, classId, x, y, size, size, u, clock);
-  const s = dressed(classId, look, clock)?.front[0];
+  const s = dressed(classId, look, clock)?.icon();
   if (s) {
     const left = x + Math.floor((size / u - s.image.width) / 2) * u;
-    g.drawImage(outlineOf(s.image, INK), left - u, y + u * 2, (s.image.width + 2) * u, (s.image.height + 2) * u);
-    g.drawImage(s.image, left, y + u * 3, s.image.width * u, s.image.height * u);
+    g.drawImage(inked(s.image, INK), left - u, y + u * 2, (s.image.width + 2) * u, (s.image.height + 2) * u);
   }
   const frame = itemOf(look?.frame);
   frameFx(frame)?.(g, x, y, size, size, u, clock, frame!);

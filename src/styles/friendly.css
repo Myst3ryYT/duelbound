@@ -1,0 +1,247 @@
+/* ---------- Friendly room ---------- */
+.friendly {
+  display: grid;
+  grid-template: auto auto 1fr auto / 1fr;
+  align-items: stretch;
+  justify-content: stretch;
+  background: #17171c;
+  color: var(--paper);
+}
+.friendly > main {
+  grid-row: 3;
+}
+.friendly > footer {
+  grid-row: 4;
+}
+/* The rules aren't the normal ones: hazard tape right across the room. */
+.odd-rules {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  padding: calc(5 * var(--u)) calc(12 * var(--u)) calc(4 * var(--u));
+  text-transform: uppercase;
+  color: var(--ink);
+  background: repeating-linear-gradient(-45deg, var(--ink) 0 calc(4 * var(--u)), var(--warn) 0 calc(8 * var(--u))) top / 100% calc(2 * var(--u)) no-repeat, var(--warn);
+}
+.odd-rules b {
+  font: normal calc(8 * var(--u)) / 1 var(--wide);
+}
+.odd-rules span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.friendly .odd-rules button {
+  padding: calc(4 * var(--u)) calc(6 * var(--u)) calc(3 * var(--u));
+  color: var(--paper);
+  background: var(--ink);
+}
+.friendly .odd-rules button:hover {
+  color: var(--ink);
+  background: var(--paper);
+}
+.menu-box .rules-strip.odd {
+  background: var(--warn);
+}
+.rules-strip.odd * {
+  color: var(--ink);
+}
+.friendly [hidden] {
+  display: none !important;
+}
+.friendly > header {
+  padding-right: calc(52 * var(--u)); /* (your profile picture is in that corner) */
+}
+.friendly form {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+}
+.friendly form span {
+  color: #a9aba9;
+}
+.friendly input {
+  width: calc(44 * var(--u));
+  padding: calc(4 * var(--u)) calc(5 * var(--u)) calc(3 * var(--u));
+  border: 0;
+  font: inherit;
+  text-transform: uppercase;
+  color: var(--paper);
+  background: #33333d;
+  outline: none;
+  user-select: text;
+}
+.friendly main {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  min-height: 0;
+  padding: calc(10 * var(--u));
+}
+.friendly main section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  padding: calc(8 * var(--u));
+  background: rgba(67, 180, 255, 0.12);
+  border-top: calc(3 * var(--u)) solid var(--blue);
+}
+.friendly main .theirs {
+  background: rgba(255, 95, 176, 0.12);
+  border-color: var(--pink);
+}
+.friendly main h2 {
+  font-size: calc(16 * var(--u));
+  color: var(--blue);
+}
+.friendly .theirs h2 {
+  color: var(--pink);
+}
+.friendly section > div {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+}
+.versus {
+  align-self: center;
+  width: calc(44 * var(--u));
+  text-align: center;
+  font: normal calc(16 * var(--u)) / 1 var(--wide);
+}
+.friendly .slot {
+  position: relative;
+  box-sizing: border-box;
+  width: calc(124 * var(--u));
+  height: calc(190 * var(--u));
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 0;
+  background: none;
+}
+.slot canvas {
+  width: calc(124 * var(--u));
+  height: auto;
+}
+.friendly .slot span {
+  margin-top: calc(4 * var(--u));
+  color: #a9aba9;
+}
+.friendly .slot.free {
+  justify-content: center;
+  gap: calc(5 * var(--u));
+  height: calc(172 * var(--u));
+  margin-bottom: calc(18 * var(--u));
+  outline: calc(2 * var(--u)) dashed #55555f;
+}
+.slot.free i {
+  font: normal calc(40 * var(--u)) / 1 var(--wide);
+  color: #55555f;
+}
+.friendly .slot button {
+  width: calc(96 * var(--u));
+  color: var(--paper);
+  background: #33333d;
+}
+/* (Copy link and Copy code, side by side under Invite friend) */
+.slot.free > div {
+  display: flex;
+  gap: calc(2 * var(--u));
+  width: calc(118 * var(--u));
+}
+.friendly .slot.free > div button {
+  flex: 1;
+  width: auto;
+  padding-left: 0;
+  padding-right: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+.friendly .slot.free > button {
+  width: calc(118 * var(--u));
+}
+.friendly .slot button:disabled {
+  opacity: 0.4;
+}
+.friendly .slot button.main {
+  color: var(--ink);
+  background: var(--blue);
+}
+.friendly .slot button:hover {
+  color: var(--ink);
+  background: var(--paper);
+}
+.friendly .slot .remove {
+  position: absolute;
+  top: calc(4 * var(--u));
+  right: calc(8 * var(--u));
+  width: auto;
+  background: var(--ink);
+}
+.friendly .slot .settings {
+  width: calc(118 * var(--u));
+}
+.slot:not(:hover) .remove:not(:focus-visible) {
+  opacity: 0;
+}
+.slot.away canvas {
+  opacity: 0.4;
+}
+.friendly footer {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  padding: calc(8 * var(--u)) calc(12 * var(--u));
+  background: var(--ink);
+}
+.share-code span {
+  display: block;
+  color: #a9aba9;
+}
+.share-code b {
+  font: normal calc(16 * var(--u)) / 1 var(--wide);
+  letter-spacing: calc(2 * var(--u));
+  text-transform: uppercase;
+  color: var(--pink);
+}
+.friendly .status {
+  flex: 1;
+  text-align: center;
+}
+.friendly .status.error {
+  color: #ff8a7a;
+}
+.friendly .start {
+  padding: calc(10 * var(--u)) calc(14 * var(--u)) calc(8 * var(--u));
+  font: normal calc(8 * var(--u)) / 1 var(--wide);
+  color: var(--ink);
+  background: #5ae08a;
+}
+.friendly footer button.selected {
+  background: var(--pink);
+}
+.options {
+  position: absolute;
+  left: calc(12 * var(--u));
+  bottom: calc(48 * var(--u));
+  z-index: 3;
+  width: calc(300 * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+  padding: calc(8 * var(--u));
+  background: #24242c;
+  outline: calc(2 * var(--u)) solid var(--pink);
+}
+.options .rules-strip {
+  display: flex;
+  gap: calc(8 * var(--u));
+  text-align: left;
+  color: var(--paper);
+  background: var(--ink);
+}

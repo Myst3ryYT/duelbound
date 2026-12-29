@@ -1,0 +1,118 @@
+/* ---------- Achievements ---------- */
+.achievements {
+  display: grid;
+  grid-template: auto 1fr / calc(214 * var(--u)) 1fr;
+  align-items: stretch;
+  justify-content: stretch;
+  background: #17171c;
+  color: var(--paper);
+}
+.achievements aside {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--u));
+  min-height: 0;
+  overflow-y: auto;
+  padding: calc(10 * var(--u));
+}
+.achievements aside h2 {
+  font-size: calc(8 * var(--u));
+  line-height: 1.6;
+  color: #ffc82a;
+}
+.way,
+.feat {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  background: #24242c;
+}
+.way {
+  padding: calc(3 * var(--u));
+}
+.way img,
+.feat img {
+  flex: none;
+  width: calc(24 * var(--u));
+}
+.way p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.way p,
+.feat p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.way b,
+.feat b {
+  font-weight: normal;
+}
+.way em {
+  font-style: normal;
+  color: #ffc82a;
+}
+.way span,
+.feat span {
+  display: block;
+  flex-basis: 100%;
+  color: #a9aba9;
+}
+.nothing {
+  color: #a9aba9;
+}
+.full-screen aside > button[data-id='login'] {
+  padding: calc(6 * var(--u));
+  color: var(--ink);
+  background: #ffc82a;
+}
+.achievements .wall {
+  grid-template-columns: repeat(2, 1fr);
+  grid-auto-rows: minmax(calc(40 * var(--u)), auto);
+  margin-top: calc(8 * var(--u));
+}
+.feat {
+  padding: calc(4 * var(--u)) calc(6 * var(--u));
+  border-left: calc(3 * var(--u)) solid #3c3c48;
+}
+.feat img {
+  opacity: 0.45;
+}
+.feat em {
+  flex: none;
+  text-align: right;
+  font-style: normal;
+  color: #ffc82a;
+}
+.feat small {
+  display: block;
+  font-size: inherit;
+  color: #a9aba9;
+}
+.feat p i {
+  display: block;
+  height: calc(3 * var(--u));
+  margin-top: calc(2 * var(--u));
+  background: #3c3c48;
+}
+.feat u {
+  display: block;
+  height: 100%;
+  background: var(--blue);
+}
+.feat.done {
+  color: var(--ink);
+  background: var(--blue);
+  border-color: var(--paper);
+}
+.feat.done img {
+  opacity: 1;
+  background: var(--ink);
+}
+.feat.done span,
+.feat.done em,
+.feat.done small {
+  color: var(--ink);
+}

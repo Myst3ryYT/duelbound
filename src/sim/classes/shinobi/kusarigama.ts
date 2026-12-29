@@ -76,7 +76,7 @@ function hook(world: World, tuning: Tuning, f: Fighter, t: Fighter): void {
   const k = tuning.shinobi.kusarigama;
   const v = f.vars;
   v.kamaT = 0;
-  if (!applyDamage(world, t, k.damage, f.id, HEAVY_CLOSE)) return; // parried
+  if (!applyDamage(world, t, k.damage, f.id, HEAVY_CLOSE)) return; // they kicked just in time
   v.hookId = t.id;
   v.kamaDir = -v.kamaDir;
   v.kamaA = DMath.atan2(t.y - f.y, t.x - f.x);
@@ -86,7 +86,7 @@ function hook(world: World, tuning: Tuning, f: Fighter, t: Fighter): void {
   // Whatever they were doing is over.
   const w = t.vars;
   stopWindup(t);
-  w.dashT = w.rollT = w.bladeT = w.hookId = w.parryT = 0;
+  w.dashT = w.rollT = w.bladeT = w.hookId = w.catchT = 0;
   t.pullById = 0;
   t.kbVx = t.kbVy = w.flungBy = 0;
   emitFx(world, 'burst', t.x, t.y, '#ffffff', 34, 0.25);

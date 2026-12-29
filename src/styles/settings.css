@@ -1,0 +1,258 @@
+/* ---------- Settings, how to play ---------- */
+.menu-box.settings {
+  width: calc(596 * var(--u));
+}
+.settings label {
+  justify-content: space-between;
+  min-height: calc(14 * var(--u));
+}
+.settings label span {
+  width: auto;
+  flex: 1;
+}
+.settings select {
+  flex: none;
+  width: calc(80 * var(--u));
+  padding: calc(2 * var(--u));
+  border: calc(1 * var(--u)) solid var(--ink);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+.settings input[type='range'] {
+  flex: none;
+  width: calc(80 * var(--u));
+}
+.keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(3 * var(--u));
+}
+.keys button {
+  display: flex;
+  justify-content: space-between;
+}
+.keys button:hover kbd,
+.keys button.selected kbd {
+  background: var(--paper);
+  color: var(--ink);
+}
+.menu-box.news {
+  width: calc(400 * var(--u));
+}
+.news .entries {
+  display: grid;
+  gap: calc(10 * var(--u));
+  max-height: calc(230 * var(--u));
+  overflow-y: auto;
+}
+.news h2 {
+  font-size: calc(8 * var(--u));
+  line-height: 1.6;
+}
+.news ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.news li {
+  padding-left: calc(8 * var(--u));
+  margin-top: calc(2 * var(--u));
+  background: linear-gradient(var(--pink) 0 0) 0 calc(3 * var(--u)) / calc(4 * var(--u)) calc(4 * var(--u)) no-repeat;
+}
+/* Paused */
+.menu-box.paused {
+  width: calc(500 * var(--u));
+}
+.paused .two {
+  grid-template-columns: 1fr 2fr;
+}
+.moves > div {
+  display: flex;
+  gap: calc(6 * var(--u));
+}
+.moves img {
+  flex: none;
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+  image-rendering: pixelated;
+  background: var(--ink);
+}
+.moves b {
+  font-weight: normal;
+  text-transform: uppercase;
+}
+.moves span {
+  display: block;
+  color: var(--dim);
+}
+/* Reports */
+.menu-box.wide > .reasons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.menu-box textarea.link {
+  font: inherit;
+  resize: none;
+  padding: calc(4 * var(--u));
+  color: var(--ink);
+  background: #fff;
+  border: calc(2 * var(--u)) solid var(--ink);
+  outline: none;
+  user-select: text;
+}
+.menu-box .people:not(.inbox) {
+  height: calc(75 * var(--u));
+}
+.inbox {
+  height: calc(58 * var(--u));
+}
+.inbox span {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+/* The tutorial: at the top of the arena */
+.lesson {
+  position: fixed;
+  top: calc(10 * var(--u));
+  left: 50%;
+  z-index: 7;
+  width: calc(250 * var(--u));
+  box-sizing: border-box;
+  padding: calc(6 * var(--u)) calc(8 * var(--u));
+  transform: translateX(-50%);
+  font: calc(8 * var(--u)) / 1.25 Duelbound, monospace;
+  color: var(--ink);
+  background: var(--paper);
+  outline: calc(2 * var(--u)) solid var(--ink);
+}
+.lesson.done {
+  background: var(--blue);
+}
+.lesson b {
+  display: block;
+  margin-top: calc(5 * var(--u));
+  font: normal calc(8 * var(--u)) / 1.4 var(--wide);
+  text-transform: uppercase;
+}
+.lesson p {
+  margin: calc(2 * var(--u)) 0 calc(4 * var(--u));
+  min-height: 2.5em;
+}
+.lesson kbd {
+  font: inherit;
+  padding: 0 calc(2 * var(--u));
+  color: var(--pink);
+  background: var(--ink);
+}
+.lesson .steps {
+  display: flex;
+  gap: calc(2 * var(--u));
+}
+.lesson .steps i {
+  flex: 1;
+  height: calc(3 * var(--u));
+  background: var(--shade);
+}
+.lesson .steps .now {
+  background: var(--pink);
+}
+.lesson .steps .done {
+  background: var(--ink);
+}
+.lesson .bar {
+  height: calc(4 * var(--u));
+  background: var(--shade);
+}
+.lesson .bar u {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+.lesson .row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: calc(5 * var(--u));
+}
+.lesson button {
+  font: inherit;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  background: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.meter {
+  position: fixed;
+  left: 50%;
+  bottom: calc(6 * var(--u));
+  z-index: 6;
+  transform: translateX(-50%);
+  padding: calc(2 * var(--u)) calc(3 * var(--u)) calc(1 * var(--u));
+  font: calc(8 * var(--u)) / 1 Duelbound, monospace;
+  color: var(--paper);
+  background: rgba(11, 11, 14, 0.7);
+  pointer-events: none;
+}
+/* Phones, and when everything broke */
+.no-mouse,
+.crashed {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  font: 16px / 1.4 Duelbound, monospace;
+  color: var(--paper);
+  background: var(--ink);
+}
+.no-mouse > div,
+.crashed > div {
+  max-width: 420px;
+}
+.no-mouse h1,
+.crashed h1 {
+  margin: 0;
+  font: normal 32px / 1.1 var(--wide);
+  text-transform: uppercase;
+  color: var(--pink);
+}
+.no-mouse button,
+.crashed button {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 14px 16px 12px;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--blue);
+  cursor: pointer;
+}
+.no-mouse button + button {
+  color: var(--paper);
+  background: #33333d;
+}
+.line button {
+  margin: calc(-2 * var(--u)) 0;
+  padding: calc(2 * var(--u)) calc(4 * var(--u)) calc(1 * var(--u));
+}
+.menu-box.help {
+  width: calc(480 * var(--u));
+}
+.lessons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(12 * var(--u)) calc(16 * var(--u));
+  margin: calc(4 * var(--u)) 0;
+}
+.lessons h2 {
+  font-size: calc(8 * var(--u));
+  margin-bottom: calc(3 * var(--u));
+}

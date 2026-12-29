@@ -1,6 +1,6 @@
 ﻿/**
  * SHERIFF - RC - Lasso (instant, projectile/misc)
- * Throws a lasso. It flies slowly enough to dodge, so there's no wind-up, and nothing can parry it. If it catches the enemy, it deals a little damage and drags
+ * Throws a lasso. It flies slowly enough to dodge, so there's no wind-up, and nothing can stop it. If it catches the enemy, it deals a little damage and drags
  * them to the Sheriff. Structures block it; it flies straight through tumbleweeds.
  * Numbers: tuning.sheriff.lasso
  */

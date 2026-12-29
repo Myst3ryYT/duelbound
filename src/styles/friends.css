@@ -1,0 +1,150 @@
+/* ---------- You and your friends: the icon in the corner and the panel behind it ---------- */
+.friends-panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 25;
+  font: calc(8 * var(--u)) / 1.25 Duelbound, monospace;
+  text-transform: none;
+}
+.friends-panel button {
+  font: inherit;
+  border: 0;
+  text-transform: uppercase;
+  color: var(--paper);
+  background: var(--ink);
+  padding: calc(4 * var(--u)) calc(5 * var(--u)) calc(3 * var(--u));
+  cursor: pointer;
+}
+.friends-panel button:hover {
+  background: var(--pink);
+  color: var(--ink);
+}
+.friends-panel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.friends-panel canvas {
+  display: block;
+  width: calc(21 * var(--u));
+  height: calc(21 * var(--u));
+  image-rendering: pixelated;
+}
+.friends-panel .me-button {
+  position: absolute;
+  top: calc(10 * var(--u));
+  right: calc(12 * var(--u));
+  padding: calc(3 * var(--u));
+  background: var(--blue);
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--ink);
+}
+.me-button i {
+  position: absolute;
+  right: calc(-5 * var(--u));
+  bottom: calc(-5 * var(--u));
+  min-width: calc(6 * var(--u));
+  padding: calc(2 * var(--u)) calc(2 * var(--u)) calc(1 * var(--u));
+  font-style: normal;
+  line-height: 1;
+  text-align: center;
+  color: var(--paper);
+  background: var(--ink);
+}
+.me-button i:empty {
+  display: none;
+}
+.me-button i.new {
+  color: var(--ink);
+  background: var(--pink);
+}
+.drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  width: calc(190 * var(--u));
+  padding: calc(10 * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+  color: var(--paper);
+  background: #17171c;
+  border-left: calc(3 * var(--u)) solid var(--blue);
+  transform: translateX(105%);
+  visibility: hidden;
+  transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1), visibility 0s 0.2s;
+}
+.open .drawer {
+  transform: none;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.drawer header {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+}
+.drawer header canvas {
+  background: var(--blue);
+}
+.drawer header div {
+  flex: 1;
+  min-width: 0;
+}
+.drawer header b {
+  display: block;
+  font: normal calc(8 * var(--u)) / 1.5 var(--wide);
+  color: var(--pink);
+}
+.drawer button {
+  background: #33333d;
+}
+.drawer .row {
+  display: flex;
+  gap: calc(3 * var(--u));
+}
+.drawer .row button {
+  flex: 1;
+}
+.drawer h2 {
+  margin: calc(4 * var(--u)) 0 0;
+  font: normal calc(8 * var(--u)) / 1 var(--wide);
+  text-transform: uppercase;
+}
+.drawer form {
+  display: flex;
+  gap: calc(3 * var(--u));
+}
+.drawer input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: calc(3 * var(--u));
+  color: var(--paper);
+  background: var(--ink);
+  border: var(--u) solid #44444e;
+  outline: none;
+  user-select: text;
+}
+.drawer .status {
+  color: #a9aba9;
+}
+.drawer .status:empty {
+  display: none;
+}
+.drawer .status.error {
+  color: #ff8a7a;
+}
+.drawer .people {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.drawer .person {
+  background: #24242c;
+}
+.drawer .person span,
+.drawer p {
+  margin: 0;
+  color: #a9aba9;
+}

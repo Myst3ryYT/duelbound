@@ -40,11 +40,10 @@ export function drawSickle(ctx: Ctx, f: Fighter, at: Pos, tuning: Tuning, color:
   turned(ctx, getSprite('shinobi_kama'), at.x + Math.cos(a) * reach, at.y + 4 + Math.sin(a) * reach, a, v.kamaDir < 0);
 }
 
-/** The sword: held out in front, and wherever something just hit it, a quick slash. The dotted circle is as far as it reaches. */
-export function drawBlade(ctx: Ctx, f: Fighter, at: Pos, aim: number, tuning: Tuning, clock: number, color: string): void {
+/** The sword: held out in front, and wherever something just hit it, a quick slash. */
+export function drawBlade(ctx: Ctx, f: Fighter, at: Pos, aim: number, clock: number): void {
   const v = f.vars;
-  if (!(v.bladeT > 0)) return;
-  if (v.bladeT > 0.35 || Math.floor(clock * 16) % 2) pixelRing(ctx, at.x, at.y, f.radius + tuning.shinobi.blade.reach, color, 1, 2); // (blinks when it's almost over)
+  if (!(v.bladeT > 0) || (v.bladeT < 0.35 && Math.floor(clock * 16) % 2)) return; // (it flickers when it's almost over)
   const hit = v.bladeHitT < 0.12 ? 1 - v.bladeHitT / 0.12 : 0;
   const a = aim + (hit ? 1.5 - hit * 3 : Math.sin(clock * 9) * 0.35 - 0.6);
   if (hit) {

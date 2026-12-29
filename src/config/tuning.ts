@@ -80,38 +80,31 @@ export const TUNING = {
     ball: 6, // Slugger: hit by the baseball, or by what the glove throws back
   },
 
-  // The kick (F), the same for every class: makes room, and takes over things that are standing around.
+  // The kick (F), the same for every class: makes room, stops heavy moves, and sends things back (sim/kick.ts).
   kick: {
     damage: 15, // damage to an enemy player hit by the kick
     knockback: 1700, // how hard they're shoved away (starting speed; see player.knockFriction for how far that goes)
     range: 130, // reach of the kick, from the edge of your body
     arcDegrees: 120, // how wide the kick is (degrees)
     windup: 0.1, // seconds before the kick lands
-    cooldown: 2, // seconds between kicks
+    cooldown: 2, // seconds until the next one if it hit someone or something
+    missCooldown: 3, // ...if it hit nothing
+    again: 0.25, // ...if it stopped a heavy move or sent something back
+    stun: 0.55, // seconds someone is stunned whose heavy move you stopped
+    stunKnockback: 350, // ...and how hard they're shoved then (so you can still reach them)
     shoveSpeed: 950, // speed of furniture, crates, barrels and tumbleweeds you kick
     standing: 300, // enemy things going faster than this are flying: those go back only if they're coming at you
-    catchTime: 0.25, // seconds after pressing in which it sends back what's flying at you
-    catchReach: 90, // ...within this distance of your body, on any side
-    again: 0.25, // seconds before the next kick after one that sent something back (so you can volley)
-    safe: 0.2, // seconds nothing can hit you after that
+    catchTime: 0.25, // seconds after pressing in which it stops heavy attacks and sends back what's flying at you
+    catchReach: 90, // things flying at you: within this distance of your body, on any side
+    safe: 0.2, // seconds nothing can hit you after it stopped something
     backSpeed: 1.2, // speed of what you send back, times how fast it came in
     backMin: 1100, // ...but at least this fast
     backMax: 1900, // ...and at most this fast
     backDamage: 1.2, // it does this many times its damage (again for every kick in a volley)
     maxPower: 2, // most that can add up to
     takenLife: 3, // seconds furniture or a tumbleweed you kicked lasts after that
-  },
-
-  // The parry (left Shift), the same for every class: stops heavy moves (sim/heavy.ts). For things flying at you there's the kick.
-  parry: {
-    window: 0.2, // seconds after pressing in which it works
-    missStun: 0.6, // seconds you're stunned if nothing heavy came
-    stagger: 0.5, // seconds whoever attacked you up close is stunned if it worked
-    safe: 0.2, // seconds nothing can hit you after one that worked
-    again: 0.25, // seconds before the next one after one that worked 
-    fakeDelay: 0.12, // seconds before you can attack after a fake
+    fakeDelay: 0.12, // seconds before you can attack after a fake (kick during your own wind-up)
     fakeCooldown: 1, // moves that start their cooldown at once (sickle, coil): this much is left of it after a fake
-    warning: 0.35, // the key to press pops up over your head this many seconds before the moment (parry and kick)
   },
 
   // Crates and barrels: they belong to nobody, everyone can kick them around (sim/props.ts).
@@ -169,7 +162,6 @@ export const TUNING = {
     damage: 1, // all damage, times this
     cooldowns: 1, // length of every cooldown, times this (not the main weapon)
     kick: 1, // 0 = nobody can kick
-    parry: 1, // 0 = nobody can parry
     stage: 1, // 0 = no pits and pillars
     props: 1, // 0 = no crates and barrels
   },
@@ -281,7 +273,7 @@ export const TUNING = {
       lineOfSight: 0, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 0, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 0.1, // chance it kicks (F) when you get right up close
-      parryChance: 0.03, // chance it parries each heavy move or big thing coming at it
+      counterChance: 0.03, // chance it kicks just in time against each heavy move or big thing coming at it
       brain: 0, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.32, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
       handSpeed: 6, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
@@ -304,7 +296,7 @@ export const TUNING = {
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 0, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 0.35, // chance it kicks (F) when you get right up close
-      parryChance: 0.12, // chance it parries each heavy move or big thing coming at it
+      counterChance: 0.12, // chance it kicks just in time against each heavy move or big thing coming at it
       brain: 0.3, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.24, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
       handSpeed: 8, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
@@ -327,7 +319,7 @@ export const TUNING = {
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 1, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 0.7, // chance it kicks (F) when you get right up close
-      parryChance: 0.25, // chance it parries each heavy move or big thing coming at it
+      counterChance: 0.25, // chance it kicks just in time against each heavy move or big thing coming at it
       brain: 0.7, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.17, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
       handSpeed: 10.5, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
@@ -350,7 +342,7 @@ export const TUNING = {
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 1, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 0.9, // chance it kicks (F) when you get right up close
-      parryChance: 0.35, // chance it parries each heavy move or big thing coming at it
+      counterChance: 0.35, // chance it kicks just in time against each heavy move or big thing coming at it
       brain: 1, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.13, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
       handSpeed: 13, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
@@ -373,7 +365,7 @@ export const TUNING = {
       lineOfSight: 1, // 1 = doesn't shoot into walls and walks around them to get a clear shot (0 = off)
       avoidHazards: 1, // 1 = steers around enemy tumbleweeds, slime and charging horses (0 = off)
       kickChance: 1, // chance it kicks (F) when you get right up close
-      parryChance: 0.5, // chance it parries each heavy move or big thing coming at it
+      counterChance: 0.5, // chance it kicks just in time against each heavy move or big thing coming at it
       brain: 1, // 0..1: how much it listens to its trained neural network (0 = only the hand-written rules)
       aimDelay: 0.1, // seconds its eyes are behind when aiming: it aims at where you were (guessing ahead by leadFactor)
       handSpeed: 16, // how quickly its crosshair follows what it wants to aim at (higher = snappier; every bot lags and overshoots a bit)
@@ -402,7 +394,7 @@ export const TUNING = {
     rangeCobra: 140, // ...the Cobra
     rangeSlugger: 270, // all difficulties: distance it likes to keep as a Slugger
     campRange: 520, // all difficulties: further away than this it never backs off, so it can't hide in a corner
-    parryLook: 0.5, // all difficulties: how many seconds ahead it looks for something to parry
+    counterLook: 0.5, // all difficulties: how many seconds ahead it looks for something to kick
     trackFear: 90, // when avoiding hazards: how far it stays from your rails while a train is coming
     wallMargin: 140, // all difficulties: how close to a wall it gets before steering back to the middle
     reloadRetreat: 200, // when playing smart: extra distance it keeps while its gun is reloading
@@ -881,10 +873,10 @@ export const TUNING = {
   // ------------------------------------------------------------ SHINOBI -----
   shinobi: {
     shuriken: {
-      count: 3, // LC: stars per throw
+      count: 3, // LC: stars per burst
       damage: 11, // LC: damage per star
-      spread: 5, // LC: degrees between them
-      interval: 0.45, // LC: seconds between throws (hold to keep throwing)
+      gap: 0.07, // LC: seconds between them
+      interval: 0.5, // LC: seconds from one burst to the next (hold to keep throwing)
       speed: 1250, // LC: how fast they fly
       range: 800, // LC: how far they fly
       size: 9, // LC: radius
@@ -1086,9 +1078,9 @@ export const TUNING = {
     hitstopMax: 0.13, // hit-stop: longest freeze (0 = off)
     koSlowTime: 0.8, // seconds of slow motion after a knock-out (not online)
     koSlowSpeed: 0.25, // how fast the game runs during it (1 = normal)
-    parryStop: 0.13, // seconds the game freezes on a parry (not online)
-    parrySlowTime: 0.3, // then: seconds of slow motion (not online)
-    parrySlowSpeed: 0.35, // how fast the game runs during it (1 = normal)
+    counterStop: 0.13, // seconds the game freezes when a kick stops something (not online)
+    counterSlowTime: 0.3, // then: seconds of slow motion (not online)
+    counterSlowSpeed: 0.35, // how fast the game runs during it (1 = normal)
     comboWindow: 1.6, // seconds between hits before your combo counter starts again
     bloom: 0.45, // shader effects: how much bright colours glow (0 = off)
     ripple: 9, // shader effects: how far a ripple bends the picture (pixels, at its strongest)

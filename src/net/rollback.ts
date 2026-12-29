@@ -20,6 +20,7 @@
  */
 import type { Tuning } from '../config/tuning.ts';
 import { BUTTONS, emptyInput, type GameEvent, type PlayerInput, type World } from '../sim/types.ts';
+import { copy } from '../sim/copy.ts';
 import { stepWorld } from '../sim/world.ts';
 
 /** One player's input for one tick: which keys, and where they aim (whole numbers, so both sides use the same). */
@@ -213,7 +214,7 @@ export class Rollback {
       l.guessed[t] = l.inputs[t] ?? l.inputs[l.inputs.length - 1] ?? STILL;
       inputs.set(l.id, unpackInput(l.guessed[t]));
     }
-    this.saves[t % KEEP] = structuredClone(this.world);
+    this.saves[t % KEEP] = copy(this.world);
     stepWorld(this.world, inputs, this.tuning);
     this.report(t);
   }
@@ -272,7 +273,7 @@ export class Rollback {
       this.played.push({ tick, key });
     }
     this.newest = Math.max(this.newest, tick + 1);
-    if (hold.length) this.held.set(tick, { events: hold, world: structuredClone(this.world) });
+    if (hold.length) this.held.set(tick, { events: hold, world: copy(this.world) });
     else this.held.delete(tick);
     if (fresh.length) this.onEvents(fresh, this.world);
   }
@@ -337,7 +338,7 @@ export class Rollback {
 
   /** A certain state to send to the other computer, so it can carry on from the same point. */
   exportState(): World {
-    return structuredClone(this.certain);
+    return copy(this.certain);
   }
 
   /** The other computer's state: from its tick on, use that instead of ours. */
@@ -376,7 +377,7 @@ function eventKey(e: GameEvent): string {
     case 'hpReset': return `h${e.targetId}`;
     case 'sound': return `s${e.sound}`;
     case 'bounce': return `b${e.projectileId}`;
-    case 'parry': return `p${e.fighterId}`;
+    case 'counter': return `p${e.fighterId}`;
     case 'feat': return `a${e.feat}${e.fighterId}`;
     case 'fx': return `f${e.fx}${e.color}${e.radius | 0}`;
   }

@@ -1,4 +1,4 @@
-/** Drawing the arena's own things: pits, pillars and the marks before them (rules: sim/stage.ts), wind-ups and parries, and the arrows to whoever is off screen. */
+/** Drawing the arena's own things: pits, pillars and the marks before them (rules: sim/stage.ts), and the arrows to whoever is off screen. */
 import { ART_PIXEL } from '../config/assets.ts';
 import type { Tuning } from '../config/tuning.ts';
 import type { Placeable, Zone } from '../sim/types.ts';
@@ -79,15 +79,6 @@ export function drawPillar(ctx: Ctx, p: Placeable, clock: number): void {
   });
   if (p.breakT >= 0 && p.breakT < 2 && Math.floor(clock * 8) % 2) keep(ctx, `edge ${r}`, p.x, p.y - tall, r + 12, (g) => pixelRing(g, 0, 0, r - P, WARN, 1, 4)); // about to go
   if (hurt > 0) pixelBar(ctx, p.x, p.y - tall - r - 15, 48, p.hp / p.maxHp, '#e9e7df');
-}
-
-/** A parry being held: a bright ring for that split second. */
-export function drawParry(ctx: Ctx, at: Pos, r: number, enemy: boolean): void {
-  keep(ctx, `parry ${r} ${enemy}`, at.x, at.y, r + 12, (g) => {
-    pixelRing(g, 0, 0, r, INK, 5);
-    pixelRing(g, 0, 0, r, enemy ? '#ff2a1a' : '#43b4ff', 3);
-    pixelRing(g, 0, 0, r, '#ffffff', 1);
-  });
 }
 
 /** 2v2: the arena is bigger than the screen. An arrow at the edge for everyone you can't see. `view` = the part of the arena you do see. */

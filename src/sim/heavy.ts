@@ -1,9 +1,10 @@
 /**
  * Heavy moves: the big attacks fighters have. What they share:
  *  - they're done with the body, right in front of you: a hammer, a lunge, a leap. (Things flying at you are for the kick: kick.ts.)
- *  - you see them coming: they crouch and draw back for about 0.4 seconds (winding, drawn in render/windup.ts)
- *  - they can be FAKED: press parry (Shift) during the wind-up and nothing comes (parry.ts)
- *  - they can be PARRIED (parry.ts). Everything else can't: shots, ropes, quick hits, traps, trains and explosions.
+ *  - you see them coming: they crouch and draw back for about 0.4 seconds (winding, drawn by render/animation.ts)
+ *  - a kick stops them (kick.ts): reach whoever is winding one up, or press it just as it lands. Either way they're stunned.
+ *    Everything else can't be stopped like that: shots, ropes, quick hits, traps, trains and explosions.
+ *  - they can be FAKED: kick during your OWN wind-up and nothing comes
  * This file only knows about the hits themselves, so everything that does damage can use it.
  */
 import type { Tuning } from '../config/tuning.ts';
@@ -12,8 +13,8 @@ import { emitFx } from './events.ts';
 import { DMath } from './dmath.ts';
 
 export interface Hit {
-  heavy?: boolean; // can be parried
-  close?: boolean; // whoever did it is right there: a parry staggers them
+  heavy?: boolean; // a kick stops it
+  close?: boolean; // whoever did it is right there: stopping it stuns them
 }
 export const HEAVY: Hit = { heavy: true };
 export const HEAVY_CLOSE: Hit = { heavy: true, close: true };
@@ -44,31 +45,39 @@ export function winding(t: Tuning, f: Fighter): number {
   );
 }
 
-/** Someone is about to be hit. Do they parry it? (Called by applyDamage.) */
+/** Someone is about to be hit. Did they kick just in time? (Called by applyDamage.) */
 export function stopped(world: World, f: Fighter, sourceId: number, hit: Hit): boolean {
   const v = f.vars;
   v.braced = 0;
-  if (!hit.heavy || !(v.parryT > 0) || sourceId === f.id) return false;
+  if (!hit.heavy || !(v.catchT > 0) || sourceId === f.id) return false;
   const by = world.fighters.find((o) => o.id === sourceId);
   const angle = by ? DMath.atan2(by.y - f.y, by.x - f.x) : f.aimAngle;
   v.braced = 1; // (no shove, no hitstun: see status.ts)
-  parried(world, f, angle, 1);
-  if (hit.close && by) {
-    stopWindup(by);
-    by.stunT = Math.max(by.stunT, world.options.parry.stagger);
-    emitFx(world, 'ring', by.x, by.y, '#ffffff', 60, 0.25);
-  }
+  countered(world, f, angle, 1);
+  if (hit.close && by) stagger(world, by);
   return true;
 }
 
-/** It worked: a moment of safety, a new parry right away, and the biggest noise in the game (render/juice.ts). `power` = of what was sent back. */
-export function parried(world: World, f: Fighter, angle: number, power: number): void {
-  const p = world.options.parry;
+/** A heavy move that got stopped: it's off, and they're stunned for a moment. */
+export function stagger(world: World, by: Fighter): void {
+  stopWindup(by);
+  by.stunT = Math.max(by.stunT, world.options.kick.stun);
+  emitFx(world, 'ring', by.x, by.y, '#ffffff', 60, 0.25);
+}
+
+/** The kick worked: a moment of safety, the next kick right away, and the biggest noise in the game (render/juice.ts). `power` = of what was sent back. */
+export function countered(world: World, f: Fighter, angle: number, power: number): void {
+  const k = world.options.kick;
   const v = f.vars;
-  v.parryDone = 1;
-  v.parryT = Math.min(v.parryT, 0.05); // (long enough for something right behind it)
-  v.parryCd = p.again;
-  f.invulnT = Math.max(f.invulnT, p.safe);
+  v.kickWon = 1;
+  v.catchT = Math.min(v.catchT, 0.05); // (long enough for something right behind it)
+  setKickCooldown(f, k.again);
+  f.invulnT = Math.max(f.invulnT, k.safe);
   const out = f.radius + 14;
-  world.events.push({ type: 'parry', fighterId: f.id, x: f.x + DMath.cos(angle) * out, y: f.y + DMath.sin(angle) * out, angle, power });
+  world.events.push({ type: 'counter', fighterId: f.id, x: f.x + DMath.cos(angle) * out, y: f.y + DMath.sin(angle) * out, angle, power });
+}
+
+/** `kickTotal` = how long this wait is in all, for whoever shows it filling up. */
+export function setKickCooldown(f: Fighter, seconds: number): void {
+  f.kickCd = f.vars.kickTotal = seconds;
 }

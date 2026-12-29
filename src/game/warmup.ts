@@ -47,7 +47,7 @@ export async function warmUp(tuning: Tuning, keybinds: Keybinds, input: InputSou
       for (const f of s.world.fighters) f.x += (540 - f.x) * 0.5; // (closer, so they use everything)
       for (let i = 0; i < FRAMES; i++) {
         for (let j = 0; j < STEPS; j++) s.step();
-        renderer.render(s.world, tuning, s.prev, 1, 1 / 60, { playerId: s.player.id, aim: null, preview: null, keyHint: { now: i % 2 > 0, key: 'F' } }, s.hud(), { x: 0, y: 0 });
+        renderer.render(s.world, tuning, s.prev, 1, 1 / 60, { playerId: s.player.id, aim: null, preview: null }, s.hud(), { x: 0, y: 0 });
         await frame();
       }
     }

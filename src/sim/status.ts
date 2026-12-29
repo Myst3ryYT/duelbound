@@ -26,7 +26,7 @@ export function tickStatusTimers(f: Fighter, dt: number): void {
 
 /** Shove a fighter: they slide away at `speed` (units/second), slowing down by themselves. */
 export function applyKnockback(f: Fighter, angle: number, speed: number): void {
-  if (f.vars.braced) return; // parried
+  if (f.vars.braced) return; // they kicked just in time
   f.kbVx += DMath.cos(angle) * speed;
   f.kbVy += DMath.sin(angle) * speed;
 }

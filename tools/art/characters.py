@@ -1,60 +1,16 @@
 """
-The fighters, 21 x 27 pixels a frame. Used by make_art.py; writes public/art/<name>_sheet.png (9 frames:
-front idle, walk, walk / side idle, walk, walk / back idle, walk, walk).
+The fighters: what their heads and torsos look like from the front, the side and the back, written out as letters (one letter
+= one pixel, the palettes say which colour). rig.py adds the arms and legs and puts everybody through every pose.
+Used by make_art.py; writes public/art/<name>_sheet.png.
 
-Everyone is put together from a head, a torso, arms and legs, written out as letters (one letter = one
-pixel, the palettes say which colour). The Sheriff follows the hand-drawn one: bent hat, folded bandana,
-open coat, blue jeans. Light comes from the right.  (His first, 16 x 20 sheet: sheriff_original_16x20.png)
+The Sheriff follows the hand-drawn one: bent hat, folded bandana, open coat, blue jeans. Light comes from the right.
+(His first, 16 x 20 sheet: sheriff_original_16x20.png)
+Palettes: a b c d = sleeves dark to light, h H = hands, 1 2 3 = trousers dark to light, 4 5 = boots.
 """
-W, H = 21, 27
+import rig
+
+W = 21
 SKIN = {'A': '#d9a066', 'o': '#b9743f', 'q': '#2a1620', 'z': '#8f4a30', 'h': '#d9a066', 'H': '#b9743f'}
-
-# ---- legs (rows 20-26). 1 2 3 = trousers dark to light, 4 5 = boots ----
-LEGS = {
-    'front': [
-        ['122212233', '122312233', '1223.1233', '1223.1233', '1223.1233', '4555.4555', '4455.4455'],
-        ['122212233', '122312233', '1223.1233', '1223.1223', '1223.4555', '4555.4455', '4455.....'],
-        ['122212233', '122312233', '1223.1233', '1223.1233', '4555.1233', '4455.4555', '.....4455']],
-    'side': [
-        ['..122233..', '..122233..', '...1223...', '...1223...', '...1223...', '...4555...', '...44555..'],
-        ['..122233..', '..122233..', '.1221223..', '.122.1223.', '112...223.', '455...4555', '.44...4455'],
-        ['..122233..', '..122233..', '..11223...', '..11.223..', '.44..223..', '.44..4555.', '.....44555']],
-}
-LEGS['back'] = LEGS['front']
-
-# ---- arms from the side (drawn over the torso; column 8, row 12 is the shoulder) ----
-SIDE_ARMS = [
-    (8, 12, ['.cd.', 'acda', 'acda', 'acda', 'acda', 'abca', '.hh.']),
-    (8, 12, ['.cd..', 'acda.', 'acdda', '.accda', '..acch', '....hh']),
-    (6, 12, ['...cd', '..acda', '.accda', 'accda', 'hcca', 'hh..'])]
-
-def build(Px, name, pal, heads, torsos, legs=None, over=None, arms=SIDE_ARMS, bare=None):
-    """heads / torsos: rows for front, side, back. over(px, x0, frame, facing): last touches."""
-    pal = {**SKIN, **pal}
-    out = Px(W * 9, H)
-    for f in range(9):
-        facing, step = f // 3, f % 3
-        view = ('front', 'side', 'back')[facing]
-        px = Px(W, H)
-        set_ = (legs or LEGS)[view][step]
-        px.art((W - len(set_[0])) // 2, H - len(set_), set_, pal)
-        t = torsos[facing]
-        width = len(t[0])
-        body = [list(r) for r in t]
-        if facing != 1 and step:                                     # one hand comes up as the other leg goes forward
-            cols = (0, 1) if step == 1 else (width - 2, width - 1)
-            for c in cols:
-                for r in range(4, len(body) - 1): body[r][c] = body[r + 1][c]
-                body[-1][c] = '.'
-        px.art((W - width) // 2, 11, [''.join(r) for r in body], pal)
-        if facing == 1:
-            x, y, rows = arms[step]
-            px.art(x, y, rows, {**pal, **(bare or {})})
-        px.art(0, 0, heads[facing], pal)
-        if over: over(px, step, facing, pal)
-        out.im.alpha_composite(px.im, (f * W, 0))
-    out.save(name + '_sheet')
-    return out
 
 def check(name, heads, torsos):
     for h in heads:
@@ -62,13 +18,13 @@ def check(name, heads, torsos):
     for t in torsos:
         for i, r in enumerate(t): assert len(r) == len(t[0]), (name, 'torso', i, len(r), r)
 
-def coat_tails(px, facing, pal, front, side):
-    """The lower part of a long coat, over the legs."""
-    px.art(6, 20, side if facing == 1 else front, pal)
-
-def draw_all(Px):
+def draw_all(Px, rgb):
     def make(name, pal, heads, torsos, **k):
-        check(name, heads, torsos); return build(Px, name, pal, heads, torsos, **k)
+        """k: tails = the lower part of a long coat, over the legs (from the front, from the side), shin = colours of the lower legs,
+        bare = other colours for the arms, over(px, view, x, y, pal) = last touches (x, y = where the 21 pixels of the body start)."""
+        check(name, heads, torsos)
+        art = dict(pal={**SKIN, **pal}, heads=heads, torsos=torsos, **k)
+        rig.sheet(Px, rgb, name, lambda view, n, i, p: rig.human(Px, rgb, art, view, p)[0])
 
     # Sheriff: bent hat with a star, folded red bandana, open coat with brass buttons, jeans.
     make('sheriff', {
@@ -102,8 +58,6 @@ def draw_all(Px):
         bare={'a': '#1e3050', 'b': '#2a4066', 'c': '#3e5c8c', 'd': '#5a80b4', 'h': '#9a9aa8'})
 
     # Conductor: peaked cap, brass buttons, big white moustache, long navy coat.
-    def tails(px, step, facing, pal):
-        coat_tails(px, facing, pal, ['bbba.accc', 'bb.....cc', 'b.......c'], ['.bbbbbcc.', '.bbb..cc.', '.bb......'])
     make('conductor', {
         'O': '#141a38', 'N': '#26346a', 'n': '#3d529c', 'V': '#5a7ad0', 'G': '#d8962c', 'g': '#ffe27a', 'K': '#0d0c18', 'W': '#f4f0e6', 'w': '#b8b0a8',
         'a': '#101630', 'b': '#1d2956', 'c': '#2c3d7c', 'd': '#4059a8', 'P': '#ffd34d', 't': '#8a2430', 'T': '#d0403c', 'B': '#0d0c18',
@@ -116,11 +70,9 @@ def draw_all(Px):
          '.....wWwWWwWWwWw.....', '.....wWWwWWWwWWw.....', '......wwwwwwwww......', '.......ooooooo.......']], [
         ['.bbbWtTtWccd.', 'bbbbbWTWccccd', 'bcabPbbbPcacd', 'bcabbbabccacd', 'bbabPbabPcacd', 'bbabbbabccacc', 'PPaBBBGBBBaPP', 'Hhabbbabccahh', '.H.bbbabcc.h.'],
         ['..bWtTW..', '.bbbbWTc.', '.bbbbPcP.', '.bbbbccc.', '.bbbbPcP.', '.bbbbccc.', '.BBBBBGB.', '.bbbbccc.', '.bbbbccc.'],
-        ['.bbbbbbccccd.', 'bbbbbbbcccccd', 'bcabbbacccacd', 'bcabbbacccacd', 'bbabbbacccacd', 'bbabbbacccacc', 'PPaBBGBGBBaPP', 'Hhabbbacccahh', '.H.bbbaccc.h.']], over=tails)
+        ['.bbbbbbccccd.', 'bbbbbbbcccccd', 'bcabbbacccacd', 'bcabbbacccacd', 'bbabbbacccacd', 'bbabbbacccacc', 'PPaBBGBGBBaPP', 'Hhabbbacccahh', '.H.bbbaccc.h.']], tails=(['bbba.accc', 'bb.....cc', 'b.......c'], ['.bbbbbcc.', '.bbb..cc.', '.bb......']))
 
     # Refractor: hooded glass-smith with a glowing visor and a seam of light down the coat.
-    def cloak(px, step, facing, pal):
-        coat_tails(px, facing, pal, ['bbba.accc', 'bbb...ccc', 'bbb...ccc', 'bb.....cc'], ['.bbbbbcc.', '.bbbb.cc.', '.bbb..c..', '.bb......'])
     make('refractor', {
         'P': '#2e123e', 'p': '#5a2a72', 'Q': '#8a44a8', 'v': '#c57ae0', 'X': '#3b1c50', 'C': '#5ae0e8', 'I': '#dcfcff', 'E': '#2a7fa0',
         'a': '#26102f', 'b': '#43205a', 'c': '#5f2e78', 'd': '#8244a0', 'B': '#1c0c26', 'N': '#1f1530', 'n': '#4a3068', 'h': '#4a3068',
@@ -133,16 +85,11 @@ def draw_all(Px):
          '....PpppppQQQQQQv....', '....PpppppQQQQQQv....', '....PppppppQQQQQQ....', '....PppppppQQQQQQ....', '.....PpppppQQQQQ.....', '......PpppppQQQ......']], [
         ['.bbbbbCccccd.', 'bbbbbbCcccccd', 'bcabbECEccacd', 'bcabbbCcccacd', 'bbabEbCbEcacd', 'bbabbbCcccacc', 'EEaBBBIBBBaCC', 'NnabbaCaccanN', '.N.bbaCacc.n.'],
         ['..bbbcc..', '.bbbbccC.', '.bbbbccC.', '.bbbbccC.', '.bbbbccC.', '.bbbbccC.', '.BBBBBBI.', '.bbbbccC.', '.bbbbccC.'],
-        ['.bbbbbbccccd.', 'bbbbbbbcccccd', 'bcabbbEcccacd', 'bcabbECEccacd', 'bbabbbEcccacd', 'bbabbbacccacc', 'EEaBBBBBBBaCC', 'Nnabbbacccann', '.N.bbbaccc.n.']], over=cloak)
+        ['.bbbbbbccccd.', 'bbbbbbbcccccd', 'bcabbbEcccacd', 'bcabbECEccacd', 'bbabbbEcccacd', 'bbabbbacccacc', 'EEaBBBBBBBaCC', 'Nnabbbacccann', '.N.bbbaccc.n.']], tails=(['bbba.accc', 'bbb...ccc', 'bbb...ccc', 'bb.....cc'], ['.bbbbbcc.', '.bbbb.cc.', '.bbb..c..', '.bb......']))
 
     # Slugger: red cap, white pinstriped jersey over red sleeves, eye black, a bubble of gum.
-    def socks(px, step, facing, pal):
-        swap = {tuple(bytes.fromhex(pal[a][1:])) + (255,): pal[b] for a, b in (('1', 'D'), ('2', 'M'), ('3', 'g'))}
-        for y in range(23, 27):
-            for x in range(W):
-                c = swap.get(px.get(x, y))
-                if c: px.p(x, y, c)
-        if facing == 2: px.art(9, 13, ['.M.', 'MM.', '.M.', '.M.', 'MMM'], pal)
+    def number(px, view, x, y, pal):
+        if view == 2: px.art(x + 9, y + 13, ['.M.', 'MM.', '.M.', '.M.', 'MMM'], pal)
     make('slugger', {
         'D': '#8a1024', 'M': '#e0203c', 'g': '#ff5c70', 'W': '#ffffff', 'r': '#4a2418', 'K': '#1a1420', 'u': '#ff7ab0', 'U': '#ffd6e6',
         'a': '#9c98a0', 'b': '#d6d3cc', 'c': '#efede6', 'd': '#ffffff', 'p': '#f4a0aa', 'T': '#c01830', 'B': '#8a1024', 'G': '#ffffff',
@@ -156,7 +103,7 @@ def draw_all(Px):
         ['.DMcTTTTTcMg.', 'DMapcpcpcpaMg', 'DMapTTTTTpaMg', 'DMapcpcpcpaMg', 'DMapcpcpcpaMg', 'DMapcpcpcpaMg', 'DDapcpcpcpaMM', 'HhaTTTGTTTahh', '.H.bbcaccd.h.'],
         ['..cTTTT..', '.pcpcpcd.', '.pTTTTTd.', '.pcpcpcd.', '.pcpcpcd.', '.pcpcpcd.', '.pcpcpcd.', '.TTTTTGT.', '.bbccccd.'],
         ['.DMccccccdMg.', 'DMapcpcpcpaMg', 'DMapcpcpcpaMg', 'DMapcpcpcpaMg', 'DMapcpcpcpaMg', 'DMapcpcpcpaMg', 'DDapcpcpcpaMM', 'HhaTTTTTTTahh', '.H.bbcaccd.h.']],
-        over=socks, bare={'a': '#8a1024', 'b': '#8a1024', 'c': '#e0203c', 'd': '#ff5c70'})
+        over=number, shin=('D', 'M', 'g'), bare={'a': '#8a1024', 'b': '#8a1024', 'c': '#e0203c', 'd': '#ff5c70'})
 
     # Fencer: fencing mask, white jacket with a green sash, a dark ponytail out the back.
     make('fencer', {
@@ -174,8 +121,6 @@ def draw_all(Px):
         bare={'h': '#2fbf5b'})
 
     # Dealer: black and white and nothing else. Top hat with an ace in the band, a porcelain mask, tailcoat, white gloves.
-    def coat(px, step, facing, pal):
-        coat_tails(px, facing, pal, ['bbbw.Wccd', 'bbw...Wcd', 'bw.....Wd', 'b.......d'], ['.bbbbccd.', '.bbbw.cd.', '.bbw.....', '.bw......'])
     make('dealer', {
         'K': '#0b0b0e', 'k': '#1c1c24', 'l': '#33333f', 'm': '#5a5a6a', 'W': '#ffffff', 'w': '#cfcdc6', 'v': '#918f8b',
         'a': '#0b0b0e', 'b': '#1d1d26', 'c': '#31313d', 'd': '#525262', 'h': '#ffffff', 'H': '#cfcdc6', '1': '#5e5e6c', '2': '#8c8c9a', '3': '#b8b8c4', '4': '#0b0b0e', '5': '#33333f'}, [
@@ -187,7 +132,7 @@ def draw_all(Px):
          '.....KKkkkkkllKK.....', '.....KKKkkkkllKK.....', '......KKkkkkllK......', '.......KkkkklK.......']], [
         ['.bbWwKKKwWcd.', 'bbbbWwKwWcccd', 'bcabbWwWccacd', 'bcabbWKWccacd', 'bbabbbWcccacd', 'bbabbcKcccacc', 'WWabbbacccaWW', 'HhabbbacccahH', '.H.bbbaccc.h.'],
         ['..bcWKW..', '.bbbcWWd.', '.bbbccWd.', '.bbbccWd.', '.bbbcccd.', '.bbbcccd.', '.bbbcccd.', '.bbbcccd.', '.bbbcccd.'],
-        ['.bbbbbbcccdd.', 'bbbbbbbcccccd', 'bcabbbacccacd', 'bcabbbacccacd', 'bbabbbacccacd', 'bbabbWaWccacc', 'WWabbbacccaWW', 'HhabbbacccahH', '.H.bbbaccc.h.']], over=coat)
+        ['.bbbbbbcccdd.', 'bbbbbbbcccccd', 'bcabbbacccacd', 'bcabbbacccacd', 'bbabbbacccacd', 'bbabbWaWccacc', 'WWabbbacccaWW', 'HhabbbacccahH', '.H.bbbaccc.h.']], tails=(['bbbw.Wccd', 'bbw...Wcd', 'bw.....Wd', 'b.......d'], ['.bbbbccd.', '.bbbw.cd.', '.bbw.....', '.bw......']))
 
     # Shinobi: grey hood and mask with only the eyes showing, a steel plate on an acid yellow headband, and a long scarf.
     hood = ['.....................', '.......bccccdd.......', '......bbccccddd......', '.....bbbccccdddd.....', '.....bbbcccccddd.....']

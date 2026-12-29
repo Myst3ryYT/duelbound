@@ -27,7 +27,7 @@ export interface MatchOver {
 
 const COUNT_FROM = 1.7; // seconds: the card is in its place, the numbers start running
 const COUNT_TIME = 0.9;
-/** What you hear when (seconds). It follows the card's and the numbers' movements in style.css (card-in, sheet-in). */
+/** What you hear when (seconds). It follows the card's and the numbers' movements in styles/results.css (card-in, sheet-in). */
 const CUES: [at: number, sound: SoundId | 'grow'][] = [[0, 'card_in'], [0.68, 'grow'], [1.24, 'card_over'], [1.65, 'sheet_line'], [1.78, 'sheet_line'], [1.92, 'sheet_line'], [COUNT_FROM + COUNT_TIME, 'count_done']];
 const CARD_ROOM = 8; // for its shadow
 
@@ -120,7 +120,7 @@ export class MatchOverMenu {
       ['Hits landed', s.hits],
       ['Best combo', s.bestCombo],
       ['Biggest hit', s.bestHit],
-      ['Parries', s.parries],
+      ['Counters', s.counters],
       ['Damage a second', s.dealt / Math.max(1, s.time), 1],
       ['Time fighting', s.time, 0, ' s'],
     ];
