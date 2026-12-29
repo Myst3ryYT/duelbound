@@ -7,6 +7,11 @@ import { ART_PIXEL } from '../config/assets.ts';
 
 export const SCREEN_W = 1920;
 export const SCREEN_H = 1080;
+/**
+ * Canvas pixels per art pixel in a fight, at most: more isn't sharper, things only move in finer steps, and it's slower.
+ * Firefox (and what's built on it, like Zen) hands the picture to the shaders far slower than Chrome does, so less there.
+ */
+const MOST = typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent) ? 2 : 3;
 
 export class View {
   scale = 1; // window pixels per screen unit
@@ -17,20 +22,26 @@ export class View {
 
   constructor(private canvas: HTMLCanvasElement) {}
 
-  /** Resize the canvas backing store to the window (call every frame; cheap if unchanged). */
-  fit(): void {
+  /**
+   * Resize the canvas backing store to the window (call every frame; cheap if unchanged).
+   * `enlarge` = the shaders (post.ts) will blow the picture up to the window, so it may be drawn smaller than that.
+   */
+  fit(enlarge = false): void {
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
     // One art pixel (3 world units) has to be a whole number of canvas pixels, or some would come out bigger than others.
     // The biggest whole number that fits the window is best: perfectly sharp. But in many windows (a laptop, a browser that
-    // isn't full screen) that leaves a lot of room unused. Then we draw one size up, and the browser shrinks the finished
-    // picture to fit: all pixels stay the same size, their edges just get a tiny bit softer.
+    // isn't full screen) that leaves a lot of room unused. Then we draw one size down, and the shaders enlarge the finished
+    // picture to fit, with hard edges. Without them (menus): one size up, and the browser shrinks it, a tiny bit softer.
+    // Why down in a fight: every canvas pixel costs time there, most of all in Firefox. That's also why there's a MOST.
     const real = window.devicePixelRatio || 1;
     const fit = Math.min(w / SCREEN_W, h / SCREEN_H);
     const wanted = fit * real * ART_PIXEL; // screen pixels per art pixel
     const sharp = Math.floor(wanted + 0.001);
-    const soft = sharp < wanted * 0.93;
-    const dpr = soft ? (Math.ceil(wanted) / wanted) * real : real;
+    const down = enlarge && sharp >= 2; // (at 1, there'd be nothing in between two art pixels: things would move in jerks)
+    const soft = sharp < wanted * 0.93 || (down && sharp > MOST);
+    const steps = down ? Math.min(MOST, sharp) : Math.ceil(wanted);
+    const dpr = soft ? (steps / wanted) * real : real;
     this.dpr = dpr;
     this.scale = soft ? fit : sharp / (ART_PIXEL * real);
     if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(h * dpr)) {

@@ -120,7 +120,7 @@ export class Renderer {
     canvas: HTMLCanvasElement,
     readonly view: View,
   ) {
-    this.ctx = canvas.getContext('2d')!;
+    this.ctx = canvas.getContext('2d', { alpha: false })!; // (nothing shows through: less work for the browser)
     this.post = new Post(canvas);
   }
 
@@ -181,7 +181,7 @@ export class Renderer {
     this.team = new Set(world.fighters.filter((f) => f.side === mySide).map((f) => f.id));
     this.vis = tuning.visuals;
     view.arenaSize = tuning.world.arenaSize;
-    view.fit();
+    view.fit(this.post.ready);
     const size = view.arenaSize;
 
     // Clear the whole window, then switch to 1920x1080 screen units.

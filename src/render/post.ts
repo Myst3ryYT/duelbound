@@ -4,7 +4,8 @@
  * the fight has to stay easy to read, and the pixels stay sharp (nothing is blurred, the glow is only added on top).
  *
  * The game is still drawn on its own canvas; this one lies exactly on top of it and shows a copy with the effects.
- * No WebGL, or switched off in Settings: it's hidden, and the game looks the way it always did.
+ * It also enlarges the picture to the size of the window, if the game was drawn smaller (view.ts).
+ * No WebGL: it's hidden, and the game looks the way it always did. Switched off in Settings: it only enlarges.
  * How strong: bloom, ripple and split in tuning.visuals.
  */
 import type { Tuning } from '../config/tuning.ts';
@@ -21,7 +22,7 @@ void main() { gl_Position = vec4(vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) *
 const HEAD = `#version 300 es
 precision highp float;
 uniform sampler2D pic;
-uniform vec2 size; // of pic, in pixels
+uniform vec2 size; // of pic, in pixels (all places here are in those, from the top left)
 out vec4 o;
 `;
 
@@ -52,19 +53,24 @@ void main() {
 
 const MIX = `${HEAD}
 uniform sampler2D soft;
-uniform vec4 arena; // left, bottom, right, top
+uniform vec2 screen; // how big this canvas is
+uniform vec4 arena; // left, top, right, bottom
 uniform float bloom, split;
 uniform vec4 ripples[${RIPPLES}]; // x, y, how far it is, how strong
 uniform float wide; // how thick a ripple is
-vec3 at(vec2 p) { return texelFetch(pic, ivec2(clamp(p, vec2(0), size - 1.0)), 0).rgb; }
+/** Enlarged with hard edges: only the screen pixels right on the line between two pixels are a mix of both. */
+vec3 at(vec2 p) {
+  vec2 more = max(screen / size, 1.0), room = 0.5 - 0.5 / more, d = fract(p) - 0.5;
+  return texture(pic, (floor(p) + 0.5 + (d - clamp(d, -room, room)) * more) / size).rgb;
+}
 void main() {
-  vec2 p = gl_FragCoord.xy;
+  vec2 p = vec2(gl_FragCoord.x, screen.y - gl_FragCoord.y) * size / screen, start = p;
   bool inside = p.x > arena.x && p.x < arena.z && p.y > arena.y && p.y < arena.w;
   if (inside) {
     vec2 push = vec2(0);
     for (int i = 0; i < ${RIPPLES}; i++) {
       vec4 r = ripples[i];
-      vec2 d = gl_FragCoord.xy - r.xy;
+      vec2 d = start - r.xy;
       float far = length(d), k = (far - r.z) / wide;
       if (r.w > 0.0 && far > 1.0 && abs(k) < 1.0) push += d / far * r.w * sin(k * 3.14159) * (1.0 - abs(k));
     }
@@ -92,6 +98,7 @@ export class Post {
   private blur!: Program;
   private mix!: Program;
   private scene!: WebGLTexture;
+  private from = ''; // the size of the game's canvas last time
   private small: { tex: WebGLTexture; to: WebGLFramebuffer }[] = [];
 
   constructor(private game: HTMLCanvasElement) {
@@ -107,7 +114,7 @@ export class Post {
       console.warn('No shader effects:', err);
       return;
     }
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); // (that's how a canvas keeps its colours: nothing to convert)
     gl.bindVertexArray(gl.createVertexArray());
     this.scene = texture(gl);
     this.small = [0, 1].map(() => {
@@ -122,19 +129,30 @@ export class Post {
     });
   }
 
+  /** Can it enlarge the picture? */
+  get ready(): boolean {
+    return !!this.gl;
+  }
+
   hide(): void {
+    if (this.canvas.hidden) return;
     this.canvas.hidden = true;
+    this.game.style.opacity = '';
   }
 
   /** Call when the game's canvas is finished. */
   draw(view: View, juice: Juice, vis: Tuning['visuals']): void {
     const { gl, canvas, game } = this;
-    if (!gl || !COMFORT.effects) return this.hide();
+    const on = COMFORT.effects;
     const [w, h] = [game.width, game.height];
+    const real = window.devicePixelRatio || 1;
+    const [outW, outH] = [Math.round(window.innerWidth * real), Math.round(window.innerHeight * real)];
+    if (!gl || (!on && w === outW && h === outH)) return this.hide(); // (nothing to do)
     const [sw, sh] = [Math.ceil(w / SMALL), Math.ceil(h / SMALL)];
-    if (canvas.width !== w || canvas.height !== h || canvas.hidden) {
-      canvas.width = w;
-      canvas.height = h;
+    if (canvas.width !== outW || canvas.height !== outH || this.from !== `${w}x${h}` || canvas.hidden) {
+      this.from = `${w}x${h}`;
+      canvas.width = outW;
+      canvas.height = outH;
       canvas.style.width = game.style.width;
       canvas.style.height = game.style.height;
       for (const s of this.small) {
@@ -144,6 +162,7 @@ export class Post {
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, s.tex, 0);
       }
       canvas.hidden = false;
+      game.style.opacity = '0'; // covered completely: the browser needn't show it as well (it still gets the mouse)
     }
 
     const pass = (p: Program, from: WebGLTexture, fw: number, fh: number, to: WebGLFramebuffer | null) => {
@@ -152,7 +171,7 @@ export class Post {
       gl.bindTexture(gl.TEXTURE_2D, from);
       gl.uniform2f(p.at('size'), fw, fh);
       gl.bindFramebuffer(gl.FRAMEBUFFER, to);
-      gl.viewport(0, 0, to ? sw : w, to ? sh : h);
+      gl.viewport(0, 0, to ? sw : outW, to ? sh : outH);
     };
     const go = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -161,32 +180,35 @@ export class Post {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, game);
 
     const [a, b] = this.small;
-    pass(this.bright, this.scene, w, h, a.to);
-    go();
-    pass(this.blur, a.tex, sw, sh, b.to);
-    gl.uniform2f(this.blur.at('dir'), 1, 0);
-    go();
-    pass(this.blur, b.tex, sw, sh, a.to);
-    gl.uniform2f(this.blur.at('dir'), 0, 1);
-    go();
+    if (on) {
+      pass(this.bright, this.scene, w, h, a.to);
+      go();
+      pass(this.blur, a.tex, sw, sh, b.to);
+      gl.uniform2f(this.blur.at('dir'), 1, 0);
+      go();
+      pass(this.blur, b.tex, sw, sh, a.to);
+      gl.uniform2f(this.blur.at('dir'), 0, 1);
+      go();
+    }
 
-    // The shader counts in real pixels, from the bottom left.
+    // The shader counts in pixels of the game's canvas.
     const { dpr } = view;
     const k = view.scale * dpr;
     const x = (wx: number) => view.offsetX * dpr + (view.arenaX + wx) * k;
-    const y = (wy: number) => h - view.offsetY * dpr - (view.arenaY + wy) * k;
+    const y = (wy: number) => view.offsetY * dpr + (view.arenaY + wy) * k;
     const size = view.arenaSize;
     pass(this.mix, this.scene, w, h, null);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, a.tex);
     gl.uniform1i(this.mix.at('soft'), 1);
-    gl.uniform4f(this.mix.at('arena'), x(0), Math.max(0, y(size)), x(size), Math.min(h, y(0)));
-    gl.uniform1f(this.mix.at('bloom'), vis.bloom);
+    gl.uniform2f(this.mix.at('screen'), outW, outH);
+    gl.uniform4f(this.mix.at('arena'), x(0), Math.max(0, y(0)), x(size), Math.min(h, y(size)));
+    gl.uniform1f(this.mix.at('bloom'), on ? vis.bloom : 0);
     // (Both move the picture, so they listen to the shaking slider.)
-    gl.uniform1f(this.mix.at('split'), juice.split * vis.split * COMFORT.shake * k);
+    gl.uniform1f(this.mix.at('split'), on ? juice.split * vis.split * COMFORT.shake * k : 0);
     gl.uniform1f(this.mix.at('wide'), 70 * k);
     const list = new Float32Array(RIPPLES * 4);
-    juice.ripples.slice(-RIPPLES).forEach((r, i) => {
+    if (on) juice.ripples.slice(-RIPPLES).forEach((r, i) => {
       const t = r.age / r.time;
       list.set([x(r.x), y(r.y), r.radius * (1 - (1 - t) ** 2) * k, r.power * (1 - t) * vis.ripple * COMFORT.shake * k], i * 4);
     });
