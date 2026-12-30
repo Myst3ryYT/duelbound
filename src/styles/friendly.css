@@ -124,7 +124,7 @@
   border: 0;
   background: none;
 }
-.slot canvas {
+.friendly .slot canvas {
   width: calc(124 * var(--u));
   height: auto;
 }
@@ -139,7 +139,7 @@
   margin-bottom: calc(18 * var(--u));
   outline: calc(2 * var(--u)) dashed #55555f;
 }
-.slot.free i {
+.friendly .slot.free i {
   font: normal calc(40 * var(--u)) / 1 var(--wide);
   color: #55555f;
 }
@@ -149,7 +149,7 @@
   background: #33333d;
 }
 /* (Copy link and Copy code, side by side under Invite friend) */
-.slot.free > div {
+.friendly .slot.free > div {
   display: flex;
   gap: calc(2 * var(--u));
   width: calc(118 * var(--u));
@@ -186,10 +186,10 @@
 .friendly .slot .settings {
   width: calc(118 * var(--u));
 }
-.slot:not(:hover) .remove:not(:focus-visible) {
+.friendly .slot:not(:hover) .remove:not(:focus-visible) {
   opacity: 0;
 }
-.slot.away canvas {
+.friendly .slot.away canvas {
   opacity: 0.4;
 }
 .friendly footer {
