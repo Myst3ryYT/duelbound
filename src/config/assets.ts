@@ -197,8 +197,11 @@ export const SOUNDS = {
   pit_fall: { file: 'pit_fall.wav' }, // someone falls in
   pit_out: { file: 'pit_out.wav' }, // ...and climbs out
   pillar_up: { file: 'pillar_up.wav' }, // a pillar comes up
-  rail_spark: { file: 'rail_spark.wav' }, // Conductor: dashed across his track
-  rail_zap: { file: 'rail_zap.wav' }, // Conductor: the sparks got someone
+  stun_small: { file: 'stun_small.wav' }, // stunned for a moment (missed with a heavy move)
+  stun_big: { file: 'stun_big.wav' }, // properly stunned
+  burn_start: { file: 'burn_start.wav' }, // Conductor: dashed across his track, and he's on fire
+  burn_out: { file: 'burn_out.wav' }, // Conductor: the next dash blew it out
+  stars_out: { file: 'stars_out.wav' }, // Shinobi: the sixth star in a row, and they all come out again
   fizzle: { file: 'fizzle.wav' }, // an ability failed (e.g. no room there)
   bounce: { file: 'bounce.wav' }, // a shot bounced off a wall or structure
   gun_fire: { file: 'gun_fire.wav' }, // Sheriff LC

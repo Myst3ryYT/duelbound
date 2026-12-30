@@ -42,5 +42,6 @@ export function knockOut(world: World, f: Fighter, bodyRadius: number): void {
     if (o.vars.acesBy === f.id) o.vars.aces = o.vars.flushT = 0;
     if (o.vars.daggerBy === f.id) o.vars.daggerT = 0;
     if (o.vars.venomBy === f.id) o.vars.venomT = 0;
+    if (o.vars.starsBy === f.id) o.vars.stars = 0;
   }
 }

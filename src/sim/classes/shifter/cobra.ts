@@ -12,7 +12,8 @@
  * shedT = seconds of running fast. On the target: venomT = seconds of venom left, venomBy = whose, coiledT = seconds held (looks).
  * Numbers: tuning.shifter.cobra
  */
-import { HEAVY_CLOSE } from '../../heavy.ts';
+import { HEAVY_CLOSE, whiff } from '../../heavy.ts';
+import { stun } from '../../status.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef, PlaceableKindDef, ZoneKindDef } from '../../abilities.ts';
 import type { Fighter, World, Zone } from '../../types.ts';
@@ -97,8 +98,8 @@ export const coil: AbilityDef = {
       wrap(world, tuning, f, t);
     } else if (v.coilT <= 0) {
       v.coilT = 0;
-      v.recoverT = v.dizzyT = c.missTime;
       emitSound(world, 'lunge_miss', f.x, f.y);
+      whiff(world, tuning, f);
     }
   },
 };
@@ -108,7 +109,7 @@ function wrap(world: World, tuning: Tuning, f: Fighter, t: Fighter): void {
   const c = tuning.shifter.cobra.coil;
   if (!hurt(world, t, c.damage, f, COBRA, HEAVY_CLOSE)) return; // they kicked just in time
   poison(tuning, t, f);
-  t.stunT = Math.max(t.stunT, c.hold);
+  stun(world, t, c.hold);
   t.vars.coiledT = c.hold;
   emitSound(world, 'cobra_coil', t.x, t.y);
 }
@@ -151,7 +152,7 @@ function dig(world: World, tuning: Tuning, f: Fighter, dt: number): void {
   emitSound(world, 'cobra_burst', f.x, f.y);
   const near = targets(world, f, (x, y, s) => dist(f.x, f.y, x, y) <= c.digRadius + s);
   if (near.length) return wrap(world, tuning, f, near.reduce((a, b) => (dist(b.x, b.y, f.x, f.y) < dist(a.x, a.y, f.x, f.y) ? b : a)));
-  v.recoverT = v.dizzyT = c.missTime;
+  whiff(world, tuning, f);
 }
 
 export const shed: AbilityDef = {
@@ -168,7 +169,7 @@ export const shed: AbilityDef = {
     const v = f.vars;
     spawnPlaceable(world, { ownerId: f.id, kind: SKIN, x: f.x, y: f.y, angle: 0, radius: s.size, ownerPasses: true, hp: s.hp, maxHp: s.hp, breakT: s.life });
     // Everything stuck on him stays with the skin.
-    f.pullById = f.rootedT = v.pullHold = v.pinnedT = v.aces = v.flushT = v.daggerT = v.venomT = v.markUntil = 0;
+    f.pullById = f.rootedT = v.pullHold = v.pinnedT = v.aces = v.flushT = v.daggerT = v.venomT = v.stars = v.markUntil = 0;
     v.shedT = s.time;
     f.invulnT = Math.max(f.invulnT, s.safe);
     startCooldown(world, f, slot, s.cooldown);

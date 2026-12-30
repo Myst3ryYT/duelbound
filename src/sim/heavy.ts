@@ -4,12 +4,14 @@
  *  - you see them coming: they crouch and draw back for about 0.4 seconds (winding, drawn by render/animation.ts)
  *  - a kick stops them (kick.ts): reach whoever is winding one up, or press it just as it lands. Either way they're stunned.
  *    Everything else can't be stopped like that: shots, ropes, quick hits, traps, trains and explosions.
+ *  - hit nobody with one, and you're stunned for a moment yourself (whiff)
  *  - they can be FAKED: kick during your OWN wind-up and nothing comes
  * This file only knows about the hits themselves, so everything that does damage can use it.
  */
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter, World } from './types.ts';
 import { emitFx } from './events.ts';
+import { stun } from './status.ts';
 import { DMath } from './dmath.ts';
 
 export interface Hit {
@@ -58,11 +60,16 @@ export function stopped(world: World, f: Fighter, sourceId: number, hit: Hit): b
   return true;
 }
 
-/** A heavy move that got stopped: it's off, and they're stunned for a moment. */
+/** A heavy move that got stopped: it's off, and they're stunned. */
 export function stagger(world: World, by: Fighter): void {
   stopWindup(by);
-  by.stunT = Math.max(by.stunT, world.options.kick.stun);
+  stun(world, by, world.options.kick.stun);
   emitFx(world, 'ring', by.x, by.y, '#ffffff', 60, 0.25);
+}
+
+/** A heavy move that hit nobody: a small stun, for whoever did it. */
+export function whiff(world: World, tuning: Tuning, f: Fighter): void {
+  stun(world, f, tuning.player.smallStun, false);
 }
 
 /** The kick worked: a moment of safety, the next kick right away, and the biggest noise in the game (render/juice.ts). `power` = of what was sent back. */

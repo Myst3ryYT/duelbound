@@ -19,6 +19,7 @@ export class HelpScreen extends Screen {
       ['Dash', `${k('mobility')} gets you out of trouble, and you slide on for a moment. It is back in under a second.`],
       ['Kick', `${k('kick')} shoves people away. Anything big that flies at you goes back at them, and what is standing around becomes yours.`],
       ['Heavy attacks', `Hammers, lunges, leaps: you see them wind up, and the weapon glints when it is ready. ${k('kick')} whoever does it, or just as it lands, and they are stunned.`],
+      ['Stuns', 'Hit nobody with a heavy attack and you are stunned for a moment yourself. Yellow stars and a yellow screen mean a big one: kicked, thrown into a wall, tied up.'],
       ['Fakes', `Press ${k('kick')} during your own wind-up and nothing comes. If they kicked at it, they have no kick left for the real one.`],
       ['Who has a kick', 'The ring at someone\'s feet is broken while they have none, and fills up again. Kicking nothing takes the longest. Shots, ropes and trains you have to dodge.'],
       ['The arena', 'Watch for yellow marks: something comes up there, or a pit opens. You can\'t walk into a pit, but you can be knocked into one.'],

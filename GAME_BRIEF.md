@@ -103,7 +103,7 @@ place a mirror down that bullets bounce off. Up to 3 mirrors can be placed at on
 * RC, Tie Down: a chain that yanks the enemy onto his track and ties them there for a moment.
 * C, Lay Track: rails from wall to wall through him and the crosshair. One at a time.
 * V, All Aboard!: after a very short warning, a train runs down his track.
-* SPACE: a plain dash. (He used to grind along rails; that was too much to think about.)
+* SPACE: a plain dash. Across his own track it sets him on fire: faster walking and shovelling, until the next dash blows it out. (He used to grind along rails, and later the dash sent sparks down them.)
 * The combo: lay track, chain them to it, call the train.
 
 **SLUGGER** (baseball; added December 2026). Everything is about one ball, which is always in the arena. It hurts whoever did not touch it last, and a kick parry takes it over. Its damage is its speed. The first hit is slow; every bat hit after that sends it off faster (up to five times), and a pop or a curveball starts over with a fresh, slow one. After hitting someone or bouncing off a wall it leans towards its owner without flying straight to them, and it never stops by itself in front of them: you have to move to meet it. So the choice is always: chase the fast ball, or reset.
@@ -126,6 +126,8 @@ place a mirror down that bullets bounce off. Up to 3 mirrors can be placed at on
 * The combo: banish them to a crystal, then light the lines.
 
 **OPEN QUESTION: FOUR ABILITIES OR THREE?** Being tested with the "One fewer" rules in friendly matches and the test lab. (For example, the Builder's brick wall and furniture do much the same job.)
+
+**TWO STUNS** (29 December 2026): a small one for a mistake (a heavy move that hits nobody) and for six shuriken in a row, a big one for getting kicked out of a heavy move, thrown into a wall or tied up. They look and sound different, and the edges of your own screen show it.
 
 **ONE KICK** (29 December 2026, replaces the parry below): kicking someone who winds up a heavy move stuns them, kicking just as one lands makes it do nothing, and a kick at nothing costs 3 seconds. Wind-ups are shown by the fighter's own animation, never by markers on the floor.
 

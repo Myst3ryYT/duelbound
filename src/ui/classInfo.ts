@@ -52,13 +52,13 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
   conductor: {
     tagline: 'Please mind the gap.',
     color: '#3d6bff',
-    combo: 'Lay track, chain them to it, and call the train.',
+    combo: 'Lay track, dash through it to catch fire, chain them to it, and call the train.',
     moves: {
       primary: 'Hold to shovel hot coal. It catches fire crossing your tracks.',
       secondary: 'Throw a chain. Whoever it catches is yanked onto your track and tied there.',
       ability1: 'Tap: rails through you and your crosshair. Hold and drag: rails exactly where you draw them.',
       ability2: 'A train runs down your track.',
-      mobility: 'A quick dash. Across your own track it sends sparks down the rails both ways: enemies on them are zapped and held.',
+      mobility: 'A quick dash. Across your own track it sets you on fire: you walk and shovel faster, until your next dash blows it out.',
     },
   },
   slugger: {
@@ -79,7 +79,7 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
     combo: 'Stick the dagger in them, charge, and feint. They dash. Now lunge for real, and watch them fly.',
     moves: {
       primary: 'A quick slash. Out of reach? The edge of it flies on, for less damage.',
-      secondary: 'Hold to charge, let go to shoot forward, untouchable. Miss and you are dizzy. Left click while charging: a feint, to bait out their dash.',
+      secondary: 'Hold to charge, let go to shoot forward, untouchable. Miss and you are stunned for a moment. Left click while charging: a feint, to bait out their dash.',
       ability1: 'Hop to the side. Nothing can hit you. Dodge something with it and your next lunge is fully charged.',
       ability2: 'Throw a dagger. While it is stuck in them, your lunge finds them from any distance, hurts more and sends them flying.',
       mobility: 'A quick dash the way you are walking.',
@@ -102,7 +102,7 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
     color: '#c6f000',
     combo: 'Smoke in next to them, hook them, and point at a wall. They hit it, they are stunned, and here come the shuriken.',
     moves: {
-      primary: 'Hold to throw three stars at once. Up close, they all hit.',
+      primary: 'Hold to throw bursts of three stars. They stay stuck in whoever they hit. Six in a row without a miss stun them for a moment.',
       secondary: 'Swing a sickle on a chain all the way around you. Whoever it catches is swung round and thrown at your crosshair. Hitting something hard hurts, and stuns them.',
       ability1: 'Vanish in smoke. Nothing can hit you. A moment later you step out at your crosshair.',
       ability2: 'Draw your sword for two seconds. Everything thrown at you flies back towards your crosshair, a little scattered.',

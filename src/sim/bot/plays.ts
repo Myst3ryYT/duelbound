@@ -261,6 +261,18 @@ function playConductor(bot: BotBrain, c: Ctx): void {
   // Dash out of the way.
   if (c.threat && isReady(me, 'mobility')) input.buttons.mobility = true;
 
+  // Right next to his own track, and nothing coming: dash across it, that sets him on fire.
+  const near = me.vars.burning || c.threat || !isReady(me, 'mobility') ? undefined : tracks.find((z) => distToZone(z, me.x, me.y) < t.dash.distance * 0.7);
+  if (near && (bot.smart || c.tryAbility())) {
+    const at = closestOnSegment(me.x, me.y, near.x, near.y, near.x2 ?? near.x, near.y2 ?? near.y);
+    const far = dist(at.x, at.y, me.x, me.y);
+    const [ax, ay] = [(near.x2 ?? near.x) - near.x, (near.y2 ?? near.y) - near.y];
+    const len = Math.hypot(ax, ay) || 1;
+    input.moveX = far > 6 ? (at.x - me.x) / far : -ay / len; // (standing on it: straight off it)
+    input.moveY = far > 6 ? (at.y - me.y) / far : ax / len;
+    input.buttons.mobility = true;
+  }
+
   // Caught them: get the train going while they're tied up.
   const caught = enemy.pullById === me.id || enemy.vars.tiedT > 0;
   const trainReady = isReady(me, 'ability2') && !me.prevButtons.ability2;

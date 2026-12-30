@@ -29,10 +29,9 @@ export const FENCER: ClassDef = {
 
   tick(world, tuning, f, dt) {
     const v = f.vars;
-    v.dizzyT = Math.max(0, (v.dizzyT ?? 0) - dt);
     v.riposteT = Math.max(0, (v.riposteT ?? 0) - dt);
     const l = tuning.fencer.lunge;
-    v.selfSlow = v.dizzyT > 0 ? l.missSlow : v.lungeT > 0 ? l.slow : 1;
+    v.selfSlow = v.lungeT > 0 ? l.slow : 1;
     for (const o of world.fighters) if (canHit(world, f.id, o) && (o.vars.daggerBy ?? f.id) === f.id) o.vars.daggerT = Math.max(0, (o.vars.daggerT ?? 0) - dt);
   },
 

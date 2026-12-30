@@ -15,6 +15,7 @@ import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef } from '../../abilities.ts';
 import type { Fighter, PlayerInput, World } from '../../types.ts';
 import { isReady, startCooldown } from '../../abilities.ts';
+import { whiff } from '../../heavy.ts';
 import { applyHitstun, applyKnockback } from '../../status.ts';
 import { distanceTo, passes, removePlaceable, surfaceNormal } from '../../placeables.ts';
 import { spawnProjectile } from '../../projectiles.ts';
@@ -72,14 +73,14 @@ export const roll: AbilityDef = {
       v.rollV = r.speed;
       v.rollX = DMath.cos(f.aimAngle);
       v.rollY = DMath.sin(f.aimAngle);
-      v.ramCd = v.holding = 0;
+      v.ramCd = v.holding = v.rammed = 0;
       startCooldown(world, f, slot, r.cooldown);
       emitSound(world, 'panda_roll', f.x, f.y);
     }
     v.rollingT -= dt;
     if (v.rollingT <= 0 || f.stunT > 0 || f.pullById) {
       v.rollingT = 0;
-      v.recoverT = v.dizzyT = r.dizzy;
+      if (!v.rammed) whiff(world, tuning, f); // bowled nobody over
       return;
     }
     f.rootedT = Math.max(f.rootedT, dt * 2); // no walking...
@@ -165,6 +166,7 @@ function ram(world: World, tuning: Tuning, f: Fighter, dt: number): void {
     applyKnockback(t, DMath.atan2(t.y - f.y, t.x - f.x), r.knockback * power);
     f.vars.rollV = Math.min(r.maxSpeed, f.vars.rollV + r.hitGain + (pop ? r.popGain : 0));
     f.vars.ramCd = r.ramDelay;
+    f.vars.rammed = 1;
     emitSound(world, 'panda_ram', t.x, t.y);
     if (!pop) continue;
     t.vars.venomT = 0;

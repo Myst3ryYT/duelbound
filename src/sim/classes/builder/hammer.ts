@@ -12,7 +12,7 @@
  * Fighter variables: hamT = seconds wound up so far (0 = not), strikeT = seconds until the swing lands.
  * Numbers: tuning.builder.hammer (bricks: tuning.builder.wall)
  */
-import { HEAVY_CLOSE } from '../../heavy.ts';
+import { HEAVY_CLOSE, whiff } from '../../heavy.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef } from '../../abilities.ts';
 import type { Fighter, PhysObject, Placeable, World } from '../../types.ts';
@@ -124,7 +124,7 @@ function swing(world: World, tuning: Tuning, f: Fighter): void {
   }
 
   if (hitSomething) emitSound(world, 'hammer_hit', f.x, f.y);
-  else f.vars.recoverT = h.missRecovery; // whiffed: wide open
+  else whiff(world, tuning, f);
 }
 
 /** Smash one of your own walls: it's gone, and its bricks fly the way you're facing. */

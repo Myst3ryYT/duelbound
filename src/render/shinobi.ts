@@ -40,6 +40,11 @@ export function drawSickle(ctx: Ctx, f: Fighter, at: Pos, tuning: Tuning, color:
   turned(ctx, getSprite('shinobi_kama'), at.x + Math.cos(a) * reach, at.y + 4 + Math.sin(a) * reach, a, v.kamaDir < 0);
 }
 
+/** His stars that are stuck in someone (shuriken.ts): where, from their middle, and how each is turned. */
+export function stuckStars(f: Fighter): { x: number; y: number; turn: number }[] {
+  return [[-15, 9, 0.3], [14, -3, 0.8], [3, 21, 0.1], [-13, -13, 1.1], [18, 16, 0.5]].slice(0, f.vars.stars || 0).map(([x, y, turn]) => ({ x, y, turn }));
+}
+
 /** The sword: held out in front, and wherever something just hit it, a quick slash. */
 export function drawBlade(ctx: Ctx, f: Fighter, at: Pos, aim: number, clock: number): void {
   const v = f.vars;

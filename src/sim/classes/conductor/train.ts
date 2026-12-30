@@ -38,8 +38,7 @@ export const train: AbilityDef = {
     }
     const z = free.reduce((a, b) => (distToZone(b, f.aimX, f.aimY) < distToZone(a, f.aimX, f.aimY) ? b : a));
     const t = tuning.conductor.train;
-    const { sparkX = 0, sparkAt = 0, side = 0 } = z.vars ?? {};
-    z.vars = { warnT: t.warning, head: 0, sparkX, sparkAt, side }; // (sparks run on)
+    z.vars = { warnT: t.warning, head: 0 };
     // The track has to outlast the train.
     z.life = Math.max(z.life, t.warning + (trackLength(z) + t.length) / t.speed + 0.5);
     z.maxLife = Math.max(z.maxLife, z.life);

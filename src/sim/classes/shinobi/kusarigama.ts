@@ -10,7 +10,7 @@
  * kamaOut = seconds until the sickle is back in his hand (looks only).
  * Numbers: tuning.shinobi.kusarigama
  */
-import { HEAVY_CLOSE, stopWindup } from '../../heavy.ts';
+import { HEAVY_CLOSE, stopWindup, whiff } from '../../heavy.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef } from '../../abilities.ts';
 import type { Fighter, World } from '../../types.ts';
@@ -50,6 +50,7 @@ export const kusarigama: AbilityDef = {
         const target = world.fighters.find((t) => canHit(world, f.id, t) && t.invulnT <= 0 && t.hp > 0 && touches(world, k.reach, f, t));
         if (target) return hook(world, tuning, f, target);
       }
+      if (v.kamaT <= 0) whiff(world, tuning, f);
       return;
     }
 
@@ -115,6 +116,7 @@ function carry(world: World, tuning: Tuning, f: Fighter, dt: number): void {
   v.hookR = lerp(v.hookR, k.reach * 0.75, 0.2);
   t.x = f.x + DMath.cos(v.kamaA) * v.hookR;
   t.y = f.y + DMath.sin(v.kamaA) * v.hookR;
+  if (!(t.stunT > 0)) t.vars.stunBig = 1;
   t.stunT = Math.max(t.stunT, 0.05);
   f.rootedT = Math.max(f.rootedT, 0.04); // he stands firm meanwhile
   if (!there) return;

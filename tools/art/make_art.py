@@ -515,11 +515,11 @@ icons()
 # ----------------------------------------------------------------- the browser tab's icon, and the picture for shared links ----
 def share():
     root = os.path.join(ART, '..')
-    def front(name): return Image.open(os.path.join(ART, name + '_sheet.png')).convert('RGBA').crop((12, 5, 33, 34))
+    def front(name): return Image.open(os.path.join(ART, name + '_sheet.png')).convert('RGBA').crop((12, 7, 33, 34))
     fav = Px(21, 21, '#ff5fae'); fav.im.alpha_composite(front('sheriff').crop((0, 0, 21, 19)), (0, 2)); fav.im.resize((84, 84), 0).save(os.path.join(root, 'favicon.png'))
     o = Px(400, 210, '#e8e6df')
     for i, (n, c) in enumerate((('sheriff', '#ff8a00'), ('refractor', '#a34dff'), ('builder', '#ffd000'), ('conductor', '#3d6bff'), ('slugger', '#e0203c'), ('fencer', '#2fbf5b'), ('dealer', '#f4f1e8'), ('shinobi', '#c6f000'), ('shifter', '#ff7a5a'))):
-        x = i * 400 // 9; o.rect(x, 112, 45, 98, c); o.im.alpha_composite(front(n).resize((42, 58), 0).crop((1, 0, 41, 54)), (x + 2, 156))
+        x = i * 400 // 9; o.rect(x, 112, 45, 98, c); o.im.alpha_composite(front(n).resize((42, 54), 0).crop((1, 0, 41, 54)), (x + 2, 156))
     logo = Image.open(os.path.join(ART, 'logo.png')).convert('RGBA'); logo = logo.crop(logo.getbbox())
     o.im.alpha_composite(logo, ((400 - logo.width) // 2, (112 - logo.height) // 2))
     o.im.convert('RGB').resize((1200, 630), 0).save(os.path.join(root, 'share.png'), optimize=True)

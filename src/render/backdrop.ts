@@ -82,7 +82,7 @@ export class Backdrop {
     globe(g, 292, 44, 26, t, INK);
 
     // The fighter, eight times life size
-    const f = getSheet(getClass(id)?.sprite ?? '')?.icon(FRONT, 'walk', Math.floor(t * 2) % 4);
+    const f = getSheet(getClass(id)?.sprite ?? '')?.icon(FRONT, 'walk', Math.floor(t * 1.5) % 2);
     if (f) {
       const k = 8;
       const fresh = COMFORT.calm ? 1 : Math.min(1, (t % HOLD) / 0.45);

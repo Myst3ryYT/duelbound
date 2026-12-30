@@ -16,6 +16,8 @@ import type { Fighter, GameEvent, World } from '../sim/types.ts';
 import { flushFx } from './cards.ts';
 import { Particles, pick, rand } from './particles.ts';
 import { findSprite } from './sprites.ts';
+import { muffle } from '../audio/sfx.ts';
+import { STUN } from './stun.ts';
 import { koFx } from './fx/knockouts.ts';
 import { pixelRing, snap, title } from './pixels.ts';
 
@@ -51,6 +53,7 @@ const BAMBOO = ['#b0e868', '#58b848', '#2a7a34'];
 const LIMES = ['#ffffff', '#c6f000', '#7a9400'];
 const CARDS = ['#ffffff', '#0b0b0e'];
 const EMBER = ['#ffd800', '#ff7a1f', '#d8281a', '#0b0b0e'] as const;
+const FLAME = ['#fff3a0', '#ffd800', '#ff8a00', '#ff5a1f', '#7a1a10'];
 const DUST = ['#d6d7d4', '#c4c6c3', '#98999a'] as const;
 const STEAM = ['#ffffff', '#dfe6ee', '#a8b0c4', '#7a8098'] as const;
 const SMOKE = ['#4a4a52', '#66676c', '#86888a'] as const;
@@ -341,6 +344,17 @@ export class Juice {
         this.spray(x, y, 8, LIMES, 420, 0.3);
         break;
       case 'wall_slam': this.debris(x, y, 20, ['#9fa1a0', '#6e7070', '#cfd1cf'], 460); this.puffs(x, y, 14, DUST, 240, 0.7); this.blot(x, y + 16, 9, 'rgba(11,11,14,0.45)'); break;
+      case 'stun_small': this.spray(x, y - 24, 6, ['#ffffff', '#0b0b0e'], 260, 0.25); if (who?.id === this.localId) this.shake(3); break;
+      case 'stun_big':
+        this.fx.toss(x, y - 20, 6, 'dizzy', [STUN, '#ffffff'], 260, 0.7);
+        this.waves.push({ x, y, color: STUN, radius: 80, duration: 0.3, age: 0, thick: 2 });
+        if (who?.id !== this.localId) break;
+        this.shake(9);
+        muffle(who.stunT); // your ears are ringing
+        break;
+      case 'stars_out': this.fx.toss(x, y, 6, 'spark', ['#c6f000', '#ffffff'], 300, 0.6); this.spray(x, y, 10, LIMES, 520, 0.25); break;
+      case 'burn_start': this.spray(x, y, 26, EMBER, 520, 0.5); this.puffs(x, y + 14, 6, SMOKE, 120, 0.6); this.waves.push({ x, y, color: '#ff8a00', radius: 70, duration: 0.25, age: 0, thick: 2 }); break;
+      case 'burn_out': this.puffs(x, y, 12, STEAM, 150, 0.7, 1.4); break;
       case 'horse_throw': this.puffs(x, y + 10, 14, DUST, 260, 0.7); break;
       case 'mirrors_solid': this.spray(x, y, 10, ['#ffffff', '#bfe8ff'], 260, 0.3); break;
       case 'shift_gorilla': case 'shift_panda': case 'shift_cobra': this.puffs(x, y, 16, STEAM, 200, 0.45, 1.8); this.spray(x, y, 14, CORALS, 420, 0.35); break;
@@ -368,6 +382,14 @@ export class Juice {
   }
 
   // ------------------------------------------------------------ emitters ----
+
+  /** Someone who's on fire (the Conductor): flames licking up all over them. Every frame. */
+  flames(x: number, y: number, dt: number): void {
+    for (let i = this.fx.many(130 * dt); i > 0; i--) {
+      const under = Math.random() < 0.6; // (most of them behind, so you can still see who it is)
+      this.fx.add({ x: x + rand(-24, 24), y: y + (under ? rand(-26, 36) : rand(16, 38)), vz: rand(70, 190), sway: 3, drag: 1, life: rand(0.25, 0.5), size: pick([2, 2, 3, 4]), light: Math.random() < 0.15 ? 30 : 0, under, colors: FLAME });
+    }
+  }
 
   shake(amount: number, dx = 0, dy = 0): void {
     const v = this.vis;

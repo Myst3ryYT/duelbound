@@ -146,7 +146,7 @@ export class Stage {
   private fighter(x: number, y: number, face: 'front' | 'side' | 'back' | 'left', walking: boolean): void {
     const all = dressed(this.classId, this.look, this.t);
     if (!all) return;
-    const f = all.icon(face === 'front' ? FRONT : face === 'back' ? BACK : SIDE, walking ? 'walk' : 'stand', walking ? Math.floor(this.t * 12) % 4 : 0);
+    const f = all.icon(face === 'front' ? FRONT : face === 'back' ? BACK : SIDE, walking ? 'walk' : 'stand', walking ? Math.floor(this.t * 9) % 2 : 0);
     paintGlow(this.g, this.look.paint, x, y, this.t);
     pixelDisc(this.g, x, y + 36, 27, 9, 'rgba(11,11,14,0.25)');
     this.sprite(f.image, x, y - (Math.floor(this.t * 1.6) % 2 && !walking ? P : 0), face === 'left');

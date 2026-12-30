@@ -9,9 +9,11 @@ is at -9, the shoulders at -16, the top of the head at -29). `near` = the hand t
     weapon         which way the weapon points, in degrees (0 = right, -90 = up). Left out: wherever the player is aiming.
     toes           (near, far): which way each foot points, in degrees. Left out: flat on the floor.
     sole           front view: this foot comes at us (0 = near, 1 = far)      shut: eyes closed
+Standing still and walking aren't made here: those are drawn by hand (standing/<name>.png, see sheet below).
 The sheet: one row for each view (front, side facing right, back), one column for each frame, in the order of POSES.
 """
 import math
+import os
 from PIL import Image, ImageDraw
 
 FW, FH = 45, 41                # a frame. Its middle is the middle of the fighter
@@ -22,21 +24,11 @@ K = 8                          # limbs are drawn this many times too big, then e
 def merge(base, **k): return {**base, **k}
 
 # ---- side view, facing right -------------------------------------------------------------------------------------------
-STAND = dict(hands=((1, -9), (-1, -9.4)), feet=((1.2, 0), (-1.6, 0)))
-READY = dict(hands=((6.4, -12), (4.6, -11.4)), feet=((2.6, 0), (-3, 0)), lean=.6)
-def steps(arms):
-    """Four frames of walking: reach out, pass, reach out with the other leg, pass."""
-    out = []
-    for i, (near, far, y) in enumerate((((5.4, 0), (-5, -1.6), .6), ((1, 0), (-1.6, -3.4), -.4), ((-5, -1.6), (5.4, 0), .6), ((-1.6, -3.4), (1, 0), -.4))):
-        sw = (-4, -.6, 4, .6)[i]
-        hands = ((sw + .6, -10 - abs(sw) * .2), (-sw + .2, -10 - abs(sw) * .2)) if arms == 'swing' else ((6.4, -12), (4.4 - sw * .2, -11.2))
-        out.append(dict(feet=(near, far), hip=(0, y), lean=1.2, hands=hands, toes=(-0 if near[1] == 0 else 40, 0 if far[1] == 0 else 40)))
-    return out
+# Standing and walking are drawn by hand: see sheet() below. All that's needed of them here is what the weapon turns around.
+STILL = [dict(hands=((0, -10.2), (0, -10.2)))]
+STEPS = [STILL[0], dict(hands=((0, -11.2), (0, -11.2)))]
 SIDE = {
-    'stand': [STAND, merge(STAND, head=(0, 1), hands=((1, -8.6), (-1, -9)))],
-    'walk': steps('swing'),
-    'ready': [READY, merge(READY, head=(0, 1), hands=((6.4, -11.4), (4.6, -10.8)))],
-    'run': steps('hold'),
+    'stand': STILL, 'walk': STEPS,
     'dash': [dict(hip=(1, 2), lean=5, head=(1.5, 1), feet=((8, -1), (-9, -2.6)), hands=((-5, -13), (-6, -10)), toes=(-15, 50)),
              dict(hip=(0, 3), lean=4, head=(1, 1), feet=((8.6, 0), (-8, 0)), hands=((-6, -12), (-4, -8)), toes=(0, 30))],
     'kick': [dict(hip=(-1, .6), lean=-2, head=(-.6, .4), feet=((4.4, -7.4), (-1.6, 0)), hands=((-5, -12.4), (4.4, -15)), toes=(-20, 0)),
@@ -68,21 +60,8 @@ SIDE = {
     'clap': [dict(hip=(2, 2), lean=4, head=(1, .6), feet=((7, 0), (-6, 0)), hands=((11.6, -15), (11, -14)), toes=(0, 30), weapon=None)],
 }
 # ---- front view: aiming down, towards us ---------------------------------------------------------------------------------
-F_STAND = dict(hands=((6.6, -8.6), (-6.6, -8.6)), feet=((2.6, 0), (-2.6, 0)))
-F_READY = dict(hands=((2.6, -10.4), (-2.4, -9.8)), feet=((3.2, 0), (-3.2, 0)))
-def f_steps(arms):
-    out = []
-    for i in range(4):
-        a, c = ((0, -2.6), (-1, -1), (-2.6, 0), (-1, -1))[i]                            # how high each foot is
-        y = (.6, -.4, .6, -.4)[i]
-        hands = ((6.4, -8.6 - (2.4, 1, 0, 1)[i]), (-6.4, -8.6 - (0, 1, 2.4, 1)[i])) if arms == 'swing' else ((2.6, -10.4 - y), (-2.4, -9.8 - y))
-        out.append(dict(feet=((2.6, a), (-2.6, c)), hip=((.4, 0, -.4, 0)[i], y), hands=hands))
-    return out
 FRONT = {
-    'stand': [F_STAND, merge(F_STAND, head=(0, 1), hands=((6.6, -8), (-6.6, -8)))],
-    'walk': f_steps('swing'),
-    'ready': [F_READY, merge(F_READY, head=(0, 1), hands=((2.6, -9.8), (-2.4, -9.2)))],
-    'run': f_steps('hold'),
+    'stand': STILL, 'walk': STEPS,
     'dash': [dict(hip=(0, 3), head=(0, 3), feet=((4, 1), (-3.4, -4.6)), hands=((9, -14), (-9, -13))), dict(hip=(0, 3.4), head=(0, 2), feet=((5, .6), (-5, -1))  , hands=((9, -12), (-9, -12)))],
     'kick': [dict(hip=(-.6, 0), head=(-.4, 0), feet=((3, -6), (-2.4, 0)), hands=((8, -14), (-7.6, -14))),
              dict(hip=(-1.6, 0), head=(-1, -1), feet=((3.4, 3), (-2.6, -1)), hands=((9.6, -14.6), (-9.6, -14)), sole=0),
@@ -108,10 +87,7 @@ FRONT = {
     'clap': [dict(hip=(0, 2), head=(0, 1), feet=((4.6, 0), (-4.6, 0)), hands=((1.4, -11), (-1.4, -11)), weapon=None)],
 }
 # ---- back view: aiming up, away from us. What the front view does towards us happens behind the body here ------------------------
-B_READY = dict(gun=1, hands=((8.8, -18), (4, -17)), feet=((3.2, 0), (-3.2, 0)))
 BACK = {**FRONT,
-    'ready': [B_READY, merge(B_READY, head=(0, 1), hands=((8.8, -17.4), (4, -16.4)))],
-    'run': [merge(p, gun=1, hands=((8.8, -18 - p['hip'][1]), (4, -17 - p['hip'][1]))) for p in f_steps('hold')],
     'kick': [dict(hip=(-.6, 0), feet=((4.4, -5), (-2.4, 0)), hands=((8, -14), (-7.6, -14))),
              dict(hip=(-1.6, .6), head=(-1, 1), feet=((8.6, -14), (-2.6, 0)), hands=((9, -10), (-9.6, -12)), toes=(-60, 0)),
              dict(hip=(-.6, .6), feet=((4.6, -5), (-2.6, 0)), hands=((7.6, -12), (-7.6, -12)))],
@@ -266,9 +242,19 @@ export const HANDS: readonly (readonly (readonly [number, number, number | null]
 ];
 """)
 
+def standing(name, view, n, i):
+    """Standing still and walking, from standing/<name>.png: nine frames of 21 x 27, for each view one standing and two steps.
+    The soles are on the last line. (Draw these by hand; this only puts them where they belong. The second step is a pixel higher.)"""
+    strip = Image.open(os.path.join(os.path.dirname(__file__), 'standing', name + '.png')).convert('RGBA')
+    x = (view * 3 + (0 if n == 'stand' else 1 + i)) * 21
+    out = Image.new('RGBA', (FW, FH)); out.paste(strip.crop((x, 0, x + 21, 27)), (12, FLOOR - 27 - (n == 'walk' and i)))
+    return out
+
 def sheet(Px, rgb, name, frame):
     """Save <name>_sheet.png. frame(view, name of the pose, number, pose) draws one."""
     out = Px(FW * len(FRAMES), FH * 3)
     for view in range(3):
-        for x, (n, i) in enumerate(FRAMES): out.im.alpha_composite(frame(view, n, i, VIEWS[view][n][i]).im, (x * FW, view * FH))
+        for x, (n, i) in enumerate(FRAMES):
+            im = standing(name, view, n, i) if n in ('stand', 'walk') else frame(view, n, i, VIEWS[view][n][i]).im
+            out.im.alpha_composite(im, (x * FW, view * FH))
     out.save(name + '_sheet'); return out

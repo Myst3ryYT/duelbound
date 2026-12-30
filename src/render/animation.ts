@@ -8,7 +8,6 @@ import type { Fighter } from '../sim/types.ts';
 import { ART_PIXEL as P } from '../config/assets.ts';
 import { FLOOR, FRAME_H, HANDS, POSES, type PoseName } from '../config/poses.ts';
 import { winding } from '../sim/heavy.ts';
-import { animalOf, PANDA } from '../sim/classes/shifter/names.ts';
 import { BACK, FRONT, SIDE, type Facing } from './sprites.ts';
 
 /** What the renderer remembers about a fighter between frames. */
@@ -25,12 +24,6 @@ export type Frame = [PoseName, number];
 /** Those who throw things: they do it with their whole arm. */
 const THROWERS = new Set(['dealer', 'shinobi']);
 
-/** Holding something that points where they aim? (Then they walk with it in front of them.) */
-export function armed(f: Fighter): boolean {
-  if (f.classId === 'shifter') return animalOf(f) === PANDA; // (his blowpipe)
-  return !THROWERS.has(f.classId) || !!f.vars.bladeT;
-}
-
 /** Drawing back: further and further, and all the way back when it's ready. */
 const third = (k: number) => (k >= 1 ? 2 : k > 0.4 ? 1 : 0);
 
@@ -39,7 +32,7 @@ export function frameOf(t: Tuning, f: Fighter, m: Motion): Frame {
   const flip = (speed: number) => Math.floor(m.clock * speed + f.id) % 2;
   if (f.hp <= 0) return ['down', 0];
   if (v.rollT > 0 || m.tumbling) return ['tuck', 0];
-  if (f.stunT > 0 || v.dizzyT > 0) return ['stun', flip(4)];
+  if (f.stunT > 0) return ['stun', v.stunBig ? flip(4) : 0];
   if (f.hitstunT > 0 || f.pullById || v.tiedT > 0) return ['hurt', 0];
   if (v.mountT > 0) return ['ride', 0];
 
@@ -80,9 +73,7 @@ export function frameOf(t: Tuning, f: Fighter, m: Motion): Frame {
   if (THROWERS.has(f.classId) && !v.bladeT && m.recoil > 0) return ['throw', 1];
   if (Math.hypot(v.slideX || 0, v.slideY || 0) > 110) return ['dash', 1]; // skidding
 
-  const holds = armed(f);
-  if (Math.hypot(f.vx, f.vy) > 20) return [holds ? 'run' : 'walk', ((Math.floor(m.steps) % 4) + 4) % 4];
-  return [holds ? 'ready' : 'stand', flip(1.6)];
+  return Math.hypot(f.vx, f.vy) > 20 ? ['walk', Math.abs(Math.floor(m.steps)) % 2] : ['stand', 0];
 }
 
 /** Which way they're turned for this angle. Left is the side view, mirrored. */
@@ -94,13 +85,17 @@ export function facingOf(aim: number): { facing: Facing; left: boolean } {
 
 export const columnOf = ([pose, n]: Frame): number => POSES[pose][0] + n;
 
+/** Just standing or walking: what they hold floats in front of them and turns around their middle. (In every other pose it's in their hand.) */
+export const upright = ([pose]: Frame): boolean => pose === 'stand' || pose === 'walk';
+
 /** Where the weapon hand is, from the middle of the fighter, and which way what it holds points. busy = it can't hold anything now. */
-export function handOf(frame: Frame, aim: number): { x: number; y: number; angle: number; busy: boolean } {
+export function handOf(frame: Frame, aim: number, held = ''): { x: number; y: number; angle: number; busy: boolean } {
   const { facing, left } = facingOf(aim);
   const [x, y, deg] = HANDS[facing][columnOf(frame)];
   const mirror = left && facing === SIDE;
+  const out = upright(frame) ? (GRIPS[held]?.[0] ?? 3) * P + (held === 'held_conductor' ? 0 : 6) : 0;
   const own = ((deg ?? NaN) * Math.PI) / 180;
-  return { x: (mirror ? -x : x) * P, y: (FLOOR - FRAME_H / 2 + y) * P, angle: Number.isNaN(own) ? aim : mirror ? Math.PI - own : own, busy: deg === null };
+  return { x: (mirror ? -x : x) * P + Math.cos(aim) * out, y: (FLOOR - FRAME_H / 2 + y) * P + Math.sin(aim) * out, angle: Number.isNaN(own) ? aim : mirror ? Math.PI - own : own, busy: deg === null };
 }
 
 /** Where each weapon is held: this pixel of its picture is in the hand. */
@@ -116,6 +111,3 @@ export const GRIPS: Record<string, readonly [number, number]> = {
   held_shinobi: [4, 4.5],
   held_shifter: [5, 2],
 };
-
-/** Not pointed where they aim while nothing's going on, but turned by this much: the bat rests on his shoulder. */
-export const RESTS: Record<string, number> = { held_slugger: -1.25 };

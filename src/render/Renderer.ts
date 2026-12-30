@@ -22,10 +22,10 @@ import { getClass } from '../sim/classes/registry.ts';
 import type { Look } from '../config/cosmetics.ts';
 import { drawHole, drawImpactShadow, drawWave } from './shifter.ts';
 import { getSprite } from './sprites.ts';
-import { SCREEN_H, View } from './view.ts';
+import { SCREEN_H, SCREEN_W, View } from './view.ts';
 import { drawBigText, drawHud, type HudInfo } from './hud.ts';
 import { drawIntro, type Intro } from './intro.ts';
-import { drawSparks, drawTrack, drawTrain, trainNose } from './railway.ts';
+import { drawTrack, drawTrain, trainNose } from './railway.ts';
 import { CrosshairPainter } from './crosshair.ts';
 import { FighterPainter } from './fighters.ts';
 import { ThingPainter } from './things.ts';
@@ -38,6 +38,7 @@ import { HOLE_CARD } from '../sim/classes/dealer/holeCard.ts';
 import { HOLE, WAVE } from '../sim/classes/shifter/names.ts';
 import { drawSickle, drawSmokeSpot, LIME } from './shinobi.ts';
 import { drawArrow, drawStageZone } from './stage.ts';
+import { drawStunEdge, isStunned } from './stun.ts';
 import { setEars } from '../audio/sfx.ts';
 import { isPhased } from '../sim/placeables.ts';
 import { Backdrop } from './backdrop.ts';
@@ -182,7 +183,6 @@ export class Renderer implements Scene {
       else if (z.kind === HOLE) drawHole(ctx, z, this.isEnemy(z.ownerId) ? ENEMY : '#9be84a', this.clock);
       else if (!z.ownerId) drawStageZone(ctx, z, tuning, this.clock);
       else this.things.drawPuddle(z);
-      if (z.vars?.sparkX) drawSparks(ctx, z, this.clock);
     }
     for (const p of world.placeables) this.things.drawPlaceable(p, tuning, isPhased(world, p));
     for (const o of world.objects) {
@@ -238,6 +238,7 @@ export class Renderer implements Scene {
     // ---- Screen space (HUD) ----
     this.updateHpTrails(world, tuning, dt);
     drawHud(ctx, world, hud, { trailHp: (id) => this.hpTrails.get(id)?.hp ?? 0, juice, clock: this.clock, localId: this.localId, looks: this.looks, cam: { x: view.camX, y: view.camY } });
+    if (you && isStunned(you)) drawStunEdge(ctx, you, -view.offsetX / view.scale, -view.offsetY / view.scale, SCREEN_W + (2 * view.offsetX) / view.scale, SCREEN_H + (2 * view.offsetY) / view.scale, this.clock);
     if (showing <= 0) drawBigText(ctx, world, hud, juice);
     else if (this.intro && drawIntro(ctx, this.intro, tuning.match.intro - showing, this.clock, tuning.match.intro, { x: view.offsetX / view.scale, y: view.offsetY / view.scale })) juice.shake(16);
 

@@ -3,6 +3,7 @@
  * Shovels lumps of coal at a steady pace (hold to keep firing). Coal that touches one of
  * your own tracks catches fire: bigger, faster and more damage. So shoot along or
  * across your rails (the igniting happens in track.ts).
+ * While he's on fire himself (fire.ts) he shovels faster.
  * Numbers: tuning.conductor.coal
  */
 import type { AbilityDef } from '../../abilities.ts';
@@ -34,7 +35,7 @@ export const coal: AbilityDef = {
       physics: c.physics,
       from: { x: f.x, y: f.y },
     });
-    startCooldown(world, f, slot, c.fireInterval);
+    startCooldown(world, f, slot, c.fireInterval / (f.vars.burning ? tuning.conductor.burn.shovel : 1));
     emitSound(world, 'coal_fire', f.x, f.y);
   },
 };

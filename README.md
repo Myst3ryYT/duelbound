@@ -120,6 +120,11 @@ stopped: dodge them. Code: `src/sim/kick.ts`; which moves are heavy: `src/sim/he
 **Wind-ups and fakes.** Heavy moves take about 0.4 seconds to wind up. You see it on the fighter (no markers): they draw back,
 and the weapon glints once when it's ready. Press F during your own to call it off.
 
+**Two stuns.** *Small* (0.35 s): you hit nobody with a heavy move, or took six shuriken in a row. White lines over the head, a hollow
+bonk, a white flicker around your screen. *Big* (about 1 s): kicked out of a heavy move, thrown into a wall, tied up, wrapped by the Cobra,
+hit by a tumbleweed. Yellow stars, a thud and ringing ears, yellow teeth around your screen. Code: `stun` in `src/sim/status.ts`,
+`whiff` in `src/sim/heavy.ts`, and the look in `src/render/stun.ts`.
+
 **Dashes.** Everyone's Space dash is back after 0.8 seconds. It's a short burst and then a slide; you can attack while you slide.
 An ability that comes back pops up over your head with a sound.
 
@@ -164,7 +169,7 @@ Code: `src/sim/props.ts`.
 | Right click | Tie Down: throw a chain. Whoever it catches is yanked onto your track and tied to the rails for a moment. No track: tied up on the spot, for a shorter time. |
 | C | Lay Track: rails from wall to wall. Tap C: through you and the crosshair. Or hold C, drag the mouse and let go: exactly along the line you drew (the train runs the way you dragged). You see a preview while holding. You walk faster on them. One track at a time: a new one replaces it. |
 | V | All Aboard!: a train runs down your track. The rails flash for a split second first. Huge damage, knocks them off the rails, smashes structures, blocks enemy shots. Never hurts you. |
-| Space | Dash in the direction you're walking |
+| Space | Dash in the direction you're walking. Across your own track it sets him on fire: he walks and shovels faster until his next dash blows it out (`fire.ts`). |
 
 The idea: lay a track, chain them to it, call the train.
 
@@ -173,7 +178,7 @@ The idea: lay a track, chain them to it, call the train.
 | Key | Does |
 | --- | --- |
 | Left click | Cut: a quick slash. If the blade doesn't reach them, its edge flies on for less damage. |
-| Right click | Lunge: hold to charge, let go to shoot forward. Nothing can hit him on the way. Hit: he springs back to where he was. Miss: slow and dizzy. Left click while charging: a feint. It looks like the real thing, but he only hops forward and is still charged. |
+| Right click | Lunge: hold to charge, let go to shoot forward. Nothing can hit him on the way. Hit: he springs back to where he was. Miss: a small stun. Left click while charging: a feint. It looks like the real thing, but he only hops forward and is still charged. |
 | C | Sidestep: a hop to the side, untouchable. If it dodged something, the next lunge is fully charged. |
 | V | Dagger: while it's stuck in them, the lunge goes straight at them from any distance, hurts more and sends them flying. |
 | Space | Dash in the direction you're walking |
@@ -196,7 +201,7 @@ The idea: five aces in someone are a flush, and a flush blows up.
 
 | Key | Does |
 | --- | --- |
-| Left click | Shuriken: hold to keep throwing three at once in a quick burst. |
+| Left click | Shuriken: hold to keep throwing three at once in a quick burst. They stay stuck in whoever they hit; six in a row without a miss are a small stun. |
 | Right click | Kusarigama: a sickle on a chain, once around him. Whoever it catches is swung back the other way and thrown at his crosshair. If they hit a wall, a structure or furniture, that hurts and stuns them for a second. |
 | C | Smoke: he's gone, untouchable, and steps out of a second cloud at the crosshair a moment later. |
 | V | Blade: for two seconds everything thrown at him flies back towards his crosshair, a little scattered. Ropes and chains are cut. Beams, trains and melee get through. |
@@ -301,7 +306,8 @@ frames of 45 x 41: standing, walking, running, dashing, kicking, winding up, swi
 and where the hands are in it, is in `src/config/poses.ts` (written by the art script). Held weapons point **right**. The game adds the outlines itself. Ability icons are 24 x 24, white on nothing.
 
 The art is made by a script: `python tools/art/make_art.py` (needs Python with Pillow and numpy); the characters are in
-`tools/art/characters.py` and `animals.py`, and the poses they all share in `tools/art/rig.py`. **It overwrites its PNGs**, so once you've redrawn one by hand, delete its line from the
+`tools/art/characters.py` and `animals.py`, and the poses they all share in `tools/art/rig.py`. How they stand and walk is hand-made pixels:
+`tools/art/standing/<name>.png`, nine frames of 21 x 27 (front, side, back: one standing and two steps each). **It overwrites its PNGs**, so once you've redrawn one by hand, delete its line from the
 script. The first hand-drawn Sheriff is kept in `tools/art/sheriff_original_16x20.png`. The two fonts (normal and wide) come from `tools/art/make_font.py`.
 
 ### Sounds and music

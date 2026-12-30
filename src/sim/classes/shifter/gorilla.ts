@@ -10,7 +10,7 @@
  * clapT = seconds his arms have been going up; clappedT = seconds left of the clap itself (looks); leapT = seconds left in the air, leapX0.. / leapX.. = from and to.
  * Numbers: tuning.shifter.gorilla
  */
-import { HEAVY, HEAVY_CLOSE } from '../../heavy.ts';
+import { HEAVY, HEAVY_CLOSE, whiff } from '../../heavy.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef, ZoneKindDef } from '../../abilities.ts';
 import type { Fighter, World, Zone } from '../../types.ts';
@@ -134,19 +134,22 @@ export const wave: ZoneKindDef = {
     };
     for (const t of targets(world, f, inside)) {
       if (v['hit' + t.id] || dist(z.x, z.y, t.x, t.y) + t.radius < before) continue;
-      v['hit' + t.id] = 1;
+      v['hit' + t.id] = v.hit = 1;
       hurt(world, t, c.damage * v.power, f, GORILLA, HEAVY);
       heavy(world, v.power, t.x, t.y);
       applyHitstun(t, tuning.hitstun.clap, tuning.world.tickRate);
       applyKnockback(t, DMath.atan2(t.y - z.y, t.x - z.x), c.knockback * v.power);
       emitSound(world, 'gorilla_hit', t.x, t.y);
     }
-    smash(world, f, z.x, z.y, passing, c.structureDamage, c.fling);
+    if (smash(world, f, z.x, z.y, passing, c.structureDamage, c.fling)) v.hit = 1;
     for (const p of [...world.placeables]) {
       if (p.kind !== BAMBOO || p.ownerId !== f.id) continue;
       const at = closestPoint(p, z.x, z.y);
-      if (passing(at.x, at.y, p.radius)) splinter(world, tuning, p, DMath.atan2(p.y - z.y, p.x - z.x));
+      if (!passing(at.x, at.y, p.radius)) continue;
+      splinter(world, tuning, p, DMath.atan2(p.y - z.y, p.x - z.x));
+      v.hit = 1;
     }
+    if (v.r >= c.range && !v.hit) whiff(world, tuning, f); // it rolled out without touching anything
   },
 };
 
@@ -195,8 +198,9 @@ export const leap: AbilityDef = {
     }
     f.invulnT = f.rootedT = v.recoverT = 0;
     const near = (x: number, y: number, size: number) => dist(f.x, f.y, x, y) <= l.radius + size;
-    smash(world, f, f.x, f.y, near, l.structureDamage, l.fling);
-    for (const t of targets(world, f, near)) {
+    const broke = smash(world, f, f.x, f.y, near, l.structureDamage, l.fling);
+    const under = targets(world, f, near);
+    for (const t of under) {
       hurt(world, t, l.damage * v.leapK, f, GORILLA, HEAVY_CLOSE);
       applyHitstun(t, tuning.hitstun.clap, tuning.world.tickRate);
       applyKnockback(t, DMath.atan2(t.y - f.y, t.x - f.x), l.knockback * v.leapK);
@@ -206,5 +210,6 @@ export const leap: AbilityDef = {
     capZones(world, f.id, HOLE, 1);
     emitFx(world, 'ring', f.x, f.y, '#0b0b0e', l.radius, 0.3);
     emitSound(world, 'leap_land', f.x, f.y);
+    if (!under.length && !broke) whiff(world, tuning, f);
   },
 };

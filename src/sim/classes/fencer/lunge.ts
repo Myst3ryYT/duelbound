@@ -3,7 +3,7 @@
  * Hold: he draws back, and both players see the lane he'll come down. Let go: he shoots along it, and nothing
  * can touch him on the way. The longer the charge, the further and harder.
  *  - He hits them: damage, and he springs straight back to where he started.
- *  - He misses, or runs into a wall or cover: he's left standing there, slow and dizzy, unable to do anything.
+ *  - He misses, or runs into a wall or cover: he's stunned for a moment (whiff in heavy.ts).
  * If his dagger is stuck in them (dagger.ts) he goes straight at them, however far away they are. They can still
  * dodge: his direction is fixed the moment he leaves.
  * Feint: while charging, tap left click. It looks and sounds exactly like letting go, but he only hops forward and
@@ -12,10 +12,10 @@
  * Fighter variables: lungeT = seconds charged (0 = not), lungeGo = seconds left of the way there, lungeDX / lungeDY = direction,
  * lungeFake = seconds left of a feint's hop, lungeFaked = 1 after a feint,
  * lungeX / lungeY = where he started, lungeHit = damage it will do, lungeBack = seconds left of the way back,
- * lungeBX / lungeBY = where that began, dizzyT = seconds left of being dizzy.
+ * lungeBX / lungeBY = where that began.
  * Numbers: tuning.fencer.lunge
  */
-import { HEAVY_CLOSE } from '../../heavy.ts';
+import { HEAVY_CLOSE, whiff } from '../../heavy.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef } from '../../abilities.ts';
 import type { Fighter, World } from '../../types.ts';
@@ -198,9 +198,9 @@ function miss(world: World, tuning: Tuning, f: Fighter): void {
   const l = tuning.fencer.lunge;
   f.vars.lungeGo = 0;
   f.invulnT = f.rootedT = 0;
-  f.vars.recoverT = f.vars.dizzyT = l.missTime;
   startCooldown(world, f, 'secondary', l.cooldown);
   emitSound(world, 'lunge_miss', f.x, f.y);
+  whiff(world, tuning, f);
 }
 
 function springBack(tuning: Tuning, f: Fighter, dt: number): void {

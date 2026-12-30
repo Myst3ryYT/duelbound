@@ -126,8 +126,6 @@ def panda(Big, view, p):
 # The Cobra has no arms or legs. What he does instead: where his head goes from standing up, how far his neck bows back, how the
 # coil lies and what his tail does (x, y of its tip). `flat` = the hood is folded away. One entry for each frame.
 COBRA = {
-    'stand': [dict(), dict(head=(0, 1))], 'walk': [dict(sway=s, head=(s, abs(s) * .5)) for s in (1, 0, -1, 0)],
-    'ready': [dict(head=(1, 0)), dict(head=(1, 1))], 'run': [dict(sway=s, head=(s + 1, abs(s) * .5)) for s in (1, 0, -1, 0)],
     'dash': [dict(head=(6, 11), bow=1, tail=(-14, -3), flat=1, long=5), dict(head=(4, 8), bow=2, tail=(-13, -2), flat=1, long=3)],
     'kick': [dict(head=(-3, 1), bow=4, tail=(9, -8)), dict(head=(-5, 4), bow=4, tail=(18, -11), thick=1), dict(head=(-2, 1), bow=3, tail=(12, -4))],
     'raise': [dict(head=(-1, -2), bow=3), dict(head=(-3, -4), bow=4), dict(head=(-5, -5), bow=6)],

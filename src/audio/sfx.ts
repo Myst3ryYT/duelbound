@@ -21,8 +21,12 @@ const RECIPES: Record<SoundId, Layer[]> = {
   hit: [tone('square', 420, 110, 0.07, 0.22), noise(3200, 700, 0.06, 0.28)],
   big_hit: [rumble(420, 60, 0.26, 0.9), tone('square', 190, 45, 0.18, 0.35), noise(5000, 500, 0.12, 0.4)],
   ko: [rumble(700, 40, 0.9, 1), tone('sawtooth', 320, 30, 0.7, 0.4), noise(7000, 200, 0.5, 0.5), tone('square', 90, 40, 0.5, 0.4, 0.12)],
-  rail_spark: [noise(8600, 3000, 0.28, 0.42), tone('sawtooth', 1900, 500, 0.2, 0.12)],
-  rail_zap: [noise(6200, 1400, 0.16, 0.6), tone('sawtooth', 700, 90, 0.18, 0.26), rumble(400, 80, 0.12, 0.6)],
+  // stunned: a hollow "bonk", or a heavy thud with a bell in your ears and birds round your head
+  stun_small: [tone('square', 430, 170, 0.11, 0.24), tone('triangle', 640, 210, 0.16, 0.34), noise(1500, 500, 0.05, 0.3)],
+  stun_big: [rumble(900, 35, 0.4, 1), tone('triangle', 988, 950, 0.95, 0.36), tone('triangle', 1047, 1010, 0.95, 0.26), ...tune('square', [1976, 1568, 1976, 1568, 1976, 1568], 0.09, 0.07).map((l) => ({ ...l, at: l.at + 0.14 }))],
+  burn_start: [noise(400, 4600, 0.4, 0.55), rumble(700, 110, 0.35, 0.9), tone('sawtooth', 130, 560, 0.3, 0.13)],
+  burn_out: [noise(7600, 1500, 0.5, 0.4), noise(3200, 700, 0.25, 0.25, 0.04)],
+  stars_out: [noise(8200, 3000, 0.1, 0.45), ...tune('triangle', [2093, 2637, 3136], 0.035, 0.22)],
   bounce: [tone('square', 1500, 900, 0.04, 0.12)],
   structure_destroyed: [rumble(500, 80, 0.25, 0.6), noise(2400, 300, 0.22, 0.4), tone('square', 180, 60, 0.12, 0.2)],
   // thrown into something hard
@@ -198,6 +202,7 @@ export function playSoundByName(name: string, opt?: PlayOptions): void {
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let hiss: AudioBuffer | null = null;
+let dull: BiquadFilterNode | null = null;
 const buffers = new Map<SoundId, AudioBuffer>();
 const lastPlayed = new Map<SoundId, number>();
 let volume = loadSetting('volume', 0.6);
@@ -212,7 +217,10 @@ export function audio(): { ac: AudioContext; out: GainNode } {
     const squash = ctx.createDynamicsCompressor();
     squash.threshold.value = -14;
     squash.ratio.value = 6;
-    master.connect(squash).connect(ctx.destination);
+    dull = ctx.createBiquadFilter(); // (lets everything through, unless you're stunned: see muffle)
+    dull.type = 'lowpass';
+    dull.frequency.value = CLEAR;
+    master.connect(dull).connect(squash).connect(ctx.destination);
     hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = hiss.getChannelData(0);
     // Held for a few samples at a time: crunchy, like an old console's noise channel.
@@ -233,6 +241,16 @@ function loadFiles(ac: AudioContext): void {
       .then((buf) => buffers.set(id, buf))
       .catch(() => {}); // no custom sound: use the recipe
   }
+}
+
+const CLEAR = 20000;
+/** A big stun: for this many seconds you hear everything as if through a wall. */
+export function muffle(seconds: number): void {
+  if (!ctx || !dull) return;
+  const t = ctx.currentTime;
+  dull.frequency.cancelScheduledValues(t);
+  dull.frequency.setTargetAtTime(700, t + 0.12, 0.05); // (the bang itself is still loud and clear)
+  dull.frequency.setTargetAtTime(CLEAR, t + Math.max(0.3, seconds), 0.12);
 }
 
 function applyVolume(): void {

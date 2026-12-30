@@ -2,6 +2,18 @@
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
     date: '29 December 2026',
+    title: 'Two kinds of stun',
+    items: [
+      'A small stun: hit nobody with a heavy move (lunge, hammer, sickle, clap, leap, roll, coil) and you are stunned for a moment.',
+      'A big stun: kicked out of a heavy move, thrown into a wall, tied up. It lasts longer than before.',
+      'You can see and hear which one it is, and the edges of your screen show it when it is you.',
+      'Conductor: dash across your own track and you catch fire. You walk and shovel faster until your next dash blows it out. No more sparks on the rails.',
+      'Shinobi: six shuriken in a row without a miss stun them for a moment.',
+      'Everyone stands and walks the way they used to again.',
+    ],
+  },
+  {
+    date: '29 December 2026',
     title: 'Eat your bamboo',
     items: ['The Shifter only heals by eating bamboo now. Rolling and swapping animals no longer give health back.'],
   },

@@ -24,6 +24,19 @@ export function tickStatusTimers(f: Fighter, dt: number): void {
   f.vars.tiedT = Math.max(0, (f.vars.tiedT ?? 0) - dt); // tied up in chains (looks; the stun does the work)
 }
 
+/**
+ * Stun someone: they can't do anything at all. There are two kinds, and they look and sound different:
+ *  - small: a moment, for a mistake (a heavy move that hit nobody: whiff in heavy.ts), or the Shinobi's sixth star in a row
+ *  - big: kicked out of a heavy move, thrown into a wall, tied to the rails, wrapped up by the Cobra, run into by a tumbleweed
+ * Fighter variable: stunBig = 1 if the one they're in is a big one.
+ */
+export function stun(world: World, f: Fighter, seconds: number, big = true): void {
+  if (seconds <= f.stunT) return; // (they're in a longer one already)
+  f.vars.stunBig = big || (f.stunT > 0 && f.vars.stunBig) ? 1 : 0;
+  f.stunT = seconds;
+  emitSound(world, big ? 'stun_big' : 'stun_small', f.x, f.y);
+}
+
 /** Shove a fighter: they slide away at `speed` (units/second), slowing down by themselves. */
 export function applyKnockback(f: Fighter, angle: number, speed: number): void {
   if (f.vars.braced) return; // they kicked just in time
@@ -67,7 +80,7 @@ export function checkSlam(world: World, tuning: Tuning, f: Fighter): void {
   const by = v.flungBy;
   v.flungBy = f.kbVx = f.kbVy = 0;
   applyDamage(world, f, s.damage, by);
-  f.stunT = Math.max(f.stunT, s.stun);
+  stun(world, f, s.stun);
   emitFx(world, 'ring', f.x, f.y, '#ffffff', 70, 0.25);
   emitSound(world, 'wall_slam', f.x, f.y);
 }
@@ -117,6 +130,7 @@ export function startPullTo(target: Fighter, puller: Fighter, x: number, y: numb
 /** Tied up: stunned, wrapped in chains. */
 export function tieUp(f: Fighter, seconds: number): void {
   f.stunT = Math.max(f.stunT, seconds);
+  f.vars.stunBig = 1;
   f.vars.tiedT = seconds;
 }
 

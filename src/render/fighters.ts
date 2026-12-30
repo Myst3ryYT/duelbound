@@ -8,8 +8,9 @@ import { itemOf } from '../config/cosmetics.ts';
 import type { SpriteId } from '../config/assets.ts';
 import type { Fighter, World } from '../sim/types.ts';
 import { winding } from '../sim/heavy.ts';
+import { animalOf, PANDA } from '../sim/classes/shifter/names.ts';
 import { traceRay } from '../sim/classes/refractor/ray.ts';
-import { armed, columnOf, facingOf, frameOf, GRIPS, handOf, RESTS, type Frame } from './animation.ts';
+import { columnOf, facingOf, frameOf, GRIPS, handOf, upright, type Frame } from './animation.ts';
 import { drawGlove, drawHeldBall } from './baseball.ts';
 import { stuckAces } from './cards.ts';
 import { drawConjure, drawGlint, drawWarmup } from './charging.ts';
@@ -19,8 +20,9 @@ import { ENEMY, INK, P, Painter, type Pos, type Scene } from './painter.ts';
 import { keep, pixelBar, pixelDisc, pixelRing, slash, snap, text } from './pixels.ts';
 import { petFlies } from './shapes.ts';
 import { drawBitten, drawDigging, drawShifter, leapHeight } from './shifter.ts';
-import { drawBlade } from './shinobi.ts';
+import { drawBlade, stuckStars } from './shinobi.ts';
 import { BACK, findSprite, FRONT, getSprite, inked, SIDE, washed, type Sheet } from './sprites.ts';
+import { drawStun, isStunned } from './stun.ts';
 import { auraFx, paintGlow } from './fx/auras.ts';
 import { entranceFx } from './fx/entrances.ts';
 import { drawPet } from './fx/pets.ts';
@@ -131,7 +133,7 @@ export class FighterPainter extends Painter {
 
     const flash = (juice.flash.get(f.id) ?? 0) > 0;
     const wind = down ? 0 : winding(tuning, f);
-    const jx = f.hitstunT > 0 ? (Math.random() < 0.5 ? -P : P) : wind >= 1 && Math.floor(this.clock * 24) % 2 ? P : 0; // rattled, or bursting to go
+    const jx = f.hitstunT > 0 ? (Math.random() < 0.5 ? -P : P) : wind >= 1 && Math.floor(this.clock * 24) % 2 ? P : isStunned(f) ? this.sway(f) : 0; // rattled, bursting to go, or stunned
 
     // Cosmetics behind the fighter
     const aura = person && !down ? itemOf(looks[f.id]?.aura) : undefined;
@@ -263,29 +265,29 @@ export class FighterPainter extends Painter {
     if (f.kind !== 'player' || f.hp <= 0) return null;
     if (v.batId || v.gloveT > 0 || v.gloveThrowT > 0) return null; // (the bat is out there, or put away)
     if (v.bladeT > 0 || v.kamaT > 0 || v.hookId > 0) return null; // (the Shinobi has something else in his hand)
-    if (f.classId === 'shifter' && !armed(f)) return null; // (only the Panda has a blowpipe)
+    if (f.classId === 'shifter' && animalOf(f) !== PANDA) return null; // (only the Panda has a blowpipe)
     const id = ('held_' + f.classId) as SpriteId;
     return findSprite(id) ? id : null;
   }
 
   private drawHeld(f: Fighter, frame: Frame, x: number, y: number, aim: number, alpha: number, wind: number, mem: Memory): void {
     const id = this.inHand(f);
-    const hand = handOf(frame, aim);
+    const hand = handOf(frame, aim, id ?? '');
     if (!id || hand.busy) return;
     const { ctx } = this;
     const s = getSprite(id);
     const left = Math.cos(hand.angle) < 0;
-    const rest = frame[0] === 'raise' ? 0 : (RESTS[id] ?? 0);
     // Recoil: guns jump back and the barrel kicks up, the shovel jabs forward.
     const rc = frame[0] === 'raise' ? 0 : (this.juice.recoil.get(f.id) ?? 0);
     const jab = f.classId === 'conductor';
-    const [gx, gy] = GRIPS[id] ?? [2, 2];
+    const [gx, low] = GRIPS[id] ?? [2, 2];
+    const gy = upright(frame) ? (s.size * s.aspect) / P / 2 : low;
     const fresh = this.clock - mem.readyAt < 0.09 || (f.vars.riposteT > 0 && Math.floor(this.clock * 12) % 2 > 0); // just ready (or a lunge that's charged already): it gleams
     const shake = wind >= 1 ? Math.sin(this.clock * 50) * 0.05 : 0;
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(x + hand.x, y + hand.y);
-    ctx.rotate((rest ? (left ? Math.PI : 0) + (left ? -rest : rest) : hand.angle) + shake + (jab ? 0 : (left ? 1 : -1) * rc * 0.25));
+    ctx.rotate(hand.angle + shake + (jab ? 0 : (left ? 1 : -1) * rc * 0.25));
     if (left) ctx.scale(1, -1); // never upside down
     const h = s.size * s.aspect;
     const ink = id === 'held_hammer' || id === 'held_slugger' ? P : 0; // (the big ones get an outline: they're what you need to see)
@@ -307,6 +309,11 @@ export class FighterPainter extends Painter {
     return v.rushT > 0 && speed > 20 ? { x: f.vx / speed, y: f.vy / speed } : null;
   }
 
+  /** Stunned: rattled by a small one, swaying on their feet after a big one. */
+  private sway(f: Fighter): number {
+    return f.vars.stunBig ? snap(Math.sin(this.clock * 7) * P * 1.6) : Math.floor(this.clock * 20) % 2 ? P : -P;
+  }
+
   /** What belongs to a move, over the body: slashes, blades, fists, balls and cards. */
   private drawMoves(f: Fighter, x: number, y: number, angle: number, frame: Frame, tuning: Tuning, color: string, down: boolean): void {
     const { ctx, juice } = this;
@@ -326,19 +333,11 @@ export class FighterPainter extends Painter {
     if (v.hand > 0) drawHeldBall(ctx, f, x, y, angle, color);
     if (Math.hypot(v.slideX || 0, v.slideY || 0) > 110 && Math.floor(this.clock * 30) !== Math.floor((this.clock - this.scene.dt) * 30)) juice.puffs(x, y + 24, 1, ['#b9b7ae', '#8f8d88'], 30, 0.35); // skidding
     if (v.conjT > 0) drawConjure(ctx, f, at, angle, tuning, this.clock);
+    for (const s of stuckStars(f)) this.drawSprite(getSprite('shinobi_shuriken'), x + s.x, y + s.y, s.turn, 1, false, false);
+    if (v.burning && !down) juice.flames(x, y, this.scene.dt);
     if (v.tiedT > 0) this.drawChains(x, y);
     if (frame[0] === 'kick' && frame[1] === 1) this.drawGust(x, y, f.radius + tuning.kick.range, f.aimAngle, (tuning.kick.arcDegrees * Math.PI) / 360, (v.kickAgo - tuning.kick.windup) / 0.18, color);
-    // Stunned, or dizzy after a lunge that missed: little stars circling over the head.
-    if (f.stunT > 0 || v.dizzyT > 0) {
-      ctx.fillStyle = INK;
-      for (let i = 0; i < 3; i++) {
-        const a = this.clock * 6 + (i * Math.PI * 2) / 3;
-        const sx = snap(x + Math.cos(a) * 26);
-        const sy = snap(y - 46 + Math.sin(a) * 8);
-        ctx.fillRect(sx - P, sy, P * 3, P);
-        ctx.fillRect(sx, sy - P, P, P * 3);
-      }
-    }
+    if (isStunned(f)) drawStun(ctx, f, x, y, this.clock);
   }
 
   /** The only marks there are: a glint on what's ready to come down, and one on the boot when their kick is back. */
@@ -347,8 +346,8 @@ export class FighterPainter extends Painter {
     if (f.vars.rayWarm > 0 && !f.vars.rayOn) drawWarmup(ctx, { x, y }, angle, wind, this.clock, color === ENEMY ? ENEMY : '#a34dff');
     const ready = (this.clock - mem.readyAt) / GLINT;
     if (ready < 1 && !(f.vars.rayWarm > 0)) {
-      const hand = handOf(frame, angle);
       const id = this.inHand(f);
+      const hand = handOf(frame, angle, id ?? '');
       const long = id && !hand.busy ? getSprite(id).size - 12 : 0; // at its tip
       drawGlint(ctx, x + hand.x + Math.cos(hand.angle) * long, y + hand.y + Math.sin(hand.angle) * long, ready);
     }

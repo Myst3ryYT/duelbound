@@ -65,7 +65,7 @@ export const SHIFTER: ClassDef = {
   tick(_world, tuning, f, dt) {
     const v = f.vars;
     const s = tuning.shifter;
-    for (const t of ['swipeT', 'biteT', 'shedT', 'dizzyT', 'rushT']) v[t] = Math.max(0, (v[t] ?? 0) - dt);
+    for (const t of ['swipeT', 'biteT', 'shedT', 'rushT']) v[t] = Math.max(0, (v[t] ?? 0) - dt);
     const pace = [s.panda.walk, s.gorilla.walk, s.cobra.walk][animalOf(f)];
     v.selfSlow = v.clapT > 0 ? s.gorilla.clap.slow : v.shedT > 0 ? pace * s.cobra.shed.speed : pace;
     if (v.rushT > 0) v.selfSlow *= 1 + (Math.max(1, v.rushK) - 1) * Math.min(1, v.rushT / Math.max(0.01, s.swap.rushTime)); // fresh out of a roll

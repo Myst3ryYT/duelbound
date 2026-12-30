@@ -38,6 +38,7 @@ export const TUNING = {
     bodyRadius: 22, // size of the body for bumping into walls and other players
     projectileHitRadius: 26, // size of the body when checking if a projectile hits it
     placementCheckRadius: 40, // bigger safety circle used when placing structures near a player
+    smallStun: 0.35, // seconds of the small stun: for whoever hits nobody with a heavy move, and after six shuriken in a row (big ones have their own numbers)
     slam: {
       minSpeed: 500, // thrown (by the Shinobi) into a wall or something solid: slower than this doesn't count
       damage: 35, // ...the damage that does
@@ -90,7 +91,7 @@ export const TUNING = {
     cooldown: 2, // seconds until the next one if it hit someone or something
     missCooldown: 3, // ...if it hit nothing
     again: 0.25, // ...if it stopped a heavy move or sent something back
-    stun: 0.55, // seconds someone is stunned whose heavy move you stopped
+    stun: 0.9, // seconds someone is stunned whose heavy move you stopped (a big stun)
     stunKnockback: 350, // ...and how hard they're shoved then (so you can still reach them)
     shoveSpeed: 950, // speed of furniture, crates, barrels and tumbleweeds you kick
     standing: 300, // enemy things going faster than this are flying: those go back only if they're coming at you
@@ -521,7 +522,6 @@ export const TUNING = {
       windup: 0.4, // RC: seconds to hold before it can swing (let go earlier and nothing happens)
       strikeTime: 0.07, // RC: seconds from letting go to the hit
       slow: 0.7, // RC: walking speed while it's up, or after a miss (1 = normal)
-      missRecovery: 0.3, // RC: seconds you can only walk after hitting nothing at all
       damage: 80, // RC: damage to an enemy player hit by the swing
       knockback: 2200, // RC: how hard an enemy player is shoved away (starting speed; see player.knockFriction for how far that goes)
       structureDamage: 150, // RC: damage to enemy structures and furniture hit by the swing
@@ -685,11 +685,9 @@ export const TUNING = {
       objectFling: 1300, // V: speed it throws physics objects at
       cooldown: 7.5, // V: seconds before calling it again
     },
-    spark: { // dashing across your own track sends sparks down it, both ways
-      speed: 2200, // how fast they run
-      damage: 30, // damage to an enemy on the track
-      hold: 0.35, // seconds they can't walk after it
-      cooldown: 2, // seconds before the same track can do it again
+    burn: { // dashing across your own track sets you on fire, until your next dash
+      walk: 1.25, // walking speed while you're on fire (1 = normal)
+      shovel: 1.4, // ...and how much faster you shovel
     },
     dash: {
       distance: 130, // SPACE: how far the burst goes
@@ -797,8 +795,6 @@ export const TUNING = {
       knockback: 350, // RC: how hard they're shoved
       hang: 0.07, // RC: after a hit: seconds he stays there before springing back
       returnTime: 0.14, // RC: seconds the way back takes
-      missTime: 0.75, // RC: after a miss: seconds he's dizzy and can only stagger around
-      missSlow: 0.4, // RC: walking speed while he's dizzy
       structureDamage: 60, // RC: damage to a structure or furniture he runs into
       cooldown: 1.4, // RC: seconds before the next one
     },
@@ -880,6 +876,7 @@ export const TUNING = {
       speed: 1250, // LC: how fast they fly
       range: 800, // LC: how far they fly
       size: 9, // LC: radius
+      inARow: 6, // LC: this many hits in a row stun them for a moment (player.smallStun)
       physics: 0.3, // LC: how hard they shove tumbleweeds and furniture (1 = normal)
     },
     kusarigama: {
@@ -990,7 +987,6 @@ export const TUNING = {
         damage: 30, // RC: damage to whoever he rolls into (at the speed he starts with; faster hurts more)
         knockback: 900, // RC: how hard they're shoved (same)
         ramDelay: 0.6, // RC: seconds before he can hit someone again
-        dizzy: 0.35, // RC: seconds he can only walk after it
         cooldown: 9, // RC: seconds before the next one
       },
       bamboo: {
@@ -1032,7 +1028,6 @@ export const TUNING = {
         reach: 8, // RC: how close is close enough
         damage: 22, // RC: damage of the squeeze
         hold: 1.1, // RC: seconds they can't do anything
-        missTime: 0.4, // RC: seconds he can only walk after hitting nobody
         holeReach: 70, // RC: this close to the Gorilla's hole he dives into it instead
         digRange: 640, // RC from the hole: how far away he can come up
         digSpeed: 1150, // RC from the hole: how fast he digs

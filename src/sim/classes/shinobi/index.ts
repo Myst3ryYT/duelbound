@@ -5,7 +5,7 @@
  * Each ability lives in its own file in this folder.
  */
 import type { ClassDef } from '../../abilities.ts';
-import { shuriken } from './shuriken.ts';
+import { shuriken, STAR, starHit, starMissed } from './shuriken.ts';
 import { kusarigama } from './kusarigama.ts';
 import { smoke } from './smoke.ts';
 import { blade, returnedHit, RETURNED } from './blade.ts';
@@ -23,7 +23,8 @@ export const SHINOBI: ClassDef = {
     ability2: blade, // V
     mobility: makeDash('shinobi_dash', 'icon_shinobi_dash', (t) => t.shinobi.dash), // SPACE
   },
-  projectileHooks: { [RETURNED]: returnedHit },
+  projectileHooks: { [STAR]: starHit, [RETURNED]: returnedHit },
+  landHooks: { [STAR]: starMissed },
 
   tick(_world, tuning, f) {
     f.vars.selfSlow = f.vars.kamaT > 0 ? tuning.shinobi.kusarigama.slow : 1;

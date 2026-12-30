@@ -50,7 +50,7 @@ export function drawPortrait(canvas: HTMLCanvasElement, classId: string, time = 
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = false;
-  const s = dressed(classId, look, 0, sheet)?.icon(view === 'side' ? SIDE : FRONT, walking ? 'walk' : 'stand', walking ? Math.floor(time * 8) % 4 : 0) ?? findSprite(sheet);
+  const s = dressed(classId, look, 0, sheet)?.icon(view === 'side' ? SIDE : FRONT, walking ? 'walk' : 'stand', walking ? Math.floor(time * 7) % 2 : 0) ?? findSprite(sheet);
   if (!s) return;
   const w = canvas.width;
   const h = Math.round(w * s.aspect);

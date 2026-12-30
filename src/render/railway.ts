@@ -71,25 +71,6 @@ export function drawTrack(ctx: Ctx, z: Zone, tuning: Tuning, enemy: boolean, clo
 
 const snapTo = (v: number) => Math.round(v / P) * P;
 
-/** The Conductor dashed across: sparks racing down the rails both ways. */
-export function drawSparks(ctx: Ctx, z: Zone, clock: number): void {
-  const { sparkX = 0, sparkAt = 0 } = z.vars ?? {};
-  alongTrack(ctx, z, (len) => {
-    for (const way of [-1, 1])
-      for (let i = 0; i < 26; i++) {
-        const x = sparkAt + way * (sparkX - i * P * 2);
-        if (x < 0 || x > len || i * P * 2 > sparkX) continue;
-        const zig = Math.round(Math.sin(i * 2.1 + clock * 60) * (3 - i / 10)) * P;
-        const w = i < 5 ? P * 3 : i < 14 ? P * 2 : P;
-        for (const rail of [-P * 5, P * 5]) {
-          ctx.fillStyle = i < 5 ? '#ffffff' : i % 3 ? '#ffd34d' : '#ff8a00';
-          ctx.fillRect(snapTo(x), rail + zig - P, w, w);
-        }
-        if (i < 5) ctx.fillRect(snapTo(x), -P * 4, P, P * 9); // an arc from rail to rail at the front
-      }
-  });
-}
-
 /** Where a running train's nose is (null if there's no train on this track right now). */
 export function trainNose(z: Zone, tuning: Tuning): { x: number; y: number; angle: number } | null {
   const s = trainSpan(z, tuning);
