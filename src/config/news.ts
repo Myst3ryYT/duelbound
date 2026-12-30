@@ -2,6 +2,11 @@
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
     date: '29 December 2026',
+    title: 'Eat your bamboo',
+    items: ['The Shifter only heals by eating bamboo now. Rolling and swapping animals no longer give health back.'],
+  },
+  {
+    date: '29 December 2026',
     title: 'One kick for everything',
     items: [
       'The parry is gone: kicking does it all. Kick someone who is winding up a heavy move and they are stunned.',

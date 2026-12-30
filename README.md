@@ -209,7 +209,7 @@ The idea: smoke in, hook them, throw them into a wall, and fill them with shurik
 | Key | Panda | Gorilla | Cobra |
 | --- | --- | --- | --- |
 | Left click | Blowdart: hold to keep blowing | Swing: big fists, hold to keep going | Bite: short, but the venom keeps hurting |
-| Right click | Roll: heals, bowls people over, bounces off walls. Smooth turns and hits speed it up, sharp turns slow it down | Thunder Clap: hold, then let go. A shockwave that shoves people and wrecks what they built | Coil: springs at the crosshair and holds whoever it hits. At the Gorilla's hole: dives in and comes up at the crosshair |
+| Right click | Roll: bowls people over, bounces off walls. Smooth turns and hits speed it up, sharp turns slow it down | Thunder Clap: hold, then let go. A shockwave that shoves people and wrecks what they built | Coil: springs at the crosshair and holds whoever it hits. At the Gorilla's hole: dives in and comes up at the crosshair |
 | C | Bamboo: cover to hide behind | Leap: jumps to the crosshair and leaves a hole there | Shed Skin: slips out of everything on him and runs. The skin stops shots |
 
 | Key | Does |
@@ -218,7 +218,7 @@ The idea: smoke in, hook them, throw them into a wall, and fill them with shurik
 | Space | Dash in the direction you're walking |
 
 The idea: every animal sets up the next. Swap in the middle of a roll and the Gorilla keeps the speed, and leaps up to twice as far. The hole his leap leaves takes the Cobra under the floor to someone far away. The Cobra's venom bursts when the Panda rolls into them: more damage, and a lot more speed. Bamboo is food when he rolls through it, and a spray of spears when he claps at it.
-Part of the health an animal loses turns grey instead of gone: it comes back while he's one of the others.
+Eating bamboo is the only thing that heals him.
 
 **Frog** (parked: hidden from the menus, set `hidden` to false in `frog/index.ts` to bring him back; the green bar by the crosshair is his slime pool; it refills after a short rest)
 

@@ -545,14 +545,14 @@ function playShifter(bot: BotBrain, c: Ctx): void {
   const animal = v.animal ?? PANDA;
   const back = (of: number, slot: ActionName) => (v[`ready${of}${slot}`] ?? 0) <= world.time; // is that animal's ability ready?
   const weak = me.hp < me.maxHp * 0.4;
+  const food = me.hp < me.maxHp * 0.75 ? world.placeables.find((p) => p.kind === BAMBOO && p.ownerId === me.id) : undefined; // (the only thing that heals him)
   if (v.leapT > 0 || v.coilT > 0 || v.digT > 0) return;
   const poisoned = enemy.vars.venomT > 0.5 && enemy.vars.venomBy === me.id;
   const hole = world.zones.find((z) => z.kind === HOLE && z.ownerId === me.id);
   const atHole = !!hole && dist(hole.x, hole.y, me.x, me.y) < hole.radius + s.cobra.coil.holeReach * 0.8;
   if (v.rollingT > 0) {
     // Fast enough: out of the roll as the Gorilla, with a big leap. Otherwise bend it into them, or towards some bamboo if it needs the health.
-    if (bot.smart && !weak && !poisoned && ready('ability2') && d > 200 && v.rollV > s.panda.roll.speed * 1.4 && back(GORILLA, 'ability1')) return void (input.buttons.ability2 = true);
-    const food = me.hp < me.maxHp * 0.6 ? world.placeables.find((p) => p.kind === BAMBOO && p.ownerId === me.id) : undefined;
+    if (bot.smart && !(weak && food) && !poisoned && ready('ability2') && d > 200 && v.rollV > s.panda.roll.speed * 1.4 && back(GORILLA, 'ability1')) return void (input.buttons.ability2 = true);
     const to = food ?? enemy;
     [input.moveX, input.moveY] = [Math.sign(Math.round((to.x - me.x) / 60)), Math.sign(Math.round((to.y - me.y) / 60))];
     return;
@@ -562,7 +562,7 @@ function playShifter(bot: BotBrain, c: Ctx): void {
   if (ready('ability2') && !busyShifting(me)) {
     // On to the next one when bot one has done its part.
     const done =
-      animal === PANDA ? !weak && !poisoned && !ready('secondary') && back(GORILLA, 'ability1')
+      animal === PANDA ? !(weak && food) && !poisoned && !ready('secondary') && back(GORILLA, 'ability1')
       : animal === GORILLA ? (atHole && back(COBRA, 'secondary')) || (!ready('secondary') && !ready('ability1'))
       : (poisoned && back(PANDA, 'secondary')) || (!ready('secondary') && (weak || d < 280 || d > 520));
     if (done && (bot.smart || caught || c.tryAbility())) return void (input.buttons.ability2 = true);
@@ -583,7 +583,7 @@ function playShifter(bot: BotBrain, c: Ctx): void {
     }
   } else if (animal === PANDA) {
     if (d < s.panda.dart.range * 0.9 && bot.canShoot(c)) input.buttons.primary = true;
-    if (ready('secondary') && (poisoned || ((me.hp < me.maxHp * 0.75 || d < 200) && c.tryAbility()))) input.buttons.secondary = true;
+    if (ready('secondary') && (poisoned || ((food || d < 200) && c.tryAbility()))) input.buttons.secondary = true;
     if (ready('ability1') && d > 200 && c.tryAbility()) {
       const a = Math.atan2(enemy.y - me.y, enemy.x - me.x) + (bot.rng() - 0.5);
       bot.script = placeAt('ability1', { x: me.x + Math.cos(a) * 130, y: me.y + Math.sin(a) * 130 });

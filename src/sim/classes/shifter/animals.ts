@@ -3,15 +3,13 @@
  * Fighter variables: animal = 0 panda, 1 gorilla, 2 cobra (names.ts); shiftAt = when he last changed.
  * Every animal keeps its own cooldowns, and they go on while he's another one: ready<animal><slot> = the time
  * that ability is back, total<animal><slot> = how long its cooldown was.
- * There is one health bar, but part of what an animal loses is only grey: it comes back while he is one of the
- * others. grey<animal> = how much of it that animal has, lastHp = his health a moment ago.
  */
 import { type Hit } from '../../heavy.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { Fighter, World } from '../../types.ts';
 import { applyDamage } from '../../damage.ts';
 import { emitFeat, emitFx, emitSound } from '../../events.ts';
-import { animalOf, ANIMALS, FORM_SLOTS, greyHealth } from './names.ts';
+import { animalOf, ANIMALS, FORM_SLOTS } from './names.ts';
 
 /** Turn into another animal. */
 export function become(world: World, tuning: Tuning, f: Fighter, to: number): void {
@@ -28,28 +26,6 @@ export function become(world: World, tuning: Tuning, f: Fighter, to: number): vo
   v.shiftAt = world.time;
   emitFx(world, 'ring', f.x, f.y, '#ff7a5a', 70, 0.3);
   emitSound(world, ['shift_panda', 'shift_gorilla', 'shift_cobra'][to], f.x, f.y);
-}
-
-/** Every tick: what this animal just lost turns partly grey, and the grey of the other two comes back. */
-export function mend(tuning: Tuning, f: Fighter, dt: number): void {
-  const g = tuning.shifter.grey;
-  const v = f.vars;
-  const now = animalOf(f);
-  const lost = (v.lastHp ?? f.maxHp) - f.hp;
-  if (lost > 0) v['grey' + now] = (v['grey' + now] ?? 0) + lost * g.share;
-  ANIMALS.forEach((_, i) => {
-    const back = i === now || f.hp <= 0 ? 0 : Math.min(v['grey' + i] ?? 0, g.rate * dt, f.maxHp - f.hp);
-    f.hp += back;
-    v['grey' + i] = (v['grey' + i] ?? 0) - back;
-  });
-  // Healed some other way: there can't be more grey than there is health missing.
-  let extra = greyHealth(f) - (f.maxHp - f.hp);
-  for (let i = 0; i < ANIMALS.length && extra > 0; i++) {
-    const off = Math.min(extra, v['grey' + i]);
-    v['grey' + i] -= off;
-    extra -= off;
-  }
-  v.lastHp = f.hp;
 }
 
 /** Hurt someone. As all three animals within a few seconds, that's an achievement. */

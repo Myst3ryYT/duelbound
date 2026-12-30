@@ -16,9 +16,6 @@ export function busy(f: Fighter): boolean {
   return v.punchT > 0 || v.clapT > 0 || v.leapT > 0 || v.rollingT > 0 || v.coilT > 0 || v.digT > 0 || v.dashT > 0;
 }
 
-/** Health he can still get back by changing (animals.ts). */
-export const greyHealth = (f: Fighter): number => ANIMALS.reduce((sum, _, i) => sum + (f.vars['grey' + i] ?? 0), 0);
-
 /** What he leaves lying around: bamboo.ts, cobra.ts, gorilla.ts. */
 export const BAMBOO = 'shifter_bamboo';
 export const SKIN = 'shifter_skin';

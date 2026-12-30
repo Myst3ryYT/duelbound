@@ -91,18 +91,14 @@ export function slash(ctx: Ctx, x: number, y: number, reach: number, angle: numb
   ctx.restore();
 }
 
-/** A little framed bar (health, charge...), centred on x. `grey` = a paler bit after it (health that can come back). */
-export function pixelBar(ctx: Ctx, x: number, y: number, w: number, fill: number, color: string, h: number = P, grey = 0): void {
+/** A little framed bar (health, charge...), centred on x. */
+export function pixelBar(ctx: Ctx, x: number, y: number, w: number, fill: number, color: string, h: number = P): void {
   const left = snap(x - w / 2);
   const top = snap(y);
   ctx.fillStyle = '#0b0b0e';
   ctx.fillRect(left - P, top - P, w + P * 2, h + P * 2);
   ctx.fillStyle = '#4a4a55';
   ctx.fillRect(left, top, w, h);
-  if (grey > 0) {
-    ctx.fillStyle = '#b8b8c4';
-    ctx.fillRect(left, top, Math.ceil((w * Math.min(1, fill + grey)) / 2) * 2, h);
-  }
   ctx.fillStyle = color;
   ctx.fillRect(left, top, Math.ceil((w * Math.max(0, Math.min(1, fill))) / 2) * 2, h);
 }

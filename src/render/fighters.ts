@@ -9,7 +9,6 @@ import type { SpriteId } from '../config/assets.ts';
 import type { Fighter, World } from '../sim/types.ts';
 import { winding } from '../sim/heavy.ts';
 import { traceRay } from '../sim/classes/refractor/ray.ts';
-import { greyHealth } from '../sim/classes/shifter/names.ts';
 import { armed, columnOf, facingOf, frameOf, GRIPS, handOf, RESTS, type Frame } from './animation.ts';
 import { drawGlove, drawHeldBall } from './baseball.ts';
 import { stuckAces } from './cards.ts';
@@ -180,7 +179,7 @@ export class FighterPainter extends Painter {
     // A small health bar under the feet, so you never have to look away from the fight.
     ctx.save();
     ctx.translate(x, feet);
-    if (person && !down) pixelBar(ctx, 0, 12, 56, f.hp / f.maxHp, enemy ? ENEMY : f.hp < f.maxHp * 0.3 ? '#ff8a00' : BLUE, P, greyHealth(f) / f.maxHp);
+    if (person && !down) pixelBar(ctx, 0, 12, 56, f.hp / f.maxHp, enemy ? ENEMY : f.hp < f.maxHp * 0.3 ? '#ff8a00' : BLUE);
     if (v.mountT > 0) pixelBar(ctx, 0, 24, 56, (v.absorbHp ?? 0) / tuning.sheriff.horse.hp, '#ffffff');
     ctx.restore();
   }

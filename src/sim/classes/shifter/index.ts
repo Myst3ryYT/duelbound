@@ -4,11 +4,11 @@
  *  - Panda -> Gorilla: bamboo is ammunition for his clap, and out of a fast roll he runs and leaps further.
  *  - Gorilla -> Cobra: his leap smashes a hole in the floor. The Cobra dives in and comes up far away, around someone's legs.
  *  - Cobra -> Panda: venom. The Panda rolls into whoever has it in them, and it bursts: more damage, and a lot more speed.
- * Changing also saves his life: part of what an animal loses comes back while he's another one (animals.ts, mend).
+ * The only thing that heals him is eating his bamboo (panda.ts).
  */
 import type { AbilityDef, ClassDef } from '../../abilities.ts';
 import { makeDash } from '../shared/dash.ts';
-import { hurt, mend } from './animals.ts';
+import { hurt } from './animals.ts';
 import { animalOf, ANIMALS, FORM_SLOTS, GORILLA, nextAnimal, PANDA } from './names.ts';
 import { swap } from './swap.ts';
 import { clap, hole, leap, swing, wave } from './gorilla.ts';
@@ -37,7 +37,7 @@ export const SHIFTER: ClassDef = {
   id: 'shifter',
   name: 'Shifter',
   sprite: SPRITES[0],
-  ratings: { difficulty: 5, mobility: 4, damage: 4, defense: 4 },
+  ratings: { difficulty: 5, mobility: 4, damage: 4, defense: 3 },
   abilities: {
     primary: slotOf(0), // LC
     secondary: slotOf(1), // RC
@@ -65,7 +65,6 @@ export const SHIFTER: ClassDef = {
   tick(_world, tuning, f, dt) {
     const v = f.vars;
     const s = tuning.shifter;
-    mend(tuning, f, dt);
     for (const t of ['swipeT', 'biteT', 'shedT', 'dizzyT', 'rushT']) v[t] = Math.max(0, (v[t] ?? 0) - dt);
     const pace = [s.panda.walk, s.gorilla.walk, s.cobra.walk][animalOf(f)];
     v.selfSlow = v.clapT > 0 ? s.gorilla.clap.slow : v.shedT > 0 ? pace * s.cobra.shed.speed : pace;

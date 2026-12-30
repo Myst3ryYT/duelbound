@@ -924,10 +924,6 @@ export const TUNING = {
       rushMax: 3.6, // V in the middle of a roll: the most speed it can keep (times walking speed)
       rushDamage: 0.7, // V in the middle of a roll: how much harder the Gorilla's next hit is at that speed (0.7 = 70% more; less as it slows down)
     },
-    grey: {
-      share: 0.35, // part of the health an animal loses that comes back while he's another one (0..1)
-      rate: 9, // health per second that comes back, for each of the other two
-    },
     gorilla: {
       walk: 0.95, // walking speed (1 = normal)
       swing: {
@@ -991,7 +987,6 @@ export const TUNING = {
         smooth: 60, // RC: a key up to this many degrees away from where he's going is a smooth turn
         turn: 220, // RC: how fast the movement keys bend his path (degrees per second)
         maxPower: 2, // RC: speed stops adding damage and shoving at this many times what he starts with
-        heal: 36, // RC: health he gets back over a whole roll
         damage: 30, // RC: damage to whoever he rolls into (at the speed he starts with; faster hurts more)
         knockback: 900, // RC: how hard they're shoved (same)
         ramDelay: 0.6, // RC: seconds before he can hit someone again
@@ -1004,7 +999,7 @@ export const TUNING = {
         hp: 90, // C: health
         life: 16, // C: seconds it stands
         max: 2, // C: how many at once (one more replaces the oldest)
-        heal: 40, // C: health for rolling through it
+        heal: 40, // C: health for rolling through it (nothing else heals him)
         spears: 5, // C: spears it turns into when the Gorilla claps at it
         spread: 34, // C: degrees from the first spear to the last
         spearDamage: 16, // C: damage per spear

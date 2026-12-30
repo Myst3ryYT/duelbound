@@ -1,8 +1,8 @@
 /**
- * SHIFTER, as a PANDA: keeps his distance and gets his health back.
+ * SHIFTER, as a PANDA: keeps his distance, and eats bamboo to get his health back.
  *  - LC Blowdart (hold): a plain dart out of a bamboo pipe.
- *  - RC Roll: curls up and rolls off towards the crosshair, bouncing off walls and structures. He heals while he
- *    rolls, knocks over whoever he rolls into, and eats his own bamboo on the way.
+ *  - RC Roll: curls up and rolls off towards the crosshair, bouncing off walls and structures. He knocks over
+ *    whoever he rolls into, and eats his own bamboo on the way: the only thing that heals him.
  *    The movement keys bend his path, and it's all about momentum: rolling straight on or through wide, smooth
  *    turns makes him faster and faster, and so does bowling someone over. Pulling him round sharply (a key more than
  *    tuning.shifter.panda.roll.smooth degrees away from where he's going) turns him quicker, but costs speed.
@@ -84,7 +84,6 @@ export const roll: AbilityDef = {
     }
     f.rootedT = Math.max(f.rootedT, dt * 2); // no walking...
     v.recoverT = Math.max(v.recoverT, dt * 2); // ...or anything else
-    heal(f, (r.heal / r.duration) * dt);
     if (f.hitstunT > 0) return;
     steer(tuning, f, input, dt);
     f.x += v.rollX * v.rollV * dt;
@@ -95,10 +94,6 @@ export const roll: AbilityDef = {
     ram(world, tuning, f, dt);
   },
 };
-
-function heal(f: Fighter, amount: number): void {
-  if (f.hp > 0) f.hp = Math.min(f.maxHp, f.hp + amount);
-}
 
 /** Turn towards where the movement keys point, and gain or lose speed for it. */
 function steer(tuning: Tuning, f: Fighter, input: PlayerInput, dt: number): void {
@@ -140,7 +135,7 @@ function bounce(world: World, tuning: Tuning, f: Fighter): void {
     if (overlap <= 0 || passes(world, p, f.id)) continue;
     if (p.kind === BAMBOO && p.ownerId === f.id) {
       removePlaceable(world, p);
-      heal(f, tuning.shifter.panda.bamboo.heal);
+      f.hp = Math.min(f.maxHp, f.hp + tuning.shifter.panda.bamboo.heal);
       emitFx(world, 'ring', f.x, f.y, '#7ae89a', 60, 0.35);
       emitSound(world, 'bamboo_eat', f.x, f.y);
       continue;

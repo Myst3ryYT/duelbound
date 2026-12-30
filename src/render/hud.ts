@@ -9,7 +9,6 @@
 import { BLUE, PINK } from '../config/palette.ts';
 import type { Fighter, World } from '../sim/types.ts';
 import { getClass } from '../sim/classes/registry.ts';
-import { greyHealth } from '../sim/classes/shifter/names.ts';
 import { classInfo } from '../ui/classInfo.ts';
 import { itemOf, type Look } from '../config/cosmetics.ts';
 import { ART_PIXEL } from '../config/assets.ts';
@@ -137,7 +136,7 @@ function drawState(ctx: Ctx, f: Fighter, x: number, y: number): void {
   text(ctx, state, x + 8, y + 7, 16, INK);
 }
 
-/** Health: one flat bar in ten blocks, with the recent damage in white behind it, and in grey what a Shifter can still get back. Returns whether it's low. */
+/** Health: one flat bar in ten blocks, with the recent damage in white behind it. Returns whether it's low. */
 function healthBar(ctx: Ctx, f: Fighter, st: HudState, x: number, y: number, w: number, h: number, team: string): boolean {
   const frac = Math.max(0, f.hp / f.maxHp);
   const trail = Math.max(frac, Math.min(1, st.trailHp(f.id) / f.maxHp));
@@ -146,8 +145,6 @@ function healthBar(ctx: Ctx, f: Fighter, st: HudState, x: number, y: number, w: 
   ctx.fillRect(x, y, w, h);
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(x, y, Math.round((w * trail) / 4) * 4, h);
-  ctx.fillStyle = '#85858f';
-  ctx.fillRect(x, y, Math.round((w * Math.min(1, frac + (f.hp > 0 ? greyHealth(f) / f.maxHp : 0))) / 4) * 4, h);
   ctx.fillStyle = low && Math.floor(st.clock * 6) % 2 ? '#ff8a00' : team;
   ctx.fillRect(x, y, Math.round((w * frac) / 4) * 4, h);
   ctx.fillStyle = INK;
