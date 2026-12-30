@@ -37,7 +37,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  width: calc(210 * var(--u));
+  gap: calc(8 * var(--u));
+  width: calc(223 * var(--u));
   height: calc(28 * var(--u));
   padding: calc(1 * var(--u)) calc(9 * var(--u)) 0;
   font: calc(8 * var(--u)) / 1 var(--wide);
