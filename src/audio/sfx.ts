@@ -125,6 +125,7 @@ const RECIPES: Record<SoundId, Layer[]> = {
   lunge_hit: [noise(9000, 1800, 0.16, 0.7), tone('triangle', 3300, 3200, 0.4, 0.24), rumble(800, 45, 0.26, 1), tone('square', 420, 90, 0.1, 0.25)],
   lunge_miss: [noise(2600, 500, 0.22, 0.3), tone('sine', 700, 190, 0.45, 0.24), tone('sine', 560, 150, 0.4, 0.16, 0.1)],
   sidestep: [noise(1200, 4200, 0.08, 0.3), tone('sine', 520, 900, 0.07, 0.14)],
+  flash_step: [noise(900, 9000, 0.16, 0.5), tone('sawtooth', 240, 1900, 0.13, 0.13), tone('sine', 700, 2100, 0.16, 0.16), noise(5200, 1200, 0.2, 0.22, 0.1)],
   riposte: [tone('triangle', 1760, 1755, 0.24, 0.26), tone('triangle', 2640, 2630, 0.32, 0.2, 0.05), noise(7000, 4000, 0.05, 0.24)],
   dagger_throw: [noise(2200, 7000, 0.12, 0.34), tone('triangle', 1400, 2300, 0.1, 0.12)],
   dagger_hit: [noise(6000, 1200, 0.06, 0.6), rumble(700, 120, 0.09, 0.7), tone('triangle', 2100, 2060, 0.22, 0.18)],

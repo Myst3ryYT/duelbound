@@ -8,7 +8,7 @@ import { dist } from './math.ts';
 import { DMath } from './dmath.ts';
 import { isDown } from './teams.ts';
 import { applyDamage } from './damage.ts';
-import { distanceTo, passes, surfaceNormal } from './placeables.ts';
+import { distanceTo, passes, surfaceNormal, wayTo } from './placeables.ts';
 import { getObjectKind } from './classes/registry.ts';
 import { emitFx, emitSound } from './events.ts';
 
@@ -86,10 +86,11 @@ export function checkSlam(world: World, tuning: Tuning, f: Fighter): void {
 }
 
 /** Move a fighter by their knockback and slow it down. Walls and structures still stop them (they collide later in the tick). */
-export function updateKnockback(f: Fighter, knockFriction: number, dt: number): void {
+export function updateKnockback(world: World, f: Fighter, knockFriction: number, dt: number): void {
   if (f.kbVx === 0 && f.kbVy === 0) return;
-  f.x += f.kbVx * dt;
-  f.y += f.kbVy * dt;
+  const way = wayTo(world, f, f.x + f.kbVx * dt, f.y + f.kbVy * dt); // (a kick is fast enough to go right through a thin wall)
+  f.x += f.kbVx * dt * way;
+  f.y += f.kbVy * dt * way;
   const drag = DMath.exp(-knockFriction * dt);
   f.kbVx *= drag;
   f.kbVy *= drag;

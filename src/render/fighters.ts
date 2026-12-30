@@ -1,6 +1,6 @@
 /**
  * Drawing the fighters: the frame they're in (animation.ts says which), what they hold, their horse, their pet, and the
- * swings and blades that belong to a class. Under everyone is a ring that also shows whether they have their kick.
+ * swings and blades that belong to a class. The ring around their feet and the health over their head: tech.ts.
  */
 import { BLUE, PINK } from '../config/palette.ts';
 import type { Tuning } from '../config/tuning.ts';
@@ -17,12 +17,13 @@ import { drawConjure, drawGlint, drawWarmup } from './charging.ts';
 import { dressed, sheetOf, trailColor } from './cosmetics.ts';
 import { drawThrust } from './fencing.ts';
 import { ENEMY, INK, P, Painter, type Pos, type Scene } from './painter.ts';
-import { keep, pixelBar, pixelDisc, pixelRing, slash, snap, text } from './pixels.ts';
+import { keep, pixelDisc, pixelRing, slash, snap, text } from './pixels.ts';
 import { petFlies } from './shapes.ts';
 import { drawBitten, drawDigging, drawShifter, leapHeight } from './shifter.ts';
 import { drawBlade, stuckStars } from './shinobi.ts';
 import { BACK, findSprite, FRONT, getSprite, inked, SIDE, washed, type Sheet } from './sprites.ts';
 import { drawStun, isStunned } from './stun.ts';
+import { drawHealth, drawKickRing } from './tech.ts';
 import { auraFx, paintGlow } from './fx/auras.ts';
 import { entranceFx } from './fx/entrances.ts';
 import { drawPet } from './fx/pets.ts';
@@ -84,7 +85,6 @@ export class FighterPainter extends Painter {
     if (f.vars.digT > 0) return drawDigging(ctx, f, at, tuning, this.clock, color); // (the Cobra, under the floor)
     const v = f.vars;
     let { x, y } = at;
-    const feet = y + 36;
     const person = f.kind === 'player';
     const sprite = person ? sheetOf(f) : 'dummy';
     const sheet = person ? dressed(f.classId, looks[f.id], this.clock, sprite) : undefined;
@@ -101,9 +101,13 @@ export class FighterPainter extends Painter {
     ctx.save();
     ctx.translate(x, y); // (drawn around the fighter, so it all moves as one piece with the body)
     pixelDisc(ctx, 0, down ? 24 : 36, down ? 38 : v.mountT > 0 ? 46 : 26, down ? 14 : 10, 'rgba(11,11,14,0.3)');
-    if (!down && person) this.drawRing(f, enemy ? ENEMY : BLUE);
+    if (!down && person) {
+      const mine = f.id === this.scene.localId;
+      const dash = mine ? 1 - f.cooldowns.mobility / Math.max(0.01, f.cooldownTotals.mobility) : 1;
+      drawKickRing(ctx, f, { x: 0, y: 22 }, angle, enemy ? ENEMY : BLUE, this.clock, this.clock - mem.kickAt, dash);
+    }
     // 2v2: who is who.
-    if (!down && world.fighters.length > 2 && f.id !== this.scene.localId) text(ctx, f.name, 0, v.mountT > 0 ? -98 : -66, 16, enemy ? ENEMY : BLUE, 'center', INK);
+    if (!down && world.fighters.length > 2 && f.id !== this.scene.localId) text(ctx, f.name, 0, v.mountT > 0 ? -132 : -90, 16, enemy ? ENEMY : BLUE, 'center', INK);
     ctx.restore();
 
     // Off the ground: the Frog's hop, the Gorilla's leap, or in the saddle.
@@ -178,25 +182,19 @@ export class FighterPainter extends Painter {
     this.drawMoves(f, x, y, angle, frame, tuning, color, down);
     if (!down) this.drawGlints(f, x, y, angle, frame, mem, tuning, wind, color);
 
-    // A small health bar under the feet, so you never have to look away from the fight.
-    ctx.save();
-    ctx.translate(x, feet);
-    if (person && !down) pixelBar(ctx, 0, 12, 56, f.hp / f.maxHp, enemy ? ENEMY : f.hp < f.maxHp * 0.3 ? '#ff8a00' : BLUE);
-    if (v.mountT > 0) pixelBar(ctx, 0, 24, 56, (v.absorbHp ?? 0) / tuning.sheriff.horse.hp, '#ffffff');
-    ctx.restore();
+    // Health over the head (at the top of the screen it stays in sight).
+    if (person && !down) drawHealth(ctx, f, { x: at.x, y: Math.max(this.scene.top + 24, at.y - (v.mountT > 0 ? 92 : 60)) }, enemy ? ENEMY : f.hp < f.maxHp * 0.3 ? '#ff8a00' : BLUE, this.scene.hpWas(f.id), v.mountT > 0 ? (v.absorbHp ?? 0) / tuning.sheriff.horse.hp : null);
   }
 
-  /** Under your own feet: a little dash bar. Over your head: abilities that just came back. */
-  drawReadiness(f: Fighter, at: Pos): void {
+  /** Over your head: abilities that just came back. */
+  drawReadiness(at: Pos): void {
     const { ctx } = this;
-    const dash = f.cooldowns.mobility;
-    if (dash > 0 && f.hp > 0) pixelBar(ctx, at.x, at.y + (f.vars.mountT > 0 ? 70 : 58), 36, 1 - dash / Math.max(0.01, f.cooldownTotals.mobility), '#ffffff');
     this.juice.icons.forEach((icon, i) => {
       const s = findSprite(icon.id);
       if (!s || (icon.age > 0.7 && Math.floor(icon.age * 30) % 2)) return;
       const size = 48;
       const x = snap(at.x + (i - (this.juice.icons.length - 1) / 2) * 52) - size / 2;
-      const y = snap(at.y - 92 - Math.min(1, icon.age * 8) * 12);
+      const y = snap(at.y - 132 - Math.min(1, icon.age * 8) * 12);
       ctx.fillStyle = icon.age < 0.08 ? '#ffffff' : PINK;
       ctx.fillRect(x - 6, y - 6, size + 12, size + 12);
       ctx.fillStyle = INK;
@@ -211,32 +209,13 @@ export class FighterPainter extends Painter {
     if (!m) this.memory.set(f.id, (m = { steps: 0, readyAt: -9, hadKick: true, kickAt: -9 }));
     const speed = Math.hypot(f.vx, f.vy);
     const ahead = f.vx * Math.cos(angle) + f.vy * Math.sin(angle) >= -speed * 0.4;
-    m.steps += ((speed * this.scene.dt) / 34) * (ahead ? 1 : -1);
+    m.steps += ((speed * tuning.world.pace * this.scene.dt) / 34) * (ahead ? 1 : -1);
     if (winding(tuning, f) < 1) m.readyAt = -9;
     else if (m.readyAt < 0) m.readyAt = this.clock;
     const kick = f.kickCd <= 0;
     if (kick && !m.hadKick) m.kickAt = this.clock;
     m.hadKick = kick;
     return m;
-  }
-
-  /**
-   * On the floor: whose fighter it is, and whether they can kick. All the way round = they can. Once they've kicked it's gone,
-   * and comes back round like a clock.
-   */
-  private drawRing(f: Fighter, color: string): void {
-    const n = 24;
-    const have = f.kickCd <= 0 ? n : Math.floor(n * (1 - Math.min(1, f.kickCd / Math.max(0.01, f.vars.kickTotal || 1))));
-    keep(this.ctx, `ring ${color} ${have}`, 0, 32, 36, (g) => {
-      for (let i = 0; i < n; i++) {
-        // From the front of the ring (the side you can see), clockwise.
-        const a = Math.PI / 2 + ((i + 0.5) / n) * Math.PI * 2;
-        const [x, y] = [snap(Math.cos(a) * 27), snap(Math.sin(a) * 27)];
-        g.fillStyle = i < have ? color : 'rgba(11,11,14,0.28)';
-        const s = i < have ? P * 2 : P;
-        g.fillRect(x - s / 2, y - s / 2, s, s);
-      }
-    });
   }
 
   /** The body itself. `wash` = in one flat colour, `outline` = with a line around it. */
@@ -305,6 +284,8 @@ export class FighterPainter extends Painter {
     if (v.stepT > 0) return { x: v.stepDX || 0, y: v.stepDY || 0 };
     if (v.lungeGo > 0) return { x: v.lungeDX || 0, y: v.lungeDY || 0 };
     if (v.coilT > 0 && v.coilT <= coil.distance / coil.speed) return { x: v.coilX || 0, y: v.coilY || 0 };
+    const shoved = Math.hypot(f.kbVx, f.kbVy);
+    if (shoved > 700) return { x: f.kbVx / shoved, y: f.kbVy / shoved }; // (kicked: they really fly)
     const speed = Math.hypot(f.vx, f.vy);
     return v.rushT > 0 && speed > 20 ? { x: f.vx / speed, y: f.vy / speed } : null;
   }

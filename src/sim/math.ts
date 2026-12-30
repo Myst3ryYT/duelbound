@@ -109,3 +109,6 @@ export function segmentCapsule(ax: number, ay: number, bx: number, by: number, c
   consider(segmentCircle(ax, ay, bx, by, dx, dy, r));
   return best;
 }
+
+/** How much time passes in the fight in one step (world.pace: a little slower than on the clock). */
+export const stepTime = (t: { world: { tickRate: number; pace: number } }): number => t.world.pace / t.world.tickRate;

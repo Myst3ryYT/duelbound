@@ -1,10 +1,22 @@
 /** What's new: newest first. Shown from the main menu, with a dot while someone hasn't seen the top one. */
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
+    date: '30 December 2026',
+    title: 'Slower fights, wilder kicks',
+    items: [
+      'Everything in a fight runs 15% slower: walking, dashes, shots, cooldowns. Wind-ups take as long as before.',
+      'Kicks throw people almost twice as far and reach a bit further.',
+      'Touch anything with a kick, a wall too, and you have it back in a moment. Only kicking air costs 3 seconds.',
+      'Health is over the heads now. The ring around the feet is bigger, and shows who has their kick and where they aim.',
+      'Builder: missing with the hammer no longer stuns you.',
+      'Fencer: Sidestep during a dash, or right after it, is a flash step. Very fast, very far, and nothing can hit you on the way.',
+    ],
+  },
+  {
     date: '29 December 2026',
     title: 'Two kinds of stun',
     items: [
-      'A small stun: hit nobody with a heavy move (lunge, hammer, sickle, clap, leap, roll, coil) and you are stunned for a moment.',
+      'A small stun: hit nobody with a heavy move (lunge, sickle, clap, leap, roll, coil) and you are stunned for a moment.',
       'A big stun: kicked out of a heavy move, thrown into a wall, tied up. It lasts longer than before.',
       'You can see and hear which one it is, and the edges of your screen show it when it is you.',
       'Conductor: dash across your own track and you catch fire. You walk and shovel faster until your next dash blows it out. No more sparks on the rails.',

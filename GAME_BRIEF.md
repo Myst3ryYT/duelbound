@@ -127,9 +127,11 @@ place a mirror down that bullets bounce off. Up to 3 mirrors can be placed at on
 
 **OPEN QUESTION: FOUR ABILITIES OR THREE?** Being tested with the "One fewer" rules in friendly matches and the test lab. (For example, the Builder's brick wall and furniture do much the same job.)
 
+**PACE** (30 December 2026): everything felt a little too fast, so a whole fight runs at 85% speed, except wind-ups. The kick is meant to be a bit crazy: a huge shove, and it only costs something if it touches nothing at all. A missed hammer doesn't stun. Health bars are over the heads, and what's on top of the arena may look like a sleek display instead of pixel art.
+
 **TWO STUNS** (29 December 2026): a small one for a mistake (a heavy move that hits nobody) and for six shuriken in a row, a big one for getting kicked out of a heavy move, thrown into a wall or tied up. They look and sound different, and the edges of your own screen show it.
 
-**ONE KICK** (29 December 2026, replaces the parry below): kicking someone who winds up a heavy move stuns them, kicking just as one lands makes it do nothing, and a kick at nothing costs 3 seconds. Wind-ups are shown by the fighter's own animation, never by markers on the floor.
+**ONE KICK** (29 December 2026, replaces the parry below): kicking someone who winds up a heavy move stuns them, kicking just as one lands makes it do nothing, and a kick that touches nothing costs 3 seconds. Wind-ups are shown by the fighter's own animation, never by markers on the floor.
 
 **MELEE AND PARRY** (December 2026): melee is a commitment, range is the default. The hammer is held to wind up and released to swing, shown on the floor, and a miss leaves the Builder open. Damage never depends on distance: flung furniture and bullets hurt the same everywhere (furniture only while it's flying fast). Every class can parry thrown things and hammers with a well-timed kick (F), and send them back. Dashes are frequent (1.5 s, every class) but you can't attack right after one.
 

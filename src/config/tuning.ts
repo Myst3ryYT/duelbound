@@ -22,6 +22,7 @@ export const TUNING = {
     arenaSize: 1080, // width and height of the square arena (1080 = top to bottom of the screen)
     teamArenaSize: 1800, // 2v2: the arena is bigger than the screen, and the camera follows you
     tickRate: 60, // simulation steps per second (keep at 60 unless you know why)
+    pace: 0.85, // how fast a fight runs (1 = the speeds and seconds in this file, 0.85 = everything 15% slower: walking, shots, cooldowns...; not the round clock)
   },
 
   player: {
@@ -84,16 +85,16 @@ export const TUNING = {
   // The kick (F), the same for every class: makes room, stops heavy moves, and sends things back (sim/kick.ts).
   kick: {
     damage: 15, // damage to an enemy player hit by the kick
-    knockback: 1700, // how hard they're shoved away (starting speed; see player.knockFriction for how far that goes)
-    range: 130, // reach of the kick, from the edge of your body
+    knockback: 3000, // how hard they're shoved away (starting speed; see player.knockFriction for how far that goes)
+    range: 145, // reach of the kick, from the edge of your body
     arcDegrees: 120, // how wide the kick is (degrees)
-    windup: 0.1, // seconds before the kick lands
-    cooldown: 2, // seconds until the next one if it hit someone or something
-    missCooldown: 3, // ...if it hit nothing
+    windup: 0.085, // seconds before the kick lands
+    cooldown: 0.5, // seconds until the next one if it touched anything at all: a player, a thing, a wall
+    missCooldown: 3, // ...if it hit nothing but air
     again: 0.25, // ...if it stopped a heavy move or sent something back
     stun: 0.9, // seconds someone is stunned whose heavy move you stopped (a big stun)
     stunKnockback: 350, // ...and how hard they're shoved then (so you can still reach them)
-    shoveSpeed: 950, // speed of furniture, crates, barrels and tumbleweeds you kick
+    shoveSpeed: 1150, // speed of furniture, crates, barrels and tumbleweeds you kick
     standing: 300, // enemy things going faster than this are flying: those go back only if they're coming at you
     catchTime: 0.25, // seconds after pressing in which it stops heavy attacks and sends back what's flying at you
     catchReach: 90, // things flying at you: within this distance of your body, on any side
@@ -435,7 +436,7 @@ export const TUNING = {
       friction: 0.6, // C: how quickly it slows down by itself (0 = rolls forever)
       size: 42, // C: radius of the tumbleweed
       charges: 2, // C: tumbleweeds stored up (like mirrors)
-      windup: 0.28, // C: seconds he rolls it together before it pops out
+      windup: 0.24, // C: seconds he rolls it together before it pops out
       chargeTime: 5.5, // C: seconds for one stored tumbleweed to come back
     },
     horse: {
@@ -479,7 +480,7 @@ export const TUNING = {
       drain: 40, // RC: pool used per second while firing
       refill: 18, // RC: pool regained per second when not firing
       refillDelay: 1, // RC: seconds of not firing before the pool starts refilling
-      warmup: 0.3, // RC: seconds of holding before the beam starts
+      warmup: 0.26, // RC: seconds of holding before the beam starts
       dps: 80, // RC: damage per second (same after bouncing off mirrors)
       maxReflections: 3, // RC: how many mirrors the beam can bounce off
       tickInterval: 0.1, // RC: seconds between damage ticks
@@ -519,9 +520,9 @@ export const TUNING = {
       spread: 0, // LC: random spread of the nails, in degrees
     },
     hammer: {
-      windup: 0.4, // RC: seconds to hold before it can swing (let go earlier and nothing happens)
-      strikeTime: 0.07, // RC: seconds from letting go to the hit
-      slow: 0.7, // RC: walking speed while it's up, or after a miss (1 = normal)
+      windup: 0.34, // RC: seconds to hold before it can swing (let go earlier and nothing happens)
+      strikeTime: 0.06, // RC: seconds from letting go to the hit
+      slow: 0.7, // RC: walking speed while it's up (1 = normal)
       damage: 80, // RC: damage to an enemy player hit by the swing
       knockback: 2200, // RC: how hard an enemy player is shoved away (starting speed; see player.knockFriction for how far that goes)
       structureDamage: 150, // RC: damage to enemy structures and furniture hit by the swing
@@ -722,7 +723,7 @@ export const TUNING = {
       ballArc: 240, // LC: how wide a swing is for the ball (degrees): it only has to be roughly in front of you
       ballReach: 14, // LC: extra reach for hitting the ball (swung or thrown), so it's never a pixel off
       structureDamage: 60, // LC: damage to enemy structures and furniture
-      holdTime: 0.33, // LC: hold at least this long, then let go, to throw it instead
+      holdTime: 0.28, // LC: hold at least this long, then let go, to throw it instead
       throwSpeed: 1100, // LC: speed of the thrown bat
       throwDistance: 440, // LC: how far it flies before it comes back
       throwSize: 26, // LC: radius of the spinning bat
@@ -780,8 +781,8 @@ export const TUNING = {
       physics: 0.5, // LC: how hard it shoves tumbleweeds and furniture (1 = normal)
     },
     lunge: {
-      minCharge: 0.4, // RC: seconds he always draws back for, even on a quick tap
-      chargeTime: 0.75, // RC: seconds of holding for a full lunge
+      minCharge: 0.34, // RC: seconds he always draws back for, even on a quick tap
+      chargeTime: 0.64, // RC: seconds of holding for a full lunge
       slow: 0.6, // RC: walking speed while charging (1 = normal)
       minRange: 190, // RC: how far a quick one goes
       maxRange: 430, // RC: ...and a full one
@@ -803,6 +804,8 @@ export const TUNING = {
       duration: 0.12, // C: seconds it takes
       invincible: 0.2, // C: seconds nothing can hit him, from the start
       closeCall: 22, // C: something has to pass this close to where he stood to count as a perfect sidestep
+      flashDistance: 340, // C: straight out of a dash it's a flash step instead: how far that goes, the way he's walking
+      flashTime: 0.12, // C: ...and the seconds it takes (nothing can hit him on the way)
       riposteTime: 2, // C: seconds to use the free full charge after a perfect one
       cooldown: 3.5, // C: seconds before using it again
     },
@@ -880,7 +883,7 @@ export const TUNING = {
       physics: 0.3, // LC: how hard they shove tumbleweeds and furniture (1 = normal)
     },
     kusarigama: {
-      windup: 0.4, // RC: seconds before the sickle starts moving
+      windup: 0.34, // RC: seconds before the sickle starts moving
       swingTime: 0.42, // RC: seconds for the whole circle
       reach: 175, // RC: length of the chain
       slow: 0.7, // RC: walking speed while swinging (1 = normal)
@@ -924,7 +927,7 @@ export const TUNING = {
     gorilla: {
       walk: 0.95, // walking speed (1 = normal)
       swing: {
-        windup: 0.09, // LC: seconds from the click to the hit
+        windup: 0.08, // LC: seconds from the click to the hit
         damage: 46, // LC: damage per swing
         range: 74, // LC: reach, from the edge of his body
         arcDegrees: 140, // LC: how wide a swing is (degrees)
@@ -935,7 +938,7 @@ export const TUNING = {
         fling: 700, // LC: speed of tumbleweeds and baseballs he hits
       },
       clap: {
-        windup: 0.45, // RC: seconds to hold before he can clap (let go earlier and nothing happens)
+        windup: 0.38, // RC: seconds to hold before he can clap (let go earlier and nothing happens)
         slow: 0.55, // RC: walking speed while his arms go up (1 = normal)
         damage: 60, // RC: damage of the shockwave
         knockback: 1300, // RC: how hard it shoves people
@@ -1022,7 +1025,7 @@ export const TUNING = {
         damage: 5, // damage per hit
       },
       coil: {
-        windup: 0.4, // RC: seconds he draws back first
+        windup: 0.34, // RC: seconds he draws back first
         distance: 270, // RC: how far he springs
         speed: 1500, // RC: how fast
         reach: 8, // RC: how close is close enough

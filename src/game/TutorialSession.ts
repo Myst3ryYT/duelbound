@@ -12,6 +12,7 @@ import { applyDamage } from '../sim/damage.ts';
 import { HEAVY_CLOSE, stopWindup } from '../sim/heavy.ts';
 import { spawnObject } from '../sim/objects.ts';
 import { applyHitstun } from '../sim/status.ts';
+import { stepTime } from '../sim/math.ts';
 import { CRATE, spawnProp } from '../sim/props.ts';
 import { resetHp } from '../sim/world.ts';
 import { playSound } from '../audio/sfx.ts';
@@ -127,7 +128,7 @@ export class TutorialSession extends TrainingSession {
     super.step();
     if (this.finished) return;
     const me = this.player;
-    const dt = 1 / this.tuning.world.tickRate;
+    const dt = stepTime(this.tuning);
     this.walked += Math.hypot(me.x - before.x, me.y - before.y);
     if (this.opponent.pullById === me.id) this.lassoed = true;
     if (me.hp < me.maxHp * 0.3) me.hp = me.maxHp; // nobody loses the tutorial

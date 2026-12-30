@@ -12,6 +12,7 @@ import { updateProjectiles } from './projectiles.ts';
 import { updateObjects } from './objects.ts';
 import { collideFightersWithPlaceables, updatePlaceables } from './placeables.ts';
 import { checkPullStuck, checkSlam, tickHitstun, tickStatusTimers, updateKnockback, updatePull } from './status.ts';
+import { stepTime } from './math.ts';
 import { runKick } from './kick.ts';
 import { updateProps } from './props.ts';
 import { fallIntoPits, newStage, updateStage } from './stage.ts';
@@ -111,14 +112,14 @@ export function createTrainingWorld(tuning: Tuning, classId: string): World {
  * Fighters without an input (like the dummy) just stand still.
  */
 export function stepWorld(world: World, inputs: Map<number, PlayerInput>, tuning: Tuning): void {
-  const dt = 1 / tuning.world.tickRate;
+  const dt = stepTime(tuning);
   world.events.length = 0;
   world.options.damage = tuning.rules.damage;
   world.options.kick = tuning.kick;
 
   // Match round flow: during the countdown and result screens everything is frozen
   // (players can still turn to aim).
-  if (!updateMatch(world, tuning, dt, inputs)) {
+  if (!updateMatch(world, tuning, 1 / tuning.world.tickRate, inputs)) { // (the round clock runs at its own speed)
     for (const f of world.fighters) {
       const input = inputs.get(f.id);
       if (!input) continue;
@@ -135,12 +136,12 @@ export function stepWorld(world: World, inputs: Map<number, PlayerInput>, tuning
   updateZones(world, tuning, dt); // slime puddles etc. (sets each fighter's speed multiplier)
   for (const f of world.fighters) {
     if (isDown(f)) {
-      updateKnockback(f, tuning.player.knockFriction, dt); // (they still slide to a stop)
+      updateKnockback(world, f, tuning.player.knockFriction, dt); // (they still slide to a stop)
       continue;
     }
     tickStatusTimers(f, dt);
     updatePull(world, f, dt);
-    updateKnockback(f, tuning.player.knockFriction, dt);
+    updateKnockback(world, f, tuning.player.knockFriction, dt);
     if (f.kind === 'dummy') {
       updateDummy(world, tuning, f, dt);
       continue;

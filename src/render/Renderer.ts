@@ -224,7 +224,7 @@ export class Renderer implements Scene {
     const you = world.fighters.find((f) => f.id === local.playerId);
     if (you && you.vars.hand > 0) drawCurves(ctx, at.get(you.id)!, local.aim ?? { x: you.aimX, y: you.aimY }, tuning, this.clock);
     if (you && you.vars.vanishT > 0) drawSmokeSpot(ctx, you, tuning, local.aim ?? { x: you.aimX, y: you.aimY }, this.clock);
-    else if (you && you.hp > 0) this.fighters.drawReadiness(you, at.get(you.id)!);
+    else if (you && you.hp > 0) this.fighters.drawReadiness(at.get(you.id)!);
     juice.drawParticles(ctx, dt);
     ctx.save();
     ctx.translate(view.snap(view.camX), view.snap(view.camY));
@@ -237,7 +237,7 @@ export class Renderer implements Scene {
 
     // ---- Screen space (HUD) ----
     this.updateHpTrails(world, tuning, dt);
-    drawHud(ctx, world, hud, { trailHp: (id) => this.hpTrails.get(id)?.hp ?? 0, juice, clock: this.clock, localId: this.localId, looks: this.looks, cam: { x: view.camX, y: view.camY } });
+    drawHud(ctx, world, hud, { trailHp: (id) => this.hpWas(id), juice, clock: this.clock, localId: this.localId, looks: this.looks, cam: { x: view.camX, y: view.camY } });
     if (you && isStunned(you)) drawStunEdge(ctx, you, -view.offsetX / view.scale, -view.offsetY / view.scale, SCREEN_W + (2 * view.offsetX) / view.scale, SCREEN_H + (2 * view.offsetY) / view.scale, this.clock);
     if (showing <= 0) drawBigText(ctx, world, hud, juice);
     else if (this.intro && drawIntro(ctx, this.intro, tuning.match.intro - showing, this.clock, tuning.match.intro, { x: view.offsetX / view.scale, y: view.offsetY / view.scale })) juice.shake(16);
@@ -294,6 +294,13 @@ export class Renderer implements Scene {
   /** Does this belong to the other side? */
   isEnemy(ownerId: number): boolean {
     return ownerId !== 0 && !this.team.has(ownerId); // (0 = the arena's own)
+  }
+
+  hpWas(id: number): number {
+    return this.hpTrails.get(id)?.hp ?? 0;
+  }
+  get top(): number {
+    return this.view.camY;
   }
 
   /** The white chunk on an HP bar waits briefly, then shrinks down to the real HP. */

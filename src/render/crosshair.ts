@@ -2,6 +2,7 @@
 import type { Tuning } from '../config/tuning.ts';
 import type { Fighter } from '../sim/types.ts';
 import { BLUE } from '../config/palette.ts';
+import { stepTime } from '../sim/math.ts';
 import { abilityNow } from '../sim/abilities.ts';
 import { getClass } from '../sim/classes/registry.ts';
 import { COMFORT } from '../platform/comfort.ts';
@@ -84,7 +85,7 @@ export class CrosshairPainter extends Painter {
     const bar = cls.crosshairBar?.(me, tuning);
     if (!bar) return;
     // Grow the bar smoothly between ticks.
-    const fill = Math.max(0, Math.min(1, bar.fill + (bar.rate ?? 0) * (alpha / tuning.world.tickRate)));
+    const fill = Math.max(0, Math.min(1, bar.fill + (bar.rate ?? 0) * alpha * stepTime(tuning)));
     pip(at.x - 30, at.y + 28, 60, 6, '#4a4a55');
     ctx.fillStyle = bar.color;
     ctx.fillRect(at.x - 30, at.y + 28, 60 * fill, 6);

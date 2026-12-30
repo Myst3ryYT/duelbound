@@ -22,6 +22,10 @@ export interface Scene {
   readonly localId: number; // the local player's fighter id
   /** Does this belong to the other side? */
   isEnemy(ownerId: number): boolean;
+  /** The HP this fighter had a moment ago (the white part of a health bar). */
+  hpWas(id: number): number;
+  /** The top edge of what the camera sees. */
+  readonly top: number;
 }
 
 export abstract class Painter {

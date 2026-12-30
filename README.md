@@ -113,17 +113,22 @@ The code is in `src/game/gauntlet.ts`, its screen in `src/ui/gauntletScreen.ts`.
 - Anything big that's flying at you goes back where you aim, harder every time. Whatever stands around becomes yours and flies.
 - Otherwise it shoves people away.
 
-Stopping something gives the kick back at once, a normal hit costs 2 seconds, and kicking nothing costs 3. The ring under
-everybody is their kick: empty = they have none, and it fills up again like a clock. Shots, ropes, chains and trains can't be
+Touch anything with it (a player, a thing, a wall or pillar) and it's back in about half a second, sooner if it stopped something.
+Only kicking air costs 3 seconds. The ring around everybody's feet is their kick: empty = they have none, and it fills up again like a clock. Shots, ropes, chains and trains can't be
 stopped: dodge them. Code: `src/sim/kick.ts`; which moves are heavy: `src/sim/heavy.ts`.
 
 **Wind-ups and fakes.** Heavy moves take about 0.4 seconds to wind up. You see it on the fighter (no markers): they draw back,
 and the weapon glints once when it's ready. Press F during your own to call it off.
 
-**Two stuns.** *Small* (0.35 s): you hit nobody with a heavy move, or took six shuriken in a row. White lines over the head, a hollow
+**Two stuns.** *Small* (0.35 s): you hit nobody with a heavy move (the hammer is let off), or took six shuriken in a row. White lines over the head, a hollow
 bonk, a white flicker around your screen. *Big* (about 1 s): kicked out of a heavy move, thrown into a wall, tied up, wrapped by the Cobra,
 hit by a tumbleweed. Yellow stars, a thud and ringing ears, yellow teeth around your screen. Code: `stun` in `src/sim/status.ts`,
 `whiff` in `src/sim/heavy.ts`, and the look in `src/render/stun.ts`.
+
+**Pace.** One number, `world.pace` in `src/config/tuning.ts` (0.85), slows down the whole fight: walking, shots, dashes, cooldowns, stuns.
+So the seconds and speeds in that file are at pace 1. The wind-ups were shortened to make up for it, and the round clock doesn't change.
+
+**The overlay.** Health over the heads and the rings around the feet are smooth lines on purpose, not pixel art: `src/render/tech.ts`.
 
 **Dashes.** Everyone's Space dash is back after 0.8 seconds. It's a short burst and then a slide; you can attack while you slide.
 An ability that comes back pops up over your head with a sound.
@@ -179,7 +184,7 @@ The idea: lay a track, chain them to it, call the train.
 | --- | --- |
 | Left click | Cut: a quick slash. If the blade doesn't reach them, its edge flies on for less damage. |
 | Right click | Lunge: hold to charge, let go to shoot forward. Nothing can hit him on the way. Hit: he springs back to where he was. Miss: a small stun. Left click while charging: a feint. It looks like the real thing, but he only hops forward and is still charged. |
-| C | Sidestep: a hop to the side, untouchable. If it dodged something, the next lunge is fully charged. |
+| C | Sidestep: a hop to the side, untouchable. If it dodged something, the next lunge is fully charged. During a dash or right after it: a flash step, very fast and far the way he's walking, untouchable. |
 | V | Dagger: while it's stuck in them, the lunge goes straight at them from any distance, hurts more and sends them flying. |
 | Space | Dash in the direction you're walking |
 

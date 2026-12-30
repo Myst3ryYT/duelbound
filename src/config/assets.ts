@@ -271,6 +271,7 @@ export const SOUNDS = {
   lunge_hit: { file: 'lunge_hit.wav' }, // Fencer RC: run through
   lunge_miss: { file: 'lunge_miss.wav' }, // Fencer RC: nobody there
   sidestep: { file: 'sidestep.wav' }, // Fencer C
+  flash_step: { file: 'flash_step.wav' }, // Fencer C, straight out of a dash
   riposte: { file: 'riposte.wav' }, // Fencer C: a perfect one, the next lunge is charged
   dagger_throw: { file: 'dagger_throw.wav' }, // Fencer V
   dagger_hit: { file: 'dagger_hit.wav' }, // Fencer V: it stuck

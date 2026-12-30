@@ -159,14 +159,15 @@ export abstract class Session {
     const me = this.player;
     const cls = getClass(me.classId);
     if (!cls) return [];
-    const slow = this.tuning.rules.cooldowns; // (a match rule: longer or shorter cooldowns)
+    const clock = 1 / this.tuning.world.pace; // (what's shown are real seconds)
+    const slow = this.tuning.rules.cooldowns * clock; // (a match rule: longer or shorter cooldowns)
     const kick: HudAbility = {
       basic: true,
       icon: 'icon_kick',
       name: 'Kick',
       key: keyLabel(this.keybinds.kick[0]),
-      cooldown: me.kickCd,
-      total: me.vars.kickTotal || this.tuning.kick.cooldown,
+      cooldown: me.kickCd * clock,
+      total: (me.vars.kickTotal || this.tuning.kick.cooldown) * clock,
       active: false,
       ready: me.kickCd <= 0,
       disabled: !this.tuning.rules.kick || me.vars.mountT > 0,
@@ -175,8 +176,8 @@ export abstract class Session {
       basic: slot === 'mobility',
       ...abilityNow(cls, me, slot),
       key: keyLabel(this.keybinds[slot][0]),
-      cooldown: me.cooldowns[slot] * (slot === 'primary' ? 1 : slow),
-      total: me.cooldownTotals[slot] * (slot === 'primary' ? 1 : slow),
+      cooldown: me.cooldowns[slot] * (slot === 'primary' ? clock : slow),
+      total: me.cooldownTotals[slot] * (slot === 'primary' ? clock : slow),
       active: me.placing === slot || (slot === 'secondary' && me.vars.hamT > 0) || (slot === 'ability1' && me.vars.gloveT > 0) || (slot === 'ability2' && (me.vars.hand > 0 || me.vars.phaseT > 0)) || (slot === 'secondary' && me.vars.clapT > 0) || (slot === 'ability1' && me.vars.conjT > 0) || ACTIONS[me.vars.holding - 1] === slot,
       count: slot === 'primary' ? cls.ammo?.(me, this.tuning)?.current : undefined,
       charges: me.chargeMax[slot] > 0 ? me.charges[slot] : undefined,

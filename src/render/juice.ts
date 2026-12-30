@@ -326,6 +326,7 @@ export class Juice {
       case 'lunge_go': this.puffs(x, y + 24, 12, DUST, 200, 0.5); break;
       case 'lunge_hit': this.spray(x, y, 26, ['#ffffff', '#2fbf5b', '#ffffff'], 900, 0.35); this.waves.push({ x, y, color: '#ffffff', radius: 90, duration: 0.25, age: 0, thick: 2 }); break;
       case 'lunge_miss': this.puffs(x, y + 24, 10, DUST, 140, 0.6); break;
+      case 'flash_step': this.spray(x, y, 16, ['#ffffff', '#2fbf5b'], 520, 0.3); this.puffs(x, y + 30, 5, DUST, 130, 0.4); this.waves.push({ x, y, color: '#2fbf5b', radius: 80, duration: 0.25, age: 0, thick: 2 }); if (who?.id === this.localId) this.shake(4); break;
       case 'riposte': this.spray(x, y, 14, ['#ffffff', PINK], 420, 0.35); break;
       case 'dagger_hit': this.spray(x, y, 10, ['#ffffff', '#c4ccd8'], 380, 0.3); break;
       case 'card_throw': fired(CARDS, 3, 0.6, 0.8, 50); break;

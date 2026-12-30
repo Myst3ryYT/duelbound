@@ -1,7 +1,7 @@
 /**
  * BUILDER - RC - Sledge Hammer (hold to wind up, let go to swing, melee)
  * Hold the button to raise the hammer (you walk slower and can't shoot). Let go once it's fully up and it
- * comes down on whatever is in front; let go too early and nothing happens. Once it's swinging you can't turn it, and missing everything leaves you open for a moment.
+ * comes down on whatever is in front; let go too early and nothing happens. Once it's swinging you can't turn it.
  * Being kicked, stunned or dashing interrupts it. A kick stops the swing, and sends back the furniture it flings (sim/kick.ts).
  * Everything in the swing:
  *  - enemy players take damage
@@ -12,7 +12,7 @@
  * Fighter variables: hamT = seconds wound up so far (0 = not), strikeT = seconds until the swing lands.
  * Numbers: tuning.builder.hammer (bricks: tuning.builder.wall)
  */
-import { HEAVY_CLOSE, whiff } from '../../heavy.ts';
+import { HEAVY_CLOSE } from '../../heavy.ts';
 import type { Tuning } from '../../../config/tuning.ts';
 import type { AbilityDef } from '../../abilities.ts';
 import type { Fighter, PhysObject, Placeable, World } from '../../types.ts';
@@ -64,7 +64,7 @@ export const hammer: AbilityDef = {
       v.hamT = dt;
       emitSound(world, 'hammer_charge', f.x, f.y);
     }
-    v.selfSlow = v.hamT > 0 || v.strikeT > 0 || v.recoverT > 0 ? h.slow : 1;
+    v.selfSlow = v.hamT > 0 || v.strikeT > 0 ? h.slow : 1;
   },
 };
 
@@ -124,7 +124,6 @@ function swing(world: World, tuning: Tuning, f: Fighter): void {
   }
 
   if (hitSomething) emitSound(world, 'hammer_hit', f.x, f.y);
-  else whiff(world, tuning, f);
 }
 
 /** Smash one of your own walls: it's gone, and its bricks fly the way you're facing. */

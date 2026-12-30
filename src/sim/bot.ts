@@ -35,7 +35,7 @@ import { lungePlan } from './classes/fencer/lunge.ts';
 import { traceRay } from './classes/refractor/ray.ts';
 import { getObjectKind } from './classes/registry.ts';
 import { winding } from './heavy.ts';
-import { clamp, closestOnSegment, dist, distToSegment } from './math.ts';
+import { clamp, closestOnSegment, dist, distToSegment, stepTime } from './math.ts';
 import { PIT } from './stage.ts';
 import { canHit, isDown, sameTeam } from './teams.ts';
 import { nextThreat } from './threats.ts';
@@ -141,7 +141,7 @@ export class BotBrain {
   /** input.aim is where the bot WANTS to aim. The crosshair is pulled there like a hand moves a mouse. */
   private moveHand(input: PlayerInput, me: Fighter, tuning: Tuning): void {
     const skill = tuning.bot[this.difficulty] ?? tuning.bot.normal;
-    const dt = 1 / tuning.world.tickRate;
+    const dt = stepTime(tuning);
     const h = (this.hand ??= { x: input.aimX + this.gauss() * 80, y: input.aimY + this.gauss() * 80 });
     // The wobble drifts around, and gets bigger with distance, after a big flick and when rattled.
     const jump = dist(input.aimX, input.aimY, this.lastWant.x, this.lastWant.y);
@@ -190,7 +190,7 @@ export class BotBrain {
     if (!me || !enemy || isDown(me)) return input;
     const b = tuning.bot;
     const skill = b[this.difficulty] ?? b.normal;
-    const dt = 1 / tuning.world.tickRate;
+    const dt = stepTime(tuning);
     const d = dist(me.x, me.y, enemy.x, enemy.y);
     const los = !lineBlocked(world, me.x, me.y, enemy.x, enemy.y);
 

@@ -80,7 +80,7 @@ export const CLASS_INFO: Record<string, ClassInfo> = {
     moves: {
       primary: 'A quick slash. Out of reach? The edge of it flies on, for less damage.',
       secondary: 'Hold to charge, let go to shoot forward, untouchable. Miss and you are stunned for a moment. Left click while charging: a feint, to bait out their dash.',
-      ability1: 'Hop to the side. Nothing can hit you. Dodge something with it and your next lunge is fully charged.',
+      ability1: 'Hop to the side. Nothing can hit you. Dodge something with it and your next lunge is fully charged. During a dash or right after one, you flash a long way ahead instead.',
       ability2: 'Throw a dagger. While it is stuck in them, your lunge finds them from any distance, hurts more and sends them flying.',
       mobility: 'A quick dash the way you are walking.',
     },

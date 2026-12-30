@@ -11,7 +11,7 @@ import { FLOOR_CARD, FLUSH } from '../classes/dealer/aces.ts';
 import { BAMBOO, COBRA, GORILLA, HOLE, PANDA, busy as busyShifting } from '../classes/shifter/names.ts';
 import { BALL, nextSpeed, ownBall } from '../classes/slugger/ball.ts';
 import { curvePath } from '../classes/slugger/curveball.ts';
-import { clamp, closestOnSegment, dist, distToSegment } from '../math.ts';
+import { clamp, closestOnSegment, dist, distToSegment, stepTime } from '../math.ts';
 import { canPlaceSegment, distanceTo, pathHits } from '../placeables.ts';
 import { sameTeam } from '../teams.ts';
 import type { ActionName, Fighter, PlayerInput, Zone } from '../types.ts';
@@ -175,11 +175,11 @@ function swing(bot: BotBrain, tuning: Tuning, chase: boolean, lead: number, atLe
     (i, me, enemy) => {
       aim(i, me, enemy);
       i.buttons.secondary = true;
-      t += 1 / 60;
+      t += stepTime(tuning);
       return t >= until && (!chase || dist(me.x, me.y, enemy.x, enemy.y) < me.radius + h.range + enemy.radius * 0.6);
     },
     aim,
-    ...wait(Math.ceil(h.strikeTime * 60) + 2),
+    ...wait(Math.ceil(h.strikeTime / stepTime(tuning)) + 2),
   ];
 }
 
@@ -428,7 +428,7 @@ function batHold(bot: BotBrain, tuning: Tuning, lead: number): ScriptStep[] {
     (i, me, enemy) => {
       aimAhead(bot, i, me, enemy, b.throwSpeed, lead);
       i.buttons.primary = true;
-      t += 1 / 60;
+      t += stepTime(tuning);
       return t >= until;
     },
     (i, me, enemy) => aimAhead(bot, i, me, enemy, b.throwSpeed, lead),
@@ -458,6 +458,15 @@ function playFencer(bot: BotBrain, c: Ctx): void {
     return;
   }
   if (c.threat && isReady(me, 'mobility')) input.buttons.mobility = true;
+  // Far away: dash at them, and flash step out of it.
+  if (bot.smart && !c.threat && d > 480 && c.los && isReady(me, 'ability1')) {
+    const dashing = me.vars.dashT > 0 || me.vars.slideX || me.vars.slideY;
+    if (dashing || (isReady(me, 'mobility') && c.tryAbility())) {
+      input.moveX = (enemy.x - me.x) / d;
+      input.moveY = (enemy.y - me.y) / d;
+      input.buttons[dashing ? 'ability1' : 'mobility'] = true;
+    }
+  }
 
   // Lunge: at someone with the dagger in them, or who can't move; otherwise now and then, when they're close enough.
   const open = enemy.vars.daggerT > 0.3 || enemy.stunT > 0.3 || enemy.vars.recoverT > 0.3 || me.vars.riposteT > 0;
@@ -486,8 +495,8 @@ function chargeLunge(bot: BotBrain, tuning: Tuning, lead: number, d: number, ful
     (i, me, enemy) => {
       aimAhead(bot, i, me, enemy, l.speed, lead);
       i.buttons.secondary = true;
-      if (feintAt && t < feintAt && t + 1 / 60 >= feintAt) i.buttons.primary = true;
-      t += 1 / 60;
+      if (feintAt && t < feintAt && t + stepTime(tuning) >= feintAt) i.buttons.primary = true;
+      t += stepTime(tuning);
       return t >= until && enemy.invulnT <= 0;
     },
     (i, me, enemy) => aimAhead(bot, i, me, enemy, l.speed, lead),

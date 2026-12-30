@@ -8,7 +8,7 @@
  * Most stand still, but they can drift (vx, vy).
  */
 import type { Tuning } from '../config/tuning.ts';
-import type { Placeable, World } from './types.ts';
+import type { Fighter, Placeable, World } from './types.ts';
 import { closestOnSegment, dist, distToSegment, segmentCapsule, segmentCircle, segmentSegmentDistance } from './math.ts';
 import { emitFx, emitSound } from './events.ts';
 import { getPlaceableKind } from './classes/registry.ts';
@@ -33,6 +33,18 @@ export function pathHits(p: Placeable, ax: number, ay: number, bx: number, by: n
   return p.shape === 'segment'
     ? segmentCapsule(ax, ay, bx, by, p.x1, p.y1, p.x2, p.y2, p.radius + extra)
     : segmentCircle(ax, ay, bx, by, p.x, p.y, p.radius + extra);
+}
+
+/** Something fast wants to go straight to (x, y): how much of the way (0..1) before a structure is in between? */
+export function wayTo(world: World, f: Fighter, x: number, y: number): number {
+  let k = 1;
+  if (f.vars.airT > 0) return k;
+  for (const p of world.placeables) {
+    if (passes(world, p, f.id)) continue;
+    const hit = pathHits(p, f.x, f.y, x, y, 0);
+    if (hit >= 0) k = Math.min(k, hit);
+  }
+  return k;
 }
 
 /** Unit vector pointing from the structure's surface out towards (x, y). */

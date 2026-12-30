@@ -6,8 +6,8 @@
  *  - big things flying at you go back where you're aiming, harder every time. A thrown bat or a baseball is only knocked away.
  *  - furniture, crates, barrels and tumbleweeds that are standing around become YOURS and fly where you're aiming.
  *  - during your OWN wind-up it calls that move off: a fake. That costs no kick.
- * What you get for it: stopping something gives the kick back at once (so you can volley), hitting someone or something
- * costs the usual wait, and kicking nothing costs a longer one. Everybody can see who has none (render/Renderer.ts).
+ * What you get for it: touch anything at all (a player, a thing, a wall or pillar) and the kick is back almost at once, even
+ * sooner if it stopped something (so you can volley). Only kicking air costs a long wait. Everybody can see who has none (render/Renderer.ts).
  * It doesn't go through walls.
  * Fighter variables: kickT = seconds until the foot lands, catchT = seconds left in which it stops things,
  * kickWon = 1 once this kick stopped something, kickTotal = how long the wait is in all, kickAgo = seconds since the press (looks).
@@ -20,7 +20,7 @@ import { countered, setKickCooldown, stagger, stopWindup, winding } from './heav
 import { applyHitstun, applyKnockback } from './status.ts';
 import { emitFeat, emitFx, emitSound } from './events.ts';
 import { clamp, dist, inArc } from './math.ts';
-import { pathHits } from './placeables.ts';
+import { closestPoint, damagePlaceable, pathHits } from './placeables.ts';
 import { getObjectKind } from './classes/registry.ts';
 import { DMath } from './dmath.ts';
 import { canHit, sameTeam } from './teams.ts';
@@ -133,7 +133,9 @@ function land(world: World, tuning: Tuning, f: Fighter): void {
   }
   for (const o of world.objects) {
     const kind = getObjectKind(o.kind);
-    if (!kind?.big || o.air > 0 || !reaches(o.x, o.y, o.radius)) continue;
+    if (o.air > 0 || !reaches(o.x, o.y, o.radius)) continue;
+    hit = true;
+    if (!kind?.big) continue;
     if (!sameTeam(world, o.ownerId, f.id)) {
       if (DMath.hypot(o.vx, o.vy) > k.standing) continue; // flying: see sendBack
       o.ownerId = f.id;
@@ -144,6 +146,12 @@ function land(world: World, tuning: Tuning, f: Fighter): void {
     o.air = o.curveT = 0;
     o.vx = dx * k.shoveSpeed;
     o.vy = dy * k.shoveSpeed;
+  }
+  // Walls, mirrors, pillars: something to kick off from. Theirs get hurt.
+  for (const p of world.placeables) {
+    const c = closestPoint(p, f.x, f.y);
+    if (!inArc(f, f.aimAngle, k.range, k.arcDegrees, c.x, c.y, p.radius)) continue;
+    if (!p.ownerId || !sameTeam(world, p.ownerId, f.id)) damagePlaceable(world, p, k.damage);
     hit = true;
   }
   const out = f.radius + k.range * 0.6;
