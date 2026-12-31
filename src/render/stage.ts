@@ -1,9 +1,10 @@
 /** Drawing the arena's own things: pits, pillars and the marks before them (rules: sim/stage.ts), and the arrows to whoever is off screen. */
+import { drawGauge } from './tech.ts';
 import { ART_PIXEL } from '../config/assets.ts';
 import type { Tuning } from '../config/tuning.ts';
 import type { Placeable, Zone } from '../sim/types.ts';
 import { isOpen, PIT } from '../sim/stage.ts';
-import { keep, pixelBar, pixelDisc, pixelRing, snap, text } from './pixels.ts';
+import { keep, pixelDisc, pixelRing, snap, text } from './pixels.ts';
 
 type Ctx = CanvasRenderingContext2D;
 type Pos = { x: number; y: number };
@@ -78,7 +79,7 @@ export function drawPillar(ctx: Ctx, p: Placeable, clock: number): void {
     }
   });
   if (p.breakT >= 0 && p.breakT < 2 && Math.floor(clock * 8) % 2) keep(ctx, `edge ${r}`, p.x, p.y - tall, r + 12, (g) => pixelRing(g, 0, 0, r - P, WARN, 1, 4)); // about to go
-  if (hurt > 0) pixelBar(ctx, p.x, p.y - tall - r - 15, 48, p.hp / p.maxHp, '#e9e7df');
+  if (hurt > 0) drawGauge(ctx, p.x, p.y - tall - r - 10, p.hp / p.maxHp, '#ffffff');
 }
 
 /** 2v2: the arena is bigger than the screen. An arrow at the edge for everyone you can't see. `view` = the part of the arena you do see. */

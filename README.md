@@ -120,6 +120,8 @@ stopped: dodge them. Code: `src/sim/kick.ts`; which moves are heavy: `src/sim/he
 **Wind-ups and fakes.** Heavy moves take about 0.4 seconds to wind up. You see it on the fighter (no markers): they draw back,
 and the weapon glints once when it's ready. Press F during your own to call it off.
 
+**Walls.** Shoved into one fast enough (`player.slam.bounceSpeed`), people bounce off it with half their speed. Thrown into one by the Shinobi it hurts and stuns instead. Code: `checkSlam` in `src/sim/status.ts`.
+
 **Two stuns.** *Small* (0.35 s): you hit nobody with a heavy move (the hammer is let off), or took six shuriken in a row. White lines over the head, a hollow
 bonk, a white flicker around your screen. *Big* (about 1 s): kicked out of a heavy move, thrown into a wall, tied up, wrapped by the Cobra,
 hit by a tumbleweed. Yellow stars, a thud and ringing ears, yellow teeth around your screen. Code: `stun` in `src/sim/status.ts`,
@@ -128,7 +130,7 @@ hit by a tumbleweed. Yellow stars, a thud and ringing ears, yellow teeth around 
 **Pace.** One number, `world.pace` in `src/config/tuning.ts` (0.85), slows down the whole fight: walking, shots, dashes, cooldowns, stuns.
 So the seconds and speeds in that file are at pace 1. The wind-ups were shortened to make up for it, and the round clock doesn't change.
 
-**The overlay.** Health over the heads and the rings around the feet are smooth lines on purpose, not pixel art: `src/render/tech.ts`.
+**The overlay.** Health (of people and things), the rings around the feet with the time left of a stun, and the ammo and charges around the crosshair are smooth lines on purpose, not pixel art: `src/render/tech.ts`.
 
 **Dashes.** Everyone's Space dash is back after 0.8 seconds. It's a short burst and then a slide; you can attack while you slide.
 An ability that comes back pops up over your head with a sound.

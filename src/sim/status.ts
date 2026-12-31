@@ -28,12 +28,12 @@ export function tickStatusTimers(f: Fighter, dt: number): void {
  * Stun someone: they can't do anything at all. There are two kinds, and they look and sound different:
  *  - small: a moment, for a mistake (a heavy move that hit nobody: whiff in heavy.ts), or the Shinobi's sixth star in a row
  *  - big: kicked out of a heavy move, thrown into a wall, tied to the rails, wrapped up by the Cobra, run into by a tumbleweed
- * Fighter variable: stunBig = 1 if the one they're in is a big one.
+ * Fighter variables: stunBig = 1 if the one they're in is a big one, stunTotal = how long it was in all.
  */
 export function stun(world: World, f: Fighter, seconds: number, big = true): void {
   if (seconds <= f.stunT) return; // (they're in a longer one already)
   f.vars.stunBig = big || (f.stunT > 0 && f.vars.stunBig) ? 1 : 0;
-  f.stunT = seconds;
+  f.stunT = f.vars.stunTotal = seconds;
   emitSound(world, big ? 'stun_big' : 'stun_small', f.x, f.y);
 }
 
@@ -51,32 +51,43 @@ export function fling(f: Fighter, angle: number, speed: number, byId: number): v
   f.vars.flungBy = byId;
 }
 
-/** After collisions: did someone who was thrown just hit an arena wall, a structure or furniture? */
-export function checkSlam(world: World, tuning: Tuning, f: Fighter): void {
-  const v = f.vars;
-  if (!(v.flungBy > 0)) return;
-  const s = tuning.player.slam;
-  const speed = DMath.hypot(f.kbVx, f.kbVy);
-  if (speed < s.minSpeed) {
-    v.flungBy = 0; // slowed down: nothing happened
-    return;
-  }
-  // Touching it, and moving into it? (nx, ny) points away from it.
-  const into = (nx: number, ny: number) => f.kbVx * nx + f.kbVy * ny < -speed * 0.4;
+/** The arena wall, structure or furniture someone is being shoved into right now: which way it faces, or null. */
+function shovedInto(world: World, tuning: Tuning, f: Fighter, speed: number): { x: number; y: number } | null {
+  // Touching it, and moving into it?
+  const into = (n: { x: number; y: number }) => f.kbVx * n.x + f.kbVy * n.y < -speed * 0.4;
   const size = tuning.world.arenaSize;
   const edge = f.radius + 1;
-  const hit =
-    (f.x <= edge && into(1, 0)) || (f.x >= size - edge && into(-1, 0)) || (f.y <= edge && into(0, 1)) || (f.y >= size - edge && into(0, -1)) ||
-    world.placeables.some((p) => {
-      if (passes(world, p, f.id) || distanceTo(p, f.x, f.y) > f.radius + p.radius + 2) return false;
-      const n = surfaceNormal(p, f.x, f.y);
-      return into(n.x, n.y);
-    }) ||
-    world.objects.some((o) => {
-      const d = dist(o.x, o.y, f.x, f.y);
-      return getObjectKind(o.kind)?.solid && d < f.radius + o.radius + 4 && into((f.x - o.x) / (d || 1), (f.y - o.y) / (d || 1));
-    });
-  if (!hit) return;
+  const walls = [f.x <= edge && { x: 1, y: 0 }, f.x >= size - edge && { x: -1, y: 0 }, f.y <= edge && { x: 0, y: 1 }, f.y >= size - edge && { x: 0, y: -1 }];
+  for (const n of walls) if (n && into(n)) return n;
+  for (const p of world.placeables) {
+    if (passes(world, p, f.id) || distanceTo(p, f.x, f.y) > f.radius + p.radius + 2) continue;
+    const n = surfaceNormal(p, f.x, f.y);
+    if (into(n)) return n;
+  }
+  for (const o of world.objects) {
+    const d = dist(o.x, o.y, f.x, f.y) || 1;
+    const n = { x: (f.x - o.x) / d, y: (f.y - o.y) / d };
+    if (getObjectKind(o.kind)?.solid && d < f.radius + o.radius + 4 && into(n)) return n;
+  }
+  return null;
+}
+
+/** After collisions: did someone who's flying hit something hard? Thrown by the Shinobi: that hurts and stuns. Otherwise they bounce off. */
+export function checkSlam(world: World, tuning: Tuning, f: Fighter): void {
+  const v = f.vars;
+  const s = tuning.player.slam;
+  const speed = DMath.hypot(f.kbVx, f.kbVy);
+  if (speed < s.minSpeed) return void (v.flungBy = 0); // slowed down: nothing happened
+  if (!(v.flungBy > 0) && speed < s.bounceSpeed) return;
+  const n = shovedInto(world, tuning, f, speed);
+  if (!n) return;
+  if (!(v.flungBy > 0)) {
+    const back = 2 * (f.kbVx * n.x + f.kbVy * n.y);
+    f.kbVx = (f.kbVx - back * n.x) * s.bounce;
+    f.kbVy = (f.kbVy - back * n.y) * s.bounce;
+    emitSound(world, 'wall_bounce', f.x, f.y);
+    return;
+  }
   const by = v.flungBy;
   v.flungBy = f.kbVx = f.kbVy = 0;
   applyDamage(world, f, s.damage, by);
@@ -130,7 +141,7 @@ export function startPullTo(target: Fighter, puller: Fighter, x: number, y: numb
 
 /** Tied up: stunned, wrapped in chains. */
 export function tieUp(f: Fighter, seconds: number): void {
-  f.stunT = Math.max(f.stunT, seconds);
+  f.stunT = f.vars.stunTotal = Math.max(f.stunT, seconds);
   f.vars.stunBig = 1;
   f.vars.tiedT = seconds;
 }

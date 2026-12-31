@@ -80,7 +80,7 @@ export function drawHud(ctx: Ctx, world: World, info: HudInfo, st: HudState): vo
   else for (const f of world.fighters) drawFighterCard(ctx, world, f, info, st, f.side === 0 ? 0 : SCREEN_W - PANEL);
   drawAbilities(ctx, info.abilities.filter((a) => !a.basic));
   drawBasics(ctx, info.abilities.filter((a) => a.basic));
-  info.helpLines.forEach((line, i) => text(ctx, line, PAD, 1056 - (info.helpLines.length - i) * 22, 16, DIM));
+  info.helpLines.forEach((line, i) => text(ctx, line, PAD, 1068 - (info.helpLines.length - i) * 22, 16, DIM));
   const foes = world.fighters.filter((f) => f.side !== info.mySide);
   const x = SCREEN_W - PANEL + 66; // (on the right, whichever side they're on)
   if (teams) foes.forEach((f, i) => drawSmallFile(ctx, f, st, x, 556 + i * 212));

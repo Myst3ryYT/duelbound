@@ -8,6 +8,7 @@ import { getClass } from '../sim/classes/registry.ts';
 import { COMFORT } from '../platform/comfort.ts';
 import { ENEMY, INK, Painter, type Pos } from './painter.ts';
 import { findSprite, getSprite } from './sprites.ts';
+import { drawDial } from './tech.ts';
 
 export class CrosshairPainter extends Painter {
   /** The crosshair jumps apart when you fire and shows an X when you hit something. */
@@ -37,58 +38,41 @@ export class CrosshairPainter extends Painter {
     }
   }
 
-  /** Small bars around the crosshair for the local player's class (ammo, charges, a resource...). */
+  /** Around the crosshair, for the local player's class: ammo at the bottom, stored uses at the top, what's charging up at the right. */
   drawBars(tuning: Tuning, me: Fighter | undefined, at: Pos, alpha: number): void {
     const { ctx } = this;
     const cls = me && getClass(me.classId);
     if (!me || !cls) return;
-    const pip = (x: number, y: number, w: number, h: number, color: string) => {
-      ctx.fillStyle = INK;
-      ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
-      ctx.fillStyle = color;
-      ctx.fillRect(x, y, w, h);
-    };
+    const r = 22 + COMFORT.crosshair * 6; // (clear of the crosshair, whatever size that is)
+    ctx.save();
+    ctx.translate(at.x, at.y);
 
-    // Ammo, just under the crosshair: bullets you can count, or a bar if there are lots.
+    // Ammo: bullets you can count, or one line if there are lots. It runs out from right to left.
     const ammo = cls.ammo?.(me, tuning);
     if (ammo) {
-      const total = me.cooldownTotals.primary || 1;
-      const reload = ammo.reloading ? 1 - me.cooldowns.primary / total : 0;
-      if (ammo.max > 12) {
-        pip(at.x - 30, at.y + 42, 60, 6, '#4a4a55');
-        ctx.fillStyle = ammo.reloading ? '#8a8a96' : BLUE;
-        ctx.fillRect(at.x - 30, at.y + 42, 60 * (ammo.reloading ? reload : ammo.current / ammo.max), 6);
-      } else {
-        for (let i = 0; i < ammo.max; i++) {
-          const x = at.x - (ammo.max * 12 - 6) / 2 + i * 12;
-          const full = ammo.reloading ? i < reload * ammo.max : i < ammo.current;
-          pip(x, at.y + 38, 6, 12, full ? (ammo.reloading ? '#8a8a96' : BLUE) : '#4a4a55');
-        }
-      }
+      const have = ammo.reloading ? 1 - me.cooldowns.primary / (me.cooldownTotals.primary || 1) : ammo.current / ammo.max;
+      const parts = ammo.max > 12 ? 1 : ammo.max;
+      ctx.save();
+      ctx.scale(-1, 1); // (angles go clockwise: this makes it start at the left)
+      drawDial(ctx, r, Math.PI / 2, 0.95, parts, have * parts, ammo.reloading ? '#a8a8b4' : ammo.current / ammo.max <= 0.2 ? ENEMY : BLUE);
+      ctx.restore();
     }
 
-    // Stored uses of one ability (e.g. mirrors, tracks), above the crosshair.
+    // Stored uses of one ability (mirrors, tracks...), and the next one coming back.
     const slot = cls.crosshairCharges;
     if (slot && me.chargeMax[slot] > 0) {
       const max = me.chargeMax[slot];
-      const back = me.cooldownTotals[slot] > 0 ? 1 - me.cooldowns[slot] / me.cooldownTotals[slot] : 0;
-      for (let i = 0; i < max; i++) {
-        const x = at.x - (max * 18 - 6) / 2 + i * 18;
-        pip(x, at.y - 46, 12, 9, i < me.charges[slot] ? '#ffffff' : '#4a4a55');
-        if (i === me.charges[slot] && back > 0) {
-          ctx.fillStyle = '#8a8a96';
-          ctx.fillRect(x, at.y - 46, 12 * back, 9);
-        }
-      }
+      const have = me.charges[slot];
+      const back = have < max && me.cooldownTotals[slot] > 0 ? 1 - me.cooldowns[slot] / me.cooldownTotals[slot] : 0;
+      const half = 0.3 * max;
+      drawDial(ctx, r, -Math.PI / 2, half, max, have + back, '#a8a8b4');
+      if (have > 0) drawDial(ctx, r, -Math.PI / 2, half, max, have, '#ffffff');
     }
 
+    // Charging up. (It grows smoothly between ticks.)
     const bar = cls.crosshairBar?.(me, tuning);
-    if (!bar) return;
-    // Grow the bar smoothly between ticks.
-    const fill = Math.max(0, Math.min(1, bar.fill + (bar.rate ?? 0) * alpha * stepTime(tuning)));
-    pip(at.x - 30, at.y + 28, 60, 6, '#4a4a55');
-    ctx.fillStyle = bar.color;
-    ctx.fillRect(at.x - 30, at.y + 28, 60 * fill, 6);
+    if (bar) drawDial(ctx, r + 9, 0, 0.8, 1, bar.fill + (bar.rate ?? 0) * alpha * stepTime(tuning), bar.color);
+    ctx.restore();
   }
 
   /**

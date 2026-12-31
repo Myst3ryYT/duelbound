@@ -183,7 +183,7 @@ export class FighterPainter extends Painter {
     if (!down) this.drawGlints(f, x, y, angle, frame, mem, tuning, wind, color);
 
     // Health over the head (at the top of the screen it stays in sight).
-    if (person && !down) drawHealth(ctx, f, { x: at.x, y: Math.max(this.scene.top + 24, at.y - (v.mountT > 0 ? 92 : 60)) }, enemy ? ENEMY : f.hp < f.maxHp * 0.3 ? '#ff8a00' : BLUE, this.scene.hpWas(f.id), v.mountT > 0 ? (v.absorbHp ?? 0) / tuning.sheriff.horse.hp : null);
+    if (!down) drawHealth(ctx, f, { x: at.x, y: Math.max(this.scene.top + 24, at.y - (v.mountT > 0 ? 92 : 60) - (v.leapT > 0 ? leapHeight(f, tuning) : 0)) }, enemy ? ENEMY : f.hp < f.maxHp * 0.3 ? '#ff8a00' : BLUE, this.scene.hpWas(f.id), v.mountT > 0 ? (v.absorbHp ?? 0) / tuning.sheriff.horse.hp : null);
   }
 
   /** Over your head: abilities that just came back. */

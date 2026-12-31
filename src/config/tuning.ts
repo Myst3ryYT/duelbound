@@ -44,6 +44,8 @@ export const TUNING = {
       minSpeed: 500, // thrown (by the Shinobi) into a wall or something solid: slower than this doesn't count
       damage: 35, // ...the damage that does
       stun: 1, // ...and the seconds it stuns
+      bounceSpeed: 900, // shoved into one by anything else (a kick!): this fast and you bounce off it
+      bounce: 0.5, // ...with this much of your speed
     },
     spawnDistance: 300, // how far from the arena centre each player starts (left and right)
     spawnApart: 260, // 2v2: how far apart teammates start

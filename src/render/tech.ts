@@ -2,7 +2,8 @@
  * The overlay: what isn't IN the arena but on top of it, like the display of a machine that's watching the fight.
  * Everything else is pixel art. This is on purpose the opposite: thin, smooth lines.
  *  - around everyone's feet: the ring that shows whether they have their kick, and which way they're aiming
- *  - over everyone's head: their health
+ *  - over everyone's head: their health (and over anything that's damaged, in things.ts)
+ *  - around the crosshair: ammo, stored uses, and what's charging up (crosshair.ts)
  */
 import type { Fighter } from '../sim/types.ts';
 import { INK, type Ctx, type Pos } from './painter.ts';
@@ -10,7 +11,8 @@ import { INK, type Ctx, type Pos } from './painter.ts';
 const TAU = Math.PI * 2;
 export const RING = 47; // radius of the kick ring
 
-function arc(ctx: Ctx, r: number, from: number, to: number, width: number, color: string, alpha = 1): void {
+/** A piece of a circle around (0, 0). */
+export function arc(ctx: Ctx, r: number, from: number, to: number, width: number, color: string, alpha = 1): void {
   ctx.beginPath();
   ctx.arc(0, 0, r, from, to);
   ctx.lineWidth = width;
@@ -59,6 +61,13 @@ export function drawKickRing(ctx: Ctx, f: Fighter, at: Pos, aim: number, color: 
     arc(ctx, RING - 8, Math.PI / 2 - 0.9, Math.PI / 2 + 0.9, 5, INK, 0.5);
     arc(ctx, RING - 8, Math.PI / 2 + 0.9 - 1.8 * dash, Math.PI / 2 + 0.9, 3, '#ffffff', 1);
   }
+  // Stunned: how long that still lasts.
+  const { stunTotal = 0, stunBig } = f.vars;
+  if (f.stunT > 0 && f.stunT <= stunTotal && !(f.vars.fallT > 0)) {
+    const left = (f.stunT / stunTotal) * Math.PI;
+    arc(ctx, RING + 10, -Math.PI / 2 - left, -Math.PI / 2 + left, 7, INK, 0.5);
+    arc(ctx, RING + 10, -Math.PI / 2 - left, -Math.PI / 2 + left, 3.5, stunBig ? '#ffd800' : '#ffffff');
+  }
   // Which way they're aiming.
   ctx.rotate(aim);
   ctx.globalAlpha = 1;
@@ -88,6 +97,35 @@ function piece(ctx: Ctx, a: number, b: number, color: string, alpha = 1, grow = 
   ctx.lineTo(r, grow);
   ctx.closePath();
   ctx.fill();
+}
+
+/** Health of a structure or a thing. (x, y) = the middle of its bottom edge. */
+export function drawGauge(ctx: Ctx, x: number, y: number, fill: number, color: string): void {
+  ctx.save();
+  ctx.translate(x - LEAN / 2, y);
+  ctx.scale(0.7, 0.75);
+  piece(ctx, 0, 1, INK, 0.7, 3);
+  piece(ctx, 0, 1, '#ffffff', 0.16);
+  if (fill > 0) piece(ctx, 0, Math.min(1, fill), color);
+  ctx.restore();
+}
+
+/**
+ * Something you can count or fill, as part of a circle around the crosshair: `mid` = the angle of its middle, `half` = how
+ * far it goes to both sides. `parts` = in how many pieces, `full` = how many of those are full (a fraction is fine).
+ */
+export function drawDial(ctx: Ctx, r: number, mid: number, half: number, parts: number, full: number, color: string): void {
+  const step = (half * 2) / parts;
+  const gap = parts > 1 ? Math.min(0.05, step * 0.2) : 0;
+  arc(ctx, r, mid - half - 0.04, mid + half + 0.04, 9, INK, 0.55);
+  for (let i = 0; i < parts; i++) {
+    const from = mid - half + i * step + gap;
+    const to = from + step - gap * 2;
+    arc(ctx, r, from, to, 4, '#ffffff', 0.22);
+    const k = Math.max(0, Math.min(1, full - i));
+    if (k > 0) arc(ctx, r, from, from + (to - from) * k, 4.5, color);
+  }
+  ctx.globalAlpha = 1;
 }
 
 /** Health over their head, a notch at every 100. `was` = what they had a moment ago, `extra` = 0..1 of the horse's, if there is one. */

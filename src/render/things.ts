@@ -6,8 +6,9 @@ import type { PlacementPreview } from '../sim/abilities.ts';
 import { HOLE_CARD } from '../sim/classes/dealer/holeCard.ts';
 import { BAMBOO, SKIN } from '../sim/classes/shifter/names.ts';
 import { PILLAR } from '../sim/stage.ts';
+import { drawGauge } from './tech.ts';
 import { ENEMY, INK, P, Painter, type Pos } from './painter.ts';
-import { pixelBar, pixelDisc, pixelRing, snap } from './pixels.ts';
+import { pixelDisc, pixelRing, snap } from './pixels.ts';
 import { drawRails } from './railway.ts';
 import { LIME } from './shinobi.ts';
 import { findSprite, getSprite, outlineOf, type Sprite } from './sprites.ts';
@@ -141,7 +142,7 @@ export class ThingPainter extends Painter {
     const blink = o.life < 1.5 && Math.floor(o.life * 10) % 2; // about to fall apart
     // Rolling things turn; standing furniture stays square to the arena.
     this.drawSprite(sprite, x, y - (o.kind === 'sheriff_bramble' ? Math.abs(Math.sin(o.spin * 1.5)) * Math.min(12, speed * 0.03) : 0), turn, blink ? 0.45 : 1, enemy, false, scale, sport ? INK : '');
-    if (o.maxHp > 0 && o.hp < o.maxHp) pixelBar(ctx, x, y - o.radius - 14, 48, o.hp / o.maxHp, enemy ? ENEMY : BLUE);
+    if (o.maxHp > 0 && o.hp < o.maxHp) drawGauge(ctx, x, y - o.radius - 9, o.hp / o.maxHp, enemy ? ENEMY : BLUE);
   }
 
   /**
@@ -256,7 +257,7 @@ export class ThingPainter extends Painter {
         ctx.fillStyle = '#ffffff';
         if (k < 1) ctx.fillRect(snap(p.x1 + (p.x2 - p.x1) * k) - P, snap(p.y1 + (p.y2 - p.y1) * k) - P, P * 2, P * 2);
       }
-      if (p.hp < p.maxHp) pixelBar(ctx, p.x, p.y - 26, 48, p.hp / p.maxHp, enemy ? ENEMY : BLUE);
+      if (p.hp < p.maxHp) drawGauge(ctx, p.x, p.y - 21, p.hp / p.maxHp, enemy ? ENEMY : BLUE);
       return;
     }
     if (p.kind === BAMBOO || p.kind === SKIN) {
@@ -266,7 +267,7 @@ export class ThingPainter extends Painter {
       const top = snap(p.y + p.radius - (sprite.size * sprite.aspect) / 2);
       if (built < 1) this.drawUnbuilt(sprite, p.x, top, built, enemy);
       else this.drawSprite(sprite, p.x, top, 0, p.breakT < 1.5 && Math.floor(p.breakT * 10) % 2 ? 0.45 : 1, enemy, false, undefined, INK);
-      if (p.hp < p.maxHp) pixelBar(ctx, p.x, top - (sprite.size * sprite.aspect) / 2 - 12, 48, p.hp / p.maxHp, enemy ? ENEMY : BLUE);
+      if (p.hp < p.maxHp) drawGauge(ctx, p.x, top - (sprite.size * sprite.aspect) / 2 - 7, p.hp / p.maxHp, enemy ? ENEMY : BLUE);
       return;
     }
     // A crystal: it hovers a little over its shadow, and blinks before it goes.
@@ -274,7 +275,7 @@ export class ThingPainter extends Painter {
     const y = p.y - 6 - (Math.floor(this.clock * 2 + p.id) % 2) * P;
     if (sprite && built < 1) this.drawUnbuilt(sprite, p.x, y, built, enemy);
     else if (sprite) this.drawSprite(sprite, p.x, y, p.angle, p.breakT >= 0 && p.breakT < 1.5 && Math.floor(p.breakT * 10) % 2 ? 0.45 : 1, enemy, false, undefined, INK);
-    if (p.hp < p.maxHp) pixelBar(ctx, p.x, p.y - p.radius - 24, 56, p.hp / p.maxHp, enemy ? ENEMY : BLUE);
+    if (p.hp < p.maxHp) drawGauge(ctx, p.x, p.y - p.radius - 19, p.hp / p.maxHp, enemy ? ENEMY : BLUE);
   }
 
   /**

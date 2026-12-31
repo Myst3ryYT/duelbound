@@ -290,6 +290,7 @@ export const SOUNDS = {
   smoke_in: { file: 'smoke_in.wav' }, // Shinobi C: smoke goes up where he'll be
   blade_draw: { file: 'blade_draw.wav' }, // Shinobi V
   blade_deflect: { file: 'blade_deflect.wav' }, // Shinobi V: something was knocked back
+  wall_bounce: { file: 'wall_bounce.wav' }, // kicked into a wall, and off it again
   wall_slam: { file: 'wall_slam.wav' }, // thrown into a wall
   cobra_dig: { file: 'cobra_dig.wav' }, // Shifter: the Cobra dives into the hole
   cobra_burst: { file: 'cobra_burst.wav' }, // ...and comes up again

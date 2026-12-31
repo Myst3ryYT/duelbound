@@ -127,6 +127,8 @@ place a mirror down that bullets bounce off. Up to 3 mirrors can be placed at on
 
 **OPEN QUESTION: FOUR ABILITIES OR THREE?** Being tested with the "One fewer" rules in friendly matches and the test lab. (For example, the Builder's brick wall and furniture do much the same job.)
 
+**BOUNCING** (31 December 2026): whoever is kicked into a wall comes back off it, so a kick near the edge sets up the next hit.
+
 **PACE** (30 December 2026): everything felt a little too fast, so a whole fight runs at 85% speed, except wind-ups. The kick is meant to be a bit crazy: a huge shove, and it only costs something if it touches nothing at all. A missed hammer doesn't stun. Health bars are over the heads, and what's on top of the arena may look like a sleek display instead of pixel art.
 
 **TWO STUNS** (29 December 2026): a small one for a mistake (a heavy move that hits nobody) and for six shuriken in a row, a big one for getting kicked out of a heavy move, thrown into a wall or tied up. They look and sound different, and the edges of your own screen show it.

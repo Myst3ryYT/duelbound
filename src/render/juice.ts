@@ -344,6 +344,7 @@ export class Juice {
         this.puffs(x, y, 22, STEAM, 170, 0.8, 2.2);
         this.spray(x, y, 8, LIMES, 420, 0.3);
         break;
+      case 'wall_bounce': this.puffs(x, y, 8, DUST, 220, 0.45); this.spray(x, y, 8, ['#ffffff', '#c9c9d0'], 380, 0.25); if (who?.id === this.localId) this.shake(8); break;
       case 'wall_slam': this.debris(x, y, 20, ['#9fa1a0', '#6e7070', '#cfd1cf'], 460); this.puffs(x, y, 14, DUST, 240, 0.7); this.blot(x, y + 16, 9, 'rgba(11,11,14,0.45)'); break;
       case 'stun_small': this.spray(x, y - 24, 6, ['#ffffff', '#0b0b0e'], 260, 0.25); if (who?.id === this.localId) this.shake(3); break;
       case 'stun_big':

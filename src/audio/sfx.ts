@@ -30,6 +30,7 @@ const RECIPES: Record<SoundId, Layer[]> = {
   bounce: [tone('square', 1500, 900, 0.04, 0.12)],
   structure_destroyed: [rumble(500, 80, 0.25, 0.6), noise(2400, 300, 0.22, 0.4), tone('square', 180, 60, 0.12, 0.2)],
   // thrown into something hard
+  wall_bounce: [rumble(700, 50, 0.16, 0.9), tone('triangle', 210, 70, 0.14, 0.4), noise(1300, 400, 0.06, 0.35)],
   wall_slam: [rumble(1000, 30, 0.4, 1), noise(2200, 200, 0.24, 0.75), tone('square', 120, 40, 0.18, 0.3)],
   // calling a heavy move off
   fake: [noise(900, 2600, 0.07, 0.16), tone('triangle', 300, 520, 0.07, 0.14)],

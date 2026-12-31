@@ -1,6 +1,16 @@
 /** What's new: newest first. Shown from the main menu, with a dot while someone hasn't seen the top one. */
 export const NEWS: { date: string; title: string; items: string[] }[] = [
   {
+    date: '31 December 2026',
+    title: 'Off the walls',
+    items: [
+      'Kick someone into a wall and they bounce back off it, towards you.',
+      'Ammo, charges and the health of walls, tracks and crates have the same clean look as the rings now.',
+      'Stunned? A line around the ring runs out as it ends, on you and on them.',
+      'How to play is shorter.',
+    ],
+  },
+  {
     date: '30 December 2026',
     title: 'Slower fights, wilder kicks',
     items: [

@@ -91,18 +91,6 @@ export function slash(ctx: Ctx, x: number, y: number, reach: number, angle: numb
   ctx.restore();
 }
 
-/** A little framed bar (health, charge...), centred on x. */
-export function pixelBar(ctx: Ctx, x: number, y: number, w: number, fill: number, color: string, h: number = P): void {
-  const left = snap(x - w / 2);
-  const top = snap(y);
-  ctx.fillStyle = '#0b0b0e';
-  ctx.fillRect(left - P, top - P, w + P * 2, h + P * 2);
-  ctx.fillStyle = '#4a4a55';
-  ctx.fillRect(left, top, w, h);
-  ctx.fillStyle = color;
-  ctx.fillRect(left, top, Math.ceil((w * Math.max(0, Math.min(1, fill))) / 2) * 2, h);
-}
-
 /** The game's two fonts (tools/art/make_font.py): plain, and wide + heavy for titles and numbers. */
 const FONT = 'Duelbound';
 const WIDE = '"Duelbound Wide", Duelbound';
